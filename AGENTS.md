@@ -14,6 +14,15 @@ After the user marks a task done, update this file with the outcome, relevant pa
 - Matugen templates live in `matugen/.config/matugen/templates/`. The theme engine generates and commits files under `~/.local/state/theme/`. Change the template or generator for durable fixes. To validate or deploy one template in isolation, stage a render with `theme_engine_generate` from `theme-engine/.config/theme-engine/lib/generate.sh` and inspect the staged file before installing it.
 - `install.sh` and `stow.sh` are the shared onboarding entry points. The [installation guide](README.md#installation) documents both launch paths.
 
+## System checkpoints
+
+The user marked this task done on 2026-12-02.
+
+- `system/install-checkpoints` installs the root-owned helper from `system/usr/local/bin/arch-checkpoint`, the pacman pre-transaction hook, and the offline restore and cleanup units. The regular `install.sh` runs this setup before package changes. The hook stops a transaction if its checkpoint fails.
+- **Settings → System checkpoints** creates manual checkpoints, adjusts retention, and queues or cancels a restore. Daily cleanup defaults to 30 days and preserves the baseline, newest checkpoint, and any queued checkpoint. Checkpoints cover system files, boot files and the pacman database. See [the recovery instructions](README.md#system-checkpoints) for the exact scope and live USB or WSL2 recovery steps.
+- On the physical Arch desktop, verified the installed helper and hook match the repo, the offline restore unit is enabled, and the cleanup timer is enabled and active. The catalog contains protected baseline `20261201T235506877002Z-baseline` with retention set to 30 days and no queued restore.
+- Verified pre-transaction capture and a failed-hook abort in an isolated Arch root. A QEMU guest completed an offline restore across reboots with a separate `/boot`. The Settings page opened on the physical desktop. A restore on the physical desktop and a live WSL2 restore remain unverified.
+
 ## Dynamic cursors
 
 The user marked this task done on 2026-11-28.

@@ -1,0 +1,6 @@
+[Unit]
+Description=Expire old Arch system checkpoints
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/arch-checkpoint prune

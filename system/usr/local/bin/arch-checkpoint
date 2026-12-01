@@ -1,0 +1,287 @@
+#!/usr/bin/python -I
+"""File-level Arch system checkpoints, shared by pacman, Settings and rescue media."""
+import argparse
+import datetime as dt
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+STORE = ".arch-checkpoints"
+ID = re.compile(r"\d{8}T\d{12}Z-(?:baseline|manual|packages)")
+TREES = ("boot", "efi", "etc", "opt", "usr", "var/lib/pacman", "var/lib/dkms",
+         "bin", "sbin", "lib", "lib64")
+# WSL supplies these at launch. Do not traverse Windows or generated bind mounts.
+WSL_PATHS = ("usr/lib/wsl", "usr/lib/modules", "etc/hosts", "etc/hostname",
+             "etc/resolv.conf", "etc/localtime", "usr/share/zoneinfo/UTC")
+DEFAULT_DAYS = 30
+MIB = 1024 * 1024
+
+
+def fail(message):
+    raise ValueError(message)
+
+
+def entries(store):
+    return sorted(p.name for p in store.iterdir() if ID.fullmatch(p.name))
+
+
+def read_days(store):
+    path = store / "days"
+    return int(path.read_text()) if path.exists() else DEFAULT_DAYS
+
+
+def atomic_text(path, value):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(value)
+    tmp.chmod(0o644)
+    tmp.replace(path)
+
+
+def selected(root):
+    link = root / "system-update"
+    if link.is_symlink():
+        dest = link.readlink()
+        if dest.parent == Path("/") / STORE and ID.fullmatch(dest.name):
+            return dest.name
+    return None
+
+
+def snapshot(store, name):
+    if not ID.fullmatch(name) or not (store / name).is_dir():
+        fail("Checkpoint does not exist.")
+    return store / name
+
+
+def managed(path):
+    return any(path == tree or path.startswith(tree + "/") or
+               tree.startswith(path + "/") for tree in TREES)
+
+
+def layout(root, wsl):
+    mounts = json.loads(subprocess.check_output(
+        ["findmnt", "--json", "--list", "-o", "TARGET,FSTYPE,UUID,FSROOT"]
+    ))["filesystems"]
+    result = {}
+    host_mounts = []
+    for mount in mounts:
+        target = Path(mount["target"])
+        if not target.is_relative_to(root):
+            continue
+        rel = str(target.relative_to(root))
+        if rel == "etc/machine-id" or (wsl and any(
+            rel == path or rel.startswith(path + "/") for path in WSL_PATHS
+        )):
+            host_mounts.append(rel)
+            continue
+        if rel == "." or managed(rel):
+            if rel != "." and rel not in (*TREES, "boot/efi", "var", "var/lib", "usr/local"):
+                fail(f"Unexpected mount at {target}. Refusing to copy across it.")
+            result[rel] = [mount["fstype"], mount["uuid"], mount["fsroot"]]
+    if "." not in result:
+        fail("The recovery root must be a mounted filesystem.")
+    # Catch a missing ESP even on the very first checkpoint.
+    for line in (root / "etc/fstab").read_text().splitlines():
+        fields = line.partition("#")[0].split()
+        if len(fields) >= 3 and fields[1].startswith("/"):
+            rel = fields[1].lstrip("/")
+            if rel and managed(rel) and rel not in host_mounts:
+                if rel not in result:
+                    fail(f"Mount {fields[1]} before continuing.")
+                if fields[0].startswith("UUID=") and fields[0][5:].lower() != str(result[rel][1]).lower():
+                    fail(f"Wrong filesystem mounted at {fields[1]}.")
+    return result, sorted(host_mounts)
+
+
+def filters(host_mounts):
+    rules = [
+        "--exclude=/var/lib/pacman/db.lck",
+        "--exclude=/var/lib/pacman/sync",
+        "--exclude=/etc/system-update",
+        "--exclude=/etc/machine-id",
+    ]
+    rules += ["--exclude=/" + path for path in host_mounts]
+    rules += ["--include=/var/", "--include=/var/lib/"]
+    rules += ["--include=/" + p + "/***" for p in TREES]
+    rules += ["--include=/" + p for p in TREES]  # usr-merge symlinks
+    return rules + ["--exclude=*"]
+
+
+def copy_tree(source, dest, rules, extra, reserve=False):
+    cmd = ["rsync", "-aHAXS", "--numeric-ids", "--modify-window=-1",
+           *rules, *extra, str(source) + "/", str(dest) + "/"]
+    with subprocess.Popen(cmd) as proc:
+        try:
+            while proc.poll() is None:
+                if reserve and shutil.disk_usage(dest).free < 1024 * MIB:
+                    fail("Less than 1 GiB free on the checkpoint disk.")
+                try:
+                    proc.wait(timeout=0.5)
+                except subprocess.TimeoutExpired:
+                    continue
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait()
+        if proc.returncode:
+            fail(f"rsync failed (exit {proc.returncode}).")
+
+
+def check_image(tree):
+    for rel in ("etc/fstab", "usr/bin/pacman", "var/lib/pacman/local/ALPM_DB_VERSION"):
+        if not (tree / rel).is_file():
+            fail(f"Incomplete Arch system tree: missing {rel}.")
+
+
+def create(root, store, kind):
+    previous = entries(store)
+    if kind == "baseline" and previous:
+        return
+    if kind != "packages" and (root / "var/lib/pacman/db.lck").exists():
+        fail("Pacman is busy. Try again after its transaction.")
+    check_image(root)
+    wsl = "microsoft" in Path("/proc/sys/kernel/osrelease").read_text().lower()
+    mounts, host_mounts = layout(root, wsl)
+    rules = filters(host_mounts)
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+    name = stamp + "-" + (kind if previous else "baseline")
+    stage = store / ".creating"
+    if stage.exists():
+        shutil.rmtree(stage)
+    stage.mkdir(mode=0o700)
+    try:
+        data = stage / "tree"
+        data.mkdir()
+        extra = ["--link-dest=" + str(store / previous[-1] / "tree")] if previous else []
+        copy_tree(root, data, rules, extra, reserve=True)
+        check_image(data)
+        if (mounts, host_mounts) != layout(root, wsl):
+            fail("System mounts changed during capture.")
+        (stage / "manifest").write_text(json.dumps(dict(version=1, mounts=mounts, host_mounts=host_mounts, wsl=wsl)))
+        os.sync()
+        stage.rename(store / name)
+        os.sync()
+        print(name)
+    finally:
+        if stage.exists():
+            shutil.rmtree(stage)
+
+
+def prune(root, store):
+    names = entries(store)
+    cutoff = dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=read_days(store))
+    trash = store / ".expired"
+    for name in names:
+        if name.endswith("-baseline") or name in (names[-1], selected(root)):
+            continue
+        if name[:22] < cutoff.strftime("%Y%m%dT%H%M%S%fZ"):
+            (store / name).rename(trash)
+            shutil.rmtree(trash)
+
+
+def restore(root, store, name):
+    archive = snapshot(store, name)
+    meta = json.loads((archive / "manifest").read_text())
+    mounts, host_mounts = layout(root, meta["wsl"])
+    if meta["version"] != 1 or meta["mounts"] != mounts:
+        fail("System mount layout differs from the checkpoint. Check the root and boot mounts.")
+    for rel in ("var", "var/lib", "usr", "etc", "boot", "efi", "opt"):
+        if (root / rel).is_symlink():
+            fail(f"Unexpected symlink at /{rel}.")
+    check_image(archive / "tree")
+    # Never link the writable installation back into the checkpoint.
+    rules = filters(set(meta["host_mounts"]) | set(host_mounts))
+    copy_tree(archive / "tree", root, rules, ["--checksum", "--delete-delay"])
+    (root / "var/lib/pacman/db.lck").unlink(missing_ok=True)
+    os.sync()
+
+
+def dispatch(args):
+    root = Path(args.root).resolve()
+    store = root / STORE
+    cmd = args.command
+    if cmd == "status":
+        print(json.dumps(dict(checkpoints=entries(store), days=read_days(store),
+                              pending=selected(root))))
+        return
+    if cmd == "offline" and not selected(root):
+        return
+    if os.geteuid() != 0:
+        fail("Administrator authentication is required.")
+    if store.is_symlink() or store.stat().st_uid != 0 or store.stat().st_mode & 0o022:
+        fail("The checkpoint directory must be root-owned and writable only by root.")
+    with (store / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        marker = root / "system-update"
+        if cmd in ("baseline", "manual", "packages"):
+            create(root, store, cmd)
+        elif cmd == "prune":
+            trash = store / ".expired"
+            if trash.exists():
+                shutil.rmtree(trash)
+            prune(root, store)
+        elif cmd == "retention":
+            if not 1 <= args.days <= 3650:
+                fail("Choose 1 to 3650 days.")
+            atomic_text(store / "days", str(args.days))
+        elif cmd == "schedule":
+            archive = snapshot(store, args.id)
+            if os.path.lexists(marker) or os.path.lexists(root / "etc/system-update"):
+                fail("An offline operation is already scheduled.")
+            marker.symlink_to(archive)
+            os.sync()
+        elif cmd == "cancel":
+            if selected(root):
+                marker.unlink()
+                os.sync()
+        elif cmd == "offline":
+            name = selected(root)
+            if not name:
+                return
+            generator = Path("/run/systemd/generator.early/default.target")
+            if not generator.is_symlink() or generator.readlink().name != "system-update.target":
+                fail("Restore requires an offline-update boot.")
+            try:
+                restore(root, store, name)
+            except Exception:
+                # Prevent the offline-update cleanup from rebooting a failed restore.
+                marker.unlink()
+                os.sync()
+                raise
+            # system-update-cleanup.service clears the marker and reboots.
+            print(f"Restored {name}.")
+        elif cmd == "recover":
+            if root.samefile("/") or not root.is_mount() or root.stat().st_dev == Path("/").stat().st_dev:
+                fail("Mount the stopped installation on a separate recovery root.")
+            restore(root, store, args.id)
+            if selected(root):
+                marker.unlink()
+            os.sync()
+
+
+def main():
+    os.umask(0o022)
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+    for cmd in ("baseline", "manual", "packages", "prune", "cancel", "offline"):
+        sub.add_parser(cmd)
+    sub.add_parser("status").add_argument("--root", default="/")
+    sub.add_parser("retention").add_argument("days", type=int)
+    sub.add_parser("schedule").add_argument("id")
+    recovery = sub.add_parser("recover")
+    recovery.add_argument("id")
+    recovery.add_argument("--root", required=True)
+    recovery.add_argument("--confirm", action="store_true", required=True)
+    parser.set_defaults(root="/")
+    try:
+        dispatch(parser.parse_args())
+    except (OSError, ValueError, KeyError, subprocess.SubprocessError) as error:
+        sys.exit(f"arch-checkpoint: {error}")
+
+
+if __name__ == "__main__":
+    main()

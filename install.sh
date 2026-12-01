@@ -1329,6 +1329,9 @@ if "$PLAN_ONLY"; then
     else
         printf 'Pacman: %s\nAUR: %s\n' "${PACMAN_PKGS[*]}" "${AUR_PKGS[*]}"
     fi
+    if ! "$GAMING_ONLY"; then
+        echo "Checkpoints: create a protected baseline and enable pre-transaction snapshots and daily cleanup."
+    fi
     if [[ "$PLATFORM" == wsl ]]; then
         if ! "$CORE_ONLY"; then
             if "$REPO_DIR/wsl/install-stack" --check; then
@@ -1361,6 +1364,9 @@ while sudo -n true 2>/dev/null; do
 done </dev/null >/dev/null 2>&1 &
 SUDO_KEEPALIVE_PID=$!
 trap 'kill "$SUDO_KEEPALIVE_PID" 2>/dev/null || true' EXIT
+if ! "$GAMING_ONLY"; then
+    "$REPO_DIR/system/install-checkpoints"
+fi
 enable_multilib
 
 if [[ "$PLATFORM" == wsl ]] && ! "$CORE_ONLY"; then

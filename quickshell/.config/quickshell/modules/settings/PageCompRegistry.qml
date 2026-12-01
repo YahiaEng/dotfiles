@@ -136,6 +136,10 @@ Singleton {
         VirtualizationPage {}
     }
 
+    readonly property Component checkpointsComp: Component {
+        CheckpointsPage {}
+    }
+
     readonly property Component aboutComp: Component {
         AboutPage {}
     }
@@ -162,6 +166,7 @@ Singleton {
         securityComp,
         packagesComp,
         virtualizationComp,
+        checkpointsComp,
         aboutComp
     ]
 
@@ -188,6 +193,7 @@ Singleton {
         "security",
         "packages",
         "virtualization",
+        "checkpoints",
         "about"
     ]
 

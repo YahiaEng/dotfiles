@@ -1,0 +1,19 @@
+[Unit]
+Description=Restore the selected Arch checkpoint before normal startup
+DefaultDependencies=no
+Requires=sysinit.target
+After=sysinit.target system-update-pre.target
+Before=system-update.target shutdown.target
+RequiresMountsFor=/boot /efi /usr /var/lib/pacman
+Conflicts=shutdown.target
+RefuseManualStart=yes
+OnFailure=emergency.target
+OnFailureJobMode=isolate
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/arch-checkpoint offline
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=system-update.target

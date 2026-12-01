@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+src=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+sudo -v
+if ! command -v python >/dev/null || ! command -v rsync >/dev/null; then
+    sudo pacman -S --needed --noconfirm python rsync
+fi
+[[ ! -L /.arch-checkpoints ]] || { echo "Checkpoint storage is a symlink." >&2; exit 1; }
+sudo install -d -o root -g root -m755 /.arch-checkpoints
+sudo install -Dm755 "$src/usr/local/bin/arch-checkpoint" /usr/local/bin/arch-checkpoint
+for unit in "$src"/etc/systemd/system/arch-checkpoint-*; do
+    sudo install -Dm644 "$unit" "/etc/systemd/system/${unit##*/}"
+done
+sudo systemctl daemon-reload
+sudo systemctl enable arch-checkpoint-restore.service
+sudo systemctl enable --now arch-checkpoint-prune.timer
+hook=etc/pacman.d/hooks/00-arch-checkpoint.hook
+sudo install -Dm644 "$src/$hook" "/$hook"
+sudo /usr/local/bin/arch-checkpoint baseline

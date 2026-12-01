@@ -190,6 +190,13 @@ Singleton {
             slug: "virtualization"
         },
         {
+            label: "System checkpoints",
+            icon: "restore",
+            description: "Snapshots, retention and system rollback",
+            category: "system",
+            slug: "checkpoints"
+        },
+        {
             label: "About",
             icon: "info",
             description: "System information, credits",

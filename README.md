@@ -97,6 +97,29 @@ cd ~/dotfiles
 
 On native Arch and Arch WSL2, Hyprland loads dynamic cursors at startup. After a Hyprland upgrade, the next compositor login automatically opens a Kitty window if the plugin needs rebuilding. Enter your sudo password when prompted. The helper rebuilds and loads the plugin, then closes the window. A current build loads silently. On WSL2, reconnecting the Windows viewer can reuse the running compositor, so this check runs when the Linux desktop session itself starts.
 
+### System checkpoints
+
+Open **Settings → System checkpoints** to save a manual checkpoint, change the retention period, or select a checkpoint and confirm a restore for the next boot. Use **Cancel scheduled restore** before restarting if you change your mind.
+
+The installer creates a protected baseline. Every pacman install, upgrade and removal then saves a checkpoint before changing installed packages. Pacman stops if checkpoint creation fails. Daily cleanup defaults to 30 days and preserves the baseline, the newest checkpoint, and any checkpoint queued for restore.
+
+The first checkpoint copies the managed files to `/.arch-checkpoints`. Later checkpoints reuse unchanged files. A restore replaces system configuration, software, kernels and boot files, the installed pacman database, and DKMS state. Home directories and application data such as databases under `/var/lib` are outside the rollback scope. Checkpoints share the system disk, so recovery from disk failure requires a separate backup.
+
+An existing installation can enable this feature with `./system/install-checkpoints`. On WSL2, systemd must be enabled. After scheduling a restore, terminate the distro from Windows with `wsl.exe --terminate archlinux` and launch it again. If the restore causes WSL to exit, launch the distro once more.
+
+#### Recover when Arch cannot boot
+
+Boot an Arch live USB. Mount the Arch root read-write at `/mnt` and mount the original boot and system partitions under it at the paths shown in `/mnt/etc/fstab`. For example, an EFI partition normally mounted on `/boot` goes at `/mnt/boot`. Run the helper with the recovery environment's Python and rsync.
+
+```bash
+sudo /usr/bin/python -I /mnt/usr/local/bin/arch-checkpoint status --root /mnt
+sudo /usr/bin/python -I /mnt/usr/local/bin/arch-checkpoint recover CHECKPOINT_ID --root /mnt --confirm
+```
+
+Use the ID printed by the first command. The same commands work with a clean copy of `system/usr/local/bin/arch-checkpoint` if the installed helper is unavailable. When recovery succeeds, unmount the installation and boot it normally.
+
+For WSL2, stop the broken distro and attach its VHDX with `wsl.exe --mount "<path-to-ext4.vhdx>" --vhd --bare` from an elevated PowerShell. Open a separate working WSL2 distro with Python and rsync, identify the attached disk with `lsblk -f`, and mount its Arch filesystem at `/mnt`. Run the recovery commands above, unmount the filesystem, then detach the VHDX before relaunching Arch. [Microsoft's WSL disk recovery instructions](https://learn.microsoft.com/en-us/windows/wsl/disk-space#how-to-repair-the-vhd-if-an-error-occurs)
+
 ### Native Arch
 
 Keep your existing Arch bootloader and display manager. The installer selects Vulkan drivers from the detected PCI graphics devices, selects CPU microcode by vendor, and adds an LTS fallback kernel. It adds Limine integration for an existing Limine installation using its initramfs generator. The bundled single-GPU passthrough hooks target the original NVIDIA desktop's PCI layout and SDDM. The native shell uses NetworkManager, BlueZ and UPower for connectivity and battery status.
