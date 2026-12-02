@@ -88,3 +88,4 @@ FontMode 1.0 FontMode.qml
 # same commit that creates it, per this manifest's own rule.
 CommandMode 1.0 CommandMode.qml
 WallpaperTile 1.0 WallpaperTile.qml
+WallpaperToolButton 1.0 WallpaperToolButton.qml

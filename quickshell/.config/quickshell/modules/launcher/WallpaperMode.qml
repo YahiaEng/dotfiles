@@ -201,24 +201,27 @@ Item {
             id: buttons
             anchors.centerIn: parent
             spacing: 3
-            component Tool: Rectangle {
-                required property string glyph
-                required property string label
-                property bool selected: false
-                signal invoked()
-                width: root.width < 500 ? 23 : 30; height: 30; radius: 7
-                color: selected ? Colours.primaryContainer : hover.hovered ? Colours.surfaceContainerHighest : Colours.surfaceContainerHigh
-                Accessible.role: Accessible.Button
-                Accessible.name: label
-                Accessible.onPressAction: invoked()
-                ShellText { anchors.centerIn: parent; font.family: Design.symbolFontFamily; font.pixelSize: 18; color: Colours.onSurface; text: parent.glyph }
-                HoverHandler { id: hover }
-                ThemedToolTip { visible: hover.hovered; text: parent.label }
-                TapHandler { onTapped: parent.invoked() }
+            readonly property int buttonWidth: root.width < 500 ? 23 : 30
+            WallpaperToolButton {
+                width: buttons.buttonWidth
+                glyph: root.gridMode ? "view_carousel" : "grid_view"
+                label: root.gridMode ? "Filmstrip" : "Grid"
+                onInvoked: Prefs.setValue("wallpaper.grid", !root.gridMode)
             }
-            Tool { glyph: root.gridMode ? "view_carousel" : "grid_view"; label: root.gridMode ? "Filmstrip" : "Grid"; onInvoked: Prefs.setValue("wallpaper.grid", !root.gridMode) }
-            Tool { glyph: "favorite"; label: "Favorites only"; selected: root.favoritesOnly; onInvoked: root.favoritesOnly = !root.favoritesOnly }
-            Tool { glyph: "star"; label: "Star selected wallpaper"; selected: root.favorites.includes(root.selection); onInvoked: root.star() }
+            WallpaperToolButton {
+                width: buttons.buttonWidth
+                glyph: "favorite"
+                label: "Favorites only"
+                selected: root.favoritesOnly
+                onInvoked: root.favoritesOnly = !root.favoritesOnly
+            }
+            WallpaperToolButton {
+                width: buttons.buttonWidth
+                glyph: "star"
+                label: "Star selected wallpaper"
+                selected: root.favorites.includes(root.selection)
+                onInvoked: root.star()
+            }
             Repeater {
                 model: root.swatches
                 Rectangle {
@@ -235,8 +238,18 @@ Item {
                     ThemedToolTip { visible: tintHover.hovered; text: root.hueNames[parent.index] }
                 }
             }
-            Tool { glyph: "search"; label: "Search wallpapers"; onInvoked: root.searchRequested() }
-            Tool { glyph: "check"; label: "Apply selected wallpaper"; onInvoked: root.activate() }
+            WallpaperToolButton {
+                width: buttons.buttonWidth
+                glyph: "search"
+                label: "Search wallpapers"
+                onInvoked: root.searchRequested()
+            }
+            WallpaperToolButton {
+                width: buttons.buttonWidth
+                glyph: "check"
+                label: "Apply selected wallpaper"
+                onInvoked: root.activate()
+            }
         }
     }
     ShellText { anchors.centerIn: parent; visible: !root.count; text: root.scanning ? "Finding colors…" : root.loaded ? "No matching wallpapers" : "Loading wallpapers…"; color: Colours.onSurface; style: Text.Outline; styleColor: Colours.surface }

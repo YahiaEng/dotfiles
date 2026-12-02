@@ -10,6 +10,8 @@ After the user marks a task done, update this file with the outcome, relevant pa
 
 For every UI change, use the normal desktop entry point, capture the running implementation, and inspect the pixels before submitting it for acceptance. Record motion when timing or travel matters. Compare the rendered composition directly with any reference image or video the user supplied. The [desktop review](docs/desktop-v3/dist/index.html#desktop-review) contains the revised Atlas captures.
 
+On the physical desktop, an active Quickshell service kept showing its previous interface after a failed QML reload. Check the latest reload in `~/.cache/quickshell.log` for `Configuration Loaded` and open the changed surface in that same session. Moving the wallpaper toolbar button into `modules/launcher/WallpaperToolButton.qml` and registering it in the launcher’s `qmldir` resolved the `Tool is not a type` failure. Verified a service restart and a subsequent live reload, opened Settings and the wallpaper gallery with **Super+,** and **Super+W**, and inspected the player, mixer, dock and taskbar on DP-1 at 2560×1440.
+
 On 2026-12-03 the user confirmed playback through the motherboard analog **Line Out**. The USB Logitech device is used as a microphone. Keep the existing input selection unless the user requests an input change. The Atlas filter was stopped and WirePlumber rediscovered the physical sound cards. All Zen streams were verified on the motherboard sink. Run audio tests with private PipeWire and Pulse sockets and WirePlumber hardware monitors disabled. A private session bus alone still allows ALSA device discovery.
 
 ## Atlas Shell on main
