@@ -91,21 +91,9 @@ PageBase {
         title: "Theme"
         icon: "palette"
 
-        ToggleRow {
-            label: "Static artwork"
-            subtext: "Pause ambient forecast rotation and use still wallpaper previews"
-            checked: Prefs.getValue("appearance.staticArtwork")
-            onToggled: value => Prefs.setValue("appearance.staticArtwork", value)
-        }
-
-        SelectRow {
+        MaterialRow {
             label: "Window material"
-            subtext: "Surface finish for shell windows"
-            model: [{value: "blur", display: "Blur"}, {value: "liquid-glass", display: "Liquid Glass"}]
-            currentValue: Prefs.getValue("appearance.windowMaterial")
-            onSelected: value => Prefs.setValue("appearance.windowMaterial", value)
         }
-
         SelectRow {
             label: "Theme"
             subtext: "Static palette or wallpaper-driven Material You"
@@ -113,6 +101,13 @@ PageBase {
             currentValue: root.currentThemeName
             onSelected: (value) => root.applyTheme(value)
         }
+        ToggleRow {
+            label: "Static artwork"
+            subtext: "Pause ambient forecast rotation and use still wallpaper previews"
+            checked: Prefs.getValue("appearance.staticArtwork")
+            onToggled: value => Prefs.setValue("appearance.staticArtwork", value)
+        }
+
         // Operator fix wave finding 4: plain-language rewrite. The window
         // manager (borders/gaps) is a separate re-theme path from GTK/the
         // terminal — this row exists so the operator knows both follow

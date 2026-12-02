@@ -76,6 +76,8 @@ PanelWindow {
     // welded/square-round corner shape, the flare and the rim clip below
     // branch on THIS one.
     property bool edgeBarPanelsAttach: false
+    readonly property bool wallpaperGallery: LauncherState.mode === "wallpaper"
+    property bool wallpaperSearch: false
     property Bar hostBar: null
     readonly property bool spineJoined: !edgeBarRailPresent && BarStyle.joinsTop(hostBar, panel.width)
     readonly property color menuAccent: BarStyle.styled ? BarRoles.shapeAccent : Colours.primary
@@ -169,7 +171,7 @@ PanelWindow {
     // reservation, matching Dashboard.qml's own exclusiveZone/exclusionMode
     // pair verbatim.
     exclusiveZone: 0
-    exclusionMode: ExclusionMode.Normal
+    exclusionMode: wallpaperGallery ? ExclusionMode.Ignore : ExclusionMode.Normal
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
@@ -520,7 +522,15 @@ PanelWindow {
     // in the same frame — the property the compositor could not give us
     // (see the layer-posture note above). Mirrors Dashboard.qml:557-601.
     Item {
+        id: galleryStage
+        anchors.fill: parent
+        visible: launcherWindow.wallpaperGallery
+        opacity: launcherWindow._dismissing ? 0 : 1
+        Behavior on opacity { NumberAnimation { duration: Motion.emphasizedOutDuration } }
+    }
+    Item {
         id: panel
+        visible: !launcherWindow.wallpaperGallery
 
         // Hover-summon dismissal probe — on `panel`, not the window, which
         // spans the whole output. See Dashboard.qml's twin for why.
@@ -532,7 +542,7 @@ PanelWindow {
         // Shared with the bottom strip's bulge so the two cannot drift
         // (operator round 7) — see Design.launcherPanelWidth.
         width: Design.launcherPanelWidth
-        height: contentColumn.implicitHeight + contentColumn.anchors.margins * 2
+        height: contentColumn.implicitHeight + 32
         anchors.horizontalCenter: parent.horizontalCenter
         // Anchored to the edge it hangs from; the entrance is a
         // Translate off that anchor (see the slide note below), never a
@@ -658,7 +668,7 @@ PanelWindow {
         // anchor without touching this animation.
         transform: Translate {
             id: panelSlide
-            y: panel.opened ? 0 : (launcherWindow.edgeBarRailPresent ? panel.height : -panel.height)
+            y: panel.opened || launcherWindow.wallpaperGallery ? 0 : (launcherWindow.edgeBarRailPresent ? panel.height : -panel.height)
 
             // Spatial (position) motion — rides the spatial-in pair on the
             // way in and its REVERSAL on the way out, matching
@@ -702,7 +712,7 @@ PanelWindow {
         Loader {
             id: styledFrame
             anchors.fill: parent
-            active: BarStyle.styled
+            active: BarStyle.styled && !launcherWindow.wallpaperGallery
             sourceComponent: BarPlate {
                 openEdge: launcherWindow.spineJoined
                 transform: Scale {
@@ -714,7 +724,7 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
-            visible: !BarStyle.styled
+            visible: !BarStyle.styled && !launcherWindow.wallpaperGallery
             topLeftRadius: launcherWindow.pacmanTopRadius
             topRightRadius: launcherWindow.pacmanTopRadius
             bottomLeftRadius: launcherWindow.pacmanBottomRadius
@@ -728,7 +738,7 @@ PanelWindow {
             anchors.fill: parent
             anchors.topMargin: launcherWindow.edgeBarRailPresent ? 0 : Design.attachedCornerRadius
             anchors.bottomMargin: launcherWindow.edgeBarPanelsAttach ? Design.attachedCornerRadius : 0
-            visible: !BarStyle.styled
+            visible: !BarStyle.styled && !launcherWindow.wallpaperGallery
             clip: true
 
             GradientBorder {
@@ -746,7 +756,7 @@ PanelWindow {
         }
 
         Repeater {
-            model: !BarStyle.styled && (!launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach) ? 2 : 0
+            model: !launcherWindow.wallpaperGallery && !BarStyle.styled && (!launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach) ? 2 : 0
 
             delegate: AttachedCorner {
                 required property int index
@@ -768,11 +778,13 @@ PanelWindow {
 
         Column {
             id: contentColumn
+            parent: launcherWindow.wallpaperGallery ? galleryStage : panel
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: 16
-            spacing: 12
+            anchors.margins: launcherWindow.wallpaperGallery ? 0 : 16
+            anchors.topMargin: launcherWindow.wallpaperGallery ? Math.max(0, (galleryStage.height - contentColumn.implicitHeight) / 2) : 16
+            spacing: launcherWindow.wallpaperGallery ? 0 : 12
 
             // ── Search row (quick task 260822-sht, Task 1 REWORK ROUND 3)
             //    ─ the field plus the sort toggle at its right edge, wrapped
@@ -780,8 +792,11 @@ PanelWindow {
             //    rather than the button overlapping it. ────────────────────
             Item {
                 id: searchRow
-                width: parent.width
-                height: Math.max(searchField.implicitHeight, sortToggle.height)
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: launcherWindow.wallpaperGallery ? Math.min(340, parent.width - 24) : parent.width
+                opacity: height > 0 ? 1 : 0
+                clip: true
+                height: launcherWindow.wallpaperGallery && !launcherWindow.wallpaperSearch && !searchField.text ? 0 : Math.max(searchField.implicitHeight, sortToggle.height)
 
                 TextField {
                     id: searchField
@@ -985,7 +1000,7 @@ PanelWindow {
                 //    declared before `panel` and never triggers it.
                 Item {
                     id: sortToggle
-                    visible: LauncherState.mode !== "theme"
+                    visible: LauncherState.mode !== "theme" && !launcherWindow.wallpaperGallery
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: Design.iconSizeMd + Design.spacingSm * 2
@@ -1325,6 +1340,8 @@ PanelWindow {
                 id: wallpaperComponent
 
                 WallpaperMode {
+                    stageHeight: launcherWindow.height
+                    onSearchRequested: { launcherWindow.wallpaperSearch = !launcherWindow.wallpaperSearch; searchField.forceActiveFocus(); }
                     dismissCallback: launcherWindow._beginDismiss
                     query: LauncherState.query
                 }

@@ -1,8 +1,0 @@
-
-animations {
-    workspace-switch { spring damping-ratio=1.0 stiffness=1150 epsilon=0.001; }
-    horizontal-view-movement { spring damping-ratio=1.0 stiffness=1250 epsilon=0.001; }
-    window-open { duration-ms 140; curve "ease-out-cubic"; }
-    window-close { duration-ms 140; curve "ease-out-cubic"; }
-    window-resize { duration-ms 150; curve "ease-out-cubic"; }
-}

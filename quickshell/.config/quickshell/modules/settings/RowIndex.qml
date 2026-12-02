@@ -197,7 +197,7 @@ Singleton {
         { pageIdx: 8, section: "Decoration", label: "Shadow", keywords: "shadow drop decoration" },
         { pageIdx: 8, section: "Workspaces", label: "Workspace back-and-forth", keywords: "workspace back and forth switch toggle" },
         { pageIdx: 8, section: "Workspaces", label: "Allow workspace cycles", keywords: "workspace cycle wrap around" },
-        { pageIdx: 8, section: "Animation", label: "Animation style", keywords: "animation style motion preset shell snap elastic smooth" },
+        { pageIdx: 8, section: "Animation", label: "Animation style", keywords: "animation style motion preset shell serpantinum snap elastic smooth" },
 
         // ── pageIdx 9 — Notifications ─────────────────────────────────────
         { pageIdx: 9, section: "Notifications", label: "Do not disturb", keywords: "notifications dnd quiet do not disturb popup" },

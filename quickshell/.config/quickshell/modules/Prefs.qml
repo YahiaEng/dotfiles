@@ -291,6 +291,7 @@ Singleton {
         "wallpaper.grid",
         "wallpaper.favorites",
         "bar.layout",
+        "bar.hiddenDockApps",
         "bar.autohideDock",
         "media.radial",
         "appearance.windowMaterial",
@@ -449,6 +450,7 @@ Singleton {
         "wallpaper.grid": false,
         "wallpaper.favorites": [],
         "bar.layout": "rails",
+        "bar.hiddenDockApps": ([]),
         "bar.autohideDock": false,
         "media.radial": false,
         "appearance.windowMaterial": "blur",
@@ -530,7 +532,7 @@ Singleton {
 
     function validDesktopPreference(path, value) {
         if (path === "bar.layout") return ["rails", "taskbar", "dock"].includes(value);
-        if (path === "wallpaper.favorites") return Array.isArray(value) && value.every(entry => typeof entry === "string");
+        if (path === "wallpaper.favorites" || path === "bar.hiddenDockApps") return Array.isArray(value) && value.every(entry => typeof entry === "string");
         if (path === "weather.corners")
             return value !== null && typeof value === "object" && !Array.isArray(value)
                 && Object.keys(value).every(key => ["top-left", "top-right", "bottom-left", "bottom-right"].includes(value[key]));

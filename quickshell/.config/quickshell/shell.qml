@@ -930,8 +930,11 @@ ShellRoot {
             AtlasDock {
                 screen: outputDock.modelData
                 taskbar: root.desktopLayout === "taskbar"
-                onLauncherRequested: root.hoverLauncher(outputDock.modelData)
-                onDashboardRequested: root.hoverDashboard(outputDock.modelData)
+                onLauncherRequested: { root.launcherScreen = outputDock.modelData; launcherMenuShortcut._toggleMenu(); }
+                onDashboardRequested: { root.dashboardScreen = outputDock.modelData; dashboardShortcut.toggle(); }
+                onOverviewRequested: root.toggleOverview()
+                onAudioRequested: root.openPanel("audio")
+                onSettingsRequested: root.openSettings()
             }
         }
     }

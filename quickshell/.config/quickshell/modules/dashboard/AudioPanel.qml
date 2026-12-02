@@ -68,6 +68,7 @@
 // their own primary control and their own scrolling list, not an
 // audio-only special case.
 import QtQuick
+import Quickshell
 import QtQuick.Controls
 import "../"
 
@@ -76,7 +77,9 @@ PanelDialog {
 
     property var backend: null
 
-    panelTitle: "Audio"
+    panelTitle: "Audio mixer"
+    panelWidth: Math.min(620, (screen?.width || 850) - 40)
+    panelHeight: Math.min((screen?.height || 650) - 90, Math.max(300, pinnedBlock.implicitHeight + 168 + Math.min(4, root.backend?.streamNodes.length || 1) * 50))
     panelGlyph: "volume_up"
     namespaceSuffix: "audio-panel"
     // T-15-02's whole mitigation: a literal array of double-quoted string
@@ -172,8 +175,8 @@ PanelDialog {
                 id: collapsedRow
                 width: parent.width
                 height: root.controlRowHeight
-                radius: height / 2
-                color: Colours.surfaceVariant
+                radius: 7
+                color: Colours.surface
 
                 Text {
                     id: leadingGlyph
@@ -360,17 +363,19 @@ PanelDialog {
     // ── The pinned control block — the declared focal point, never
     //    scrolls. Sized to its own children's implicitHeight; appListRegion
     //    below claims the remainder of the body viewport. ───────────────
-    Item {
+    Rectangle {
         id: pinnedBlock
+        color: Colours.surfaceContainerHigh; radius: 12
         width: parent.width
-        implicitHeight: pinnedColumn.implicitHeight
+        implicitHeight: pinnedColumn.implicitHeight + 24
         height: implicitHeight
         visible: !root.panelUnreachable
 
-        Column {
+        Grid {
             id: pinnedColumn
-            width: parent.width
-            spacing: root.spacingLg
+            x: 12; y: 12; width: parent.width - 24
+            columns: width >= 410 ? 2 : 1; spacing: 18
+            readonly property real channelWidth: columns === 2 && inputSection.visible ? (width - spacing) / 2 : width
 
             // ── Output section: master volume + mute, output picker.
             //    E2 `empty` backstop when no output device exists at all —
@@ -378,10 +383,23 @@ PanelDialog {
             //    with no live-looking-but-inert slider. ──────────────────
             Column {
                 id: outputSection
-                width: parent.width
+                width: pinnedColumn.channelWidth
                 spacing: root.spacingSm
                 visible: root.backend ? root.backend.outputsPresent : true
 
+                AudioChannelTitle { title: "Playback"; level: root.backend?.masterVolume ?? 0 }
+                DevicePickerRow {
+                    id: outputPicker
+                    glyph: "speaker"
+                    heading: "Output"
+                    currentNode: root.backend ? root.backend.defaultSink : null
+                    candidates: root.backend ? root.backend.sinks : []
+                    deviceSide: "output"
+                    onActivated: function (node) {
+                        if (root.backend)
+                            root.backend.setDefaultSink(node);
+                    }
+                }
                 Row {
                     id: masterRow
                     width: parent.width
@@ -465,18 +483,7 @@ PanelDialog {
                     }
                 }
 
-                DevicePickerRow {
-                    id: outputPicker
-                    glyph: "speaker"
-                    heading: "Output"
-                    currentNode: root.backend ? root.backend.defaultSink : null
-                    candidates: root.backend ? root.backend.sinks : []
-                    deviceSide: "output"
-                    onActivated: function (node) {
-                        if (root.backend)
-                            root.backend.setDefaultSink(node);
-                    }
-                }
+
             }
 
             // E2 `empty` backstop — no output device present at all. Quiet
@@ -485,7 +492,7 @@ PanelDialog {
             // above (the two are mutually exclusive via `visible`).
             Column {
                 id: noOutputState
-                width: parent.width
+                width: pinnedColumn.channelWidth
                 spacing: root.spacingSm
                 visible: root.backend ? !root.backend.outputsPresent : false
 
@@ -525,10 +532,11 @@ PanelDialog {
             // the same treatment the fallback above already established.
             Column {
                 id: inputSection
-                width: parent.width
+                width: pinnedColumn.channelWidth
                 spacing: root.spacingSm
                 visible: root.backend ? root.backend.inputsPresent : false
 
+                AudioChannelTitle { title: "Microphone"; level: inputLevelSlider.value }
                 DevicePickerRow {
                     id: inputPicker
                     glyph: "mic"
@@ -557,6 +565,7 @@ PanelDialog {
                     font.pixelSize: root.fontLabel
                     color: Colours.onSurfaceVariant
                     text: root.backend ? root.backend.streamRouteNote : ""
+                    visible: !!text
                 }
 
                 Row {
@@ -671,8 +680,8 @@ PanelDialog {
         }
 
         Text {
-            text: "Applications"
-            font.pixelSize: root.fontLabel
+            text: "Application levels"
+            font.pixelSize: 17
             font.weight: root.weightEmphasis
             color: Colours.onSurfaceVariant
         }
@@ -701,7 +710,7 @@ PanelDialog {
         //    established pattern in this file — DevicePickerRow's own API
         //    takes explicit properties rather than relying on implicit
         //    delegate context access inside the component body). ────────
-        component StreamRow: Item {
+        component StreamRow: Rectangle {
             id: streamRow
 
             property var node: null
@@ -709,10 +718,11 @@ PanelDialog {
             readonly property real streamVolume: (streamRow.node && streamRow.node.audio) ? streamRow.node.audio.volume : 0
 
             width: appListRegion.width
-            height: root.controlRowHeight
+            height: 46; radius: 8; color: Colours.surfaceContainerHigh
 
             Row {
                 id: streamRowLayout
+                anchors.margins: 10
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -728,7 +738,14 @@ PanelDialog {
                     anchors.verticalCenter: parent.verticalCenter
                     font.family: root.symbolFontFamily
                     font.pixelSize: root.iconSizeMd
-                    text: streamRow.muted ? "volume_off" : (root.backend ? root.backend.streamIcon(streamRow.node) : "volume_up")
+                    readonly property string appIcon: root.backend?.streamIcon(streamRow.node) || ""
+                    text: streamRow.muted ? "volume_off" : streamLogo.status === Image.Ready ? "" : "volume_up"
+                    height: root.iconSizeMd
+                    Image {
+                        id: streamLogo; anchors.fill: parent
+                        source: !streamRow.muted && streamIconGlyph.appIcon && Quickshell.hasThemeIcon(streamIconGlyph.appIcon) ? Quickshell.iconPath(streamIconGlyph.appIcon) : ""
+                        fillMode: Image.PreserveAspectFit
+                    }
                     color: streamRow.muted ? Colours.onSurfaceVariant : Colours.onSurface
 
                     MouseArea {
@@ -777,7 +794,7 @@ PanelDialog {
                 Slider {
                     id: streamVolumeSlider
                     anchors.verticalCenter: parent.verticalCenter
-                    width: streamRowLayout.width - streamIconGlyph.width - streamLabelText.width - root.spacingSm * 2
+                    width: streamRowLayout.width - streamIconGlyph.width - streamLabelText.width - 40 - root.spacingSm * 3
                     height: root.controlRowHeight
                     from: 0
                     to: 1
@@ -811,6 +828,7 @@ PanelDialog {
                         color: streamRow.muted ? Colours.onSurfaceVariant : Colours.primary
                     }
                 }
+                ShellText { width: 40; anchors.verticalCenter: parent.verticalCenter; horizontalAlignment: Text.AlignRight; text: Math.round(streamRow.streamVolume * 100) + "%"; color: Colours.onSurfaceVariant }
             }
         }
 

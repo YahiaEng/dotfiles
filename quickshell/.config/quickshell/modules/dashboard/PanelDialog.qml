@@ -63,8 +63,8 @@ PanelWindow {
     property bool advancedAvailable: true
     property string advancedUnavailableReason: ""
     default property alias body: bodyContent.data
-    readonly property int panelWidth: 850
-    readonly property int panelHeight: 620
+    property int panelWidth: 850
+    property int panelHeight: 620
     readonly property var panelStates: ["populated", "pending", "empty", "failed"]
 
     // ── Noted additions (15-02-PLAN.md <artifacts_produced> "Additions to

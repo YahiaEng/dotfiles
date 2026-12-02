@@ -3,7 +3,7 @@
 # and GTK. The selected style is independent of the color theme.
 MOTION_STATE_DIR="$HOME/.local/state/theme"
 MOTION_STYLE_FILE="$MOTION_STATE_DIR/motion-style"
-MOTION_DEFAULT_STYLE="snap"
+MOTION_DEFAULT_STYLE="serpantinum"
 MOTION_JSON="$HOME/.config/theme-engine/motion.json"
 
 # Hyprland animation speeds are in deciseconds and capped at 100.

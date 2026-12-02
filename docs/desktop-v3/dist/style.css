@@ -11,3 +11,10 @@
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}}
 .workspace-card{position:absolute;left:10%;top:27%;width:min(48%,450px);padding:16px 18px;border-radius:10px;font-family:var(--mono)}.workspace-card b{display:flex;align-items:center;gap:8px;font-size:14px}.workspace-card small,.workspace-card p{display:block;font-size:12px;margin-top:10px;color:var(--sage)}.preview-dialog{width:94vw;max-width:none;height:90dvh;max-height:none;padding:0;margin:auto;border:1px solid var(--line);background:var(--bg);color:var(--fg);border-radius:12px;overflow:hidden}.preview-dialog::backdrop{background:#080e0ce6}.preview-dialog figure{height:100%;display:flex;flex-direction:column}.preview-dialog .desktop{flex:1;height:auto}.preview-dialog figcaption{min-height:40px}.preview-dialog .showbar{flex-shrink:0}
 #signin-demo{font-size:13px;border:1px solid #a2c398;background:var(--sage);color:#1b2a1e;padding:3px 10px;border-radius:4px;margin-top:4px}.forecast-art:hover .forecast-inner svg,.forecast-art:focus-within .forecast-inner svg{animation:drift 1.8s ease-in-out alternate 2}@keyframes drift{to{transform:translate(3px,-3px)}}
+
+.capture-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,360px),1fr)); gap: 24px; }
+.capture-grid figure, .motion-capture { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.capture-grid a, .capture-grid img, .motion-capture video { display: block; width: 100%; height: auto; }
+.capture-grid figcaption, .motion-capture figcaption { padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
+.capture-grid figcaption span, .motion-capture figcaption span { color: var(--mute); font: 12px var(--mono); }
+.motion-capture { margin-top: 24px; }

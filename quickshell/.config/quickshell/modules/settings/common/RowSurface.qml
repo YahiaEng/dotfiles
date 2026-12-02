@@ -46,13 +46,13 @@ Rectangle {
     // exact prior rest/hover/focus-only behaviour.
     property bool pressed: false
     property color accent: Colours.primary
-    property real cornerRadius: 12
+    property real cornerRadius: 7
 
     radius: root.cornerRadius
-    color: root.pressed ? Qt.alpha(Colours.onSurface, 0.13) : Qt.alpha(Colours.onSurface, 0)
+    color: root.pressed ? Qt.alpha(Colours.onSurface, 0.13) : Colours.surfaceContainerHigh
     // No `Behavior on color` — press must be instantaneous, not a fade.
 
-    border.width: 2
+    border.width: 1
     border.color: (root.focused || root.hovered) ? root.accent : Qt.alpha(root.accent, 0)
 
     Behavior on border.color {

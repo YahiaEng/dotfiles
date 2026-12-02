@@ -380,7 +380,7 @@ if [[ -f "$MOTION_LIB_SEED" ]]; then
     ) || echo "  ⚠ motion-state seed did not complete — see error above" >&2
 else
     echo "  ⚠ $MOTION_LIB_SEED not found — skipping motion-state seed" >&2
-    [[ -f "$HOME/.local/state/theme/motion-style" ]] || echo "snap" > "$HOME/.local/state/theme/motion-style"
+    [[ -f "$HOME/.local/state/theme/motion-style" ]] || echo "serpantinum" > "$HOME/.local/state/theme/motion-style"
 fi
 
 # D-30/D-31: seed the weather location/units state axis, same seed-only-

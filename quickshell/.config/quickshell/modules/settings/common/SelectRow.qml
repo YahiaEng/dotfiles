@@ -175,9 +175,9 @@ Control {
             // Fixed, not content-derived (Design.settingsPillWidth) — see
             // that token's own note. Content-sizing made the pill jump as
             // the selection changed and made sibling rows disagree.
-            implicitWidth: Design.settingsPillWidth
-            implicitHeight: 36
-            radius: height / 2
+            implicitWidth: Math.min(Design.settingsPillWidth, Math.round(root.width * 0.35), 195)
+            implicitHeight: 32
+            radius: 7
             color: Colours.surfaceVariant
             border.width: 1
             border.color: Colours.outline

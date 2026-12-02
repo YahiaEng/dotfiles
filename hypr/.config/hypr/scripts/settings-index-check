@@ -185,7 +185,7 @@ done
 N=${#PAGE_FILES[@]}
 
 # ── CHECK A (pair-keyed, D-4) ─────────────────────────────────────────
-ROW_PRIMITIVE_RE='^[[:space:]]*(ToggleRow|SliderRow|SelectRow|NavRow|InfoRow|StepperRow|TextRow)[[:space:]]*\{'
+ROW_PRIMITIVE_RE='^[[:space:]]*(ToggleRow|SliderRow|SelectRow|MaterialRow|NavRow|InfoRow|StepperRow|TextRow)[[:space:]]*\{'
 for ((i = 0; i < N; i++)); do
     f="${PAGE_FILES[$i]}"
     if [[ ! -f "$f" ]]; then

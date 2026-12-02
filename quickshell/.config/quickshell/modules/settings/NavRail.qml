@@ -29,6 +29,12 @@ Item {
     id: root
 
     signal destinationChosen()
+    property var folded: ({})
+    function fold(category) {
+        const next = Object.assign({}, folded);
+        next[category] = !next[category];
+        folded = next;
+    }
     property int selectedResult: 0
     function focusSearch() { searchField.forceActiveFocus(); searchField.selectAll(); }
     required property SettingsState sState
@@ -44,6 +50,17 @@ Item {
         anchors.margins: Design.spacingSm
         spacing: Design.spacingSm
 
+        ShellText {
+            id: railTitle
+            width: parent.width
+            leftPadding: 8
+            topPadding: 8
+            bottomPadding: 8
+            text: "Settings"
+            font.pixelSize: 23
+            font.weight: Font.DemiBold
+            color: Colours.onSurface
+        }
         TextField {
             renderType: Design.shellTextRenderType
             id: searchField
@@ -62,7 +79,7 @@ Item {
                 const result = root.sState.searchResults[root.selectedResult];
                 if (result) { root.sState.selectSearchResult(result); root.destinationChosen(); }
             }
-            font.pixelSize: Design.settingsFontRow
+            font.pixelSize: 14
             color: Colours.onSurface
             placeholderTextColor: Colours.onSurfaceVariant
             leftPadding: Design.spacingMd
@@ -75,8 +92,8 @@ Item {
             // own `implicitWidth`/`implicitHeight` via padding, never
             // anchored against `searchField`'s own geometry.
             background: Rectangle {
-                implicitHeight: 48
-                radius: 12
+                implicitHeight: 34
+                radius: 7
                 color: Colours.surfaceVariant
                 border.width: 1
                 border.color: Colours.outline
@@ -118,6 +135,10 @@ Item {
         //    change signal.
         Connections {
             target: root.sState
+            function onCurrentPageIdxChanged() {
+                const category = PageRegistry.pages[root.sState.currentPageIdx]?.category;
+                if (root.folded[category]) root.fold(category);
+            }
             function onSearchTextChanged() {
                 if (searchField.text !== root.sState.searchText)
                     searchField.text = root.sState.searchText;
@@ -135,7 +156,7 @@ Item {
         Item {
             id: flickHost
             width: parent.width
-            height: parent.height - searchField.height - railColumn.spacing
+            height: parent.height - searchField.height - railTitle.height - 2 * railColumn.spacing
 
         Flickable {
             id: flick
@@ -164,7 +185,7 @@ Item {
                 id: pageColumn
                 visible: root.sState.searchText.length === 0
                 width: flick.width
-                spacing: Design.spacingXs
+                spacing: 1
 
                 Repeater {
                     model: PageRegistry.pages
@@ -186,24 +207,32 @@ Item {
                         readonly property bool isCategoryEnd: index === PageRegistry.pages.length - 1 || PageRegistry.pages[index + 1].category !== modelData.category
 
                         width: pageColumn.width
-                        height: navItem.height + (isCategoryStart ? groupLabel.implicitHeight + 2 * Design.spacingSm : 0)
+                        height: (root.folded[modelData.category] ? 0 : navItem.height) + (isCategoryStart ? groupLabel.implicitHeight + 2 * Design.spacingSm : 0)
 
                         ShellText {
                             id: groupLabel
                             visible: navSlot.isCategoryStart
                             anchors.left: parent.left
-                            anchors.leftMargin: Design.spacingMd
-                            anchors.bottom: navItem.top
-                            anchors.bottomMargin: Design.spacingSm
+                            anchors.leftMargin: 8
+                            anchors.top: parent.top
+                            anchors.topMargin: Design.spacingSm
                             text: PageRegistry.categoryLabels[navSlot.modelData.category]
-                            font.pixelSize: Design.settingsFontSub
+                            width: parent.width - 12
+                            elide: Text.ElideRight
+                            font.pixelSize: 11
+                            font.capitalization: Font.AllUppercase
+                            font.letterSpacing: 0.5
                             font.weight: Design.weightEmphasis
                             color: Colours.onSurfaceVariant
-                            Accessible.role: Accessible.Heading
+                            Accessible.role: Accessible.Button
+                            Accessible.name: text
+                            Accessible.onPressAction: root.fold(navSlot.modelData.category)
+                            TapHandler { onTapped: root.fold(navSlot.modelData.category) }
                         }
 
                     Rectangle {
                         id: navItem
+                        visible: !root.folded[navSlot.modelData.category]
 
                         readonly property bool isCurrentPage: navSlot.isCurrentPage
                         readonly property bool isCategoryStart: navSlot.isCategoryStart
@@ -215,7 +244,7 @@ Item {
                         // 56 -> 72: the row carries two lines of text now
                         // (label + description) at the settings scale, where
                         // it used to carry one at the shell scale.
-                        height: 72
+                        height: 34
                         // Was `Qt.alpha(Colours.secondaryContainer, 0)` for
                         // every unselected row — i.e. fully transparent, which
                         // is why the corner-radius grouping below has been
@@ -224,11 +253,11 @@ Item {
                         // pill possible only arrived in quick task 260828-u0r.
                         color: isCurrentPage ? Colours.secondaryContainer
                              : navMouseArea.containsMouse ? Colours.surfaceContainerHighest
-                             : Colours.surfaceContainerHigh
+                             : "transparent"
 
-                        topLeftRadius: isCurrentPage ? 20 : (isCategoryStart ? 16 : 4)
+                        topLeftRadius: 7
                         topRightRadius: navItem.topLeftRadius
-                        bottomLeftRadius: isCurrentPage ? 20 : (isCategoryEnd ? 16 : 4)
+                        bottomLeftRadius: 7
                         bottomRightRadius: navItem.bottomLeftRadius
 
                         // quick-260821-swp (R-2): corner radius is spatial
@@ -273,10 +302,10 @@ Item {
                             id: navRow
                             anchors.left: parent.left
                             anchors.right: parent.right
-                            anchors.leftMargin: Design.spacingMd
-                            anchors.rightMargin: Design.spacingMd
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 5
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: Design.spacingMd
+                            spacing: 7
 
                             // Circular icon chip, matching Caelestia's
                             // NavLocations (a StyledRect at rounding.full
@@ -287,10 +316,10 @@ Item {
                             Rectangle {
                                 id: navIconChip
                                 anchors.verticalCenter: parent.verticalCenter
-                                width: Design.settingsIconSize * 2
+                                width: 20
                                 height: width
                                 radius: width / 2
-                                color: navItem.isCurrentPage ? Colours.primary : Colours.secondaryContainer
+                                color: "transparent"
 
                                 Behavior on color {
                                     enabled: Motion.motionEnabled
@@ -305,9 +334,9 @@ Item {
                                     id: navIcon
                                     anchors.centerIn: parent
                                     font.family: Design.symbolFontFamily
-                                    font.pixelSize: Design.settingsIconSize
+                                    font.pixelSize: 19
                                     text: navItem.modelData.icon
-                                    color: navItem.isCurrentPage ? Colours.onPrimary : Colours.onSecondaryContainer
+                                    color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurfaceVariant
                                 }
                             }
                             Column {
@@ -321,13 +350,14 @@ Item {
 
                                 ShellText {
                                     text: navItem.modelData.label
-                                    font.pixelSize: Design.settingsFontRow
+                                    font.pixelSize: 14
                                     font.weight: navItem.isCurrentPage ? Design.weightEmphasis : Design.weightBody
                                     color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurface
                                     elide: Text.ElideRight
                                     width: parent.width
                                 }
                                 ShellText {
+                                    visible: false
                                     text: navItem.modelData.description
                                     font.pixelSize: Design.settingsFontSub
                                     color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurfaceVariant
@@ -353,7 +383,7 @@ Item {
                 id: searchColumn
                 visible: root.sState.searchText.length > 0
                 width: flick.width
-                spacing: Design.spacingXs
+                spacing: 1
 
                 Repeater {
                     model: root.sState.searchResults
@@ -383,14 +413,14 @@ Item {
                         Column {
                             anchors.left: parent.left
                             anchors.right: parent.right
-                            anchors.leftMargin: Design.spacingMd
-                            anchors.rightMargin: Design.spacingMd
+                            anchors.leftMargin: 8
+                            anchors.rightMargin: 5
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
 
                             ShellText {
                                 text: resultItem.modelData.label
-                                font.pixelSize: Design.settingsFontRow
+                                font.pixelSize: 14
                                 color: Colours.onSurface
                                 elide: Text.ElideRight
                                 width: parent.width
@@ -416,7 +446,7 @@ Item {
                 ShellText {
                     visible: root.sState.searchResults.length === 0
                     text: "No matches"
-                    font.pixelSize: Design.settingsFontRow
+                    font.pixelSize: 14
                     color: Colours.onSurfaceVariant
                     width: searchColumn.width
                     horizontalAlignment: Text.AlignHCenter

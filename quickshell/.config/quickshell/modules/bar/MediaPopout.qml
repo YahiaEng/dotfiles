@@ -126,7 +126,7 @@ SectionPopout {
     emptyStateGlyph: "music_off"
     emptyStateText: "Nothing is playing"
 
-    wayfindingLabel: "Open Media tab"
+    wayfindingLabel: "Open player and equalizer"
     // dashboardWindow.tabIndexMedia (modules/Dashboard.qml) is 1 —
     // confirmed by reading that file's own declared tab constants rather
     // than counting the tab list by hand.

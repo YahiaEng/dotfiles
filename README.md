@@ -4,16 +4,18 @@ Atlas Shell is a Quickshell desktop for Arch Linux and Arch WSL2. It combines wa
 
 The latest Atlas Shell is on `main`. The `v2` branch archives the previous desktop. [Design study](.planning/research/desktop-v3-serpantinum.md) · [Interactive case study](docs/desktop-v3/dist/index.html)
 
+[Rendered desktop screenshots and workspace recording](docs/desktop-v3/dist/index.html#desktop-review)
+
 ## Using Atlas Shell
 
 | Open | What to try |
 | --- | --- |
 | **Super+, → Bar → Desktop layout** | Choose the original rails, a full-width taskbar, or a centered dock with a top status bar. The preview shows the occupied edges. Click an app to focus it, or open its menu for individual windows, a new window and pinning. Auto-hide is optional. Switching back to rails restores the saved shape and orientation. |
-| **Super+W** | Browse the gallery with arrows, scroll or drag. Switch to Grid, type to filter, and star a wallpaper to keep it in Favorites. A settled selection previews on the current output. Enter applies it and Escape cancels. The gallery plays the selected movie muted. Grid, static artwork mode and the Windows viewer use posters. |
+| **Super+W** | Browse the full-width gallery with arrows, scroll or drag. The swatches filter by image color. Switch to Grid, type to filter, and star a wallpaper to keep it in Favorites. A settled selection previews on the current output. Enter applies it and Escape cancels. The gallery plays the selected movie muted. Grid, static artwork mode and the Windows viewer use posters. |
 | **Super+D → Weather** | Choose a day, then tap, swipe or use the arrows to bring an hour forward. Rotate starts the orbit. Pin adds a forecast to each desktop. Position brings the current output’s card forward so you can change its corner. Expand it for the next four hours and cache age. |
-| **Super+M → Equalizer** | Select a playback stream and its output, then choose Route to enable the ten bands. Flat resets the gains. Bypass returns the stream to its original device when available. Transport and seek stay in the same player. The Spectrum button switches between the strip and radial display. Software-rendered sessions sample 16 bands at 20 Hz while playing. |
+| **Super+M → Equalizer** | Select a playback stream and its output, then choose **Apply to stream** to enable the ten bands. Warm, Vocal and Bright apply curves to the selected stream. Flat resets its gains. Bypass returns the stream to its original device when available. Transport and seek stay in the same player. The Spectrum button switches between the strip and radial display. Software-rendered sessions sample 16 bands at 20 Hz while playing. |
 | **Super+, → Appearance** | Window material switches between Blur and Liquid Glass in Settings, Appearance Atelier and Package Workbench. Static artwork pauses ambient weather movement and uses still wallpaper previews. [Liquid Glass in Settings](docs/desktop-v3/atlas-window-material.webp) |
-| **Super+, → Window manager** | Snap, Smooth and Elastic tune window and workspace movement on Hyprland and Niri. Snap gives Hyprland workspace changes a short directional crossfade. Niri uses separate springs for workspace switching and horizontal scrolling. |
+| **Super+, → Window manager** | Serpantinum, Smooth and Elastic control motion. Serpantinum matches the nine upstream Hyprland overrides, including full workspace slides and 80% window scale-ins. On Niri it uses the compositor defaults as the reference does. A saved Snap selection resolves to Serpantinum. |
 | **Super+, then Ctrl+F** | Search Settings by feature or shortcut. Use the arrow keys and Enter to open a result. At narrow widths the destination button switches between the page and its navigation while retaining the current page. |
 
 ### Native sessions and login
@@ -31,11 +33,11 @@ The Atlas SDDM theme is opt-in. **Settings → Session → Use this appearance a
 
 ### Performance checks
 
-In nested Hyprland, the first wallpaper-picker open in a 100-entry library took 84 ms from the IPC request to a mapped layer. Across 30 warm opens, the median was 64 ms and p95 was 68 ms. The same v2 exercise measured 987 ms on its single cold open, then 63 ms median and 67 ms p95 warm. The libraries contained links to the same still. The probe includes IPC and layer polling. Distinct images, first paint, and latency through the Windows viewer need separate measurements.
+Before the full-width gallery redesign, the first wallpaper-picker open in nested Hyprland in a 100-entry library took 84 ms from the IPC request to a mapped layer. Across 30 warm opens, the median was 64 ms and p95 was 68 ms. The same v2 exercise measured 987 ms on its single cold open, then 63 ms median and 67 ms p95 warm. The libraries contained links to the same still. The probe includes IPC and layer polling. Distinct images, first paint, and latency through the Windows viewer need separate measurements.
 
-Across 14 switches between red and blue test windows, the median time to reach the destination color was 133 ms with v2 Snap and 109 ms with Atlas Snap. The first observed color change was about 13 ms in both runs. Both settings accepted all 30 rapid direction changes. These samples measure the nested compositor via screencopy. Physical 165 Hz presentation, fractional-scale Windows captures, and physical SDDM logins into Mango and Umbriel remain open.
+The current motion recording shows Serpantinum crossing between two populated workspaces and opening and closing Settings. The earlier Snap latency measurements covered a retired preset. Physical 165 Hz presentation, fractional-scale Windows captures, and physical SDDM logins into Mango and Umbriel remain open.
 
-The equalizer test runs on a private session bus with its own PipeWire server. It compares both channels of a 1 kHz tone, resets the filters, switches outputs and checks the original route after bypass. Run `hypr/.config/hypr/scripts/tests/atlas-equalizer.sh` to reproduce it.
+The equalizer test runs on a private session bus with its own PipeWire server. It compares both channels of a 1 kHz tone, resets the filters, switches outputs, checks the original route after bypass and removes a routed output during playback. Run `hypr/.config/hypr/scripts/tests/atlas-equalizer.sh` to reproduce it.
 
 ## ✨ Features
 

@@ -78,93 +78,100 @@ Column {
         onTriggered: panel.refresh()
     }
     Component.onCompleted: refresh()
-    Row {
-        width: parent.width
-        ComboBox {
-            palette: AtlasPalette {}
-            width: parent.width / 2
-            model: panel.routing.streams
-            textRole: "name"
-            valueRole: "id"
-            displayText: currentIndex < 0 ? "No playback stream" : currentText
-            currentIndex: panel.routing.streams.findIndex(s => s.id === panel.selectedStream)
-            Accessible.name: "Playback stream"
-            onActivated: panel.selectedStream = currentValue
-        }
-        ComboBox {
-            palette: AtlasPalette {}
-            width: parent.width / 2
-            model: panel.routing.devices
-            textRole: "label"
-            valueRole: "name"
-            currentIndex: panel.routing.devices.findIndex(s => s.name === panel.selectedOutput)
-            Accessible.name: "Output device"
-            onActivated: panel.selectedOutput = currentValue
-        }
-    }
-    Row {
-        AtlasButton {
-            text: "Route"
-            enabled: !!panel.selectedStream && !!panel.selectedOutput && !request.running
-            onClicked: panel.apply(["route", panel.selectedStream, panel.selectedOutput])
-        }
-        AtlasButton {
-            text: panel.routing.enabled ? "Bypass" : "Bypassed"
-            enabled: !!panel.routing.enabled && !request.running
-            onClicked: panel.apply(["bypass"])
-        }
-        AtlasButton {
-            text: "Flat"
-            enabled: !!panel.routing.route && !request.running
-            onClicked: panel.apply(["flat"])
-        }
-        AtlasButton {
-            text: "Refresh"
-            onClicked: panel.refresh()
-        }
-    }
-    Row {
-        width: parent.width
-        visible: !!panel.routing.route
-        Repeater {
-            model: panel.frequencies
+
+    Rectangle {
+        width: parent.width; height: 115; radius: 11
+        color: Colours.surfaceContainerHigh
+        Row {
+            anchors.fill: parent; anchors.margins: 8; spacing: 2
             Column {
-                required property string modelData
-                required property int index
-                width: panel.width / 10
-                Slider {
-                    id: gain
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: parent.width
-                    height: 82
-                    orientation: Qt.Vertical
-                    from: -12
-                    to: 12
-                    stepSize: 1
-                    enabled: !request.running
-                    Accessible.name: parent.modelData + " Hz gain"
-                    value: panel.routing.gains[parent.index] || 0
-                    onPressedChanged: if (!pressed && value !== panel.routing.gains[parent.index])
-                        panel.apply(["band", String(parent.index), String(value)])
-                    Keys.onReleased: if (value !== panel.routing.gains[parent.index])
-                        panel.apply(["band", String(parent.index), String(value)])
-                    ToolTip.visible: pressed
-                    ToolTip.text: value + " dB"
+                width: 30; height: parent.height
+                Repeater {
+                    model: ["+12", "0 dB", "−12"]
+                    ShellText { required property string modelData; height: 30; verticalAlignment: Text.AlignVCenter; text: modelData; font.pixelSize: 10; color: Colours.onSurfaceVariant }
                 }
-                ShellText {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: parent.modelData
-                    color: Colours.onSurface
-                    font.pixelSize: 11
+            }
+            Repeater {
+                model: panel.frequencies
+                Column {
+                    id: band
+                    required property string modelData
+                    required property int index
+                    width: (parent.width - 50) / 10
+                    Slider {
+                        id: gain
+                        width: parent.width; height: 82; orientation: Qt.Vertical
+                        from: -12; to: 12; stepSize: 1; topPadding: 6; bottomPadding: 6
+                        enabled: !!panel.routing.route && !request.running
+                        Accessible.name: band.modelData + " Hz gain"
+                        value: panel.routing.gains[band.index] || 0
+                        function commit() {
+                            if (enabled && value !== panel.routing.gains[band.index])
+                                panel.apply(["band", String(band.index), String(value)])
+                        }
+                        onPressedChanged: if (!pressed) commit()
+                        Keys.onReleased: commit()
+                        background: Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: gain.topPadding; height: gain.availableHeight; width: 4; radius: 2
+                            color: Colours.outlineVariant
+                            Rectangle {
+                                width: parent.width; radius: 2
+                                y: Math.min(0.5, gain.visualPosition) * parent.height
+                                height: Math.abs(gain.visualPosition - 0.5) * parent.height
+                                color: Colours.primary
+                            }
+                        }
+                        handle: Rectangle {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            y: gain.topPadding + gain.visualPosition * (gain.availableHeight - height)
+                            width: Math.min(22, gain.width - 2); height: 11; radius: 4
+                            color: gain.enabled ? Colours.primary : Colours.onSurfaceVariant
+                            Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 1; color: Colours.surface }
+                        }
+                        ToolTip.visible: pressed; ToolTip.text: value + " dB"
+                    }
+                    ShellText {
+                        anchors.horizontalCenter: parent.horizontalCenter; text: band.modelData
+                        color: Colours.onSurfaceVariant; font.pixelSize: 11
+                    }
                 }
             }
         }
     }
-    ShellText {
-        width: parent.width
-        visible: text.length > 0
-        wrapMode: Text.Wrap
-        color: Colours.error
-        text: panel.message
+    Row {
+        width: parent.width; spacing: 5
+        AudioRoutePicker {
+            fieldLabel: "Playback stream"; width: (parent.width - 5) / 2
+            model: panel.routing.streams; textRole: "name"; valueRole: "id"
+            displayText: currentIndex < 0 ? "No playback stream" : currentText
+            currentIndex: panel.routing.streams.findIndex(s => s.id === panel.selectedStream)
+            onActivated: panel.selectedStream = currentValue
+        }
+        AudioRoutePicker {
+            fieldLabel: "Output device"; width: (parent.width - 5) / 2
+            model: panel.routing.devices; textRole: "label"; valueRole: "name"
+            displayText: currentIndex < 0 ? "No output device" : currentText
+            currentIndex: panel.routing.devices.findIndex(s => s.name === panel.selectedOutput)
+            onActivated: panel.selectedOutput = currentValue
+        }
     }
+    Flow {
+        width: parent.width
+        spacing: 5
+        AtlasButton {
+            text: panel.routing.route === panel.selectedStream && panel.routing.output === panel.selectedOutput && panel.routing.route ? "Stream routed" : "Apply to stream"; enabled: !!panel.selectedStream && !!panel.selectedOutput && !request.running
+            onClicked: panel.apply(["route", panel.selectedStream, panel.selectedOutput])
+        }
+        AtlasButton { text: "Bypass"; enabled: !!panel.routing.enabled && !request.running; onClicked: panel.apply(["bypass"]) }
+        Repeater {
+            model: ["Flat", "Warm", "Vocal", "Bright"]
+            AtlasButton {
+                required property string modelData
+                text: modelData; enabled: !!panel.routing.route && !request.running
+                onClicked: panel.apply(modelData === "Flat" ? ["flat"] : ["preset", modelData.toLowerCase()])
+            }
+        }
+    }
+    ShellText { width: parent.width; visible: !!text; wrapMode: Text.Wrap; color: Colours.error; text: panel.message }
 }

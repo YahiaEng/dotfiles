@@ -85,6 +85,8 @@ for before, cut, flat in zip(rms("original"), rms("cut"), rms("flat"), strict=Tr
     print(f"1 kHz response {response:.2f} dB, Flat {20 * log10(flat / before):.2f} dB")
     assert -12.8 < response < -11.2 and abs(flat / before - 1) < .03
 PY
+"$helper" preset warm
+"$helper" status | jq -e '.gains == [2,3,3,2,0,-1,-1,0,0,0]' >/dev/null
 pactl load-module module-null-sink sink_name=atlas_other channels=2 rate=48000 >/dev/null
 "$helper" route "$stream" atlas_other
 "$helper" status | jq -e '.output == "atlas_other"' >/dev/null
@@ -92,3 +94,27 @@ pactl load-module module-null-sink sink_name=atlas_other channels=2 rate=48000 >
 "$helper" status | jq -e --arg id "$stream" '.route == "" and any(.streams[]; .id == $id and .sink == "atlas_test")' >/dev/null
 [[ $(pactl get-default-sink) == atlas_test ]]
 echo 'Bypass restored the stream and its original output.'
+
+# Unplug the selected playback device during a boost. Only our test graph
+# is visible to the filter, and WirePlumber has another sink to fall back to.
+test_module=$(pactl load-module module-null-sink sink_name=atlas_unplug channels=2)
+"$helper" serve >"$stage/hotplug.log" 2>&1 & filter_pid=$!
+pids+=("$filter_pid")
+for attempt in {1..50}; do
+    pactl list short sinks | rg -q 'atlas\.eq\.input' && break
+    sleep .1
+done
+"$helper" route "$stream" atlas_unplug
+sleep .4
+pactl unload-module "$test_module"
+for attempt in {1..50}; do
+    kill -0 "$filter_pid" 2>/dev/null || break
+    sleep .1
+done
+if pactl list short sinks | rg -q 'atlas\.eq\.input'; then
+    echo 'The filter stayed connected after device removal.' >&2
+    exit 1
+fi
+[[ $(pactl get-default-sink) == atlas_test ]]
+"$helper" status | jq -e --arg id "$stream" 'any(.streams[]; .id == $id and .sink == "atlas_test")' >/dev/null
+echo 'Device removal dismantled the filter and restored direct playback.'

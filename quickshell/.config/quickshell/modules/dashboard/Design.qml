@@ -170,8 +170,8 @@ Singleton {
     // distance-field workaround active, including on output scale changes.
     readonly property int shellTextRenderType: Quickshell.env("QML_DISABLE_DISTANCEFIELD") === "1"
         ? Text.CurveRendering : Text.QtRendering
-    readonly property int settingsFontRow: 18
-    readonly property int settingsFontSub: 14
+    readonly property int settingsFontRow: 15
+    readonly property int settingsFontSub: 12
 
     // Icon size for the settings window, scaled in step with the type above
     // (24 * 18/16 = 27, rounded to an even 28). Round 3 raised the content

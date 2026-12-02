@@ -9,10 +9,7 @@
     "micro5": 100,
     "short2": 100,
     "quick": 120,
-    "snap-reveal": 130,
     "short3": 150,
-    "snap-shift": 160,
-    "snap-settle": 175,
     "short4": 200,
     "medium1": 250,
     "medium2": 300,
@@ -77,40 +74,32 @@
     "border-rotate": { "duration_ms": 10000, "easing": "linear" }
   },
   "styles": {
-    "snap": {
-      "label": "Snap",
-      "description": "Quick scale-ins with a soft settle.",
+    "serpantinum": {
+      "label": "Serpantinum",
+      "description": "Full workspace slides, scaling windows and fading layers.",
+      "_source": "ilyamiro/serpantinum@9dafd49, compositors/hyprland/config/settings.lua. Shell travel follows the music popup's 400 ms OutCubic motion.",
       "easings": {
-        "spatial-in": [0.1, 0.04, 0.14, 1.24],
-        "spatial-out": [0.28, 0.1, 0.52, 1],
-        "spatial-move": [0.13, 0.13, 0.22, 1],
-        "emphasized-decelerate": [0.1, 0.03, 0.18, 1],
-        "emphasized-accelerate": [0.28, 0.1, 0.52, 1],
-        "effects": [0.18, 0.15, 0.28, 1]
+        "spatial-move": [0.05, 0.9, 0.1, 1.05],
+        "spatial-in": [0.215, 0.61, 0.355, 1],
+        "spatial-out": [0.215, 0.61, 0.355, 1]
       },
       "semantic": {
-        "standard": { "duration": "quick", "easing": "effects" },
-        "standard-slow": { "duration": "short4", "easing": "effects" },
-        "emphasized-in": { "duration": "snap-reveal", "easing": "emphasized-decelerate" },
-        "emphasized-out": { "duration": "short2", "easing": "emphasized-accelerate" },
-        "spatial-in": { "duration": "snap-settle", "easing": "spatial-in" },
-        "spatial-out": { "duration": "quick", "easing": "spatial-out" },
-        "spatial-move": { "duration": "snap-shift", "easing": "spatial-move" },
-        "colour": { "duration": "quick", "easing": "effects" }
+        "spatial-in": { "duration": "medium4", "easing": "spatial-in" },
+        "spatial-out": { "duration": "medium1", "easing": "spatial-out" },
+        "spatial-move": { "duration": "long2", "easing": "spatial-move" },
+        "emphasized-in": { "duration": "medium4", "easing": "spatial-in" },
+        "emphasized-out": { "duration": "medium1", "easing": "spatial-out" }
       },
       "hypr_leaves": {
-        "windows_in": { "curve": "spatial-in", "style": "popin 80%" },
-        "windows_out": { "curve": "spatial-out", "style": "popin 90%" },
-        "windows_move": { "curve": "spatial-move" },
-        "workspaces": { "curve": "spatial-move", "speed_key": "emphasized-in", "style": "slidefade 7%" },
-        "special_workspace": { "curve": "spatial-move", "style": "slidefadevert 8%" },
-        "layers_in": { "curve": "effects", "speed_key": "leaf-quick", "style": "fade" },
-        "layers_out": { "curve": "effects", "speed_key": "leaf-short2", "style": "fade" },
-        "fade": { "curve": "effects", "speed_key": "leaf-quick" },
-        "fade_in": { "curve": "emphasized-decelerate", "speed_key": "emphasized-in" },
-        "fade_out": { "curve": "emphasized-accelerate", "speed_key": "emphasized-out" },
-        "fade_layers_out": { "curve": "effects", "speed_key": "leaf-short2" },
-        "border": { "curve": "effects", "speed_key": "leaf-short2" }
+        "windows": { "curve": "spatial-move", "style": "popin 80%" },
+        "windows_out": { "curve": "spatial-move", "style": "popin 80%" },
+        "layers": { "curve": "spatial-move", "style": "fade" },
+        "layers_in": { "curve": "spatial-move", "style": "fade" },
+        "layers_out": { "curve": "spatial-move", "style": "fade" },
+        "fade": { "curve": "spatial-move" },
+        "workspaces": { "curve": "spatial-move", "style": "slide" },
+        "special_workspace_in": { "curve": "spatial-move", "style": "fade" },
+        "special_workspace_out": { "curve": "spatial-move", "style": "fade" }
       }
     },
     "smooth": {
@@ -191,9 +180,10 @@
     }
   },
   "legacy_styles": {
-    "md3": "snap",
-    "snappy": "snap",
-    "precise": "snap",
+    "snap": "serpantinum",
+    "md3": "serpantinum",
+    "snappy": "serpantinum",
+    "precise": "serpantinum",
     "caelestia": "smooth",
     "zen": "smooth",
     "bouncy": "elastic",

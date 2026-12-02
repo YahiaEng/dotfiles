@@ -1514,6 +1514,12 @@ PanelWindow {
             }
         }
 
+        Rectangle {
+            anchors.fill: parent
+            visible: Prefs.getValue("bar.layout") === "dock"
+            z: -2; radius: 12
+            color: Qt.alpha(Colours.surface, 0.94)
+        }
         Repeater {
             model: barWindow.shapePlates.length
             delegate: BarPlate {

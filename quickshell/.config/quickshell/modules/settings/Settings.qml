@@ -112,8 +112,8 @@ FloatingWindow {
     //    the undefined-branch-destroys-the-binding failure this repo has
     //    already shipped once. 1080 is the fallback, giving 1344x756.
     readonly property int _screenHeight: (win.screen && win.screen.height > 0) ? win.screen.height : 1080
-    readonly property real _heightMult: 0.7
-    readonly property real _aspectRatio: 16 / 9
+    readonly property real _heightMult: 0.78
+    readonly property real _aspectRatio: 1.52
 
     // The current page's name rides in the title, as Caelestia's
     // WindowFactory.qml does ("Nexus — %1"), so the window is identifiable
@@ -128,7 +128,7 @@ FloatingWindow {
     // ── Frost (quick-260826-1n9, D-1) — the window's own `color:` was
     //    invisible before this change: `background` below (the Rectangle
     //    that actually covers the window) painted opaque
-    //    `Colours.surfaceVariant` over it regardless. Matches the shape
+    //    `Colours.surface` over it regardless. Matches the shape
     //    every other translucent surface in this shell uses
     //    (PanelDialog.qml:187+270, PowerMenu.qml:982, Launcher.qml:754,
     //    Dashboard.qml:819, SectionPopout.qml:544): `color: "transparent"`
@@ -140,12 +140,12 @@ FloatingWindow {
     //    panelSurfaceOpacity` does NOT exist (PowerMenu.qml:222-227's own
     //    recorded finding) and reaching for it resolves to undefined/NaN
     //    opacity with no load error.
-    readonly property color surfaceBase: Colours.surfaceVariant
-    readonly property real panelSurfaceOpacity: 0.78
+    readonly property color surfaceBase: Colours.surface
+    readonly property real panelSurfaceOpacity: 0.97
     color: "transparent"
     minimumSize.width: 340
     minimumSize.height: 500
-    implicitHeight: Math.max(500, Math.round(win._screenHeight * win._heightMult))
+    implicitHeight: Math.max(500, Math.min(840, Math.round(win._screenHeight * win._heightMult)))
     implicitWidth: Math.min((win.screen?.width || 1920) - 24, Math.max(800, Math.round(win.implicitHeight * win._aspectRatio)))
 
     // ── Nav rail width — Caelestia's own formula, verbatim ──────────────
@@ -167,15 +167,15 @@ FloatingWindow {
     //    The knock-on is the point, not a side effect: at 597 the content
     //    pane is 1195 wide, so PageBase's centred 800px column sits in
     //    ~173px of air per side instead of ~330px.
-    readonly property bool compactNavigation: width < 880
+    readonly property bool compactNavigation: width < 680
     property bool browsingPages: false
-    readonly property int navRailWidth: compactNavigation ? width : Math.min(600, Math.round(width / 3))
+    readonly property int navRailWidth: compactNavigation ? width : Math.min(225, Math.max(202, Math.round(width * 0.235)))
 
 
     Rectangle {
         id: background
         anchors.fill: parent
-        // The colour ROLE stays Colours.surfaceVariant (the operator asked
+        // The colour ROLE stays Colours.surface (the operator asked
         // for frost, not a different colour) — only the alpha channel
         // changes, via win.panelSurfaceOpacity above.
         color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, win.panelSurfaceOpacity)

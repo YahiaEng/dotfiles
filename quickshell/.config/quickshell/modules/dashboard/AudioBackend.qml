@@ -52,13 +52,13 @@ Scope {
     //    reactive because `Pipewire.nodes.values` re-evaluates live as the
     //    registry changes (A3, proven two ways). ──────────────────────────
     readonly property var sinks: Pipewire.nodes.values.filter(function (n) {
-        return n && n.type === PwNodeType.AudioSink;
+        return n && n.type === PwNodeType.AudioSink && n.name !== "atlas.eq.input";
     })
     readonly property var sources: Pipewire.nodes.values.filter(function (n) {
         return n && n.type === PwNodeType.AudioSource;
     })
     readonly property var streams: Pipewire.nodes.values.filter(function (n) {
-        return n && n.type === PwNodeType.AudioOutStream;
+        return n && n.type === PwNodeType.AudioOutStream && n.name !== "atlas.eq.output";
     })
 
     // ── Master volume/mute — null-guarded through defaultSink/defaultSink.

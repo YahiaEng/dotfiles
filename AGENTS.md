@@ -1,17 +1,23 @@
 # Dotfiles handoff
 
-Updated 2026-12-02. This checkout at `~/dotfiles` serves a physical Arch desktop and the `archlinux` WSL2 distro. The dynamic cursors repair was verified on the physical desktop. The live Weaselway checks below were run on WSL2. Hyprland 0.57.2, Quickshell 0.3.2, Fastfetch 2.71.0 and Kitty 0.51.1 were used for the checks below.
+Updated 2026-12-03. This checkout at `~/dotfiles` serves a physical Arch desktop and the `archlinux` WSL2 distro. The dynamic cursors repair was verified on the physical desktop. The live Weaselway checks below were run on WSL2. Hyprland 0.57.2, Quickshell 0.3.2, Fastfetch 2.71.0 and Kitty 0.51.1 were used for the checks below.
 
 Inspect `git status --short` first and preserve existing edits. Treat the verified fixes below as completed. The user will provide the next tasks in a fresh context.
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
+
+## Visual review and desktop audio
+
+For every UI change, use the normal desktop entry point, capture the running implementation, and inspect the pixels before submitting it for acceptance. Record motion when timing or travel matters. Compare the rendered composition directly with any reference image or video the user supplied. The [desktop review](docs/desktop-v3/dist/index.html#desktop-review) contains the revised Atlas captures.
+
+On 2026-12-03 the user confirmed playback through the motherboard analog **Line Out**. The USB Logitech device is used as a microphone. Keep the existing input selection unless the user requests an input change. The Atlas filter was stopped and WirePlumber rediscovered the physical sound cards. All Zen streams were verified on the motherboard sink. Run audio tests with private PipeWire and Pulse sockets and WirePlumber hardware monitors disabled. A private session bus alone still allows ALSA device discovery.
 
 ## Atlas Shell on main
 
 The user approved the initial Atlas Shell window-material work on 2026-12-02. `main` is the release branch. `v2` archives the former desktop at `2171258b`. Blur and Liquid Glass apply to Settings, Appearance Atelier and Package Workbench. [Atlas user guide and measured results](README.md#using-atlas-shell)
 
 - The remaining case-study implementation adds wallpaper gallery/grid favorites, single-player video previews, a forecast orbit and per-output companion placement, taskbar and dock layouts, adaptive Settings navigation, anchored popout motion and notification history navigation. Desktop entry points include **Super+W**, **Super+D → Weather**, **Super+M** and **Super+, → Bar**. Existing rails remain the default. `modules/Compositor.qml` tracks alternate compositor workspaces. `shell.qml` owns output placement.
-- Verified wallpaper cancellation and still application in nested Hyprland, and video application through a simulated software-rendered viewer profile. A 640-pixel Settings window reached Window manager through keyboard search. VLC playback exercised the actual player and EQ UI. The shared CAVA process appeared while playing and stopped after pause and its five-second grace period. Generated all three Niri motion profiles with the normal motion switch. The Snap workspace change uses a 7% slidefade over 130 ms.
+- Verified wallpaper cancellation and still application in nested Hyprland, and video application through a simulated software-rendered viewer profile. A 640-pixel Settings window reached Window manager through keyboard search. VLC playback exercised the actual player and EQ UI. The shared CAVA process appeared while playing and stopped after pause and its five-second grace period. Generated all three Niri motion profiles with the normal motion switch. The former Snap profile was replaced on 2026-12-03 by Serpantinum’s full workspace slide.
 - The audible EQ uses `hypr/.config/hypr/scripts/atlas-eq` and the on-demand `atlas-equalizer.service`. The private PipeWire regression in `hypr/.config/hypr/scripts/tests/atlas-equalizer.sh` measured −12.00 dB in both channels at 1 kHz and confirmed Flat, switching outputs, bypass and the default sink.
 - Native optional profiles live under `mango/` and `umbriel/`. Their installers are `./install.sh --mango` and `./install.sh --umbriel`. In two-output isolated sessions, tested launchers, Settings, per-output fullscreen suppression, notification delivery, workspace changes, capture through the desktop portal, and lock recovery after a forced shell restart. Native Arch and simulated WSL installer plans were checked. Physical SDDM logins into both experimental sessions, Windows-side presentation, and physical high-refresh and multi-display feel remain open.
 - The opt-in SDDM theme lives under `system/usr/share/sddm/themes/atlas`. A disposable Arch VM ran the real appearance installer, exercised failed-password retry and a successful PAM login, then ran the restore path and displayed the previous greeter. The release checks include motion-lint, theme-parity, settings-index-check, both bar geometry suites and quickshell-doctor's self-test.

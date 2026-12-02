@@ -3,6 +3,7 @@
 // plus a flickable body, matching PanelDialog.qml's own header+Flickable
 // shape rather than inventing a second frame idiom in this shell.
 import QtQuick
+import Quickshell
 import ".."
 import "../../"
 import "../../dashboard"
@@ -63,11 +64,44 @@ Item {
     // Row rather than the old bare Column so a sub-page's back affordance
     // sits beside the title without a second anchored block (which would
     // need its own contentInset math to stay aligned with the rows below).
+    readonly property var page: PageRegistry.pages[sState.currentPageIdx]
+    readonly property bool showWallpaper: !isSubPage && page?.category === "appearance"
+    Rectangle {
+        id: banner
+        anchors { top: parent.top; left: parent.left; right: parent.right }
+        height: root.showWallpaper ? Math.min(158, Math.round(root.height * 0.24)) : 85
+        color: Colours.surfaceContainerHigh
+        clip: true
+        Image {
+            anchors.fill: parent
+            visible: root.showWallpaper
+            source: visible ? "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg" : ""
+            asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize.width: 1080
+        }
+        Rectangle {
+            anchors.fill: parent
+            visible: root.showWallpaper
+            gradient: Gradient {
+                orientation: Gradient.Horizontal
+                GradientStop { position: 0; color: "#e5181920" }
+                GradientStop { position: 0.68; color: "#67181920" }
+                GradientStop { position: 1; color: "#25181920" }
+            }
+        }
+        ShellText {
+            x: Design.panelPadding + root.contentInset
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 50
+            text: PageRegistry.categoryLabels[root.page?.category] || ""
+            font.pixelSize: 12; font.weight: Font.DemiBold
+            color: root.showWallpaper ? "#f1ebec" : Colours.onSurfaceVariant
+        }
+    }
     Row {
         id: headerColumn
-        anchors.top: parent.top
+        anchors.bottom: banner.bottom
         anchors.left: parent.left
-        anchors.topMargin: Design.panelPadding
+        anchors.bottomMargin: 12
         anchors.leftMargin: Design.panelPadding + root.contentInset
         width: root.cappedWidth
         spacing: Design.spacingMd
@@ -126,9 +160,9 @@ Item {
         ShellText {
             anchors.verticalCenter: parent.verticalCenter
             text: root.title
-            font.pixelSize: Design.settingsFontTitle
+            font.pixelSize: 28
             font.weight: Design.weightEmphasis
-            color: Colours.onSurface
+            color: root.showWallpaper ? "#ffffff" : Colours.onSurface
         }
     }
 
@@ -152,7 +186,7 @@ Item {
 
     Flickable {
         id: bodyFlick
-        anchors.top: headerColumn.bottom
+        anchors.top: banner.bottom
         anchors.topMargin: Design.spacingLg
         anchors.left: parent.left
         anchors.right: parent.right

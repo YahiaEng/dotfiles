@@ -38,3 +38,4 @@ TextRow 1.0 TextRow.qml
 # Pages.qml's _collectFocusableRows(), so it does not change any page's
 # focusable denominator or its settings-index-check row count.
 WallpaperTile 1.0 WallpaperTile.qml
+MaterialRow 1.0 MaterialRow.qml

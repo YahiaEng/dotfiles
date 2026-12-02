@@ -52,6 +52,6 @@ Column {
     Column {
         id: contentColumn
         width: root.width
-        spacing: Design.spacingMd
+        spacing: 1
     }
 }

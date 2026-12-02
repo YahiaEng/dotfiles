@@ -411,7 +411,7 @@ Item {
     // fixed square on the left, the details column holds everything else
     // and gets whatever width the drawer's own floor/content negotiation
     // (Dashboard.qml's activeContentWidth, D-02/D-04 superseded) leaves it.
-    readonly property int artSize: 220
+    readonly property int artSize: 158
     // Round 3: `artSize` above is now the whole SLOT's bounding box (the
     // layout anchor other bands measure against, unchanged from round 2);
     // the circular art itself is `artCircleSize`, shrunk to leave room
@@ -468,7 +468,7 @@ Item {
     // Lower the exponent for more motion, raise it toward 1.0 for the old
     // linear behaviour.
     readonly property real visualiserResponseExponent: 0.45
-    readonly property int detailsWidth: 340
+    readonly property int detailsWidth: 314
     readonly property int controlRowHeight: 32
     readonly property int playerSelectorHeight: 36
     readonly property int playerMenuRowHeight: 32
@@ -488,8 +488,8 @@ Item {
     // on the repo's 4px grid.
     readonly property bool hasHourField: (root.mediaBackend ? root.mediaBackend.lengthSeconds : 0) >= 3600
     readonly property int timeLabelWidth: root.hasHourField ? 56 : 36
-    readonly property int transportSize: 44
-    readonly property int transportEmphasizedSize: 60
+    readonly property int transportSize: 34
+    readonly property int transportEmphasizedSize: 40
     // Play/pause's pill width — Caelestia's `fillWidth` capsule convention:
     // wider than tall, fully rounded ends, rather than a plain larger disc.
     readonly property int transportPillWidth: Math.round(root.transportEmphasizedSize * 1.6)
@@ -512,7 +512,7 @@ Item {
     // (the volume row, when the active player exposes no volume) is
     // reflected honestly rather than left as a stale estimate.
     implicitWidth: root.artSize + root.sectionGap + root.detailsWidth + root.panelPadding * 2
-    implicitHeight: content.height + root.panelPadding * 2
+    implicitHeight: content.height + lowerDeck.height + root.panelPadding * 3
 
     readonly property bool hasPlayer: root.mediaBackend ? root.mediaBackend.hasPlayer : false
 
@@ -703,6 +703,50 @@ Item {
     // Art-left / details-right, per the redesign header above. Both
     // columns share this Item's vertical center so a short details column
     // (no volume band) still reads as balanced against the fixed art slot.
+    Rectangle {
+        x: 5; y: 4; width: parent.width - 10; height: content.height + root.panelPadding * 2 - 5
+        radius: 14
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Colours.primaryContainer }
+            GradientStop { position: 1; color: Colours.surfaceContainerHigh }
+        }
+        Image {
+            anchors.fill: parent
+            visible: status === Image.Ready
+            source: root.mediaBackend?.artPath ? "file://" + root.mediaBackend.artPath : ""
+            sourceSize.width: 40; fillMode: Image.PreserveAspectCrop
+            opacity: 0.12; asynchronous: true
+        }
+    }
+    Column {
+        id: lowerDeck
+        x: root.panelPadding; y: content.y + content.height + root.panelPadding
+        width: parent.width - 2 * x; spacing: 6
+        Row {
+            width: parent.width; spacing: 6
+            AtlasButton {
+                id: eqToggle
+                text: "Equalizer"; checkable: true; checked: true; implicitHeight: 31
+                Shortcut { sequence: "E"; onActivated: eqToggle.toggle() }
+                Accessible.name: "Show ten-band equalizer"
+            }
+            AtlasButton {
+                text: Prefs.getValue("media.radial") ? "Radial" : "Spectrum"
+                Accessible.name: "Switch spectrum style"
+                implicitHeight: 31
+                onClicked: Prefs.setValue("media.radial", !Prefs.getValue("media.radial"))
+            }
+            AtlasSpectrum {
+                width: Math.max(0, parent.width - x); height: 29
+                visible: !Prefs.getValue("media.radial"); playing: root.backendPlaying
+            }
+        }
+        Loader {
+            width: parent.width; active: eqToggle.checked; visible: active
+            sourceComponent: PlayerEqualizer {}
+        }
+    }
     Item {
         id: content
         anchors.top: parent.top
@@ -1030,6 +1074,15 @@ Item {
                 // renderer.
                 Rectangle {
                     id: artPlaceholderBadge
+                    Repeater {
+                        model: 5
+                        Rectangle {
+                            required property int index
+                            anchors.centerIn: parent
+                            width: root.artCircleSize - 5 - index * 9; height: width; radius: width / 2
+                            color: "transparent"; border.width: 1; border.color: Qt.alpha(Colours.primary, 0.2)
+                        }
+                    }
                     anchors.centerIn: parent
                     visible: artImage.status !== Image.Ready
                     width: root.artBadgeSize
@@ -1498,25 +1551,6 @@ Item {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             spacing: root.spacingMd
-
-            Row {
-                AtlasButton {
-                    text: Prefs.getValue("media.radial") ? "Radial" : "Spectrum"
-                    Accessible.name: "Switch spectrum style"
-                    onClicked: Prefs.setValue("media.radial", !Prefs.getValue("media.radial"))
-                }
-                AtlasButton {
-                id: eqToggle
-                text: checked ? "Hide equalizer" : "Equalizer"
-                checkable: true
-                }
-            }
-            AtlasSpectrum { width: parent.width; height: 24; visible: !Prefs.getValue("media.radial"); playing: root.backendPlaying }
-            Loader {
-                width: parent.width
-                active: eqToggle.checked
-                sourceComponent: PlayerEqualizer {}
-            }
 
             // ── 2. Type stack — fixed height, per-field fallbacks ───────
             Column {

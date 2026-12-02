@@ -6,11 +6,13 @@ import fcntl
 import json
 import math
 import os
+import selectors
+import signal
 import subprocess
 import sys
 import tempfile
 import time
-from contextlib import suppress
+from contextlib import contextmanager, nullcontext, suppress
 from itertools import pairwise
 from pathlib import Path
 
@@ -20,6 +22,11 @@ OUTPUT = "atlas.eq.output"
 UNIT = "atlas-equalizer.service"
 STATE = Path(os.getenv("XDG_STATE_HOME", Path.home() / ".local/state")) / "atlas-shell"
 FLAT = [0.0] * len(BANDS)
+PRESETS = {
+    "warm": [2, 3, 3, 2, 0, -1, -1, 0, 0, 0],
+    "vocal": [-3, -2, -1, 0, 1, 2, 3, 2, 0, -1],
+    "bright": [-1, -1, 0, 0, 0, 0, 1, 2, 3, 3],
+}
 
 
 def command(*args):
@@ -119,16 +126,65 @@ def save(state):
     os.replace(out.name, STATE / "equalizer.json")
 
 
+def real_output(sink):
+    return sink["name"] not in (SINK, "auto_null")
+
+
+@contextmanager
+def child(argv, **kwargs):
+    with subprocess.Popen(argv, **kwargs) as process:
+        try:
+            yield process
+        finally:
+            if process.poll() is None:
+                process.terminate()
+
+
+def serve():
+    # Owning pw-cli owns the filter. Exiting releases both nodes, letting
+    # WirePlumber reconnect applications when a headset disappears.
+    graph = ["pw-cli", "-m", "load-module", "libpipewire-module-filter-chain",
+             json.dumps(filter_graph())]
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    with child(["pactl", "subscribe"], stdout=subprocess.PIPE) as events, child(graph) as owner:
+        deadline = time.monotonic() + 15
+        with selectors.DefaultSelector() as selector:
+            selector.register(events.stdout, selectors.EVENT_READ)
+            while owner.poll() is None:
+                # An initial route starts us under the CLI lock. Once connected,
+                # observe the graph and its committed route under the same lock.
+                with ((STATE / "equalizer.lock").open("a") if deadline is None else nullcontext()) as lock:
+                    if lock:
+                        fcntl.flock(lock, fcntl.LOCK_SH)
+                    sinks, streams, playback = audio()
+                    real = {s["index"]: s["name"] for s in sinks if real_output(s)}
+                    if not real:
+                        return
+                    routed = {s["id"] for s in streams if s["sink"] == SINK}
+                    target = real.get(playback["sink"]) if playback else None
+                    if lock:
+                        saved = json.loads((STATE / "equalizer.json").read_text())
+                        if saved.get("output") != target or saved.get("stream") not in routed:
+                            return
+                    if routed and target:
+                        deadline = None
+                while True:
+                    wait = max(0, deadline - time.monotonic()) if deadline else None
+                    if not selector.select(wait):
+                        return
+                    data = os.read(events.stdout.fileno(), 65536)
+                    if not data:
+                        return
+                    # pactl list itself generates client events. Ignore them so a
+                    # quiet graph sleeps until an actual output or stream changes.
+                    if b" on sink " in data or b" on sink-input " in data:
+                        time.sleep(0.12)
+                        break
+
+
 def run(args):
     if args.action == "serve":
-        os.execlp(
-            "pw-cli",
-            "pw-cli",
-            "-m",
-            "load-module",
-            "libpipewire-module-filter-chain",
-            json.dumps(filter_graph()),
-        )
+        return serve()
     STATE.mkdir(parents=True, exist_ok=True)
     with (STATE / "equalizer.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
@@ -136,11 +192,26 @@ def run(args):
             state = json.loads((STATE / "equalizer.json").read_text())
         except FileNotFoundError:
             state = {}
+        if args.action == "bypass":
+            try:
+                sinks, streams, _ = audio()
+                outputs = [s["name"] for s in sinks if real_output(s)]
+                default = command("pactl", "get-default-sink") if outputs else ""
+                for stream in streams:
+                    if stream["sink"] != SINK or not outputs:
+                        continue
+                    original = state.get("original") if stream["id"] == state.get("stream") else None
+                    target = next(name for name in [original, default, *outputs] if name in outputs)
+                    with suppress(subprocess.SubprocessError):
+                        command("pactl", "move-sink-input", str(stream["index"]), target)
+            finally:
+                command("systemctl", "--user", "stop", UNIT)
+            return
         sinks, streams, playback = audio()
         devices = [
             {"name": s["name"], "label": s["description"]}
             for s in sinks
-            if s["name"] != SINK
+            if real_output(s)
         ]
         route = next((s for s in streams if s["sink"] == SINK), None)
         outputs = [d["name"] for d in devices]
@@ -148,7 +219,8 @@ def run(args):
             (s["name"] for s in sinks if playback and s["index"] == playback["sink"]),
             None,
         )
-        selected = current or (command("pactl", "get-default-sink") if outputs else "")
+        default = command("pactl", "get-default-sink") if outputs else ""
+        selected = next((name for name in [current, default, *outputs] if name in outputs), "")
         presets = state.setdefault("presets", {})
         gains = presets.get(selected, FLAT)
         if args.action == "route":
@@ -180,6 +252,8 @@ def run(args):
                 command("pactl", "move-sink-input", str(stream["index"]), SINK)
                 if stream["sink"] != SINK:
                     state["original"] = stream["sink"]
+                state["stream"] = stream["id"]
+                state["output"] = args.device
                 save(state)
             except (OSError, ValueError, subprocess.SubprocessError):
                 # Unplugging a device midway must leave a previously audible
@@ -205,7 +279,7 @@ def run(args):
                     with suppress(subprocess.SubprocessError):
                         command("pactl", "move-sink-input", str(route["index"]), SINK)
                 raise
-        elif args.action in ("band", "flat"):
+        elif args.action in ("band", "flat", "preset"):
             if not route or not current:
                 raise ValueError("Choose an active playback stream first")
             gains = list(gains)
@@ -213,21 +287,13 @@ def run(args):
                 if not math.isfinite(args.gain) or abs(args.gain) > 12:
                     raise ValueError("Gain must be between -12 and 12 dB")
                 gains[args.band] = args.gain
+            elif args.action == "preset":
+                gains = list(PRESETS[args.name])
             else:
                 gains = list(FLAT)
             controls(node_id(), gains)
             presets[current] = gains
             save(state)
-        elif args.action == "bypass":
-            if route:
-                original = state.get("original")
-                command(
-                    "pactl",
-                    "move-sink-input",
-                    str(route["index"]),
-                    original if original in outputs else selected,
-                )
-            command("systemctl", "--user", "stop", UNIT)
         if args.action == "status":
             print(
                 json.dumps(
@@ -251,6 +317,7 @@ if __name__ == "__main__":
     route = modes.add_parser("route")
     route.add_argument("stream")
     route.add_argument("device")
+    modes.add_parser("preset").add_argument("name", choices=PRESETS)
     band = modes.add_parser("band")
     band.add_argument("band", type=int, choices=range(10))
     band.add_argument("gain", type=float)

@@ -138,3 +138,5 @@ WifiBackend 1.0 WifiBackend.qml
 BluetoothPanel 1.0 BluetoothPanel.qml
 BluetoothBackend 1.0 BluetoothBackend.qml
 AlbumArtwork 1.0 AlbumArtwork.qml
+AudioRoutePicker 1.0 AudioRoutePicker.qml
+AudioChannelTitle 1.0 AudioChannelTitle.qml

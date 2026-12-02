@@ -12,15 +12,30 @@ Item {
     property string query: ""
     readonly property string home: Quickshell.env("HOME")
     readonly property string picker: home + "/.config/hypr/scripts/wallpaper-picker.sh"
+    signal searchRequested()
+    property real stageHeight: 720
+    property int hue: -1
+    property var hues: ({})
+    property bool scanning: false
+    readonly property var swatches: ["#f15727", "#ffae22", "#efdc3d", "#46bb68", "#358fe9", "#9655d8", "#e86dae", "#a8a8ae"]
+    readonly property var hueNames: ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Neutral"]
+    onHueChanged: if (hue >= 0 && !hueProcess.started) { hueProcess.started = true; scanning = true; hueProcess.running = true; }
+    Process {
+        id: hueProcess
+        property bool started: false
+        command: [root.home + "/.config/hypr/scripts/atlas-wallpaper-thumb", "--hues"]
+        stdout: StdioCollector { onStreamFinished: { if (text.trim()) root.hues = JSON.parse(text); } }
+        onExited: root.scanning = false
+    }
     property var entries: []
     property var cachedThumbs: ({})
     readonly property var favorites: Prefs.getValue("wallpaper.favorites")
     readonly property bool gridMode: Prefs.getValue("wallpaper.grid")
     property bool favoritesOnly: false
     readonly property var filtered: entries.filter(e => e.toLowerCase().includes(query.trim().toLowerCase())
-        && (!favoritesOnly || favorites.includes(e)))
+        && (hue < 0 || hues[e] === hue) && (!favoritesOnly || favorites.includes(e)))
     readonly property int count: filtered.length
-    readonly property int columns: gridMode ? Math.max(1, Math.floor(width / 150)) : Math.max(1, count)
+    readonly property int columns: gridMode ? Math.max(1, Math.floor(grid.width / 150)) : Math.max(1, count)
     property int currentIndex: 0
     readonly property string selection: filtered[currentIndex] || ""
     property string activePath: ""
@@ -51,7 +66,8 @@ Item {
     property bool ready: false
     property bool committed: false
     readonly property bool posterOnly: AppLaunch.softwareRendering || Prefs.getValue("appearance.staticArtwork")
-    implicitHeight: (gridMode ? 248 : gallery.implicitHeight) + tools.height + Design.spacingSm
+    readonly property real posterHeight: Math.min(stageHeight * 0.41, width * 0.42)
+    implicitHeight: tools.height + 14 + (gridMode ? grid.height : posterHeight)
     function pathFor(entry) { return home + "/Pictures/Wallpapers/" + entry; }
     function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
     function star() {
@@ -105,27 +121,68 @@ Item {
             Image { anchors.fill: parent; asynchronous: true; sourceSize: Qt.size(width, height); fillMode: Image.PreserveAspectCrop; source: root.previewImage }
         }
     }
-    PickerCarousel {
+    Item {
         id: gallery
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        height: root.posterHeight
         visible: !root.gridMode
-        model: root.gridMode ? [] : root.filtered
-        onCurrentIndexChanged: if (moving && !root.gridMode) root.currentIndex = currentIndex
-        Binding { target: gallery; property: "currentIndex"; value: root.currentIndex; when: !gallery.moving && !root.gridMode }
-        delegate: WallpaperTile {
-            pickerView: root
-
-            galleryTile: true
-            width: gallery.itemWidth
-            height: gallery.implicitHeight
-            scale: PathView.isCurrentItem ? 1 : 0.84
-            opacity: PathView.onPath ? 1 : 0
-            z: PathView.itemZ ?? 0
+        clip: true
+        readonly property real face: Math.min(width * 0.37, height * 1.56)
+        readonly property real pitch: Math.max(38, Math.min(width * 0.098, height * 0.48))
+        readonly property int flank: Math.ceil(width / (2 * pitch)) + 1
+        readonly property int pool: 2 * flank + 1
+        property int target: 0
+        property real position: target
+        Behavior on position { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.standardDuration; easing.type: Easing.OutCubic } }
+        function align() {
+            if (!root.count) { target = 0; return; }
+            let step = root.currentIndex - (((target % root.count) + root.count) % root.count);
+            if (step > root.count / 2) step -= root.count;
+            if (step < -root.count / 2) step += root.count;
+            target += step;
+        }
+        Connections { target: root; function onCurrentIndexChanged() { gallery.align(); } function onFilteredChanged() { Qt.callLater(gallery.align); } }
+        Repeater {
+            model: root.gridMode || !root.count ? 0 : gallery.pool
+            delegate: Loader {
+                id: slot
+                required property int index
+                readonly property int number: index + gallery.pool * Math.round((gallery.position - index) / gallery.pool)
+                readonly property real offset: number - gallery.position
+                readonly property real distance: Math.abs(offset)
+                readonly property real selected: Math.max(0, 1 - distance)
+                readonly property real growth: Math.min(distance, 1)
+                readonly property int entryIndex: ((number % root.count) + root.count) % root.count
+                active: number >= gallery.target - Math.floor(root.count / 2) && number < gallery.target + Math.ceil(root.count / 2)
+                visible: active
+                width: gallery.pitch - 5 + (gallery.face - gallery.pitch) * selected
+                height: gallery.height * Math.max(0.60, 1 - distance * 0.073)
+                x: gallery.width / 2 - width / 2 + offset * gallery.pitch + Math.sign(offset) * growth * (gallery.face - gallery.pitch) / 2
+                y: (gallery.height - height) / 2
+                z: 100 - distance
+                sourceComponent: WallpaperTile {
+                    pickerView: root
+                    modelData: root.filtered[slot.entryIndex] || ""
+                    index: slot.entryIndex
+                    galleryTile: true
+                }
+            }
         }
         WheelHandler { onWheel: event => { if (root.count) root.currentIndex = (root.currentIndex + (event.angleDelta.y < 0 ? 1 : -1) + root.count) % root.count; } }
+        DragHandler {
+            id: swipe
+            target: null
+            property int startIndex: 0
+            onActiveChanged: if (active) startIndex = root.currentIndex
+            onActiveTranslationChanged: if (active && root.count) root.currentIndex = ((startIndex - Math.round(activeTranslation.x / gallery.pitch)) % root.count + root.count) % root.count
+        }
     }
     GridView {
+        id: grid
+        anchors.bottom: parent.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
         visible: root.gridMode
-        width: parent.width; height: 248; clip: true
+        width: Math.min(parent.width - 24, 1100); height: Math.min(root.stageHeight * 0.55, 460); clip: true
         model: root.gridMode ? root.filtered : []
         currentIndex: root.currentIndex
         onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
@@ -134,13 +191,53 @@ Item {
             pickerView: root
             width: GridView.view.cellWidth; height: GridView.view.cellHeight }
     }
-    Row {
+    Rectangle {
         id: tools
-        anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
-        AtlasButton { text: root.gridMode ? "Gallery" : "Grid"; onClicked: Prefs.setValue("wallpaper.grid", !root.gridMode) }
-        AtlasButton { text: root.favoritesOnly ? "Show all" : "Favorites"; onClicked: root.favoritesOnly = !root.favoritesOnly }
-        AtlasButton { text: root.favorites.includes(root.selection) ? "Unstar" : "Star"; enabled: !!root.selection; onClicked: root.star() }
-        AtlasButton { text: "Apply"; enabled: !!root.selection; onClicked: root.activate() }
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: buttons.width + 12; height: 42; radius: 11
+        color: Qt.alpha(Colours.surface, 0.96)
+        border.color: Qt.alpha(Colours.onSurface, 0.16)
+        Row {
+            id: buttons
+            anchors.centerIn: parent
+            spacing: 3
+            component Tool: Rectangle {
+                required property string glyph
+                required property string label
+                property bool selected: false
+                signal invoked()
+                width: root.width < 500 ? 23 : 30; height: 30; radius: 7
+                color: selected ? Colours.primaryContainer : hover.hovered ? Colours.surfaceContainerHighest : Colours.surfaceContainerHigh
+                Accessible.role: Accessible.Button
+                Accessible.name: label
+                Accessible.onPressAction: invoked()
+                ShellText { anchors.centerIn: parent; font.family: Design.symbolFontFamily; font.pixelSize: 18; color: Colours.onSurface; text: parent.glyph }
+                HoverHandler { id: hover }
+                ThemedToolTip { visible: hover.hovered; text: parent.label }
+                TapHandler { onTapped: parent.invoked() }
+            }
+            Tool { glyph: root.gridMode ? "view_carousel" : "grid_view"; label: root.gridMode ? "Filmstrip" : "Grid"; onInvoked: Prefs.setValue("wallpaper.grid", !root.gridMode) }
+            Tool { glyph: "favorite"; label: "Favorites only"; selected: root.favoritesOnly; onInvoked: root.favoritesOnly = !root.favoritesOnly }
+            Tool { glyph: "star"; label: "Star selected wallpaper"; selected: root.favorites.includes(root.selection); onInvoked: root.star() }
+            Repeater {
+                model: root.swatches
+                Rectangle {
+                    required property string modelData
+                    required property int index
+                    width: root.width < 500 ? 17 : 26; height: width; radius: 7
+                    anchors.verticalCenter: parent.verticalCenter
+                    color: modelData
+                    border.width: root.hue === index ? 3 : 0; border.color: Colours.onSurface
+                    Accessible.role: Accessible.Button; Accessible.name: root.hueNames[index]
+                    Accessible.onPressAction: root.hue = root.hue === index ? -1 : index
+                    TapHandler { onTapped: root.hue = root.hue === parent.index ? -1 : parent.index }
+                    HoverHandler { id: tintHover }
+                    ThemedToolTip { visible: tintHover.hovered; text: root.hueNames[parent.index] }
+                }
+            }
+            Tool { glyph: "search"; label: "Search wallpapers"; onInvoked: root.searchRequested() }
+            Tool { glyph: "check"; label: "Apply selected wallpaper"; onInvoked: root.activate() }
+        }
     }
-    ShellText { anchors.centerIn: parent; visible: !root.count; text: root.loaded ? "No matching wallpapers" : "Loading wallpapers…"; color: Colours.onSurface }
+    ShellText { anchors.centerIn: parent; visible: !root.count; text: root.scanning ? "Finding colors…" : root.loaded ? "No matching wallpapers" : "Loading wallpapers…"; color: Colours.onSurface; style: Text.Outline; styleColor: Colours.surface }
 }
