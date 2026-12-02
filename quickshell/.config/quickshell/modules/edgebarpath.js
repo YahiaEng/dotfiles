@@ -125,6 +125,7 @@ function buildOutline(params) {
     var a0 = params.alongStart === undefined ? 0 : params.alongStart;
     var surfaceDepth = params.surfaceDepth, flip = !!params.flip;
     var squareEnd = !!params.squareEnd;
+    var squareStart = !!params.squareStart;
     // Rounds the OUTER corner of a square end (quick task 260829-2ov). 0 (the
     // default) keeps the butt end exactly as it was. Used where a run ends AT
     // a screen corner and turns into a perpendicular run rather than being
@@ -177,7 +178,7 @@ function buildOutline(params) {
     // walk-order exactly for axis:"horizontal"). The OUTER edge (depth
     // 0, flush to the screen) is one straight run from cap to cap; the
     // bulge is an excursion of the INNER face only.
-    var p = "M " + P(a0 + re, Y(0));
+    var p = "M " + P(a0 + (squareStart ? 0 : re), Y(0));
     if (squareEnd) {
         // Butt end. The run reaches the surface's far edge at full
         // thickness and stops there with no cap, because something else
@@ -231,6 +232,11 @@ function buildOutline(params) {
         p += " L " + P(xl, Y(t + f));
         p += " A " + f + " " + f + " 0 0 " + S(xl, Y(t + f), xl - f, Y(t), f, xl - f, Y(t + f)) + " " + P(xl - f, Y(t));
     }
+    // A separate corner supplies the first turn on a straight right rail.
+    // Its square start meets the corner at full thickness.
+    if (squareStart)
+        return p + " L " + P(a0, Y(t)) + " Z";
+
     // Inner face onward to the left cap. With `bulge: false` this is the
     // WHOLE inner face — one straight run, cap to cap.
     p += " L " + P(a0 + re, Y(t));

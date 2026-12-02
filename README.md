@@ -6,7 +6,7 @@ A modular, Stow-managed Hyprland setup for native Arch Linux and Arch WSL2 featu
 
 - **Dynamic Material You theming** — colors auto-generated from your wallpaper via Matugen
 - **6 static themes** — Catppuccin Mocha, Dracula, Rosé Pine, Gruvbox Dark, Tokyo Night, Nord
-- **Quickshell bar** — horizontal/vertical orientation switching, workspaces, media/connectivity capsule, tray, clock
+- **Quickshell bar** — two orientations and six shapes under **Settings → Bar**, with workspace glyphs and popouts that follow the active theme
 - **In-shell picker switching** — change themes and bar orientation on the fly, from the native QML launcher
 - **Hardware-aware setup** — native GPU and display detection, plus Windows display and connectivity integration in Weaselway
 - **Smooth animations** — Material Design 3 inspired bezier curves

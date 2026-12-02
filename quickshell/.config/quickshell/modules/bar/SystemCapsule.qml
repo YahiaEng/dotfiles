@@ -391,7 +391,7 @@ BarCapsule {
             spacing: Design.spacingMd
 
             Readout {
-                glyph: "memory"
+                glyph: BarStyle.glyph("cpu", "memory")
                 maxValueText: "100%"
                 // Operator fix wave finding 3 — per-entry hiding, one
                 // resolution point (BarEntryModel.entryVisible()); the
@@ -529,7 +529,7 @@ BarCapsule {
         }
 
         Readout {
-            glyph: "deployed_code_update"
+            glyph: BarStyle.glyph("updates", "deployed_code_update")
             maxValueText: "999"
             visible: root.pendingUpdatesCount > 0 && BarEntryModel.entryVisible("updates")
             populated: true

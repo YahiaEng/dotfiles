@@ -23,6 +23,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../dashboard"
+import "barshape.js" as BarShape
 
 PanelWindow {
     id: drawerRoot
@@ -115,7 +116,13 @@ PanelWindow {
     // IS that inset and is what the bar already uses to sit flush with the
     // window's side edges. Keeps the ONE anchoring rule identical; see
     // SectionPopout.qml:167 for the full measurement.
-    readonly property int _verticalRightMargin: Design.barSideMargin
+    property var hostBar: null
+    readonly property real screenTriggerCentre: triggerCentre + (hostBar?.alongOrigin ?? Design.barSideMargin)
+    readonly property var hostPlate: BarStyle.styled && hostBar ? hostBar.plateFor(screenTriggerCentre) : null
+    readonly property bool spineJoined: BarStyle.shape === "spine" && !!hostPlate
+
+    readonly property int _verticalRightMargin: hostPlate
+        ? hostBar.margins.right + hostPlate.depth + (spineJoined ? -2 : 0) : Design.barSideMargin
     // ── Origin conversion, PROVEN BY EXPERIMENT 2026-08-13 ──────────────────
     // The comment that stood here until now asserted "triggerCentre is
     // scene-absolute (the host publishes it via mapToItem(null, ...))" and
@@ -140,7 +147,7 @@ PanelWindow {
     // Adding barSideMargin converts publisher space into this surface's space.
     // It also still appears in the clamp below, where it is a screen-edge
     // inset — a different job, and correct there both before and after.
-    readonly property real _verticalDesiredTop: drawerRoot.triggerCentre + Design.barSideMargin - drawerRoot.height / 2
+    readonly property real _verticalDesiredTop: drawerRoot.screenTriggerCentre - drawerRoot.height / 2
     readonly property real _verticalClampedTop: Math.max(Design.barSideMargin, Math.min(drawerRoot._verticalDesiredTop, (drawerRoot.screen ? drawerRoot.screen.height : drawerRoot.height) - drawerRoot.height - Design.barSideMargin))
 
     margins.right: drawerRoot._verticalRightMargin
@@ -155,8 +162,19 @@ PanelWindow {
     //    ignore_alpha floor of 0.5. ────────────────────────────────────
     Rectangle {
         anchors.fill: parent
+        visible: !BarStyle.styled
         radius: Design.barCapsuleRadius
         color: BarRoles.capsule
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: BarStyle.styled
+        sourceComponent: BarPlate {
+            vertical: true
+            corners: BarShape.corners(BarStyle.shape, drawerRoot.hostPlate?.part ?? "full")
+            openEdge: drawerRoot.spineJoined
+        }
     }
 
     // ── Contents — one positioner, one hover relay. Nothing else: no

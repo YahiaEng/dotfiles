@@ -103,7 +103,7 @@ Rectangle {
     // drawer vanish. Athena has no equivalent state either: its drawer
     // members are @capsule-fg at rest and hover to @accent
     // (style-athena.scss:93/106), never to @on-accent.
-    readonly property color contentColour: BarRoles.capsuleFg
+    readonly property color contentColour: BarStyle.styled ? BarRoles.shapeAccent : BarRoles.capsuleFg
     readonly property int iconFill: active ? 1 : 0
 
     // One axis-bound content positioner — the same single-positioner

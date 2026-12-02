@@ -14,6 +14,16 @@ After the user marks a task done, update this file with the outcome, relevant pa
 - Matugen templates live in `matugen/.config/matugen/templates/`. The theme engine generates and commits files under `~/.local/state/theme/`. Change the template or generator for durable fixes. To validate or deploy one template in isolation, stage a render with `theme_engine_generate` from `theme-engine/.config/theme-engine/lib/generate.sh` and inspect the staged file before installing it.
 - `install.sh` and `stow.sh` are the shared onboarding entry points. The [installation guide](README.md#installation) documents both launch paths.
 
+## Main bar shapes and dashboard
+
+The user approved the shape study and marked the implementation done on 2026-12-02.
+
+- **Settings → Bar → Bar shape** selects Pacman, Bevel, Notch, Orbit, Split, or Spine. Pacman is the default. `quickshell/.config/quickshell/modules/bar/BarStyle.qml` owns the choices and module glyphs. `WorkspaceMark.qml` renders each shape's workspace states, and `BarRoles.qml` gets the colors from the active Quickshell palette.
+- `modules/Bar.qml` and `modules/EdgeBar.qml` keep Pacman's existing Continuous weld and give the other shapes a separate frame. `modules/bar/SectionPopout.qml` places and styles each design's cards. Split aligns to the owning shelf, and Spine joins the bar.
+- **Super+D** opens `modules/Dashboard.qml`. The dashboard shares the popout fill, rim, and corner profiles through `BarRoles.qml`, `BarPlate.qml`, and `barshape.js`. Pacman keeps its gradient rim and rail flares where attached. Spine joins a visible horizontal bar when the dashboard fits along it and uses a closed top card with a vertical or hidden bar.
+- Verified the bar and dashboard in all 60 shape, orientation, and rail combinations in nested Hyprland. Measured popout clearance and Continuous joins at 100% and 125%. Two simulated Weaselway outputs using software OpenGL mounted their own bars and popouts. Verified shape changes while the dashboard was open and recoloring of the open popouts and dashboard with generated Catppuccin Latte and Material You palettes.
+- Moving the bar's inline plate mask to `modules/bar/BarPlateRegion.qml` restored hot reload when the live shell was stuck on Pacman. Verified Bevel and Split through the live Settings picker. The running shell loaded the dashboard update with Split active. The bar shape and edge-path tests, `motion-lint`, and `quickshell-doctor --self-test` passed. Visual verification of the dashboard on the physical desktop and verification through the Windows viewer remain open.
+
 ## Animation presets and app launch
 
 The user marked this task done on 2026-12-02.

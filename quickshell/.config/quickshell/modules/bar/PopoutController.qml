@@ -74,8 +74,6 @@ Singleton {
     property var selectedBar: null
     readonly property var activeBar: selectedBar ?? defaultBar
     readonly property var rootScreen: activeBar?.screen ?? null
-    readonly property real rootAlongOrigin: !activeBar ? 0
-        : activeBar.vertical ? activeBar.margins.top : activeBar.margins.left
     readonly property bool rootAttached: activeBar?._welded ?? false
     readonly property real rootOuterInset: !activeBar ? 0
         : activeBar.vertical ? activeBar.margins.right : activeBar.margins.top

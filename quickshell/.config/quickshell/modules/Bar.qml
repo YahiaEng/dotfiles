@@ -58,6 +58,7 @@ import "bar"
 // reproduces `_weldRoundedRect(52, 1440, 26)` exactly, same bbox, same
 // shape, differing only in drawing each cap as two quarter arcs.
 import "edgebarpath.js" as EdgeBarPath
+import "bar/barshape.js" as BarShape
 
 PanelWindow {
     id: barWindow
@@ -122,10 +123,73 @@ PanelWindow {
     // horizontal weld gets its own name, and only the two genuinely shared
     // pieces (the core, and barContent's insets) read `_welded`.
     property string edgeBarStyle: "off"
-    readonly property bool _continuousStyle: barWindow.edgeBarStyle === "continuous"
+    readonly property bool _styled: BarStyle.styled
+    readonly property bool _continuousStyle: !barWindow._styled && barWindow.edgeBarStyle === "continuous"
     readonly property bool _continuousWeld: barWindow._continuousStyle && barWindow.vertical
     readonly property bool _continuousWeldH: barWindow._continuousStyle && !barWindow.vertical
     readonly property bool _welded: barWindow._continuousWeld || barWindow._continuousWeldH
+
+    readonly property real _shapePadding: Design.spacingMd
+    readonly property real _shapeGap: Design.spacingXs
+    readonly property real _shapeBaseDepth: barWindow._weldCoreDepth + Design.spacingXs
+    readonly property real _shapeExtraDepth: barWindow._styled && centerZone.implicitWidth > 0 && centerZone.implicitHeight > 0
+        ? BarStyle.profile.extraDepth : 0
+    readonly property real _shapeDepth: barWindow._shapeBaseDepth + barWindow._shapeExtraDepth
+    readonly property int _shapeOuterMargin: BarStyle.shape === "spine" && barWindow.edgeBarStyle === "off"
+        ? 0 : Design.barEdgeMargin + BarStyle.railDepth(barWindow.edgeBarStyle, barWindow.vertical)
+    readonly property real _shapeRun: barWindow.vertical ? barWindow.height : barWindow.width
+    readonly property real _shapeScale: {
+        if (!barWindow._styled)
+            return 1;
+        const used = barWindow.zoneExtent(startZone) + barWindow.zoneExtent(centerZone) + barWindow.zoneExtent(endZone);
+        const available = barWindow._shapeRun - 6 * barWindow._shapePadding - 2 * barWindow._shapeGap;
+        return used > 0 ? Math.max(0, Math.min(1, available / used)) : 1;
+    }
+
+    // These placements use the scaled content extents, so the three zones
+    // stay disjoint even on short vertical outputs with every module visible.
+    function zoneExtent(item) {
+        return vertical ? item.implicitHeight : item.implicitWidth;
+    }
+
+    function shapeZoneStart(zone) {
+        const first = barWindow._shapePadding;
+        const startEnd = first + barWindow.zoneExtent(startZone) * barWindow._shapeScale;
+        const last = barWindow._shapeRun - first - barWindow.zoneExtent(endZone) * barWindow._shapeScale;
+        if (zone === "start")
+            return first;
+        if (zone === "end")
+            return last;
+        const extent = barWindow.zoneExtent(centerZone) * barWindow._shapeScale;
+        const separation = 2 * barWindow._shapePadding + barWindow._shapeGap;
+        return Math.max(startEnd + separation, Math.min((barWindow._shapeRun - extent) / 2, last - separation - extent));
+    }
+
+    function shapeZoneAcross(item, zone) {
+        const depth = barWindow._shapeBaseDepth + (zone === "center" ? barWindow._shapeExtraDepth : 0);
+        return barWindow.vertical
+            ? barWindow._shapeDepth - (depth + item.implicitWidth * barWindow._shapeScale) / 2
+            : (depth - item.implicitHeight * barWindow._shapeScale) / 2;
+    }
+
+    readonly property var shapePlates: {
+        if (!barWindow._styled)
+            return [];
+        const zones = [startZone, centerZone, endZone].map((item, index) => {
+            const part = ["start", "center", "end"][index];
+            const first = barWindow.shapeZoneStart(part);
+            return { part, first, last: first + barWindow.zoneExtent(item) * barWindow._shapeScale };
+        });
+        return BarShape.plates(BarStyle.shape, barWindow._shapeRun, barWindow._shapeBaseDepth,
+            barWindow._shapeExtraDepth, zones, barWindow._shapePadding, barWindow._shapeGap);
+    }
+
+    // Margins and plate spans are logical coordinates, as are Wayland
+    // layer positions and the trigger anchors used by SectionPopout.
+    readonly property real alongOrigin: barWindow.vertical ? barWindow.margins.top : barWindow.margins.left
+    function plateFor(screenPosition) {
+        return BarShape.at(barWindow.shapePlates, screenPosition - barWindow.alongOrigin);
+    }
 
     // Screen-local bounds of the straight edge that the popout flares join.
     readonly property real popoutWeldStart: vertical
@@ -172,8 +236,8 @@ PanelWindow {
     // leaving a 25px wedge of nothing under the last stretch of rail. Run to
     // the corner instead and the strip's end sits 10px inside the cap, where
     // the slab has already climbed to within ~5px of it.
-    margins.top: barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : Design.barEdgeMargin
-    margins.right: barWindow.vertical ? Design.barEdgeMargin
+    margins.top: barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
+    margins.right: barWindow.vertical ? (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
         : (barWindow._continuousWeldH ? Design.edgeBarCornerInset : Design.barSideMargin)
     // margins.LEFT keeps `barSideMargin` in every case. Round 1 of this task
     // dropped it to 0 so the slab reached the screen corner, on the reasoning
@@ -200,10 +264,11 @@ PanelWindow {
     // The horizontal surface holds the slab and the flare below it.
     implicitHeight: barWindow.vertical
         ? 0
-        : Design.barHeight + (barWindow._continuousWeldH ? 2 * Design.edgeBarWeldRim : 0)
-          + barWindow._weldFlareOverhang
+        : (barWindow._styled ? barWindow._shapeDepth : Design.barHeight
+          + (barWindow._continuousWeldH ? 2 * Design.edgeBarWeldRim : 0) + barWindow._weldFlareOverhang)
     implicitWidth: barWindow.vertical
-        ? Design.barColumnWidth + (barWindow._continuousWeld ? (Design.edgeBarSideMargin + Design.barColumnWidth / 2) : 0)
+        ? (barWindow._styled ? barWindow._shapeDepth : Design.barColumnWidth
+          + (barWindow._continuousWeld ? (Design.edgeBarSideMargin + Design.barColumnWidth / 2) : 0))
         : 0
 
     // ── Layer posture — copies Overview.qml's structural template; the
@@ -215,7 +280,8 @@ PanelWindow {
     focusable: false
     // Reserve the painted depth through both rims in either Continuous
     // orientation. Hyprland adds the anchored margin once to this zone.
-    readonly property int reservedZoneExtent: barWindow._welded ? barWindow._weldSlabDepth : barWindow._weldCoreDepth
+    readonly property int reservedZoneExtent: barWindow._styled ? barWindow._shapeDepth
+        : (barWindow._welded ? barWindow._weldSlabDepth : barWindow._weldCoreDepth)
     exclusiveZone: barWindow.zoneReserved ? barWindow.reservedZoneExtent : 0
     exclusionMode: ExclusionMode.Normal
     color: "transparent"
@@ -236,7 +302,7 @@ PanelWindow {
         id: barInputArea
         x: 0
         y: 0
-        width: barWindow.width
+        width: barWindow._styled ? 0 : barWindow.width
         height: barWindow._continuousWeldH ? barWindow._weldSlabDepth : barWindow.height
     }
 
@@ -313,8 +379,24 @@ PanelWindow {
 
     mask: Region {
         item: barInputArea
-        Region {
-            item: dashDwellArea
+        Region { item: dashDwellArea }
+        BarPlateRegion {
+            plate: barWindow.shapePlates[0] ?? null
+            vertical: barWindow.vertical
+            barWidth: barWindow.width
+            barRendered: barWindow.barRendered
+        }
+        BarPlateRegion {
+            plate: barWindow.shapePlates[1] ?? null
+            vertical: barWindow.vertical
+            barWidth: barWindow.width
+            barRendered: barWindow.barRendered
+        }
+        BarPlateRegion {
+            plate: barWindow.shapePlates[2] ?? null
+            vertical: barWindow.vertical
+            barWidth: barWindow.width
+            barRendered: barWindow.barRendered
         }
     }
 
@@ -1380,7 +1462,7 @@ PanelWindow {
         // `width` makes Qt discard the width, and clearing an anchor line
         // from inside a binding is exactly the idiom the note above says
         // does not reliably work. Every branch is still a real number.
-        width: barWindow.vertical
+        width: barWindow._styled ? barWindow.width : barWindow.vertical
             ? Design.barColumnWidth
             : (barWindow._continuousWeldH
                 ? Math.max(0, barWindow.width - 2 * barWindow._weldContentRunInset)
@@ -1432,6 +1514,22 @@ PanelWindow {
             }
         }
 
+        Repeater {
+            model: barWindow.shapePlates.length
+            delegate: BarPlate {
+                required property int index
+                readonly property var plate: barWindow.shapePlates[index]
+                x: barWindow.vertical ? barWindow.width - plate.depth : plate.first
+                y: barWindow.vertical ? plate.first : 0
+                width: barWindow.vertical ? plate.depth : plate.last - plate.first
+                height: barWindow.vertical ? plate.last - plate.first : plate.depth
+                vertical: barWindow.vertical
+                corners: plate.corners
+                fill: plate.part === "center" ? BarRoles.shapeRaised : BarRoles.shapeSurface
+                z: -1
+            }
+        }
+
         // Phase 18 Plan 16 (QBAR-08) — the bar's half of the combined
         // hover region; the hot zone (modules/bar/HotZone.qml) is the
         // other half. One report through the reveal singleton's single
@@ -1467,8 +1565,14 @@ PanelWindow {
             rows: barWindow.vertical ? -1 : 1
             columns: barWindow.vertical ? 1 : -1
             // start = left edge horizontally, top edge vertically.
-            x: barWindow.vertical ? (parent.width - width) / 2 : 0
-            y: barWindow.vertical ? 0 : (parent.height - height) / 2
+            scale: barWindow._shapeScale
+            transformOrigin: Item.TopLeft
+            x: barWindow._styled
+                ? (barWindow.vertical ? barWindow.shapeZoneAcross(startZone, "start") : barWindow.shapeZoneStart("start"))
+                : (barWindow.vertical ? (parent.width - width) / 2 : 0)
+            y: barWindow._styled
+                ? (barWindow.vertical ? barWindow.shapeZoneStart("start") : barWindow.shapeZoneAcross(startZone, "start"))
+                : (barWindow.vertical ? 0 : (parent.height - height) / 2)
 
             Repeater {
                 model: BarEntryModel.capsulesForZone(BarEntryModel.zoneStart)
@@ -1487,7 +1591,11 @@ PanelWindow {
             // center = the middle on the laid-out axis, in both orientations.
             // (Empty in vertical by UI-SPEC's no-centre-banding rule, but the
             // container still exists and still positions correctly if used.)
-            x: (parent.width - width) / 2
+            scale: barWindow._shapeScale
+            transformOrigin: Item.TopLeft
+            x: barWindow._styled
+                ? (barWindow.vertical ? barWindow.shapeZoneAcross(centerZone, "center") : barWindow.shapeZoneStart("center"))
+                : (parent.width - width) / 2
             // Centred BETWEEN the other two zones, not on the whole bar. MEASURED
             // 2026-08-12 once workspaces was centre-banded: centring on the bar put
             // this zone at y=490-930 while endZone starts at 922, so idleInhibitor
@@ -1495,7 +1603,9 @@ PanelWindow {
             // the gap the other two leave cannot collide as long as that gap is big
             // enough; if it ever is not, this clamps to just below startZone rather
             // than drifting upward into it.
-            y: barWindow.vertical
+            y: barWindow._styled
+                ? (barWindow.vertical ? barWindow.shapeZoneStart("center") : barWindow.shapeZoneAcross(centerZone, "center"))
+                : barWindow.vertical
                 ? Math.max(startZone.y + startZone.height,
                            startZone.y + startZone.height
                            + ((endZone.y - (startZone.y + startZone.height)) - height) / 2)
@@ -1516,8 +1626,14 @@ PanelWindow {
             rows: barWindow.vertical ? -1 : 1
             columns: barWindow.vertical ? 1 : -1
             // end = right edge horizontally, bottom edge vertically.
-            x: barWindow.vertical ? (parent.width - width) / 2 : (parent.width - width)
-            y: barWindow.vertical ? (parent.height - height) : (parent.height - height) / 2
+            scale: barWindow._shapeScale
+            transformOrigin: Item.TopLeft
+            x: barWindow._styled
+                ? (barWindow.vertical ? barWindow.shapeZoneAcross(endZone, "end") : barWindow.shapeZoneStart("end"))
+                : (barWindow.vertical ? (parent.width - width) / 2 : (parent.width - width))
+            y: barWindow._styled
+                ? (barWindow.vertical ? barWindow.shapeZoneStart("end") : barWindow.shapeZoneAcross(endZone, "end"))
+                : (barWindow.vertical ? (parent.height - height) : (parent.height - height) / 2)
 
             // The Repeater is what makes render order equal declaration
             // order and therefore stable — the ordering contract in

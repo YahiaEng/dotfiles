@@ -28,6 +28,10 @@
 # violation. Same both-required singleton form as BarEntryModel above.
 module qs.modules.bar
 singleton BarEntryModel 1.0 BarEntryModel.qml
+singleton BarStyle 1.0 BarStyle.qml
+BarPlate 1.0 BarPlate.qml
+BarPlateRegion 1.0 BarPlateRegion.qml
+WorkspaceMark 1.0 WorkspaceMark.qml
 singleton BrightnessBackend 1.0 BrightnessBackend.qml
 BarCapsule 1.0 BarCapsule.qml
 LauncherCapsule 1.0 LauncherCapsule.qml

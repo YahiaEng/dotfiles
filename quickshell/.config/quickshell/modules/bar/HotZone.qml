@@ -61,6 +61,9 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     focusable: false
     exclusiveZone: 0
+    // A detached outer rail can reserve the edge while the bar is hard
+    // hidden. Keep the reveal target on the physical edge in that case.
+    exclusionMode: BarStyle.styled ? ExclusionMode.Ignore : ExclusionMode.Normal
     color: "transparent"
 
     // The sole content of this surface: one hover handler, reporting both

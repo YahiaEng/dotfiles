@@ -48,6 +48,8 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
+import "bar"
+import "bar/barshape.js" as BarShape
 import "dashboard"
 import "security"
 
@@ -302,96 +304,31 @@ PanelWindow {
     anchors.left: true
     anchors.right: true
 
-    // ── Top margin (render-gate feedback 2026-07-29) ────────────────────
-    // Without this, the drawer's surface sits flush at y = the bar's
-    // reserved-zone bottom (0px gap) — measured directly via
-    // `hyprctl -j layers` at exactly the same y as
-    // the retired notification daemon's own LAYER surface. But that
-    // surface was a full-screen transparent canvas; its actual VISIBLE
-    // panel was inset from it by its own `control-center-margin-top: 10`,
-    // landing that panel flush with where a
-    // REAL tiled Hyprland window starts (`hyprland.lua`'s
-    // `general.gaps_out: 10` inset from the reserved zone) — not flush
-    // with the bar itself. A drawer sitting at the bar's exact edge (this
-    // window's old behaviour) is therefore 10px CLOSER to the bar than
-    // either that daemon's own panel or a real tiled window ever is — it
-    // visually occupies the bare gap strip between the bar and where
-    // window content actually begins, reading as "dropped in an awkward
-    // place between the bar and the window area" rather than "dropping
-    // from the top of the window area" the way that daemon's control
-    // centre did. Mirrors its `control-center-margin-top` value
-    // directly (both numbers are hand-authored literals in their own
-    // component's config, not a shared token — the same relationship that
-    // daemon's JSON had to `hyprland.lua`'s gaps_out) so the drawer's top
-    // edge lines up with where a real window starts,
-    // while `exclusiveZone: 0`/`ExclusionMode.Normal` below still keep
-    // the bar's own reserved zone completely untouched — this is a margin
-    // INSIDE the space Hyprland already leaves free for layer-shell
-    // surfaces, not a change to what any surface reserves.
-    readonly property int drawerTopMargin: 10
-
-    // ── Edge-bar attachment (quick task 260823-9ak, OPERATOR FEEDBACK
-    //    ROUND 2, 2026-08-23; renamed by quick task 260824-ns3 Task 1) ────
-    // Threaded in from shell.qml's single resolution point, exactly as
-    // Launcher.qml already does — this file has no `root` id of its own
-    // to read, so the value is passed in rather than re-resolved through
-    // a second `Prefs.getValue` call. The dashboard has no direction
-    // branch (it is always top), so only the ATTACHMENT predicate
-    // (edgeBarPanelsAttach) is threaded in here — edgeBarRailPresent is
-    // not needed.
-    //
-    // WHY THIS WAS MISSING AND WHAT IT BROKE. Task 6 branched only the
-    // LAUNCHER's posture (its own title says so), so this drawer kept the
-    // regular-mode `drawerTopMargin` in BOTH modes. The operator reported
-    // two symptoms that are one bug: "the concave flares exist alongside
-    // the old geometry" and "app dashboard still spawns from the top of
-    // the hyprland workspace instead of the top edge bar".
-    //
-    // The mechanism, measured: with `exclusionMode: Normal` this surface
-    // is already positioned BELOW every reserved zone, and the edge bar
-    // reserves 8 (live reading [0,8,50,8]). A further `margins.top: 10` on
-    // top of that left the panel 10px adrift of the strip. The Task 2
-    // flares anchor to `panel.top`, so they inherited that 10px offset and
-    // hung in mid-air with a visible gap between flare and strip — which
-    // is precisely "flares alongside the old geometry". The flare geometry
-    // itself was never wrong; it had nothing to attach TO.
-    //
-    // 0 is the correct flush value rather than `edgeBarBulgeExtra`: the
-    // flare's own edge-line must meet the strip's FLAT RUN, whose inner
-    // face sits exactly at this surface's top once the 8px reservation is
-    // accounted for. Offsetting by the bulge depth instead would re-open
-    // the same gap 8px lower. The centre bulge overhangs INTO this
-    // surface's top 8px and this drawer is Overlay while EdgeBar is Top,
-    // so the panel paints over the bulge while open — intended: the bulge
-    // is the closed-state landmark (D-3) and the spawn point the panel
-    // emerges from, not something to keep visible underneath it.
+    property Bar hostBar: null
     property bool edgeBarPanelsAttach: false
 
-    // Threaded in by operator round 12. The comment above used to say this
-    // drawer needs only the ATTACHMENT predicate "because it is always
-    // top" — true of its DIRECTION, but the shape question is not a
-    // direction question. Three states have to be told apart here, and
-    // attachment alone collapses two of them:
-    //
-    //   off        no rail        -> square top, clipped rim  (original)
-    //   attached   welded to rail -> square top, clipped rim  (original)
-    //   Brackets   rail, unwelded -> ROUND top, full rim      (the gap)
-    //
-    // `edgeBarPanelsAttach` is false in BOTH the first and third rows, so
-    // branching on it alone would have changed the no-rail case too. This
-    // mirrors the doctrine Launcher.qml's own radii comment states: leave
-    // the no-rail (off) and rail+attached cases byte-identical, and change
-    // only the rail-present-but-unattached one.
-    property bool edgeBarRailPresent: false
+    readonly property bool pacmanAttached: !BarStyle.styled && edgeBarPanelsAttach
+    readonly property bool belowHorizontalBar: !!hostBar && !hostBar.vertical && hostBar.zoneReserved
+    readonly property bool spineJoined: BarStyle.shape === "spine" && belowHorizontalBar
+        && hostBar.barRendered && drawerWidth + 2 * Design.barSideMargin <= width
 
-    // The floating case, and the only one round 12 changes: a rail exists
-    // but this drawer does not weld to it, so its top edge is an OUTER
-    // edge again — it must round like any other free corner, and the rim
-    // must not be clipped along it.
-    readonly property bool _floatingFromRail: dashboardWindow.edgeBarRailPresent
-        && !dashboardWindow.edgeBarPanelsAttach
+    // The top rail reserves its flat thickness. Leave room for its bulge
+    // when a horizontal bar has not already moved the drawer below it.
+    readonly property int railOverhang: {
+        if (!edgeBarPanelsAttach || belowHorizontalBar || !hostBar)
+            return 0;
+        const style = hostBar.edgeBarStyle;
+        const thickness = style === "halo" ? Design.edgeBarHaloThickness : Design.edgeBarThickness;
+        return BarStyle.railDepth(style, false) - thickness;
+    }
 
-    margins.top: dashboardWindow.edgeBarPanelsAttach ? 0 : dashboardWindow.drawerTopMargin
+    margins.top: {
+        if (spineJoined)
+            return -BarStyle.spineJoinOverlap;
+        if (BarStyle.styled)
+            return railOverhang + Math.max(Design.spacingXs, BarStyle.profile.gap);
+        return pacmanAttached ? 0 : 10;
+    }
 
     // ── Dynamic per-tab geometry (D-02/D-04 SUPERSEDED, render-gate
     //    checkpoint feedback 2026-07-29) ───────────────────────────────────
@@ -503,8 +440,7 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell-dashboard"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    // Only the background Rectangle below paints — the window itself stays
-    // transparent so the bottom-only rounding is visible (D-03/D-07).
+    // Leave the desktop visible around the drawer.
     color: "transparent"
 
     // ── Drawer-family constants (D-06 8dp spacing scale + 14-UI-SPEC.md's
@@ -527,37 +463,8 @@ PanelWindow {
     readonly property real lineHeightTight: 1.2
     readonly property real lineHeightNormal: 1.5
 
-    readonly property int cornerRadius: 28
-
-    // DASH-10: Hyprland's own `general:border_size` (3 on this host, read via
-    // `hyprctl getoption general:border_size`). Hyprland's border width has
-    // no representation in the colour or motion pipelines, so unlike the
-    // gradient's stops and period there is no token to read it from.
-    //
-    // 15-10 (G-15-1b): the home moved to `Design.borderWidth`, not restated
-    // here. Phase 15's `PanelDialog.qml` — a second summonable-layer-surface
-    // consumer — now needs this identical parity number for its own
-    // GradientBorder instance; a bare literal in each of two files would be
-    // two homes for one claim, not one. `Design.qml` is the one place both
-    // this file (`import "dashboard"`) and `PanelDialog.qml` (`import "../"`)
-    // can already read. If Hyprland's border_size changes, follow it there.
-    readonly property int borderWidth: Design.borderWidth
-    // REVISED 0.78 -> 0.38 (D-21-26, frost unification, measured
-    // 2026-08-15/16). The UI-SPEC's own frost table names 0.5 as this
-    // surface's "current fill", but that is the namespace's ignore_alpha
-    // THRESHOLD (windowrules.lua's family-inherited floor before this
-    // plan), not this constant — this file's own drawerSurfaceOpacity was
-    // measured at 0.78 this session, a different value entirely. Lowered
-    // in step with windowrules.lua's quickshell-dashboard ignore_alpha
-    // (0.5 -> 0.2, that file's own comment) to the notification family's
-    // own fill (BarRoles.notifSurface, 0.38) so the drawer reads at the
-    // SAME frost strength as every other panel-class surface — 0.38
-    // stays strictly above the new 0.2 cutoff, so blur is not silently
-    // discarded (this file's own recorded failure mode, see the
-    // `background` Rectangle's Behavior comment below and 21-CONTEXT.md's
-    // D-21-26 constraint 1).
-    readonly property real drawerSurfaceOpacity: 0.38
-    readonly property color surfaceBase: Colours.surface
+    readonly property int pacmanTopRadius: pacmanAttached ? 0 : Design.popoutCornerRadius
+    readonly property color tabAccent: BarStyle.styled ? BarRoles.shapeAccent : Colours.primary
 
     // ── Pager & tab constants (D-15..D-19, Task 2) — declared beside the
     //    constants above so wave-3/wave-4 plans read them from one place.
@@ -839,23 +746,23 @@ PanelWindow {
             }
         }
 
-    // ── Background (D-03/D-07): the window's own footprint IS the drawer
-    //    rectangle — bottom-only rounding, translucent over the compositor
-    //    blur Task 2 turns on for this namespace, no scrim anywhere (D-08).
-    Rectangle {
-        id: background
+    Loader {
         anchors.fill: parent
-        // Round only when floating free of a rail — see `_floatingFromRail`.
-        topLeftRadius: dashboardWindow._floatingFromRail ? dashboardWindow.cornerRadius : 0
-        topRightRadius: dashboardWindow._floatingFromRail ? dashboardWindow.cornerRadius : 0
-        bottomLeftRadius: dashboardWindow.cornerRadius
-        bottomRightRadius: dashboardWindow.cornerRadius
-        color: Qt.rgba(dashboardWindow.surfaceBase.r, dashboardWindow.surfaceBase.g, dashboardWindow.surfaceBase.b, dashboardWindow.drawerSurfaceOpacity)
+        active: BarStyle.styled
+        sourceComponent: BarPlate {
+            corners: BarShape.corners(BarStyle.shape, "start")
+            openEdge: dashboardWindow.spineJoined
+        }
+    }
 
-        // Probe.qml lines 229-240's exact shape — the Phase 12 theme-switch
-        // crossfade reaches the drawer too. Only the seven allowed Motion.*
-        // names may be read; motionScale/pairs are motion-lint CHECK A
-        // dangling references on this build.
+    Rectangle {
+        anchors.fill: parent
+        visible: !BarStyle.styled
+        radius: Design.popoutCornerRadius
+        topLeftRadius: dashboardWindow.pacmanTopRadius
+        topRightRadius: dashboardWindow.pacmanTopRadius
+        color: BarRoles.popoutFill
+
         Behavior on color {
             enabled: Motion.motionEnabled
             ColorAnimation {
@@ -866,95 +773,47 @@ PanelWindow {
         }
     }
 
-    // DASH-10 — the animated gradient rim, matching Hyprland's own window
-    // border so the drawer reads as part of the same desktop rather than as
-    // a foreign panel. Declared AFTER `background` so it paints on top of the
-    // surface, and BEFORE `content` so it never sits over the tab bar or a
-    // tab's own controls (a rim painted above `content` would also intercept
-    // nothing — it has no input handlers — but it would visually overlay the
-    // header's edge, which is not what a window border does).
-    //
-    // Radii are handed across from the same properties `background` uses, so
-    // the rim and the surface can never disagree about the drawer's shape.
-    // ── Attached-edge border clip (OPERATOR FEEDBACK ROUND 3, 2026-08-23)
-    // See Launcher.qml's twin block for the full derivation and the region
-    // capture that diagnosed it. In short: once a flare is attached, the
-    // attached edge and the adjacent `attachedCornerRadius` of both sides
-    // stop being OUTER edges of the merged panel+flare silhouette, so the
-    // ring must not draw them — otherwise the panel's own side border runs
-    // straight past the flare's arc as a second parallel rim line, which
-    // is what "the concave flares exist alongside the old geometry"
-    // described. This drawer's flares are `edge: "top"` in BOTH modes
-    // (only the launcher's direction branches, per D-5), so the clip is
-    // unconditional here.
+    // Clip the rim where the Pacman flares connect to the top rail.
     Item {
         id: dashboardBorderClip
         anchors.fill: parent
-        // ROUND 12: no longer unconditional. The clip exists to stop the
-        // ring drawing along an edge that has stopped being an outer edge
-        // because a flare is welded across it. On Brackets there IS no
-        // flare (`AttachedCorner.visible` reads the same predicate), so
-        // clipping the top there removed rim that should be drawn — the
-        // other half of "the app drawer upper corners are cut off".
-        anchors.topMargin: dashboardWindow._floatingFromRail ? 0 : Design.attachedCornerRadius
+        anchors.topMargin: dashboardWindow.pacmanAttached ? Design.attachedCornerRadius : 0
+        visible: !BarStyle.styled
         clip: true
 
         GradientBorder {
             id: dashboardGradientBorder
-            x: 0
-            // Mirrors `anchors.topMargin` above, exactly as Launcher.qml's
-            // twin does — the two must move together or the rim shifts.
-            y: dashboardWindow._floatingFromRail ? 0 : -Design.attachedCornerRadius
+            active: visible
+            y: -dashboardBorderClip.anchors.topMargin
             width: panel.width
             height: panel.height
-            borderWidth: dashboardWindow.borderWidth
-            // Mirrors `background`'s own radii above.
-            topLeftRadius: dashboardWindow._floatingFromRail ? dashboardWindow.cornerRadius : 0
-            topRightRadius: dashboardWindow._floatingFromRail ? dashboardWindow.cornerRadius : 0
-            bottomLeftRadius: dashboardWindow.cornerRadius
-            bottomRightRadius: dashboardWindow.cornerRadius
+            borderWidth: Design.borderWidth
+            topLeftRadius: dashboardWindow.pacmanTopRadius
+            topRightRadius: dashboardWindow.pacmanTopRadius
+            bottomLeftRadius: Design.popoutCornerRadius
+            bottomRightRadius: Design.popoutCornerRadius
         }
     }
 
-    // ── Attached corners (quick task 260823-9ak, Task 2, R7/P-1) ────────
-    // The same component Task 1 proved on the launcher, unchanged — the
-    // second consumer that proves it is genuinely reusable rather than
-    // launcher-shaped. `gradientHalfDiagonal` reads `drawerWidth`/
-    // `drawerHeight` LIVE (not a captured constant), so the flares track
-    // `panel`'s own per-tab resize Behaviors for free via anchoring, and
-    // the rim gradient's sweep keeps spanning panel+flares continuously
-    // through a resize too. `edge` stays "top" in both modes (unlike the
-    // launcher, only the launcher's direction branches per D-5 — see
-    // Launcher.qml's own Task 6 note).
-    AttachedCorner {
-        id: dashboardFlareLeft
-        // Q3-brackets (quick task 260824-ns3, Task 1): "no flare" when a
-        // rail is present but panels do not weld to it (Brackets).
-        visible: dashboardWindow.edgeBarPanelsAttach
-        edge: "top"
-        side: "left"
-        flareRadius: Design.attachedCornerRadius
-        anchors.right: panel.left
-        anchors.top: panel.top
-        fillColour: Qt.rgba(dashboardWindow.surfaceBase.r, dashboardWindow.surfaceBase.g, dashboardWindow.surfaceBase.b, dashboardWindow.drawerSurfaceOpacity)
-        borderWidth: dashboardWindow.borderWidth
-        angle: dashboardGradientBorder.startAngle + dashboardGradientBorder.angle
-        gradientCentre: Qt.point(panel.width / 2 - dashboardFlareLeft.x, panel.height / 2 - dashboardFlareLeft.y)
-        gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
-    }
-    AttachedCorner {
-        id: dashboardFlareRight
-        visible: dashboardWindow.edgeBarPanelsAttach
-        edge: "top"
-        side: "right"
-        flareRadius: Design.attachedCornerRadius
-        anchors.left: panel.right
-        anchors.top: panel.top
-        fillColour: Qt.rgba(dashboardWindow.surfaceBase.r, dashboardWindow.surfaceBase.g, dashboardWindow.surfaceBase.b, dashboardWindow.drawerSurfaceOpacity)
-        borderWidth: dashboardWindow.borderWidth
-        angle: dashboardGradientBorder.startAngle + dashboardGradientBorder.angle
-        gradientCentre: Qt.point(panel.width / 2 - dashboardFlareRight.x, panel.height / 2 - dashboardFlareRight.y)
-        gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
+    Repeater {
+        model: dashboardWindow.pacmanAttached ? 2 : 0
+
+        delegate: AttachedCorner {
+            required property int index
+            readonly property bool first: index === 0
+
+            edge: "top"
+            side: first ? "left" : "right"
+            flareRadius: Design.attachedCornerRadius
+            anchors.right: first ? panel.left : undefined
+            anchors.left: first ? undefined : panel.right
+            anchors.top: panel.top
+            fillColour: BarRoles.popoutFill
+            borderWidth: Design.borderWidth
+            angle: dashboardGradientBorder.startAngle + dashboardGradientBorder.angle
+            gradientCentre: Qt.point(panel.width / 2 - x, panel.height / 2 - y)
+            gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
+        }
     }
 
     // One shared resource reader for PerformanceTab's dials (14-06) and
@@ -1245,7 +1104,7 @@ PanelWindow {
                 topRightRadius: 4
                 bottomLeftRadius: 0
                 bottomRightRadius: 0
-                color: Colours.primary
+                color: dashboardWindow.tabAccent
                 x: {
                     var cellWidth = header.width / dashboardWindow.tabCount;
                     return cellWidth * dashboardWindow.swipeProgress + (cellWidth - width) / 2;

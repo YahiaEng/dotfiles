@@ -680,9 +680,10 @@ BarCapsule {
     // — BarDrawer.qml's `triggerCentre` contract, published ONCE per
     // expand rather than a live binding. Mirrors
     // LauncherCapsule.qml's own publishDrawerAnchor() shape-identically.
+    readonly property var drawerHostBar: PopoutController.barForScreen(QsWindow.window?.screen)
     property real _publishedDrawerCentre: 0
     function publishDrawerAnchor() {
-        clockActionsCapsule._publishedDrawerCentre = settingsTriggerCell.mapToItem(null, 0, 0).y + settingsTriggerCell.height / 2;
+        clockActionsCapsule._publishedDrawerCentre = settingsTriggerCell.mapToItem(null, settingsTriggerCell.width / 2, settingsTriggerCell.height / 2).y;
     }
     function requestExpand() {
         // Published before `settingsExpanded` is set true, so both the
@@ -1081,7 +1082,7 @@ BarCapsule {
         // point (BarEntryModel.entryVisible()); paired with
         // settingsStripHost above, same key.
         visible: BarEntryModel.entryVisible("settings")
-        glyph: "settings"
+        glyph: BarStyle.glyph("settings", "settings")
         label: "Settings"
         filled: clockActionsCapsule.settingsExpanded
         // 2026-08-13, operator report: "hovering over the settings glyph
@@ -1150,6 +1151,8 @@ BarCapsule {
             crossExtent: clockActionsCapsule.expandedCrossExtent
             cellPitch: clockActionsCapsule.cellPitch
             triggerCentre: clockActionsCapsule._publishedDrawerCentre
+            hostBar: clockActionsCapsule.drawerHostBar
+            screen: clockActionsCapsule.drawerHostBar?.screen ?? null
             onHoveredChanged: clockActionsCapsule.reportDrawerHover("strip", hovered)
 
             Repeater {
@@ -1168,7 +1171,7 @@ BarCapsule {
         // Super+Shift+Q (hypr/config/keybinds.lua:68) opens the identical
         // power menu, so hiding this bar entry removes no capability.
         visible: BarEntryModel.entryVisible("power")
-        glyph: "power_settings_new"
+        glyph: BarStyle.glyph("power", "power_settings_new")
         label: "Power Menu"
         // available intentionally left at ActionCell's own default — no
         // `powerAvailable`-shaped binding replaces the deleted probe

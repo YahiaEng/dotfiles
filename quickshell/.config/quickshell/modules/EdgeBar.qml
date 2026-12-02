@@ -147,6 +147,16 @@ PanelWindow {
     // shell.qml's single resolution point (root.edgeBarStyle).
     property string style: "continuous"
 
+    // Styled bars reserve the clearance of the parallel outer rail.
+    // Anchoring it to the screen keeps it out of the bar's usable band.
+    property bool absoluteEdge: false
+    property bool standaloneCornerRun: false
+    // A layer's reservation shifts perpendicular surfaces inward. Move the
+    // detached corner joins back to their screen-space tangents.
+    property real cornerRunExtension: 0
+    property real cornerTopReservation: 0
+    property real cornerBottomReservation: 0
+
     // Whether this rail runs corner-to-corner rather than sitting inset at
     // both ends (quick task 260829-2ov). Threaded in from shell.qml for the
     // same reason `style` is, and kept as a plain fact rather than an
@@ -293,12 +303,15 @@ PanelWindow {
     // with rounded ends, not a closed frame.
     margins.left: edgeBarWindow._vertical ? 0 : Design.edgeBarSideMargin
     margins.right: edgeBarWindow.fullRun || edgeBarWindow.runsToCorner
-        ? Design.edgeBarCornerInset : (edgeBarWindow._vertical ? 0 : Design.edgeBarSideMargin)
-    margins.top: edgeBarWindow._vertical ? (edgeBarWindow.fullRun ? 0 : Design.edgeBarSideMargin) : 0
+        ? Design.edgeBarCornerInset - edgeBarWindow.cornerRunExtension
+        : (edgeBarWindow._vertical ? 0 : Design.edgeBarSideMargin)
+    // Cover the shared antialiased edge at each tangent by one logical pixel.
+    margins.top: edgeBarWindow.standaloneCornerRun ? Design.edgeBarWeldCornerRadius - 1 - edgeBarWindow.cornerTopReservation
+        : (edgeBarWindow._vertical ? (edgeBarWindow.fullRun ? 0 : Design.edgeBarSideMargin) : 0)
     // The right rail starts its join where the bottom corner becomes
     // straight. Hyprland already subtracts the bottom rail's flat depth.
-    margins.bottom: edgeBarWindow._vertical
-        ? (edgeBarWindow.fullRun ? Design.edgeBarWeldFlareRadius : Design.edgeBarSideMargin) : 0
+    margins.bottom: edgeBarWindow.standaloneCornerRun ? Design.edgeBarWeldCornerRadius - 1 - edgeBarWindow.cornerBottomReservation
+        : (edgeBarWindow._vertical ? (edgeBarWindow.fullRun ? Design.edgeBarWeldFlareRadius : Design.edgeBarSideMargin) : 0)
 
     // ── Surface depth vs PAINTED depth (operator round 10) ──────────────
     // These were the same number until the hover target was decoupled from
@@ -358,9 +371,9 @@ PanelWindow {
     // The joined right rail reserves its painted thickness. Hyprland adds
     // the anchored margin, leaving the configured window gap beyond it.
     // Brackets and Halo's right rail keep their existing overhang.
-    exclusiveZone: (edgeBarWindow._brackets || (edgeBarWindow.edge === "right" && !edgeBarWindow.fullRun))
-        ? 0 : edgeBarWindow._t
-    exclusionMode: ExclusionMode.Normal
+    exclusiveZone: edgeBarWindow.absoluteEdge ? -1
+        : ((edgeBarWindow._brackets || (edgeBarWindow.edge === "right" && !edgeBarWindow.fullRun)) ? 0 : edgeBarWindow._t)
+    exclusionMode: edgeBarWindow.absoluteEdge ? ExclusionMode.Ignore : ExclusionMode.Normal
     color: "transparent"
 
     // ── Colour (R9) — OPERATOR FEEDBACK ROUND 1, 2026-08-23 ─────────────
@@ -628,6 +641,7 @@ PanelWindow {
         // the far end — the bar's own slab in the vertical orientation, the
         // right rail in the horizontal one.
         squareEnd: edgeBarWindow.style === "continuous",
+        squareStart: edgeBarWindow.standaloneCornerRun,
         // Both arcs of the bottom turn live on this surface and meet the
         // straight right rail at their common tangent.
         squareEndRadius: edgeBarWindow.runsToCorner ? Design.edgeBarWeldCornerRadius : 0,

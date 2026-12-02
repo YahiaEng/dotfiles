@@ -935,8 +935,11 @@ BarCapsule {
 
         Readout {
             id: audioReadout
-            glyph: root.audioGlyph
-            glyphFontFamily: root.drawerGlyphFontFamily
+            readonly property bool styledAudio: BarStyle.styled && !root.audioMuted
+            glyph: styledAudio ? BarStyle.glyph("audio", root.audioGlyph) : root.audioGlyph
+            glyphFontFamily: styledAudio ? Design.symbolFontFamily : root.drawerGlyphFontFamily
+            glyphColour: styledAudio ? Qt.alpha(root.contentColour, 0.6 + Math.min(1, root.audioVolume) * 0.4)
+                : (errored ? BarRoles.danger : root.contentColour)
             showValue: false
             populated: root.audioReady
 
@@ -1385,8 +1388,18 @@ BarCapsule {
         }
 
         Readout {
-            glyph: root.networkGlyph
-            glyphFontFamily: root.drawerGlyphFontFamily
+            readonly property bool styledWifi: BarStyle.styled && (root.wifiDeviceConnected
+                || (WindowsConnectivity.enabled && WindowsConnectivity.wifi?.state === "connected"))
+            glyph: styledWifi ? BarStyle.glyph("wifi", root.networkGlyph) : root.networkGlyph
+            glyphFontFamily: styledWifi ? Design.symbolFontFamily : root.drawerGlyphFontFamily
+            glyphColour: {
+                if (!styledWifi)
+                    return errored ? BarRoles.danger : root.contentColour;
+                const net = root.wifiCurrentNetwork ?? WindowsConnectivity.wifi;
+                const strength = net?.signalStrength;
+                return Qt.alpha(root.contentColour, typeof strength === "number" && strength >= 0
+                    ? 0.6 + Math.min(1, strength) * 0.4 : 1);
+            }
             showValue: false
         }
 

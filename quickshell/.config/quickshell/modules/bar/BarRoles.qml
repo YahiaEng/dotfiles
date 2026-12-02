@@ -96,6 +96,31 @@ Singleton {
     readonly property color fillNotification: Colours.primary
     readonly property color fillNotificationFg: Colours.onPrimary
 
+    // Shape presets choose existing palette pairs. Urgent and warning states
+    // continue to use their own semantic colours independently of the shape.
+    readonly property color shapeAccent: {
+        switch (BarStyle.shape) {
+        case "bevel": return Colours.tertiary;
+        case "orbit": return Colours.secondary;
+        case "split": return Colours.primary;
+        case "spine": return Colours.onSurface;
+        default: return Colours.primary;
+        }
+    }
+    readonly property color onShapeAccent: {
+        switch (BarStyle.shape) {
+        case "bevel": return Colours.onTertiary;
+        case "orbit": return Colours.onSecondary;
+        case "spine": return Colours.surface;
+        default: return Colours.onPrimary;
+        }
+    }
+    readonly property color shapeSurface: BarStyle.shape === "spine"
+        ? root.surfaceColour : Qt.alpha(root.surfaceColour, 0.92)
+    readonly property color shapeRaised: Qt.alpha(root.surfaceVariantColour, 0.95)
+    readonly property color shapeRim: Qt.alpha(root.shapeAccent, 0.68)
+    readonly property color shapeQuiet: Qt.tint(root.outlineColour, Qt.alpha(root.capsuleFg, 0.45))
+
     // ── Notification surfaces (Phase 19 Plan 01 tracer, D-19-43) — the
     //    popup card, centre frame and toast all read these three rows;
     //    never a direct Colours.* reference from a notification-family
@@ -185,6 +210,7 @@ Singleton {
     // to, so a consumer reading it is not borrowing someone else's semantics.
     // One alias for one value beats a third name for the same colour.
     readonly property color popoutSurface: Colours.surface
+    readonly property color popoutFill: Qt.alpha(root.popoutSurface, 0.78)
     readonly property color popoutSurfaceVariant: Colours.surfaceVariant
 
     // ── Do-not-disturb deliberately owns NO role pair here (Phase 21

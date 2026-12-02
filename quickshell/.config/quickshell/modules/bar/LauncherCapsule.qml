@@ -88,9 +88,10 @@ BarCapsule {
     // publishAnchor() discipline SectionPopout.qml's own triggerCentre
     // documents (scene mapping does not re-evaluate when an ancestor
     // moves, so a binding would go stale silently).
+    readonly property var drawerHostBar: PopoutController.barForScreen(QsWindow.window?.screen)
     property real _publishedDrawerCentre: 0
     function publishDrawerAnchor() {
-        launcherCapsule._publishedDrawerCentre = triggerCell.mapToItem(null, 0, 0).y + triggerCell.height / 2;
+        launcherCapsule._publishedDrawerCentre = triggerCell.mapToItem(null, triggerCell.width / 2, triggerCell.height / 2).y;
     }
     function requestExpand() {
         // Published before `expanded` is set true, so both the dwell
@@ -268,7 +269,7 @@ BarCapsule {
         ShellText {
             id: triggerGlyph
             anchors.centerIn: parent
-            text: "apps"
+            text: BarStyle.glyph("launcher", "apps")
             font.family: Design.symbolFontFamily
             font.pixelSize: Design.barGlyphSize
             // Reuses BarCapsule.iconFill's tab-bar active-state
@@ -278,7 +279,7 @@ BarCapsule {
             // Athena colours the app-launcher trigger glyph @accent
             // unconditionally, not as a state indicator (style-athena.scss:81)
             // — this is a permanent accent glyph, so no ternary.
-            color: BarRoles.accent
+            color: BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
         }
 
         HoverHandler {
@@ -427,6 +428,8 @@ BarCapsule {
             crossExtent: launcherCapsule.expandedCrossExtent
             cellPitch: launcherCapsule.cellPitch
             triggerCentre: launcherCapsule._publishedDrawerCentre
+            hostBar: launcherCapsule.drawerHostBar
+            screen: launcherCapsule.drawerHostBar?.screen ?? null
             onHoveredChanged: launcherCapsule.reportDrawerHover("strip", hovered)
 
             Repeater {

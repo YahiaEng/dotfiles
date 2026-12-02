@@ -35,6 +35,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "bar"
 
 Singleton {
     id: root
@@ -71,6 +72,7 @@ Singleton {
         // six per-capsule visibility toggles, consumed at
         // BarEntryModel.capsulesForZone()'s own single filter point.
         "bar.autoHideOnIdle",
+        "bar.shape",
         "bar.capsules.launcher",
         "bar.capsules.workspaces",
         "bar.capsules.idleInhibitor",
@@ -312,6 +314,7 @@ Singleton {
         "osd.hideDelayMs": 1200,
         "input.showAllDevices": false,
         "bar.autoHideOnIdle": true,
+        "bar.shape": "pacman",
         "bar.capsules.launcher": true,
         "bar.capsules.workspaces": true,
         "bar.capsules.idleInhibitor": true,
@@ -531,6 +534,8 @@ Singleton {
             console.warn("Prefs: refusing to set " + path + " — expected " + typeof def + ", got " + typeof value + " (" + JSON.stringify(value) + ")");
             return false;
         }
+        if (path === "bar.shape" && !BarStyle.supports(value))
+            return false;
         if (!root._loaded) {
             console.warn("Prefs: refusing to set before initial load has settled: " + path);
             return false;

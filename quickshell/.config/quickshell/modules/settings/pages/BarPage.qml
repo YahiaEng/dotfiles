@@ -10,6 +10,7 @@ import ".."
 import "../common"
 import "../../"
 import "../../dashboard"
+import "../../bar"
 
 PageBase {
     id: root
@@ -55,6 +56,14 @@ PageBase {
                 barSection.pendingOrientation = value;
                 barOrientationProc.running = true;
             }
+        }
+
+        SelectRow {
+            label: "Bar shape"
+            subtext: "Silhouette, workspace glyphs, and popout attachment"
+            model: BarStyle.options
+            currentValue: BarStyle.shape
+            onSelected: (value) => Prefs.setValue("bar.shape", value)
         }
     }
 

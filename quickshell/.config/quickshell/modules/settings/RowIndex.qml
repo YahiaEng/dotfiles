@@ -67,6 +67,7 @@ Singleton {
 
         // ── pageIdx 2 — Bar ───────────────────────────────────────────────
         { pageIdx: 2, section: "Bar", label: "Bar orientation", keywords: "bar orientation horizontal vertical dock topbar" },
+        { pageIdx: 2, section: "Bar", label: "Bar shape", keywords: "bar shape pacman bevel notch orbit split spine silhouette workspace glyph popout" },
         { pageIdx: 2, section: "Visibility", label: "Bar visible", keywords: "bar hide show visibility toggle" },
         { pageIdx: 2, section: "Idle behaviour", label: "Idle auto-hide", keywords: "bar idle hide autohide timeout" },
         // Edge bar style picker (quick task 260823-9ak added the row,

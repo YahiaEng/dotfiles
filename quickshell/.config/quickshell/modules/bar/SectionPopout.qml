@@ -27,6 +27,7 @@ import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../"
 import "../dashboard"
+import "barshape.js" as BarShape
 
 PanelWindow {
     id: popoutWindow
@@ -315,6 +316,7 @@ PanelWindow {
     Rectangle {
         id: popoutBackground
         anchors.fill: panel
+        visible: !BarStyle.styled
         // Uniform on all four corners while UNATTACHED — the original
         // reasoning, still true then: the surface floats clear of every
         // screen edge and has none to sit flush against.
@@ -328,7 +330,7 @@ PanelWindow {
         topLeftRadius: popoutWindow.attached && !popoutWindow.vertical ? 0 : Design.popoutCornerRadius
         topRightRadius: popoutWindow.attached ? 0 : Design.popoutCornerRadius
         bottomRightRadius: popoutWindow.attached && popoutWindow.vertical ? 0 : Design.popoutCornerRadius
-        color: Qt.rgba(popoutWindow.surfaceBase.r, popoutWindow.surfaceBase.g, popoutWindow.surfaceBase.b, popoutWindow.panelSurfaceOpacity)
+        color: BarRoles.popoutFill
 
         // 0.78 sits above the ^quickshell-.* family layer rule's
         // ignore_alpha floor of 0.5 — going under it kills the blur
@@ -366,6 +368,7 @@ PanelWindow {
     Item {
         id: popoutBorderClip
         anchors.fill: panel
+        visible: !BarStyle.styled
         anchors.rightMargin: popoutWindow.vertical ? popoutWindow.flareRadius : 0
         anchors.topMargin: popoutWindow.vertical ? 0 : popoutWindow.flareRadius
         clip: true
@@ -384,6 +387,16 @@ PanelWindow {
             topRightRadius: popoutBackground.topRightRadius
             bottomLeftRadius: Design.popoutCornerRadius
             bottomRightRadius: popoutBackground.bottomRightRadius
+        }
+    }
+
+    Loader {
+        anchors.fill: panel
+        active: BarStyle.styled
+        sourceComponent: BarPlate {
+            vertical: popoutWindow.vertical
+            corners: BarShape.corners(BarStyle.shape, popoutWindow.hostPlate?.part ?? "full")
+            openEdge: popoutWindow.spineJoined
         }
     }
 
@@ -441,7 +454,8 @@ PanelWindow {
                 ShellText {
                     font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd
-                    text: popoutWindow.popoutGlyph
+                    text: BarStyle.glyph(popoutWindow.sectionId === "resources" ? "cpu" : popoutWindow.sectionId,
+                        popoutWindow.popoutGlyph)
                     textFormat: Text.PlainText
                     color: BarRoles.popoutFg
                 }
@@ -608,22 +622,36 @@ PanelWindow {
     readonly property real screenAlong: screen ? (vertical ? screen.height : screen.width) : alongExtent
     readonly property real alongMargin: Math.min(Design.barSideMargin, Math.max(0, (screenAlong - alongExtent) / 2))
     readonly property var hostBar: PopoutController.activeBar
+    readonly property var hostPlate: BarStyle.styled && hostBar ? hostBar.plateFor(triggerCentre) : null
+    readonly property bool spineJoined: BarStyle.shape === "spine" && !!hostPlate
     readonly property bool fitsWeld: attached && Boolean(hostBar)
         && hostBar.popoutWeldEnd - hostBar.popoutWeldStart >= alongExtent
     readonly property real alongStart: {
-        const first = fitsWeld ? Math.ceil(hostBar.popoutWeldStart) : alongMargin;
-        const last = fitsWeld ? Math.floor(hostBar.popoutWeldEnd - alongExtent)
-                             : screenAlong - alongExtent - alongMargin;
-        return Math.max(first, Math.min(Math.round(triggerCentre - alongExtent / 2), last));
+        let first = fitsWeld ? Math.ceil(hostBar.popoutWeldStart) : alongMargin;
+        let last = fitsWeld ? Math.floor(hostBar.popoutWeldEnd - alongExtent)
+                            : screenAlong - alongExtent - alongMargin;
+        let desired = triggerCentre - alongExtent / 2;
+        if (spineJoined && hostPlate.last - hostPlate.first >= alongExtent + 26) {
+            first = Math.max(first, hostBar.alongOrigin + hostPlate.first + 13);
+            last = Math.min(last, hostBar.alongOrigin + hostPlate.last - 13 - alongExtent);
+        } else if (BarStyle.shape === "split" && hostPlate) {
+            desired = hostBar.alongOrigin + (hostPlate.part === "end" ? hostPlate.last - alongExtent : hostPlate.first);
+        }
+        return Math.max(first, Math.min(Math.round(desired), last));
     }
-    readonly property real acrossStart: attached ? PopoutController.rootOuterInset : PopoutController.rootInset
+    readonly property real acrossStart: {
+        if (attached)
+            return PopoutController.rootOuterInset;
+        if (!BarStyle.styled)
+            return PopoutController.rootInset;
+        const edge = hostPlate ? PopoutController.rootOuterInset + hostPlate.depth : PopoutController.rootInset;
+        return spineJoined ? Math.max(0, edge - BarStyle.spineJoinOverlap) : edge + BarStyle.profile.gap;
+    }
 
     margins.top: vertical ? alongStart : acrossStart
     margins.left: vertical ? 0 : alongStart
     margins.right: vertical ? acrossStart : 0
 
-    readonly property color surfaceBase: BarRoles.popoutSurface
-    readonly property real panelSurfaceOpacity: 0.78
     readonly property int borderWidth: Design.borderWidth
 
 

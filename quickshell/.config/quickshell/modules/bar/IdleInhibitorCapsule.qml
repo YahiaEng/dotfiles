@@ -56,7 +56,9 @@ BarCapsule {
     // consumers of that shared chrome untouched. fillAxisAvailable below
     // is read by the glyph's own font.variableAxes expression — its VALUE
     // is unchanged by this fix; only the FILL glyph's insufficient legibility.
-    color: idleInhibitorCapsule.idleInhibited ? BarRoles.accent : (idleInhibitorCapsule.hovered ? BarRoles.capsuleHover : BarRoles.capsule)
+    color: idleInhibitorCapsule.idleInhibited
+        ? (BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent)
+        : (BarStyle.styled ? "transparent" : (idleInhibitorCapsule.hovered ? BarRoles.capsuleHover : BarRoles.capsule))
 
     // 14-02's recorded per-file capability flag — Design.qml's own header
     // note records this is deliberately not a shared token, since it is a
@@ -94,7 +96,7 @@ BarCapsule {
         ShellText {
             id: idleGlyph
             anchors.centerIn: parent
-            text: "lightbulb"
+            text: BarStyle.glyph("idle", "lightbulb")
             font.family: Design.symbolFontFamily
             font.pixelSize: Design.barGlyphSize
             font.variableAxes: idleInhibitorCapsule.fillAxisAvailable ? { "FILL": idleInhibitorCapsule.idleInhibited ? 1 : 0 } : ({})
@@ -103,7 +105,8 @@ BarCapsule {
             // override above): the glyph is content ON that fill, the
             // same on-fill/fill pairing WorkspaceCapsule's own
             // slotTextColour/slotFillColour already use.
-            color: idleInhibitorCapsule.idleInhibited ? BarRoles.onAccent : idleInhibitorCapsule.contentColour
+            color: idleInhibitorCapsule.idleInhibited
+                ? (BarStyle.styled ? BarRoles.onShapeAccent : BarRoles.onAccent) : idleInhibitorCapsule.contentColour
 
             Behavior on color {
                 enabled: Motion.motionEnabled

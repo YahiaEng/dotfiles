@@ -56,18 +56,21 @@ Item {
 
     // The trigger's own centre, in scene coordinates, published into the
     // property SectionPopout reads. A function call, not a binding: scene
-    // mapping does not re-evaluate when an ancestor moves, so a binding
-    // would silently go stale — the bar does not reflow while a popout is
-    // open, which is what makes a summon-time computation correct rather
-    // than lucky.
+    // mapping does not re-evaluate when an ancestor moves. Styled plates
+    // republish after the zones reflow so an open popout follows its trigger.
     property real _publishedCentre: 0
 
     function publishAnchor() {
-        var origin = triggerRoot.mapToItem(null, 0, 0);
-        triggerRoot._publishedCentre = PopoutController.rootAlongOrigin
-            + (BarEntryModel.isVertical
-                ? origin.y + triggerRoot.height / 2
-                : origin.x + triggerRoot.width / 2);
+        const centre = triggerRoot.mapToItem(null, triggerRoot.width / 2, triggerRoot.height / 2);
+        triggerRoot._publishedCentre = (triggerRoot.hostBar?.alongOrigin ?? 0)
+            + (BarEntryModel.isVertical ? centre.y : centre.x);
+    }
+
+    Connections {
+        target: triggerRoot.hostBar
+        enabled: BarStyle.styled && triggerRoot.ownsPopout
+            && PopoutController.openSection === triggerRoot.sectionId
+        function onShapePlatesChanged() { Qt.callLater(triggerRoot.publishAnchor); }
     }
 
     // Left button only, and BUTTONS ONLY — this MouseArea deliberately

@@ -52,7 +52,7 @@ BarCapsule {
     // BarCapsule.qml's `surfaced` for why this narrow set diverges from
     // upstream Athena, which surfaces every group. Every other capsule leaves
     // `surfaced` at its false default and renders bare glyphs on the wallpaper.
-    surfaced: true
+    surfaced: !BarStyle.styled
 
     // Upstream workspace buttons carry only `margin: 0 2px` (a 4px gap), far
     // tighter than the 18px intra-group pitch the readout capsules use, so
@@ -544,7 +544,9 @@ BarCapsule {
             // D-07: the slot's text/glyph colour, in Athena's own
             // precedence — focused wins over urgent, urgent wins over
             // default.
-            readonly property color slotTextColour: slotItem.slotFocused ? BarRoles.onAccent : (slotItem.slotUrgent ? BarRoles.danger : BarRoles.capsuleFg)
+            readonly property color slotTextColour: slotItem.slotFocused
+                ? (BarStyle.styled ? BarRoles.shapeAccent : BarRoles.onAccent)
+                : (slotItem.slotUrgent ? BarRoles.danger : BarRoles.capsuleFg)
 
             // The slot's identity text — a glyph when focused/urgent,
             // otherwise its own numeral (see the state-glyph table on
@@ -572,7 +574,10 @@ BarCapsule {
             // rendered inside — the icon-cell Repeater's model below is
             // the CONSTANT iconsPerSlot, never the window count, so this
             // expression's value cannot change as windows open and close.
-            readonly property int numeralMainAxisExtent: workspaceCapsule.vertical ? Math.max(slotIdentityGlyphMetrics.height, slotIdentityNumeralMetrics.height) : Math.max(slotIdentityGlyphMetrics.width, slotIdentityNumeralMetrics.width)
+            readonly property int numeralMainAxisExtent: BarStyle.styled
+                ? Design.barSlotHeight + (workspaceCapsule.vertical ? 0 : Design.spacingXs)
+                : (workspaceCapsule.vertical ? Math.max(slotIdentityGlyphMetrics.height, slotIdentityNumeralMetrics.height)
+                                             : Math.max(slotIdentityGlyphMetrics.width, slotIdentityNumeralMetrics.width))
             // ── D-18-12 NARROWED, deliberately, by the GATE-02 fix ──────
             // This was `barGlyphSize * iconsPerSlot + gaps`, i.e. the extent of
             // ALL iconsPerSlot reserved cells whether or not a window occupied
@@ -591,8 +596,9 @@ BarCapsule {
             // exceeds iconsPerSlot cells, so it has a hard UPPER bound and
             // cannot grow without limit as windows open — it is no longer a
             // claim that the width never changes at all.
-            readonly property int cellsShown: Math.max(1, Math.min(slotItem.slotWindows.length, workspaceCapsule.iconsPerSlot))
-            readonly property int cellsMainAxisExtent: Design.barGlyphSize * slotItem.cellsShown + Design.spacingXs * (slotItem.cellsShown - 1)
+            readonly property int cellsShown: Math.max(BarStyle.styled ? 0 : 1,
+                Math.min(slotItem.slotWindows.length, workspaceCapsule.iconsPerSlot))
+            readonly property int cellsMainAxisExtent: (Design.barGlyphSize + Design.spacingXs) * slotItem.cellsShown
             // Athena pads a workspace button horizontally — `padding: 0 12px`
             // when active, `padding: 0 4px` otherwise — so its content never
             // touches the pill edge. Ours had none, which left the focused
@@ -600,7 +606,8 @@ BarCapsule {
             // edges: the remaining half of the operator's "the pacman glyphs
             // are not centered". The fill is anchors.fill of this slot, so
             // widening the slot IS how the pill gains its padding.
-            readonly property int slotSidePadding: slotItem.slotFocused ? Design.spacingMd - Design.spacingXs : Design.spacingXs
+            readonly property int slotSidePadding: BarStyle.styled ? 0
+                : (slotItem.slotFocused ? Design.spacingMd - Design.spacingXs : Design.spacingXs)
             // Content-driven extent, THEN floored at slotMinMainAxisExtent
             // (upstream's `min-width: 32px`, GATE-02 round 4 item 1) — a
             // slot only grows past the floor when its own content needs
@@ -608,8 +615,9 @@ BarCapsule {
             // it does not touch D-18-12's own UPPER bound above
             // (cellsShown is still capped at iconsPerSlot regardless of
             // this floor).
-            readonly property int slotContentMainAxisExtent: slotItem.numeralMainAxisExtent + Design.spacingXs + slotItem.cellsMainAxisExtent + slotItem.slotSidePadding * 2
-            readonly property int slotMainAxisExtent: Math.max(workspaceCapsule.slotMinMainAxisExtent, slotItem.slotContentMainAxisExtent)
+            readonly property int slotContentMainAxisExtent: slotItem.numeralMainAxisExtent + slotItem.cellsMainAxisExtent + slotItem.slotSidePadding * 2
+            readonly property int slotMainAxisExtent: BarStyle.styled ? slotItem.slotContentMainAxisExtent
+                : Math.max(workspaceCapsule.slotMinMainAxisExtent, slotItem.slotContentMainAxisExtent)
 
             // Cross-axis is a single Design.barGlyphSize (24px) — this is
             // what fits both the 24px horizontal content budget and the
@@ -640,6 +648,7 @@ BarCapsule {
             // other bar surface rather than snapping.
             Rectangle {
                 anchors.fill: parent
+                visible: !BarStyle.styled
                 radius: height / 2
                 color: slotItem.slotFillColour
 
@@ -683,7 +692,17 @@ BarCapsule {
                 horizontalItemAlignment: Grid.AlignHCenter
                 verticalItemAlignment: Grid.AlignVCenter
 
+                WorkspaceMark {
+                    visible: BarStyle.styled
+                    number: slotItem.slotId
+                    focused: slotItem.slotFocused
+                    occupied: slotItem.slotWindows.length > 0
+                    urgent: slotItem.slotUrgent
+                    vertical: workspaceCapsule.vertical
+                }
+
                 ShellText {
+                    visible: !BarStyle.styled
                     width: Math.max(slotIdentityGlyphMetrics.width, slotIdentityNumeralMetrics.width)
                     horizontalAlignment: Text.AlignHCenter
                     // Same explicit one-glyph box + vertical centring the
@@ -755,7 +774,7 @@ BarCapsule {
                         // that positioner behaviour). Without this the slot's
                         // visible glyphs stay left-aligned inside a fill sized
                         // for every reserved cell.
-                        visible: cellItem.showOverflow || cellItem.cellWindow !== null || cellItem.index === 0
+                        visible: cellItem.showOverflow || cellItem.cellWindow !== null || (!BarStyle.styled && cellItem.index === 0)
                         width: Design.barGlyphSize
                         height: Design.barGlyphSize
 

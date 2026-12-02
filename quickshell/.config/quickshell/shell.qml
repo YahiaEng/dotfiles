@@ -537,17 +537,9 @@ ShellRoot {
         Dashboard {
             screen: root.dashboardScreen
             initialTabIndex: root.dashboardTabIndex
-            // Operator feedback round 2 (260823-9ak): the drawer must hang
-            // flush off the top strip, not float a margin below it. Same
-            // single resolution point the launcher and both EdgeBar
-            // loaders read — never a second Prefs.getValue call. Reads the
-            // ATTACHMENT predicate (quick task 260824-ns3) — Brackets has
-            // a rail present but its panels do not weld.
+            hostBar: root.dashboardScreen ? PopoutController.barForScreen(root.dashboardScreen) : barInstance
             edgeBarPanelsAttach: root.edgeBarPanelsAttach
             hoverSummoned: root.dashboardHoverSummoned
-            // Round 12 — the dashboard needs BOTH predicates to tell the
-            // no-rail case apart from the rail-present-but-unattached one.
-            edgeBarRailPresent: root.edgeBarRailPresent
             mediaBackend: mediaBackendInstance
             weatherBackend: weatherBackendInstance
             systemResources: systemResourcesInstance
@@ -809,15 +801,34 @@ ShellRoot {
     //    to OFF, extended to the case R3 did not have: a style that is on
     //    but costs less than the one before it.
     property bool _edgeBarMountArmed: true
-    onEdgeBarStyleChanged: {
+    function remountEdgeRails() {
         root._edgeBarMountArmed = false;
-        // Re-armed on the NEXT turn, never in this one — the loaders have
-        // to actually observe the false before they will observe the true,
-        // and a binding read inside this handler still sees the old value.
         Qt.callLater(() => {
             root._edgeBarMountArmed = true;
         });
+    }
+
+    onEdgeBarStyleChanged: {
+        PopoutController.closeNow();
+        root.remountEdgeRails();
         root._applyWindowRim();
+    }
+
+    Connections {
+        target: BarStyle
+        function onShapeChanged() {
+            PopoutController.closeNow();
+            root.remountEdgeRails();
+        }
+    }
+
+    Connections {
+        target: BarEntryModel
+        function onIsVerticalChanged() {
+            PopoutController.closeNow();
+            if (BarStyle.styled)
+                root.remountEdgeRails();
+        }
     }
 
     // ── RIMLESS WINDOWS WHILE ANY RAIL IS UP (operator round 12) ────────
@@ -885,19 +896,32 @@ ShellRoot {
     // signal handler, which QML rejects outright.
 
     readonly property bool edgeBarFourSided: edgeBarStyle === "halo" || edgeBarStyle === "brackets"
-    readonly property bool edgeBarRightRail: edgeBarStyle === "continuous" && !BarEntryModel.isVertical
+    readonly property bool edgeBarDetachedContinuous: edgeBarStyle === "continuous" && BarStyle.styled
+    readonly property bool edgeBarMergedTop: edgeBarStyle === "continuous" && !BarStyle.styled && !BarEntryModel.isVertical
+    readonly property bool edgeBarRightRail: root.edgeBarMergedTop || root.edgeBarDetachedContinuous
+    readonly property bool outerBarRailCovered: BarStyle.styled && root.barVisibilityState !== "hidden-hard"
 
     component OutputEdges: Scope {
         id: outputEdges
         property var outputScreen: null
         readonly property bool railsPresent: root.edgeBarRailPresent && root._edgeBarMountArmed
+        readonly property var outputBar: outputScreen ? PopoutController.barForScreen(outputScreen) : barInstance
+        readonly property real barReservation: outputBar?.zoneReserved
+            ? outputBar.reservedZoneExtent + (outputBar.vertical ? outputBar.margins.right : outputBar.margins.top) : 0
+        readonly property real rightJoinExtension: root.edgeBarDetachedContinuous && BarEntryModel.isVertical
+            ? barReservation : 0
+        readonly property bool rightCoversBarEdge: root.outerBarRailCovered && BarEntryModel.isVertical
+        readonly property bool outerBrackets: BarStyle.styled && root.edgeBarStyle === "brackets"
 
         LazyLoader {
-            active: outputEdges.railsPresent && !root.edgeBarRightRail
+            active: outputEdges.railsPresent && !root.edgeBarMergedTop
             EdgeBar {
                 screen: outputEdges.outputScreen
                 edge: "top"
                 style: root.edgeBarStyle
+                runsToCorner: root.edgeBarDetachedContinuous
+                cornerRunExtension: outputEdges.rightJoinExtension
+                absoluteEdge: outputEdges.outerBrackets || (root.outerBarRailCovered && !BarEntryModel.isVertical)
                 bulgeWidth: root._openTopPanel && outputEdges.outputScreen === root.mainScreen
                     ? root._openTopPanel.panelWidth : Design.edgeBarBulgeWidthTop
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
@@ -913,7 +937,9 @@ ShellRoot {
                 screen: outputEdges.outputScreen
                 edge: "bottom"
                 style: root.edgeBarStyle
+                absoluteEdge: outputEdges.outerBrackets
                 runsToCorner: root.edgeBarRightRail
+                cornerRunExtension: outputEdges.rightJoinExtension
                 bulgeWidth: Design.edgeBarBulgeWidthBottom
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
                 surfaceOpen: launcherLoader.active && outputEdges.outputScreen === root.launcherScreen
@@ -927,6 +953,7 @@ ShellRoot {
                 screen: outputEdges.outputScreen
                 edge: "left"
                 style: root.edgeBarStyle
+                absoluteEdge: outputEdges.outerBrackets
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
             }
         }
@@ -939,6 +966,11 @@ ShellRoot {
                 style: root.edgeBarStyle
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
                 fullRun: root.edgeBarRightRail
+                standaloneCornerRun: root.edgeBarDetachedContinuous
+                absoluteEdge: outputEdges.outerBrackets || outputEdges.rightCoversBarEdge
+                cornerTopReservation: !standaloneCornerRun || absoluteEdge ? 0
+                    : (BarEntryModel.isVertical || !root.outerBarRailCovered ? Design.edgeBarThickness : outputEdges.barReservation)
+                cornerBottomReservation: standaloneCornerRun && !absoluteEdge ? Design.edgeBarThickness : 0
             }
         }
 
