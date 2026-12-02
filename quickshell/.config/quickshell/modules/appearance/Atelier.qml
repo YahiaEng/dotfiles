@@ -195,6 +195,8 @@ LazyLoader {
             anchors.fill: parent
             color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, win.panelSurfaceOpacity)
 
+            AtlasWindowGlass { anchors.fill: parent }
+
             Behavior on color {
                 enabled: Motion.motionEnabled
                 ColorAnimation {

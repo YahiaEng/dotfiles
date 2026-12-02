@@ -41,6 +41,15 @@ import "../"
 Singleton {
     id: root
 
+    readonly property var categoryLabels: ({
+        appearance: "Personalization",
+        connectivity: "Sound & connections",
+        display: "Displays & input",
+        shell: "Desktop",
+        system: "System",
+        about: "Information"
+    })
+
     readonly property list<var> pages: [
         {
             label: "Appearance",

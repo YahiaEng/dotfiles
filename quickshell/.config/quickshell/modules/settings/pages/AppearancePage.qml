@@ -92,6 +92,14 @@ PageBase {
         icon: "palette"
 
         SelectRow {
+            label: "Window material"
+            subtext: "Surface finish for shell windows"
+            model: [{value: "blur", display: "Blur"}, {value: "liquid-glass", display: "Liquid Glass"}]
+            currentValue: Prefs.getValue("appearance.windowMaterial")
+            onSelected: value => Prefs.setValue("appearance.windowMaterial", value)
+        }
+
+        SelectRow {
             label: "Theme"
             subtext: "Static palette or wallpaper-driven Material You"
             model: root.themeOptions

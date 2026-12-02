@@ -177,6 +177,8 @@ FloatingWindow {
         // changes, via win.panelSurfaceOpacity above.
         color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, win.panelSurfaceOpacity)
 
+        AtlasWindowGlass { anchors.fill: parent }
+
         Behavior on color {
             enabled: Motion.motionEnabled
             ColorAnimation {

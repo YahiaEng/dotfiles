@@ -162,7 +162,7 @@ PageBase {
         InfoRow {
             label: "Shell"
             icon: "dashboard"
-            subtext: "Quickshell config at ~/.config/quickshell — the bar, notification popups and centre, OSD indicators, power menu, media readout and this launcher/settings window all run in one process."
+            subtext: "Atlas Shell v3 runs the bar, notifications, launcher and Settings in a shared Quickshell process. Its configuration lives in ~/.config/quickshell."
         }
         InfoRow {
             label: "Credits"

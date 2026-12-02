@@ -1,10 +1,6 @@
 // modules/settings/NavRail.qml — scrollable Repeater over
 // PageRegistry.pages (RESEARCH.md pattern #3, Caelestia's NavLocations).
-// Category grouping is expressed as corner radii, not section headers:
-// isCategoryStart/isCategoryEnd compare `category` against the
-// neighbouring index, and the four corner radii derive from
-// isCurrentPage/isCategoryStart/isCategoryEnd, each behind a Behavior
-// reading Motion.standardDuration/standardEasing.
+// Group labels share the category boundaries used to shape the first and last rows.
 //
 // ── Search (quick-260821-6z1 Task 3, D-06/F-01/R-4) — a TextField pinned
 //    above the page-list Flickable, backed by `sState.searchText`.
@@ -174,13 +170,22 @@ Item {
                         readonly property bool isCategoryStart: index === 0 || PageRegistry.pages[index - 1].category !== modelData.category
                         readonly property bool isCategoryEnd: index === PageRegistry.pages.length - 1 || PageRegistry.pages[index + 1].category !== modelData.category
 
-                        // The category gap. Caelestia's NavLocations expresses
-                        // grouping as gap + corner radii and carries NO section
-                        // header text — matched here rather than invented.
-                        readonly property int categoryGap: (isCategoryStart && index !== 0) ? Design.spacingMd : 0
-
                         width: pageColumn.width
-                        height: 72 + categoryGap
+                        height: navItem.height + (isCategoryStart ? groupLabel.implicitHeight + 2 * Design.spacingSm : 0)
+
+                        ShellText {
+                            id: groupLabel
+                            visible: navSlot.isCategoryStart
+                            anchors.left: parent.left
+                            anchors.leftMargin: Design.spacingMd
+                            anchors.bottom: navItem.top
+                            anchors.bottomMargin: Design.spacingSm
+                            text: PageRegistry.categoryLabels[navSlot.modelData.category]
+                            font.pixelSize: Design.settingsFontSub
+                            font.weight: Design.weightEmphasis
+                            color: Colours.onSurfaceVariant
+                            Accessible.role: Accessible.Heading
+                        }
 
                     Rectangle {
                         id: navItem

@@ -1,6 +1,10 @@
-# 🍚 Hyprland Dotfiles — Material You + Multi-Theme Rice
+# Atlas Shell · Desktop v3
 
-A modular, Stow-managed Hyprland setup for native Arch Linux and Arch WSL2 featuring **Material You dynamic theming** (via Matugen + awww) alongside **6 hand-crafted static themes**, with theme switching and bar orientation switching through the native QML launcher's own pickers.
+Atlas Shell is a Quickshell desktop for native Arch Linux and Arch WSL2, built around Hyprland, an optional native Niri session, and wallpaper-driven Material You or hand-crafted palettes.
+
+**Try the first v3 feature.** Press **Super + comma**, then open **Appearance → Theme → Window material**. **Blur** uses the existing translucent surface and the compositor’s blur settings. **Liquid Glass** bends a still image of the current wallpaper around the edges of Settings, Appearance Atelier and Package Workbench. Changing the material takes effect in open windows and persists across sessions. Live wallpapers supply their poster frame. [View Liquid Glass in Settings](docs/desktop-v3/atlas-window-material.webp)
+
+The `v2` branch archives the previous desktop. The [v3 design study](.planning/research/desktop-v3-serpantinum.md) and its [interactive edition](docs/desktop-v3/dist/index.html) cover the rest of the overhaul.
 
 ## ✨ Features
 

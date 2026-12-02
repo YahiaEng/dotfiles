@@ -18,6 +18,7 @@
 # forever (the object is never constructed). Colours.qml/Motion.qml each
 # carry a matching `pragma Singleton` line for the same reason.
 module qs.modules
+AtlasWindowGlass 1.0 AtlasWindowGlass.qml
 singleton Colours 1.0 Colours.qml
 singleton Motion 1.0 Motion.qml
 singleton AppLaunch 1.0 AppLaunch.qml

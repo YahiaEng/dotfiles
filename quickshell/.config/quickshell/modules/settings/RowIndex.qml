@@ -45,6 +45,7 @@ Singleton {
 
     readonly property list<var> rows: [
         // ── pageIdx 0 — Appearance ───────────────────────────────────────
+        { pageIdx: 0, section: "Theme", label: "Window material", keywords: "blur liquid glass wallpaper frost refraction transparency" },
         { pageIdx: 0, section: "Theme", label: "Theme", keywords: "theme palette colour color scheme dracula matugen" },
         { pageIdx: 0, section: "Theme", label: "What Theme actually re-themes", keywords: "theme scope border terminal gtk" },
         { pageIdx: 0, section: "Personalization", label: "Icon theme", keywords: "icon theme symbols" },

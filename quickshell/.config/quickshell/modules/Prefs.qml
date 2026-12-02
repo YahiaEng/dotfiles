@@ -284,6 +284,7 @@ Singleton {
         // (Icons/Fonts/Catalogue) it reopens on. Written by
         // `Atelier.qml`'s own `setTab()` every time the tab changes, so
         // the tab you left on is the tab you return to.
+        "appearance.windowMaterial",
         "appearance.atelierTab",
         // Operator round 1 (260828-ah9) — defect 4: the Atelier's own
         // window size, watched off `win.width`/`win.height` and restored
@@ -431,6 +432,7 @@ Singleton {
         "screensaver.style": "terminal",
         // Quick task 260828-ah9 — the Atelier opens on Icons by default,
         // the D-01 "Ctrl-A browse" precedent's own primary surface.
+        "appearance.windowMaterial": "blur",
         "appearance.atelierTab": "icons",
         // Operator round 1 — 0 is the "unset" sentinel (see the allowlist
         // comment above); `Atelier.qml` treats a non-positive read as
@@ -501,7 +503,13 @@ Singleton {
             return def;
         if (def !== undefined && typeof v !== typeof def)
             return def;
+        if (path === "appearance.windowMaterial" && !validWindowMaterial(v))
+            return def;
         return v;
+    }
+
+    function validWindowMaterial(value) {
+        return value === "blur" || value === "liquid-glass";
     }
 
     // Public write. Validates against the closed allowlist AND the value's
@@ -534,6 +542,8 @@ Singleton {
             console.warn("Prefs: refusing to set " + path + " — expected " + typeof def + ", got " + typeof value + " (" + JSON.stringify(value) + ")");
             return false;
         }
+        if (path === "appearance.windowMaterial" && !validWindowMaterial(value))
+            return false;
         if (path === "bar.shape" && !BarStyle.supports(value))
             return false;
         if (!root._loaded) {
