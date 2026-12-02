@@ -27,6 +27,10 @@ import "common"
 Singleton {
     id: root
 
+    readonly property Component niriConfigComp: Component {
+        NiriConfigPage {}
+    }
+
     readonly property Component placeholderComp: Component {
         Item {
             // Accepts the same `sState` initial property every real page

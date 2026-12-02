@@ -406,8 +406,13 @@ Item {
             root.currentItem.destroy();
             root.currentItem = null;
         }
-        var comp = PageCompRegistry.comps[idx];
-        var incubator = comp.incubateObject(root, { sState: root.sState }, Qt.Synchronous);
+        const page = PageRegistry.pages[idx];
+        const niriConfig = Compositor.isNiri && ["display", "input", "window-manager"].includes(page.slug);
+        const comp = niriConfig ? PageCompRegistry.niriConfigComp : PageCompRegistry.comps[idx];
+        const properties = niriConfig
+            ? { sState: root.sState, title: page.label, showOutputs: page.slug === "display" }
+            : { sState: root.sState };
+        var incubator = comp.incubateObject(root, properties, Qt.Synchronous);
         if (incubator && incubator.object) {
             root.currentItem = incubator.object;
             root.currentItem.anchors.fill = root;

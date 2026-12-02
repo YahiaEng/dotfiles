@@ -322,7 +322,7 @@ FloatingWindow {
         // windows belong to another process and cannot join `windows`
         // above, so the exclusive grab has to step aside or their clicks
         // land here instead.
-        active: !win.sState.externalDialogOpen
+        active: !Compositor.isNiri && !win.sState.externalDialogOpen
         // Guarded for the same reason: with the grab released, the
         // ordinary click-outside dismiss must not fire and close Settings
         // out from under the dialog the operator is typing into.

@@ -74,6 +74,7 @@ Singleton {
     // Exposed for a consumer that genuinely needs it. See the header for
     // why it is not part of `inset`.
     property int borderSize: 0
+    readonly property int defaultGap: Compositor.isNiri ? 20 : 10
 
     // Seeded with the value that was hardcoded across the tree, so the
     // very first frame after a cold start is never WORSE than the
@@ -81,7 +82,7 @@ Singleton {
     // a frame or two. Not a fallback that can persist: if hyprctl fails the
     // shell is not running under Hyprland at all, and every other surface
     // here has bigger problems than a 10px margin.
-    property int _gapsOut: 10
+    property int _gapsOut: defaultGap
 
     // ── Parsing ─────────────────────────────────────────────────────────
     // `hyprctl getoption general:gaps_out -j` does NOT return a plain
@@ -105,10 +106,10 @@ Singleton {
     // kept and a consumer asks for the one it needs via `insetFor()`,
     // with the bare `inset` property being the top edge (the only one
     // every current consumer wants).
-    property int gapTop: 10
-    property int gapRight: 10
-    property int gapBottom: 10
-    property int gapLeft: 10
+    property int gapTop: defaultGap
+    property int gapRight: defaultGap
+    property int gapBottom: defaultGap
+    property int gapLeft: defaultGap
 
     function insetFor(edge) {
         switch (edge) {
@@ -179,6 +180,8 @@ Singleton {
     }
 
     function refresh() {
+        if (Compositor.isNiri)
+            return;
         gapsProcess.running = true;
         borderProcess.running = true;
     }

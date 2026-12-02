@@ -853,6 +853,8 @@ ShellRoot {
     // stashed — on a restart with a rail already up the live value is
     // already 0, and capturing that would destroy the remembered size.
     function _applyWindowRim(): void {
+        if (Compositor.isNiri)
+            return;
         if (root.edgeBarStyle === "off") {
             root._setBorderSize(Prefs.getValue("edgeBar.restoreBorderSize"));
         } else {
@@ -1216,6 +1218,10 @@ ShellRoot {
     // again DURING the exit is a no-op rather than an instant reopen,
     // because `_beginDismiss()` guards re-entry.
     function toggleOverview() {
+        if (Compositor.isNiri) {
+            Quickshell.execDetached(["niri", "msg", "action", "toggle-overview"]);
+            return;
+        }
         if (overviewLoader.active)
             root._dismissLoader(overviewLoader);
         else {
@@ -1317,6 +1323,16 @@ ShellRoot {
             }
             return launcherIpc.open("");
         }
+
+        function toggleMenu(): string {
+            if (lockInstance.lock.locked)
+                return "";
+            if (launcherLoader.active) {
+                root._dismissLoader(launcherLoader);
+                return "";
+            }
+            return launcherIpc.open(LauncherState.modeMenu);
+        }
     }
 
     // ── Launcher menu-mode shortcut (quick task 260822-sht, Task 3) ───────
@@ -1392,9 +1408,11 @@ ShellRoot {
     LazyLoader {
         id: powerMenuLoader
         active: false
+        property string initialAction: ""
 
         PowerMenu {
             screen: root.mainScreen
+            initialAction: powerMenuLoader.initialAction
             onDismissRequested: powerMenuLoader.active = false
         }
     }
@@ -1410,11 +1428,29 @@ ShellRoot {
     // `dismissAllPopups()` only clears the ON-SCREEN stack; every
     // notification is already recorded into `history` unconditionally on
     // arrival (D-19-07), before this function is ever reachable.
-    function togglePowerMenu() {
+    function togglePowerMenu(initialAction) {
         var opening = !powerMenuLoader.active;
+        powerMenuLoader.initialAction = opening ? initialAction || "" : "";
         powerMenuLoader.active = opening;
         if (opening)
             NotifServer.dismissAllPopups();
+    }
+
+    IpcHandler {
+        target: "power"
+        function toggle(): void { root.togglePowerMenu(); }
+        function showLogout(): void {
+            if (powerMenuLoader.item)
+                powerMenuLoader.item.focusAction("Log Out");
+            else
+                root.togglePowerMenu("Log Out");
+        }
+    }
+
+    IpcHandler {
+        target: "dashboard"
+        function toggle(): void { dashboardShortcut.toggle(); }
+        function toggleMedia(): void { mediaShortcut.toggle(); }
     }
 
     // D-16-23 check 6's capture-check verb — the same `IpcHandler` pattern
@@ -1807,7 +1843,8 @@ ShellRoot {
     // permanently unsummonable if the IPC read is ever momentarily
     // unavailable — failing closed would sacrifice DASH-01 to protect
     // DASH-08.
-    readonly property bool fullscreenBlocking: (Hyprland.activeToplevel?.lastIpcObject?.fullscreen ?? 0) === 2
+    readonly property bool fullscreenBlocking: Compositor.isNiri ? Compositor.niriFullscreen
+        : (Hyprland.activeToplevel?.lastIpcObject?.fullscreen ?? 0) === 2
 
     // Hyprland.activeToplevel.lastIpcObject can lag the instant a
     // fullscreen toggle fires; force a refresh on the compositor's own
@@ -2093,7 +2130,7 @@ ShellRoot {
         id: mediaShortcut
         appid: "quickshell"
         name: "media"
-        onPressed: {
+        function toggle() {
             if (dashboardLoader.active) {
                 root._dismissLoader(dashboardLoader);
             } else if (!root.fullscreenBlocking) {
@@ -2101,6 +2138,7 @@ ShellRoot {
                 dashboardLoader.active = true;
             }
         }
+        onPressed: mediaShortcut.toggle()
     }
 
     // D-15-04 — the keybind asymmetry, one documented sentence: Super+A is

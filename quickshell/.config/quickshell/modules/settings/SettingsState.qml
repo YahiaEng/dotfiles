@@ -13,6 +13,7 @@
 // (this same directory) DOES call into this type at construction time via
 // Component.onCompleted.
 import QtQuick
+import "../"
 
 QtObject {
     id: root
@@ -159,6 +160,16 @@ QtObject {
         var rows = RowIndex.rows;
         for (var i = 0; i < rows.length; i++) {
             var row = rows[i];
+            if (row.label === "Switch compositor" && (Compositor.isWeaselway || !(Compositor.isNiri || Compositor.niriInstalled)))
+                continue;
+            if (row.label === "Idle lock" && !Compositor.isNiri)
+                continue;
+            const slug = PageRegistry.pages[row.pageIdx]?.slug;
+            if (Compositor.isNiri && (["display", "input", "window-manager"].includes(slug)
+                || (slug === "bar" && (row.section === "Idle behaviour" || row.label === "Gaming mode"))
+                || (slug === "session" && row.label === "Bar watchdog")
+                || (slug === "session" && row.label !== "Idle lock" && ["Idle & lock", "Gaming", "Screen recording"].includes(row.section))))
+                continue;
             var haystack = (row.label + " " + row.section + " " + (row.keywords || "")).toLowerCase();
             if (haystack.indexOf(q) !== -1) {
                 out.push(row);
@@ -168,6 +179,10 @@ QtObject {
                 if (out.length >= 20)
                     break;
             }
+        }
+        if (Compositor.isNiri && "edit niri settings config display input window manager output gaps".includes(q)) {
+            const pageIdx = PageRegistry.pages.findIndex(page => page.slug === "window-manager");
+            out.unshift({ pageIdx, section: "Niri configuration", label: "Edit Niri settings" });
         }
         return out;
     }

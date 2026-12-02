@@ -16,16 +16,18 @@ REPO_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 CORE_ONLY=false
 GAMING_ONLY=false
 PLAN_ONLY=false
+NIRI_ONLY=false
 
 usage() {
     cat <<'USAGE'
-Usage: install.sh [--core-only | --gaming-only] [--plan] [--help]
+Usage: install.sh [--core-only | --gaming-only | --niri] [--plan] [--help]
 
   A full install detects native Arch or Arch WSL2 and sets up Hyprland
   for that environment. Run ./stow.sh afterwards to link your dotfiles.
 
   --core-only   Install shared desktop tools for the verification gate.
   --gaming-only Install gaming tools and apply this host's gaming setup.
+  --niri        Add the Niri session to an existing native Arch setup.
   --plan        Print the detected environment, packages and setup steps.
                 Runs without sudo and makes no changes.
   --help, -h    Show this help message and exit.
@@ -40,6 +42,10 @@ while [[ $# -gt 0 ]]; do
             ;;
         --gaming-only)
             GAMING_ONLY=true
+            shift
+            ;;
+        --niri)
+            NIRI_ONLY=true
             shift
             ;;
         --plan)
@@ -71,6 +77,40 @@ fi
 PLATFORM=native
 if [[ "$(systemd-detect-virt 2>/dev/null || true)" == wsl || "$(uname -r)" == *[Mm]icrosoft* ]]; then
     PLATFORM=wsl
+fi
+
+if "$NIRI_ONLY"; then
+    if "$CORE_ONLY" || "$GAMING_ONLY"; then
+        echo 'install.sh: --niri cannot be combined with --core-only or --gaming-only.' >&2
+        exit 1
+    fi
+    if [[ "$PLATFORM" == wsl ]]; then
+        echo 'install.sh: Niri is available on native Arch. WSL uses Hyprland.' >&2
+        exit 1
+    fi
+    niri_packages=(niri xwayland-satellite xdg-desktop-portal-gnome swayidle python-gobject)
+    if "$PLAN_ONLY"; then
+        printf 'Environment: Native Arch\nPacman: %s\n' "${niri_packages[*]}"
+        echo 'Link the Niri dotfiles and install the Niri (dotfiles, UWSM) login session.'
+        exit 0
+    fi
+    if (( EUID == 0 )) || ! grep -qx 'ID=arch' /etc/os-release || [[ "$(uname -m)" != x86_64 ]]; then
+        echo 'install.sh: run as a normal user with sudo on x86_64 Arch Linux.' >&2
+        exit 1
+    fi
+    if [[ ! -x "$HOME/.config/hypr/scripts/quickshell-launch.sh" ]] || ! command -v stow >/dev/null; then
+        echo 'install.sh: set up the shared desktop first with ./install.sh and ./stow.sh.' >&2
+        exit 1
+    fi
+    stow --simulate --restow --dir "$REPO_DIR" --target "$HOME" niri
+    "$REPO_DIR/system/install-checkpoints"
+    sudo pacman -S --needed "${niri_packages[@]}"
+    stow --restow --dir "$REPO_DIR" --target "$HOME" niri
+    niri validate -c "$HOME/.config/niri/config.kdl"
+    sudo install -Dm644 "$REPO_DIR/system/usr/share/wayland-sessions/niri-dotfiles.desktop" \
+        /usr/share/wayland-sessions/niri-dotfiles.desktop
+    echo 'Select Niri (dotfiles, UWSM) at login, or run uwsm start -e -D niri -- niri --session from a TTY.'
+    exit 0
 fi
 
 # makepkg OPTIONS with `debug` turned off, derived from the SYSTEM config

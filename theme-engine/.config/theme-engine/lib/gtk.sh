@@ -9,6 +9,23 @@
 # state-dir marker (written by generate.sh during render, before commit —
 # atomic render-then-commit invariant), never recomputed here.
 
+theme_engine_thunar_may_have_windows() {
+    if [[ -n "${NIRI_SOCKET:-}" ]]; then
+        local windows
+        windows="$(niri msg --json windows 2>/dev/null)" || return 0
+        if jq -e 'if type == "array" then any(.[]; (.app_id // "" | ascii_downcase) | IN("thunar", "org.xfce.thunar")) else error("invalid windows reply") end' \
+            >/dev/null 2>&1 <<<"$windows"; then
+            return 0
+        else
+            # On IPC failure a visible window may still be open.
+            [[ $? != 1 ]]
+        fi
+    else
+        hyprctl clients -j 2>/dev/null \
+            | jq -e '[.[] | select(.class | ascii_downcase == "thunar")] | length > 0' >/dev/null 2>&1
+    fi
+}
+
 # theme_engine_gtk_reload
 theme_engine_gtk_reload() {
     # THM-01: read the committed mode marker, graceful degradation to
@@ -81,16 +98,7 @@ theme_engine_gtk_reload() {
     # open, deferring the fresh-CSS restart until Thunar returns to its
     # windowless resting state.
     if pgrep -x thunar >/dev/null 2>&1; then
-        local thunar_has_window=0
-        if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-            if hyprctl clients -j 2>/dev/null \
-                | jq -e '[.[] | select(.class | ascii_downcase == "thunar")] | length > 0' \
-                >/dev/null 2>&1; then
-                thunar_has_window=1
-            fi
-        fi
-
-        if [[ "$thunar_has_window" == "1" ]]; then
+        if theme_engine_thunar_may_have_windows; then
             # Deviation, fix(01-03) round 2: the notify-and-skip branch
             # used to leave the daemon stale INDEFINITELY — nothing ever
             # re-fired the restart once the window closed, so Thunar kept
@@ -126,7 +134,7 @@ theme_engine_gtk_reload() {
             # logic is needed for correctness — only for not wasting a
             # redundant background process.
             if mkdir "$lock_dir" 2>/dev/null; then
-                export -f theme_engine_thunar_deferred_watcher 2>/dev/null || true
+                export -f theme_engine_thunar_deferred_watcher theme_engine_thunar_may_have_windows
                 setsid bash -c "theme_engine_thunar_deferred_watcher '$lock_dir'" >/dev/null 2>&1 </dev/null &
                 disown
             fi
@@ -188,16 +196,7 @@ theme_engine_thunar_deferred_watcher() {
             break
         fi
 
-        local still_open=0
-        if command -v hyprctl >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
-            if hyprctl clients -j 2>/dev/null \
-                | jq -e '[.[] | select(.class | ascii_downcase == "thunar")] | length > 0' \
-                >/dev/null 2>&1; then
-                still_open=1
-            fi
-        fi
-
-        if [[ "$still_open" == "0" ]]; then
+        if ! theme_engine_thunar_may_have_windows; then
             thunar --quit 2>/dev/null || true
 
             local waited=0

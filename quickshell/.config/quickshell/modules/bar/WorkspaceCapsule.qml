@@ -44,8 +44,17 @@ BarCapsule {
     id: workspaceCapsule
     capsuleId: "workspaces"
 
-    readonly property var activeWorkspace: Hyprland.monitorFor(QsWindow.window?.screen)?.activeWorkspace
-        ?? Hyprland.focusedWorkspace
+    property var niriSlotIds: []
+    readonly property var outputWorkspaces: Compositor.isNiri
+        ? Compositor.workspacesFor(QsWindow.window?.screen?.name) : []
+    onOutputWorkspacesChanged: {
+        const ids = outputWorkspaces.map(workspace => workspace.id);
+        if (ids.length !== niriSlotIds.length || ids.some((id, index) => id !== niriSlotIds[index]))
+            niriSlotIds = ids;
+    }
+    readonly property var activeWorkspace: Compositor.isNiri
+        ? outputWorkspaces.find(workspace => workspace.is_active)
+        : (Hyprland.monitorFor(QsWindow.window?.screen)?.activeWorkspace ?? Hyprland.focusedWorkspace)
 
     // One of the two capsules that carry a surface — operator decision, GATE-02
     // rounds 2-3; the other is IdleInhibitorCapsule (the centre bulb). See
@@ -298,8 +307,12 @@ BarCapsule {
     readonly property int aiSlotId: 10
     readonly property string aiSlotGlyph: "auto_awesome"
 
+    function isAiSlot(slotId) {
+        return !Compositor.isNiri && slotId === aiSlotId;
+    }
+
     function identityFontFor(slotId) {
-        return slotId === workspaceCapsule.aiSlotId ? Design.symbolFontFamily : workspaceCapsule.appGlyphFontFamily;
+        return isAiSlot(slotId) ? Design.symbolFontFamily : workspaceCapsule.appGlyphFontFamily;
     }
 
     // Precedence matches slotTextColour's own: focused wins over urgent.
@@ -318,6 +331,8 @@ BarCapsule {
     // both the toplevel and the handle — the same shape 16-25's
     // normalizeAddress() null-guards its own input.
     function appIdFor(toplevel) {
+        if (Compositor.isNiri)
+            return toplevel?.app_id || "";
         if (!toplevel || !toplevel.wayland)
             return "";
         return toplevel.wayland.appId || "";
@@ -367,6 +382,8 @@ BarCapsule {
     // Pure lookup over the live workspace list — Overview.qml's own
     // workspaceForSlot() shape, reused rather than re-derived.
     function workspaceForId(id) {
+        if (Compositor.isNiri)
+            return outputWorkspaces.find(workspace => workspace.id === id) ?? null;
         var list = Hyprland.workspaces.values;
         for (var i = 0; i < list.length; i++) {
             if (list[i].id === id)
@@ -380,6 +397,8 @@ BarCapsule {
     // result: WorkspaceTile.qml's own toplevel repeater follows the same
     // no-sort discipline, and this file matches it.
     function windowsFor(workspace) {
+        if (Compositor.isNiri)
+            return workspace ? Compositor.windows.filter(window => window.workspace_id === workspace.id) : [];
         if (!workspace || !workspace.toplevels || !workspace.toplevels.values)
             return [];
         return workspace.toplevels.values;
@@ -406,6 +425,10 @@ BarCapsule {
     // checked — no app id, window name or address is ever concatenated
     // anywhere in this file.
     function activateWorkspace(slotId) {
+        if (Compositor.isNiri) {
+            Compositor.focusWorkspace(slotId);
+            return true;
+        }
         var workspace = workspaceCapsule.workspaceForId(slotId);
         if (workspace) {
             workspace.activate();
@@ -461,6 +484,8 @@ BarCapsule {
     // ascending by construction, so this is one comparison per dynamic
     // id, not a sorting algorithm over the whole set.
     readonly property var slotIds: {
+        if (Compositor.isNiri)
+            return workspaceCapsule.niriSlotIds;
         var ids = [];
         for (var p = 1; p <= workspaceCapsule.persistentSlotCount; p++)
             ids.push(p);
@@ -534,7 +559,7 @@ BarCapsule {
             readonly property var slotWorkspace: workspaceCapsule.workspaceForId(slotItem.slotId)
             readonly property var slotWindows: workspaceCapsule.windowsFor(slotItem.slotWorkspace)
             readonly property bool slotFocused: workspaceCapsule.activeWorkspace?.id === slotItem.slotId
-            readonly property bool slotUrgent: !!(slotItem.slotWorkspace && slotItem.slotWorkspace.urgent) && !slotItem.slotFocused
+            readonly property bool slotUrgent: !!(Compositor.isNiri ? slotWorkspace?.is_urgent : slotWorkspace?.urgent) && !slotItem.slotFocused
 
             // D-07: the focused slot's fill — a filled pill, not a tint.
             // Every other state (default, urgent-and-unfocused) stays
@@ -558,11 +583,13 @@ BarCapsule {
             // glyphs deliberately — when workspace 10 is focused it must show the
             // same pacman every other focused workspace shows, or the focused
             // state would be unreadable on exactly one slot.
-            readonly property string slotStateGlyph: workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent) || (slotItem.slotId === workspaceCapsule.aiSlotId ? workspaceCapsule.aiSlotGlyph : String(slotItem.slotId))
+            readonly property string slotStateGlyph: workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent)
+                || (workspaceCapsule.isAiSlot(slotItem.slotId) ? workspaceCapsule.aiSlotGlyph
+                    : String(Compositor.isNiri ? slotItem.slotWorkspace?.idx ?? slotItem.slotId : slotItem.slotId))
             // True when the identity resolved to a numeral rather than a glyph.
             // Drives BOTH the rendered size and the metrics reservation, so the
             // two can never disagree about which size measured the slot.
-            readonly property bool slotIdentityIsNumeral: !workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent) && slotItem.slotId !== workspaceCapsule.aiSlotId
+            readonly property bool slotIdentityIsNumeral: !workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent) && !workspaceCapsule.isAiSlot(slotItem.slotId)
 
             // The slot's own extent, stated explicitly from the tokens
             // rather than left implicit — the numeral's reserved

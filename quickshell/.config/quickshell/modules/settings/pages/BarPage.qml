@@ -142,6 +142,7 @@ PageBase {
     //    not suppress a FUTURE idle timeout, which is why the subtext
     //    says so rather than implying full control. ─────────────────────
     SettingsSection {
+        visible: !Compositor.isNiri
         title: "Idle behaviour"
         icon: "lock_clock"
 
@@ -445,6 +446,7 @@ PageBase {
             onToggled: (value) => Prefs.setValue("bar.entries.clock", value)
         }
         ToggleRow {
+            visible: !Compositor.isNiri
             label: "Gaming mode"
             subtext: "The gaming-mode toggle glyph"
             checked: Prefs.getValue("bar.entries.gaming")

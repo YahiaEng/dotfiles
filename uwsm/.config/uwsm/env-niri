@@ -1,0 +1,5 @@
+# Niri imports its Wayland and IPC sockets before declaring readiness.
+export UWSM_WAIT_VARNAMES="NIRI_SOCKET"
+
+# The GNOME portal uses GDK to select its own backend.
+unset GDK_BACKEND

@@ -68,6 +68,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../"
 
 Scope {
     id: root
@@ -174,7 +175,7 @@ Scope {
     // or detector output is ever handed to `hyprctl`'s own argv.
     Process {
         id: denyListProcess
-        command: ["hyprctl", "-j", "clients"]
+        command: Compositor.isNiri ? ["niri", "msg", "--json", "windows"] : ["hyprctl", "-j", "clients"]
         stdout: StdioCollector {
             id: denyListCollector
         }
@@ -189,7 +190,7 @@ Scope {
             try {
                 var clients = JSON.parse(denyListCollector.text || "[]");
                 for (var i = 0; i < clients.length; i++) {
-                    var cls = ((clients[i] && clients[i].class) || "").toLowerCase();
+                    var cls = (clients[i]?.class || clients[i]?.app_id || "").toLowerCase();
                     if (root.denyListClasses.indexOf(cls) !== -1)
                         count++;
                 }

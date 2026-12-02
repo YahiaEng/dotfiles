@@ -73,19 +73,20 @@ Singleton {
             children: [
                 {
                     text: "  Region",
-                    command: `~/.config/hypr/scripts/capture-region.sh`
+                    command: Compositor.isNiri ? "niri msg action screenshot" : `~/.config/hypr/scripts/capture-region.sh`
                 },
                 {
                     text: "  Window",
-                    command: `~/.config/hypr/scripts/capture-window.sh`
+                    command: Compositor.isNiri ? "niri msg action screenshot-window" : `~/.config/hypr/scripts/capture-window.sh`
                 },
                 {
                     text: "  Full screen",
-                    command: `~/.config/hypr/scripts/capture-full.sh`
+                    command: Compositor.isNiri ? "niri msg action screenshot-screen" : `~/.config/hypr/scripts/capture-full.sh`
                 },
                 {
                     text: "  Record toggle",
-                    command: `~/.config/hypr/scripts/record-toggle.sh`
+                    command: `~/.config/hypr/scripts/record-toggle.sh`,
+                    hyprlandOnly: true
                 },
             ]
         },
@@ -233,7 +234,8 @@ Singleton {
                 },
                 {
                     text: "  Gaming mode",
-                    command: `~/.config/hypr/scripts/gaming-mode-toggle.sh`
+                    command: `~/.config/hypr/scripts/gaming-mode-toggle.sh`,
+                    hyprlandOnly: true
                 },
             ]
         },
@@ -266,7 +268,8 @@ Singleton {
                 },
                 {
                     text: "  AI Workspace",
-                    command: `~/.config/hypr/scripts/ai-workspace.sh`
+                    command: `~/.config/hypr/scripts/ai-workspace.sh`,
+                    hyprlandOnly: true
                 },
             ]
         },
@@ -281,8 +284,8 @@ Singleton {
                     // record, same precedent as every other superseded
                     // leaf above.
                     text: "  Keybinds",
-                    command: `~/.config/hypr/scripts/cheat-sheet.sh`,
-                    mode: "keybinds"
+                    command: Compositor.isNiri ? "niri msg action show-hotkey-overlay" : `~/.config/hypr/scripts/cheat-sheet.sh`,
+                    mode: Compositor.isNiri ? null : "keybinds"
                 },
             ]
         },
@@ -291,7 +294,7 @@ Singleton {
             children: [
                 {
                     text: "  Power",
-                    command: `hyprctl dispatch 'hl.dsp.global("quickshell:power-menu")'`
+                    command: "qs ipc call power toggle"
                 },
                 {
                     text: "  Updates",
@@ -314,5 +317,6 @@ Singleton {
                 command: `"${root.desktopLauncher}" --hide`
             }] : [])
         },
-    ]
+    ].map(menu => Compositor.isNiri
+        ? Object.assign({}, menu, { children: menu.children.filter(item => !item.hyprlandOnly) }) : menu)
 }

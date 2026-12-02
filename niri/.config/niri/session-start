@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ -z "${NIRI_SOCKET:-}" || "$(systemd-detect-virt 2>/dev/null || true)" == wsl ||
+    "$(uname -r)" == *[Mm]icrosoft* ]]; then
+    exit 1
+fi
+
+# Niri has already notified systemd. Its child processes do not inherit
+# NOTIFY_SOCKET, so use environment import without a second notification.
+dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY NIRI_SOCKET XCURSOR_SIZE XCURSOR_THEME
+mkdir -p "$HOME/.cache"
+printf 'off\n' > "$HOME/.cache/gaming-mode"
+"$HOME/.config/hypr/scripts/bar-visibility.sh" idle show || true
+"$HOME/.config/hypr/scripts/bar-visibility.sh" fullscreen show || true
+systemctl --user start --no-block quickshell.service wayland-wm-app-daemon.service \
+    niri-wallpaper.service niri-super-tap.service
+uwsm app -- /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
+uwsm app -- wl-paste --type text --watch cliphist -max-items 100 store &
+uwsm app -- wl-paste --type image --watch cliphist -max-items 100 store &
+
+lock_screen='qs ipc call lock lock'
+# Wait for the shell to confirm all outputs are covered before suspend.
+lock_before_sleep="$lock_screen; timeout 3 sh -c 'while [ \"\$(qs ipc call lock isSecure)\" != true ]; do sleep .1; done'"
+uwsm app -- swayidle -w timeout 600 "$lock_screen" lock "$lock_screen" before-sleep "$lock_before_sleep" &
+
+for ((attempt = 0; attempt < 15; attempt++)); do
+    awww query >/dev/null 2>&1 && break
+    sleep .1
+done
+exec "$HOME/.config/hypr/scripts/theme-init.sh"

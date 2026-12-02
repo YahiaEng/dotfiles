@@ -19,14 +19,14 @@ Scope {
     property var systemResources: null
 
     readonly property string instance: Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE")
+    readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR")
     property bool unlocking: false
     property bool restorePending: false
 
     FileView {
         id: lockState
-        path: root.instance && Quickshell.env("XDG_RUNTIME_DIR")
-            ? Quickshell.env("XDG_RUNTIME_DIR") + "/hypr/" + root.instance + "/quickshell-lock.state"
-            : ""
+        path: Compositor.isNiri ? Compositor.niriSocket + ".quickshell-lock"
+            : root.instance && root.runtimeDir ? root.runtimeDir + "/hypr/" + root.instance + "/quickshell-lock.state" : ""
         blockLoading: true
         blockWrites: true
         atomicWrites: true
@@ -107,6 +107,10 @@ Scope {
 
         function isLocked(): bool {
             return root.lock.locked;
+        }
+
+        function isSecure(): bool {
+            return root.lock.secure;
         }
 
         target: "lock"

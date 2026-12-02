@@ -208,6 +208,8 @@ Singleton {
         { pageIdx: 9, section: "Content sources", label: "News sources", keywords: "news source feed rss" },
 
         // ── pageIdx 10 — Session ───────────────────────────────────────────
+        { pageIdx: 10, section: "Compositor", label: "Switch compositor", keywords: "niri hyprland window manager log out login session" },
+        { pageIdx: 10, section: "Idle & lock", label: "Idle lock", keywords: "niri idle lock suspend timeout" },
         { pageIdx: 10, section: "Idle & lock", label: "Bar idle-hide", keywords: "idle bar hide auto-hide timeout" },
         { pageIdx: 10, section: "Idle & lock", label: "Screen dim", keywords: "idle dim screen timeout" },
         { pageIdx: 10, section: "Idle & lock", label: "Lock", keywords: "idle lock screen timeout session" },

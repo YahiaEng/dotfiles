@@ -1,0 +1,129 @@
+input {
+    keyboard {
+        xkb {}
+    }
+    touchpad {
+        tap
+        natural-scroll
+    }
+}
+
+layout {
+    gaps 10
+    struts {
+        left 10
+        right 10
+        top 10
+        bottom 10
+    }
+    focus-ring { off; }
+    border {
+        off
+        width 2
+        active-color "#cba6f7"
+        inactive-color "#585b70"
+    }
+    default-column-width { proportion 0.6; }
+}
+
+prefer-no-csd
+hotkey-overlay { skip-at-startup; }
+
+// The theme engine writes this on theme apply. Niri watches the include.
+include optional=true "~/.local/state/theme/niri.kdl"
+
+spawn-at-startup "sh" "-c" "exec systemd-cat --identifier=niri-dotfiles \"$HOME/.config/niri/session-start\""
+
+window-rule {
+    match app-id=r#"^org\.quickshell$"#
+    match app-id=r#"^blueman-manager$"#
+    match app-id=r#"^org\.pulseaudio\.pavucontrol$"#
+    open-floating true
+}
+
+window-rule {
+    // Keep the compositor's window gaps when an app restores maximization.
+    open-maximized-to-edges false
+}
+
+binds {
+    Mod+Return { spawn "uwsm" "app" "--" "kitty.desktop"; }
+    Mod+E { spawn "uwsm" "app" "--" "thunar.desktop"; }
+    Mod+Q { close-window; }
+    Mod+F { fullscreen-window; }
+    Mod+Shift+F { maximize-column; }
+    Mod+V { toggle-window-floating; }
+    Mod+Escape { toggle-keyboard-shortcuts-inhibit; }
+
+    Mod+Space repeat=false { spawn "qs" "ipc" "call" "launcher" "toggle"; }
+    Mod+R repeat=false { spawn "qs" "ipc" "call" "launcher" "open" "apps"; }
+    Mod+Shift+Space repeat=false { spawn "qs" "ipc" "call" "launcher" "toggleMenu"; }
+    Mod+T repeat=false { spawn "qs" "ipc" "call" "launcher" "open" "theme"; }
+    Mod+W repeat=false { spawn "qs" "ipc" "call" "launcher" "open" "wallpaper"; }
+    Mod+B repeat=false { spawn "qs" "ipc" "call" "launcher" "open" "barorientation"; }
+    Mod+Shift+B repeat=false { spawn "sh" "-c" "\"$HOME/.config/hypr/scripts/bar-visibility.sh\" keybind toggle"; }
+    Mod+C repeat=false { spawn "qs" "ipc" "call" "launcher" "open" "clipboard"; }
+    Mod+Shift+C repeat=false { spawn "qs" "ipc" "call" "launcher" "open" "clipboardwipe"; }
+    Mod+Z repeat=false { spawn "qs" "ipc" "call" "launcher" "open" "symbols"; }
+    Mod+Comma repeat=false { spawn "qs" "ipc" "call" "settings" "toggle"; }
+    Mod+D repeat=false { spawn "qs" "ipc" "call" "dashboard" "toggle"; }
+    Mod+M repeat=false { spawn "qs" "ipc" "call" "dashboard" "toggleMedia"; }
+    Mod+A repeat=false { spawn "qs" "ipc" "call" "panel" "toggle" "audio"; }
+    Mod+N repeat=false { spawn "qs" "ipc" "call" "notifs" "toggleCentre"; }
+    Mod+Shift+Q repeat=false { spawn "qs" "ipc" "call" "power" "toggle"; }
+    Mod+L repeat=false allow-inhibiting=false { spawn "qs" "ipc" "call" "lock" "lock"; }
+    Mod+Tab repeat=false { toggle-overview; }
+    Mod+F1 repeat=false { show-hotkey-overlay; }
+
+    Mod+Left { focus-column-left; }
+    Mod+Right { focus-column-right; }
+    Mod+Up { focus-window-or-workspace-up; }
+    Mod+Down { focus-window-or-workspace-down; }
+    Mod+Shift+Left { move-column-left; }
+    Mod+Shift+Right { move-column-right; }
+    Mod+Shift+Up { move-window-up-or-to-workspace-up; }
+    Mod+Shift+Down { move-window-down-or-to-workspace-down; }
+    Mod+Ctrl+Left { focus-monitor-left; }
+    Mod+Ctrl+Right { focus-monitor-right; }
+    Mod+Ctrl+Up { focus-monitor-up; }
+    Mod+Ctrl+Down { focus-monitor-down; }
+    Mod+Page_Up { focus-workspace-up; }
+    Mod+Page_Down { focus-workspace-down; }
+    Mod+Shift+Page_Up { move-column-to-workspace-up; }
+    Mod+Shift+Page_Down { move-column-to-workspace-down; }
+    Mod+1 { focus-workspace 1; }
+    Mod+2 { focus-workspace 2; }
+    Mod+3 { focus-workspace 3; }
+    Mod+4 { focus-workspace 4; }
+    Mod+5 { focus-workspace 5; }
+    Mod+6 { focus-workspace 6; }
+    Mod+7 { focus-workspace 7; }
+    Mod+8 { focus-workspace 8; }
+    Mod+9 { focus-workspace 9; }
+    Mod+0 { focus-workspace 10; }
+    Mod+Shift+1 { move-column-to-workspace 1; }
+    Mod+Shift+2 { move-column-to-workspace 2; }
+    Mod+Shift+3 { move-column-to-workspace 3; }
+    Mod+Shift+4 { move-column-to-workspace 4; }
+    Mod+Shift+5 { move-column-to-workspace 5; }
+    Mod+Shift+6 { move-column-to-workspace 6; }
+    Mod+Shift+7 { move-column-to-workspace 7; }
+    Mod+Shift+8 { move-column-to-workspace 8; }
+    Mod+Shift+9 { move-column-to-workspace 9; }
+    Mod+Shift+0 { move-column-to-workspace 10; }
+
+    Print { screenshot; }
+    Ctrl+Print { screenshot-screen; }
+    Alt+Print { screenshot-window; }
+    XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+" "-l" "1.0"; }
+    XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
+    XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }
+    XF86AudioMicMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SOURCE@" "toggle"; }
+    XF86AudioPlay allow-when-locked=true { spawn "playerctl" "play-pause"; }
+    XF86AudioNext allow-when-locked=true { spawn "playerctl" "next"; }
+    XF86AudioPrev allow-when-locked=true { spawn "playerctl" "previous"; }
+    XF86MonBrightnessUp allow-when-locked=true { spawn "qs" "ipc" "call" "osd" "raise"; }
+    XF86MonBrightnessDown allow-when-locked=true { spawn "qs" "ipc" "call" "osd" "lower"; }
+}
+
+include optional=true "~/.config/niri-local.kdl"

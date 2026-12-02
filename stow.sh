@@ -36,6 +36,11 @@ PACKAGES=(
     yazi
 )
 
+if [[ "$(systemd-detect-virt 2>/dev/null || true)" != wsl && "$(uname -r)" != *[Mm]icrosoft* ]] &&
+    command -v niri >/dev/null; then
+    PACKAGES+=(niri)
+fi
+
 echo "╔══════════════════════════════════════════╗"
 echo "║       Stowing dotfile packages...        ║"
 echo "╚══════════════════════════════════════════╝"

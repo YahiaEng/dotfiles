@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Niri (dotfiles, UWSM)
+Comment=Scrollable tiling with the dotfiles desktop
+Exec=uwsm start -e -D niri -- niri --session
+TryExec=niri
+Type=Application

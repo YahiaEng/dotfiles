@@ -290,6 +290,8 @@ Singleton {
     //    reason capsule-level hiding already isn't — hiding a single
     //    readout must never stop a backend the dashboard also reads.
     function entryVisible(entryId) {
+        if (Compositor.isNiri && entryId === "gaming")
+            return false;
         var visible = Prefs.getValue("bar.entries." + entryId);
         if (typeof visible !== "boolean")
             visible = true;

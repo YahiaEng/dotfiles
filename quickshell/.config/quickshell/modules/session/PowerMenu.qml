@@ -314,16 +314,18 @@ PanelWindow {
     // itself (never a second hardcoded name list) so the two can never
     // drift apart on what the valid action set is.
     property int focusedIndex: 0
+    property string initialAction: ""
 
-    function _defaultActionIndex() {
-        var label = Prefs.getValue("session.defaultAction");
+    function focusAction(label) {
         for (var i = 0; i < powerWindow.actions.length; i++) {
-            if (powerWindow.actions[i].label === label)
-                return i;
+            if (powerWindow.actions[i].label === label) {
+                powerWindow.focusedIndex = i;
+                return;
+            }
         }
-        return 0;
+        powerWindow.focusedIndex = 0;
     }
-    Component.onCompleted: powerWindow.focusedIndex = powerWindow._defaultActionIndex()
+    Component.onCompleted: powerWindow.focusAction(initialAction || Prefs.getValue("session.defaultAction"))
 
     // ── Severity colour mapping (D-20-21, revised twice — mapping itself
     //    UNCHANGED across both revisions; only WHERE it renders changed —
@@ -612,7 +614,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [ powerWindow ]
-        active: true
+        active: !Compositor.isNiri
         onCleared: powerWindow.requestDismiss()
     }
 

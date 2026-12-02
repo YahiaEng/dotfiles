@@ -219,7 +219,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-notif-centre"
     // GATE-02 supersession of D-19-18 — see this file's own header.
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: Compositor.isNiri ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     color: "transparent"
 
     // ── Click-outside dismissal (GATE-02 supersession of D-19-18) ───────
@@ -231,7 +231,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: centreFocusGrab
         windows: [centreWindow]
-        active: NotifServer.centreOpen
+        active: !Compositor.isNiri && NotifServer.centreOpen
         onCleared: centreWindow.close()
     }
 

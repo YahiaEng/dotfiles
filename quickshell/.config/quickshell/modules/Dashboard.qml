@@ -419,7 +419,7 @@ PanelWindow {
     //    inherit by naming their own surfaces `quickshell-<surface>`. ─────
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-dashboard"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: Compositor.isNiri ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     // Leave the desktop visible around the drawer.
     color: "transparent"
@@ -598,7 +598,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [ dashboardWindow ]
-        active: true
+        active: !Compositor.isNiri
         onCleared: dashboardWindow._beginDismiss()
     }
 

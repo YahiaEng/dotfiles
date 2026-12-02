@@ -238,6 +238,13 @@ theme_engine_generate() {
 
     theme_engine_render_palette "$name" "$tmp" "$MATUGEN_CFG" || return 1
     theme_engine_thunar_selection_colors "$tmp$STATE_DIR" || return 1
+    jq -er '
+        [.primary, .outline, .surface]
+        | if all(test("^#[0-9a-fA-F]{6}$")) then
+            "layout {\n    border {\n        active-color \"\(.[0])\"\n        inactive-color \"\(.[1])\"\n    }\n}\n"
+            + "overview { backdrop-color \"\(.[2])\"; }"
+          else error("invalid Niri palette color") end
+    ' "$tmp$STATE_DIR/palette.json" > "$tmp$STATE_DIR/niri.kdl" 2>>"$GENERATE_LOG" || return 1
 
     # THM-01: mode resolves during render, before commit, so a failed
     # render never reaches this point and the desktop stays on the old

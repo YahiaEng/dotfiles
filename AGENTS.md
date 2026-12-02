@@ -14,6 +14,16 @@ After the user marks a task done, update this file with the outcome, relevant pa
 - Matugen templates live in `matugen/.config/matugen/templates/`. The theme engine generates and commits files under `~/.local/state/theme/`. Change the template or generator for durable fixes. To validate or deploy one template in isolation, stage a render with `theme_engine_generate` from `theme-engine/.config/theme-engine/lib/generate.sh` and inspect the staged file before installing it.
 - `install.sh` and `stow.sh` are the shared onboarding entry points. The [installation guide](README.md#installation) documents both launch paths.
 
+## Native Arch Niri session
+
+The user marked this task done on 2026-12-02. The desktop was back in Hyprland at handoff.
+
+- `./install.sh --niri` adds the optional Niri session to an existing native Arch setup. The installed SDDM entry **Niri (dotfiles, UWSM)** runs `uwsm start -e -D niri -- niri --session`, which also works from a TTY. **Settings → Session → Switch compositor** opens the logout confirmation so the user can select a session at the next login. Hyprland remains the default installation and the only Arch WSL2 session. [Niri installation and shortcuts](README.md#optional-niri-session)
+- `niri/.config/niri/session-start` imports the live compositor environment for systemd and D-Bus without a second UWSM readiness notification. The supervised `niri-wallpaper.service` keeps the shared wallpaper running, and the theme engine writes `~/.local/state/theme/niri.kdl`. Rebuilt the physical desktop's Quickshell 0.3.2-1.1 against Qt 6.12.1 and verified its ABI. A fresh SDDM login brought up the shell, wallpaper and Niri's accessibility and screencast interfaces. The Acer display's 165 Hz mode is set in the host-local `~/.config/niri-local.kdl`.
+- `niri/.config/niri/super-tap.py` uses Niri's accessibility keyboard monitor to open the main menu on a short **Super** tap. **Super+Shift+Space** also opens the main menu, **Super+Space** opens Apps, and **Super+Tab** opens Niri's overview. The user reported that **Super+Tab** worked. Tested the tap handler with either Super key, key chords and long holds.
+- `niri/.config/niri/config.kdl` and Quickshell's `modules/WindowInset.qml` match the physical desktop's 20-logical-pixel Hyprland spacing. `modules/Compositor.qml` tracks Niri workspaces and tiled windows, fills the usable width when a workspace has a single tiled window, and clears app maximize requests that would span to the edges. On the physical desktop, Kitty and Zen each filled the 2520×1342 usable area on the 2560×1440 display. Nested checks covered Spotify, multiple scrolling columns, expansion after closing a neighboring window, and preservation of floating dialogs and fullscreen.
+- Verified Niri 26.04 config validation, the SDDM entry, Quickshell's ABI and the WSL installer guard. Nested Niri checks covered the launcher, panels, notifications, theme reload and lock recovery after a shell restart. `theme-parity`, `motion-lint` and `quickshell-doctor --self-test` passed. `settings-index-check` still reports the pre-existing Network, Bluetooth and Display mismatches. Physical multi-display and fractional scaling, bare Super tap, password unlock and screencast capture remain open for verification.
+
 ## Thunar selection and theme carousel
 
 The user marked both fixes done on 2026-12-02.

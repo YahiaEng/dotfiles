@@ -20,9 +20,36 @@ PageBase {
 
     title: "Session"
 
+    SettingsSection {
+        visible: !Compositor.isWeaselway && (Compositor.isNiri || Compositor.niriInstalled)
+        title: "Compositor"
+        icon: "view_quilt"
+
+        NavRow {
+            label: "Switch compositor"
+            subtext: Compositor.isNiri
+                ? "Using Niri. Log out and select Hyprland (uwsm-managed) at the login screen."
+                : "Using Hyprland. Log out and select Niri (dotfiles, UWSM) at the login screen."
+            icon: "swap_horiz"
+            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "power", "showLogout"])
+        }
+    }
+
+    SettingsSection {
+        visible: Compositor.isNiri
+        title: "Idle & lock"
+        icon: "lock_clock"
+
+        InfoRow {
+            label: "Idle lock"
+            subtext: "Locks after 10 minutes of inactivity or before sleep."
+        }
+    }
+
     // ── Idle & lock ──────────────────────────────────────────────────────
     SettingsSection {
         id: idleSection
+        visible: !Compositor.isNiri
         title: "Idle & lock"
         icon: "lock_clock"
 
@@ -243,6 +270,7 @@ PageBase {
     //    watchdog so a stuck script cannot spin forever. ─────────────────
     SettingsSection {
         id: gamingSection
+        visible: !Compositor.isNiri
         title: "Gaming"
         icon: "sports_esports"
 
@@ -288,6 +316,7 @@ PageBase {
     // ── Recording defaults (Task 12, D-01 bundle 3, PD-05) ──────────────
     SettingsSection {
         id: recordingSection
+        visible: !Compositor.isNiri
         title: "Screen recording"
         icon: "videocam"
 
@@ -450,7 +479,7 @@ PageBase {
                 if (v.length > 0)
                     servicesSection.watchdogStatus = v;
             }
-            Component.onCompleted: running = true
+            Component.onCompleted: running = !Compositor.isNiri
         }
 
         InfoRow {
@@ -458,6 +487,7 @@ PageBase {
             subtext: servicesSection._humanStatus(servicesSection.quickshellStatus) + " (quickshell.service)"
         }
         InfoRow {
+            visible: !Compositor.isNiri
             label: "Bar watchdog"
             subtext: servicesSection._humanStatus(servicesSection.watchdogStatus) + " (quickshell-bar-watchdog.service)"
         }

@@ -94,6 +94,7 @@
   ],
   "presence_only_files": [
     "kitty-font.conf",
+    "niri.kdl",
     "starship.toml",
     "starship-prompt.toml"
   ],

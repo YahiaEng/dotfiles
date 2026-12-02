@@ -1,0 +1,10 @@
+[Unit]
+Description=Open the launcher on a standalone Super tap in Niri
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+Slice=app-graphical.slice
+ExecStart=/usr/bin/python3 %h/.config/niri/super-tap.py
+Restart=on-failure

@@ -45,3 +45,4 @@ SecurityPage 1.0 SecurityPage.qml
 PackagesPage 1.0 PackagesPage.qml
 VirtualizationPage 1.0 VirtualizationPage.qml
 CheckpointsPage 1.0 CheckpointsPage.qml
+NiriConfigPage 1.0 NiriConfigPage.qml

@@ -17,7 +17,7 @@ A modular, Stow-managed Hyprland setup for native Arch Linux and Arch WSL2 featu
 
 | Component       | Tool                  |
 |:----------------|:----------------------|
-| Window Manager  | Hyprland              |
+| Window Manager  | Hyprland, [optional Niri on native Arch](#optional-niri-session) |
 | Status Bar      | Quickshell            |
 | Launcher        | Quickshell (native QML) |
 | Terminal        | Kitty                 |
@@ -131,6 +131,20 @@ uwsm start hyprland-uwsm.desktop
 ```
 
 Hyprland detects connected displays and chooses their preferred mode, placement and scale. Use **Setup → Display** to save per-output settings such as a higher refresh rate. If you manage boot entries manually, add the installed LTS kernel to your boot menu before relying on it for recovery.
+
+#### Optional Niri session
+
+After the shared desktop is set up on native Arch, run:
+
+```bash
+./install.sh --niri
+```
+
+Log out and select **Niri (dotfiles, UWSM)** in SDDM. For a TTY login, run `uwsm start -e -D niri -- niri --session`. To switch back, open **Settings → Session → Switch compositor**, choose **Log Out** in the power menu, then select **Hyprland (uwsm-managed)** at login. Save your work before logging out. Arch WSL2 continues to use Hyprland.
+
+Niri shares the Quickshell bar, launcher, theme, wallpaper, panels and lock screen. Tap **Super** or press **Super+Shift+Space** for the main menu. **Super+Space** opens Apps, **Super+Tab** opens Niri's overview, and **Super+F1** shows its hotkeys. The bar follows each display's dynamic workspaces. **Super+1–0** addresses workspace positions on the focused display. A lone tiled window fills the usable workspace with the usual gaps. **Super+Shift+F** widens the focused column, and **Super+F** enters fullscreen.
+
+Use **Settings → Display**, **Input**, or **Window manager** to open `~/.config/niri-local.kdl` for Niri-specific overrides. Niri applies valid edits live. The Niri profile locks after ten minutes of idle time and before sleep. Gaming Mode, the desktop recording toggle, and compositor animation presets are available in the Hyprland session. The dashboard animation picker still applies to Quickshell under Niri.
 
 ### Arch WSL2 with Weaselway
 

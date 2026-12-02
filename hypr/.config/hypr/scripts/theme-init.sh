@@ -34,6 +34,8 @@ if [[ -f "$WALLPAPER" ]]; then
 fi
 
 # Load the optional cursor plugin in the background during login.
-~/.config/hypr/scripts/hyprpm-complete.sh >/dev/null 2>&1 &
+if [[ -z "${NIRI_SOCKET:-}" ]]; then
+    ~/.config/hypr/scripts/hyprpm-complete.sh >/dev/null 2>&1 &
+fi
 
 THEME_APPLY_QUIET=1 exec "$THEME_APPLY" "$THEME"

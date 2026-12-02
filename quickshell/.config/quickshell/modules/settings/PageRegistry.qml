@@ -36,6 +36,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import "../"
 
 Singleton {
     id: root
@@ -92,21 +93,21 @@ Singleton {
         {
             label: "Display",
             icon: "desktop_windows",
-            description: "Monitor resolution, refresh, scale, position",
+            description: Compositor.isNiri ? "Connected displays and Niri output settings" : "Monitor resolution, refresh, scale, position",
             category: "display",
             slug: "display"
         },
         {
             label: "Input",
             icon: "keyboard",
-            description: "Keyboard and mouse, per-device settings",
+            description: Compositor.isNiri ? "Niri keyboard, mouse and touchpad settings" : "Keyboard and mouse, per-device settings",
             category: "display",
             slug: "input"
         },
         {
             label: "Window manager",
             icon: "tune",
-            description: "Gaps, rounding, blur, animation, workspaces",
+            description: Compositor.isNiri ? "Niri layout, window rules and keybindings" : "Gaps, rounding, blur, animation, workspaces",
             category: "shell",
             slug: "window-manager"
         },
@@ -120,7 +121,7 @@ Singleton {
         {
             label: "Session",
             icon: "lock_clock",
-            description: "Idle, lock, gaming mode, recording, power menu",
+            description: Compositor.isNiri ? "Switch compositor, idle lock and power menu" : "Idle, lock, gaming mode, recording, power menu",
             category: "shell",
             slug: "session"
         },

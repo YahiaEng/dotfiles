@@ -67,7 +67,9 @@ theme_engine_reload() {
     # NEGATIVE BRANCH, recorded per D-13/plan precedent (STATE.md): no
     # functional change required here — this line stays exactly as it
     # already was for hyprlang.
-    hyprctl reload >/dev/null 2>&1 || true
+    if [[ -z "${NIRI_SOCKET:-}" ]]; then
+        hyprctl reload >/dev/null 2>&1 || true
+    fi
     # RE-ASSERT THE FROST PREFERENCE AFTER THE RELOAD ABOVE.
     # Measured 2026-08-25 on Hyprland 0.56.2, by screenshot: `hyprctl
     # reload` does NOT drop layer rules — a blurred dashboard stayed
@@ -87,7 +89,7 @@ theme_engine_reload() {
     # Best-effort and inside this function's existing headless guard: on a
     # session-less host (container/VM gate, fresh install) there is no
     # compositor to eval against.
-    if [[ -x "$HOME/.config/hypr/scripts/frost.sh" ]]; then
+    if [[ -z "${NIRI_SOCKET:-}" && -x "$HOME/.config/hypr/scripts/frost.sh" ]]; then
         "$HOME/.config/hypr/scripts/frost.sh" apply >/dev/null 2>&1 || true
     fi
     # BAR-01/D-03: the retired bar's `pkill -SIGUSR2` reload-and-reset
