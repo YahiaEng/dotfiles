@@ -42,11 +42,7 @@
 // any more — Tools ▸ Emoji (`mode: "symbols"`, Task 7, EmojiMode.qml)
 // and Learn ▸ Keybinds (`mode: "keybinds"`, Task 9, KeybindsMode.qml)
 // were the last two, both now wired to real components.
-// Style ▸ Theme and Style ▸ Bar orientation now carry `mode: "theme"` /
-// `mode: "barorientation"` (quick task 260822-sht, Task 5), routing to
-// `PickerMode.qml` the same way Tools ▸ Clipboard routes to its own mode
-// — neither is marked `placeholder` because their `mode` is real, not a
-// stand-in for a future task.
+// Style ▸ Theme and Style ▸ Bar orientation route to their own launcher modes.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -140,13 +136,6 @@ Singleton {
             children: [
                 {
                     text: "  Theme",
-                    // Superseded by PickerMode (quick task 260822-sht,
-                    // Task 5, consumer 1) — `mode` wins over `command` in
-                    // MenuMode.qml's activate(); `command` is kept
-                    // byte-identical to the retired TOML action for the
-                    // record, same precedent as Tools ▸ Clipboard's own
-                    // `mode`+stale-`command` pairing above.
-                    command: `~/.config/hypr/scripts/theme-switch.sh`,
                     mode: "theme"
                 },
                 {

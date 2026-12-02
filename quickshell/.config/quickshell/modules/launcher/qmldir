@@ -35,9 +35,7 @@
 #
 # PickerMode (quick task 260822-sht, Task 5, extended Task 6) is a plain
 # Item-rooted mode result view, same non-singleton shape as every other
-# mode above. One type, three `pickerId` instances (Style ▸ Theme,
-# Style ▸ Bar orientation, Capture ▸ Record toggle audio) — see its own
-# header for the inversion-of-control shape all three consumers share.
+# mode above. It serves Style ▸ Bar orientation and Capture ▸ Record audio.
 #
 # ConfirmMode (quick task 260822-sht, Task 6) is a plain Item-rooted mode
 # result view, same non-singleton shape — the destructive-confirm
@@ -73,6 +71,8 @@ KeybindsMode 1.0 KeybindsMode.qml
 # with live preview, reached via `qs ipc call launcher open wallpaper`.
 # Declared in the same commit that creates it, per this manifest's own rule.
 WallpaperMode 1.0 WallpaperMode.qml
+ThemeMode 1.0 ThemeMode.qml
+PickerCarousel 1.0 PickerCarousel.qml
 # PkgMode (quick task 260828-75k) — the `+` route. Plain Item-rooted mode
 # result view, same non-singleton shape as every other mode above.
 PkgMode 1.0 PkgMode.qml

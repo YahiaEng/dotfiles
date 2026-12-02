@@ -144,15 +144,11 @@ PYEOF
     return 0
 }
 
-# theme_engine_generate <name> <tmp_dir>
-# name: "materialyou" or a validated static preset name (theme-apply already
-#       checked palettes/$name.json exists before calling this).
-# Returns 0 on success (files rendered under $tmp_dir), 1 on failure. Full
-# matugen stderr is captured to GENERATE_LOG (Security Domain — notification
-# content injection: raw stderr must never go straight to notify-send).
-theme_engine_generate() {
+# Run the same palette derivation for the full theme and the shell preview.
+theme_engine_render_palette() {
     local name="$1"
     local tmp="$2"
+    local config="$3"
 
     mkdir -p "$(dirname "$GENERATE_LOG")"
 
@@ -173,7 +169,7 @@ theme_engine_generate() {
         [[ "$name" == "materialyou-light" ]] && mode_flag="light"
 
         if ! matugen image "$wallpaper" --source-color-index 0 -m "$mode_flag" \
-                -c "$MATUGEN_CFG" -p "$tmp" 2>"$GENERATE_LOG"; then
+                -c "$config" -p "$tmp" 2>"$GENERATE_LOG"; then
             return 1
         fi
     else
@@ -195,10 +191,53 @@ theme_engine_generate() {
         # every color key already has a literal hex value — never add it
         # here. Mode for static presets is a wholly separate computation
         # (theme_engine_detect_mode), decoupled from matugen entirely.
-        if ! matugen json "$augmented" -c "$MATUGEN_CFG" -p "$tmp" 2>"$GENERATE_LOG"; then
+        if ! matugen json "$augmented" -c "$config" -p "$tmp" 2>"$GENERATE_LOG"; then
             return 1
         fi
     fi
+}
+
+# Thunar can paint the accent itself over its file-view panel, at half
+# opacity when unfocused. Prefer the palette's paired foreground and fall
+# back to the higher-contrast neutral if the pair is below 4.5:1.
+theme_engine_thunar_selection_colors() {
+    local out_dir="$1"
+    python3 - "$out_dir/palette.json" >>"$out_dir/thunar.css" 2>>"$GENERATE_LOG" <<'PYEOF'
+import json
+import sys
+
+with open(sys.argv[1]) as source:
+    palette = json.load(source)
+
+def rgb(color):
+    return tuple(int(color[i:i + 2], 16) / 255 for i in (1, 3, 5))
+
+def luminance(color):
+    linear = (c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in color)
+    return sum(c * weight for c, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+def foreground(background):
+    bg = luminance(background)
+    fg = luminance(rgb(palette["onPrimary"]))
+    dark, light = sorted((bg, fg))
+    if (light + 0.05) / (dark + 0.05) >= 4.5:
+        return palette["onPrimary"]
+    return "#000000" if (bg + 0.05) / 0.05 >= 1.05 / (bg + 0.05) else "#ffffff"
+
+accent = rgb(palette["primary"])
+unfocused = tuple((a + b) / 2 for a, b in zip(accent, rgb(palette["surfaceVariant"])))
+print(f"\n@define-color thunar_selection_fg_color {foreground(accent)};")
+print(f"@define-color thunar_backdrop_selection_fg_color {foreground(unfocused)};")
+PYEOF
+}
+
+# Render a complete theme under a temporary prefix before it is committed.
+theme_engine_generate() {
+    local name="$1"
+    local tmp="$2"
+
+    theme_engine_render_palette "$name" "$tmp" "$MATUGEN_CFG" || return 1
+    theme_engine_thunar_selection_colors "$tmp$STATE_DIR" || return 1
 
     # THM-01: mode resolves during render, before commit, so a failed
     # render never reaches this point and the desktop stays on the old

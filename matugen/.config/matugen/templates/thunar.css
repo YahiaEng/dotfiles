@@ -8,10 +8,8 @@
    Ported from caelestia-dots/cli @ eff0c7e
    (src/caelestia/data/templates/thunar.css) — vendored verbatim at
    .planning/notes/caelestia-gtk/thunar.css.tmpl, with its provenance and
-   the variable mapping in that directory's PROVENANCE.md. Only the
-   template variables were rewritten, from their `$role` form to matugen's
-   `colors.<role>.default.hex` form; every selector, radius, padding and
-   alpha below is theirs, unchanged.
+   the variable mapping in that directory's PROVENANCE.md. The selection
+   rules below pair a themed fill with readable text across Thunar's views.
 
    Do NOT write a literal doubled-brace expression in a comment here —
    matugen parses comments like any other text, so documenting the syntax
@@ -96,8 +94,18 @@
     background-color: transparent;
 }
 
-.thunar .frame.standard-view .view *:selected {
-    color: {{colors.primary.default.hex}};
+/* Thunar can paint highlighted cells itself using the GTK selection accent.
+   Keep the CSS-painted cells and the file names on the same color pair. */
+.thunar .frame.standard-view .view:selected,
+.thunar .frame.standard-view .view :selected {
+    background-color: @accent_bg_color;
+    color: @thunar_selection_fg_color;
+}
+
+.thunar .frame.standard-view .view:selected:backdrop,
+.thunar .frame.standard-view .view :selected:backdrop {
+    background-color: mix(@card_bg_color, @accent_bg_color, 0.5);
+    color: @thunar_backdrop_selection_fg_color;
 }
 
 .thunar .rubberband {

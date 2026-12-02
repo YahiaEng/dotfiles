@@ -80,6 +80,9 @@ Singleton {
     // to touch this file to add it.
     property bool loadHealthy: true
 
+    // The theme carousel supplies an in-memory override while it is open.
+    property var previewPalette: null
+
     // ── "base" role names — never "on"-prefixed, so this object can never
     //    collide with the compiler bug described above. ──────────────────
     FileView {
@@ -158,45 +161,78 @@ Singleton {
         }
     }
 
-    // One readonly alias per role (D-11's QML palette contract, grown from 19
-    // to 33 keys by quick task 260828-u0r) so
-    // consumers write `Colours.primary` — never reach into `base`/`onRoles`
-    // directly. Both an X and its onX alias coexist here safely (verified):
-    // the compiler bug above is specific to the underlying STORAGE object,
-    // not to this alias layer.
-    readonly property alias primary: base.primary
-    readonly property alias onPrimary: onRoles.onPrimary
-    readonly property alias primaryContainer: base.primaryContainer
-    readonly property alias onPrimaryContainer: onRoles.onPrimaryContainer
-    readonly property alias secondary: base.secondary
-    readonly property alias onSecondary: onRoles.onSecondary
-    readonly property alias secondaryContainer: base.secondaryContainer
-    readonly property alias onSecondaryContainer: onRoles.onSecondaryContainer
-    readonly property alias tertiary: base.tertiary
-    readonly property alias onTertiary: onRoles.onTertiary
-    readonly property alias tertiaryContainer: base.tertiaryContainer
-    readonly property alias onTertiaryContainer: onRoles.onTertiaryContainer
-    readonly property alias surface: base.surface
-    readonly property alias onSurface: onRoles.onSurface
-    readonly property alias surfaceVariant: base.surfaceVariant
-    readonly property alias onSurfaceVariant: onRoles.onSurfaceVariant
-    readonly property alias surfaceContainerLowest: base.surfaceContainerLowest
-    readonly property alias surfaceContainerLow: base.surfaceContainerLow
-    readonly property alias surfaceContainer: base.surfaceContainer
-    readonly property alias surfaceContainerHigh: base.surfaceContainerHigh
-    readonly property alias surfaceContainerHighest: base.surfaceContainerHighest
-    readonly property alias surfaceDim: base.surfaceDim
-    readonly property alias surfaceBright: base.surfaceBright
-    readonly property alias background: base.background
-    readonly property alias onBackground: onRoles.onBackground
-    readonly property alias outline: base.outline
-    readonly property alias outlineVariant: base.outlineVariant
-    readonly property alias error: base.error
-    readonly property alias onError: onRoles.onError
-    readonly property alias errorContainer: base.errorContainer
-    readonly property alias onErrorContainer: onRoles.onErrorContainer
-    readonly property alias scrim: base.scrim
-    readonly property alias shadow: base.shadow
+    // Consumers read the preview or the committed role from the same property.
+    QtObject {
+        id: effective
+
+        readonly property string rolePrimary: root.previewPalette?.primary ?? base.primary
+        readonly property string roleOnPrimary: root.previewPalette?.onPrimary ?? onRoles.onPrimary
+        readonly property string rolePrimaryContainer: root.previewPalette?.primaryContainer ?? base.primaryContainer
+        readonly property string roleOnPrimaryContainer: root.previewPalette?.onPrimaryContainer ?? onRoles.onPrimaryContainer
+        readonly property string roleSecondary: root.previewPalette?.secondary ?? base.secondary
+        readonly property string roleOnSecondary: root.previewPalette?.onSecondary ?? onRoles.onSecondary
+        readonly property string roleSecondaryContainer: root.previewPalette?.secondaryContainer ?? base.secondaryContainer
+        readonly property string roleOnSecondaryContainer: root.previewPalette?.onSecondaryContainer ?? onRoles.onSecondaryContainer
+        readonly property string roleTertiary: root.previewPalette?.tertiary ?? base.tertiary
+        readonly property string roleOnTertiary: root.previewPalette?.onTertiary ?? onRoles.onTertiary
+        readonly property string roleTertiaryContainer: root.previewPalette?.tertiaryContainer ?? base.tertiaryContainer
+        readonly property string roleOnTertiaryContainer: root.previewPalette?.onTertiaryContainer ?? onRoles.onTertiaryContainer
+        readonly property string roleSurface: root.previewPalette?.surface ?? base.surface
+        readonly property string roleOnSurface: root.previewPalette?.onSurface ?? onRoles.onSurface
+        readonly property string roleSurfaceVariant: root.previewPalette?.surfaceVariant ?? base.surfaceVariant
+        readonly property string roleOnSurfaceVariant: root.previewPalette?.onSurfaceVariant ?? onRoles.onSurfaceVariant
+        readonly property string roleSurfaceContainerLowest: root.previewPalette?.surfaceContainerLowest ?? base.surfaceContainerLowest
+        readonly property string roleSurfaceContainerLow: root.previewPalette?.surfaceContainerLow ?? base.surfaceContainerLow
+        readonly property string roleSurfaceContainer: root.previewPalette?.surfaceContainer ?? base.surfaceContainer
+        readonly property string roleSurfaceContainerHigh: root.previewPalette?.surfaceContainerHigh ?? base.surfaceContainerHigh
+        readonly property string roleSurfaceContainerHighest: root.previewPalette?.surfaceContainerHighest ?? base.surfaceContainerHighest
+        readonly property string roleSurfaceDim: root.previewPalette?.surfaceDim ?? base.surfaceDim
+        readonly property string roleSurfaceBright: root.previewPalette?.surfaceBright ?? base.surfaceBright
+        readonly property string roleBackground: root.previewPalette?.background ?? base.background
+        readonly property string roleOnBackground: root.previewPalette?.onBackground ?? onRoles.onBackground
+        readonly property string roleOutline: root.previewPalette?.outline ?? base.outline
+        readonly property string roleOutlineVariant: root.previewPalette?.outlineVariant ?? base.outlineVariant
+        readonly property string roleError: root.previewPalette?.error ?? base.error
+        readonly property string roleOnError: root.previewPalette?.onError ?? onRoles.onError
+        readonly property string roleErrorContainer: root.previewPalette?.errorContainer ?? base.errorContainer
+        readonly property string roleOnErrorContainer: root.previewPalette?.onErrorContainer ?? onRoles.onErrorContainer
+        readonly property string roleScrim: root.previewPalette?.scrim ?? base.scrim
+        readonly property string roleShadow: root.previewPalette?.shadow ?? base.shadow
+    }
+
+    readonly property alias primary: effective.rolePrimary
+    readonly property alias onPrimary: effective.roleOnPrimary
+    readonly property alias primaryContainer: effective.rolePrimaryContainer
+    readonly property alias onPrimaryContainer: effective.roleOnPrimaryContainer
+    readonly property alias secondary: effective.roleSecondary
+    readonly property alias onSecondary: effective.roleOnSecondary
+    readonly property alias secondaryContainer: effective.roleSecondaryContainer
+    readonly property alias onSecondaryContainer: effective.roleOnSecondaryContainer
+    readonly property alias tertiary: effective.roleTertiary
+    readonly property alias onTertiary: effective.roleOnTertiary
+    readonly property alias tertiaryContainer: effective.roleTertiaryContainer
+    readonly property alias onTertiaryContainer: effective.roleOnTertiaryContainer
+    readonly property alias surface: effective.roleSurface
+    readonly property alias onSurface: effective.roleOnSurface
+    readonly property alias surfaceVariant: effective.roleSurfaceVariant
+    readonly property alias onSurfaceVariant: effective.roleOnSurfaceVariant
+    readonly property alias surfaceContainerLowest: effective.roleSurfaceContainerLowest
+    readonly property alias surfaceContainerLow: effective.roleSurfaceContainerLow
+    readonly property alias surfaceContainer: effective.roleSurfaceContainer
+    readonly property alias surfaceContainerHigh: effective.roleSurfaceContainerHigh
+    readonly property alias surfaceContainerHighest: effective.roleSurfaceContainerHighest
+    readonly property alias surfaceDim: effective.roleSurfaceDim
+    readonly property alias surfaceBright: effective.roleSurfaceBright
+    readonly property alias background: effective.roleBackground
+    readonly property alias onBackground: effective.roleOnBackground
+    readonly property alias outline: effective.roleOutline
+    readonly property alias outlineVariant: effective.roleOutlineVariant
+    readonly property alias error: effective.roleError
+    readonly property alias onError: effective.roleOnError
+    readonly property alias errorContainer: effective.roleErrorContainer
+    readonly property alias onErrorContainer: effective.roleOnErrorContainer
+    readonly property alias scrim: effective.roleScrim
+    readonly property alias shadow: effective.roleShadow
 
     // Ordered {name, hex} list for the token inspector's swatch repeater
     // (D-15) — the ONE definition of "every colour role", never

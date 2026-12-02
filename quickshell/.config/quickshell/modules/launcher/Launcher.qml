@@ -786,13 +786,14 @@ PanelWindow {
                 TextField {
                     id: searchField
                     anchors.left: parent.left
-                    anchors.right: sortToggle.left
-                    anchors.rightMargin: Design.spacingSm
+                    anchors.right: sortToggle.visible ? sortToggle.left : parent.right
+                    anchors.rightMargin: sortToggle.visible ? Design.spacingSm : 0
                     anchors.verticalCenter: parent.verticalCenter
                     // Mode-aware: a sticky mode filters ITSELF, so promising
                     // "apps" while the panel shows a wallpaper strip is a lie
                     // about what typing will do.
-                    placeholderText: LauncherState.mode === "wallpaper" ? "Search wallpapers…" : "Search apps…"
+                    placeholderText: LauncherState.mode === "wallpaper" ? "Search wallpapers…"
+                        : LauncherState.mode === "theme" ? "Search themes…" : "Search apps…"
                     color: Colours.onSurface
                     font.pixelSize: 18
                     selectByMouse: true
@@ -984,6 +985,7 @@ PanelWindow {
                 //    declared before `panel` and never triggers it.
                 Item {
                     id: sortToggle
+                    visible: LauncherState.mode !== "theme"
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: Design.iconSizeMd + Design.spacingSm * 2
@@ -1087,11 +1089,6 @@ PanelWindow {
                         return wallpaperComponent;
                     case "systeminfo":
                         return systemInfoComponent;
-                    // "theme"/"barorientation" (quick task 260822-sht,
-                    // Task 5, consumers 1 and 6) — same raw-literal,
-                    // MenuTree-only-reachable shape as "updates"/
-                    // "systeminfo" above; one PickerMode.qml type,
-                    // distinguished by its own `pickerId` prop.
                     case "theme":
                         return themePickerComponent;
                     case "barorientation":
@@ -1340,19 +1337,12 @@ PanelWindow {
                 }
             }
 
-            // ── Style ▸ Theme / Style ▸ Bar orientation (quick task
-            //    260822-sht, Task 5, consumers 1 and 6). Non-interactive
-            //    pickers per D-1's inversion of control — Enter runs the
-            //    consumer with an argument and dismisses, exactly like
-            //    `launchCurrent()`'s own launch-then-dismiss shape.
-            //    `dismissCallback` is evaluated in THIS Component's own
-            //    enclosing scope, same reasoning as `menuComponent`
-            //    above. ─────────────────────────────────────────────────
             Component {
                 id: themePickerComponent
 
-                PickerMode {
-                    pickerId: "theme"
+                ThemeMode {
+                    query: LauncherState.query
+                    previewEnabled: !launcherWindow._dismissing
                     dismissCallback: launcherWindow._beginDismiss
                 }
             }

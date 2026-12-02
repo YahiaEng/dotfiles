@@ -206,64 +206,11 @@ Item {
     }
 
     // ── The carousel ─────────────────────────────────────────────────────
-    PathView {
+    PickerCarousel {
         id: view
 
-        // Derived from the available width, not hardcoded. A fixed thumb
-        // width made itemWidth 208 against a 608px panel, so only 2 fitted
-        // and the odd-count rule below knocked that down to 1 — measured,
-        // the strip rendered a single tile. Deriving guarantees the target
-        // count fits at whatever width the panel happens to be.
-        readonly property int visibleItems: 3
-        readonly property int itemWidth: Math.max(120, Math.floor(width / visibleItems))
-        readonly property int thumbWidth: itemWidth - Design.spacingMd * 2
-        readonly property int thumbHeight: Math.round(thumbWidth / 16 * 9)
-
-        anchors.left: parent.left
-        anchors.right: parent.right
-        implicitHeight: thumbHeight + Design.spacingXl + Design.spacingMd * 2
-        // height, not just implicitHeight: anchoring only left/right leaves
-        // a PathView at height 0, and `startY: height / 2` then collapses
-        // the path to the top edge.
-        height: implicitHeight
-
         model: root.filtered
-        // Odd, always — an even count has no middle slot for the highlight,
-        // and the current item must sit dead centre.
-        pathItemCount: {
-            const fit = Math.max(1, Math.floor(width / Math.max(1, itemWidth)));
-            return fit % 2 === 0 ? Math.max(1, fit - 1) : fit;
-        }
-        cacheItemCount: 4
-
-        snapMode: PathView.SnapToItem
-        preferredHighlightBegin: 0.5
-        preferredHighlightEnd: 0.5
-        highlightRangeMode: PathView.StrictlyEnforceRange
-
         onCurrentIndexChanged: previewDebounce.restart()
-
-        path: Path {
-            startX: 0
-            startY: view.height / 2
-
-            PathAttribute {
-                name: "itemZ"
-                value: 0
-            }
-            PathLine {
-                x: view.width / 2
-                relativeY: 0
-            }
-            PathAttribute {
-                name: "itemZ"
-                value: 1
-            }
-            PathLine {
-                x: view.width
-                relativeY: 0
-            }
-        }
 
         delegate: Item {
             id: tile
@@ -320,8 +267,8 @@ Item {
                 spacing: Design.spacingXs
 
                 Rectangle {
-                    width: view.thumbWidth
-                    height: view.thumbHeight
+                    width: view.cardWidth
+                    height: view.cardHeight
                     radius: 16
                     color: Colours.surfaceVariant
                     clip: true
@@ -334,8 +281,8 @@ Item {
                         // Smooth only when the strip is still — smoothing
                         // every frame of a fling is wasted filtering.
                         smooth: !view.moving
-                        sourceSize.width: view.thumbWidth * 2
-                        sourceSize.height: view.thumbHeight * 2
+                        sourceSize.width: view.cardWidth * 2
+                        sourceSize.height: view.cardHeight * 2
                         // A live entry is a video; Image cannot decode one,
                         // so it shows the frame the wallpaper pipeline
                         // already extracted (measured: the mp4 tile rendered
@@ -355,7 +302,7 @@ Item {
                     // rationale lives on the twin in
                     // settings/common/WallpaperTile.qml. This surface is
                     // where the defect was captured: the frame here is
-                    // exactly 16:9 (see `thumbHeight` above) and every live
+                    // exactly 16:9 (see `cardHeight` above) and every live
                     // source is 1920x1080, so a correct crop is a no-op, yet
                     // the playing tile was zoomed with its right edge cut
                     // while its poster neighbours were whole.
@@ -424,7 +371,7 @@ Item {
                 }
 
                 Text {
-                    width: view.thumbWidth
+                    width: view.cardWidth
                     text: tile.modelData.relpath
                     color: tile.current ? Colours.onSurface : Colours.onSurfaceVariant
                     font.pixelSize: Design.settingsFontSub

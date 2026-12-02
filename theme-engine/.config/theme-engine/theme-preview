@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Emit the launcher catalog using the same shell palette template as theme-apply.
+set -euo pipefail
+shopt -s nullglob
+
+ENGINE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+LIB_DIR="$ENGINE_DIR/lib"
+PALETTES_DIR="$ENGINE_DIR/palettes"
+tmp="$(mktemp -d)"
+trap 'rm -rf -- "$tmp"' EXIT
+
+THEME_ENGINE_RENDER_LOG="$tmp/matugen.log"
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=lib/generate.sh
+source "$LIB_DIR/generate.sh"
+
+cat >"$tmp/preview.toml" <<'TOML'
+[config]
+
+[templates.qml]
+input_path = "~/.config/matugen/templates/qml-palette.json"
+output_path = "~/palette.json"
+TOML
+
+render_entry() {
+    local name="$1"
+    local palette="$tmp$HOME/palette.json"
+    rm -f -- "$palette"
+    if theme_engine_render_palette "$name" "$tmp" "$tmp/preview.toml" >/dev/null && [[ -s "$palette" ]]; then
+        jq -c --arg name "$name" '{name: $name, palette: .}' "$palette"
+    else
+        jq -cn --arg name "$name" '{name: $name, palette: null}'
+    fi
+}
+
+{
+    for preset in "$PALETTES_DIR"/*.json; do
+        name="${preset##*/}"
+        render_entry "${name%.json}"
+    done
+    render_entry materialyou
+    render_entry materialyou-light
+} | jq -s .

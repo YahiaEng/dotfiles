@@ -1,6 +1,6 @@
 # Dotfiles handoff
 
-Snapshot from 2026-11-28. This checkout at `~/dotfiles` serves a physical Arch desktop and the `archlinux` WSL2 distro. The dynamic cursors repair was verified on the physical desktop. The Weaselway checks below were run on WSL2. Hyprland 0.57.2, Quickshell 0.3.2, Fastfetch 2.71.0 and Kitty 0.51.1 were used for the checks below.
+Updated 2026-12-02. This checkout at `~/dotfiles` serves a physical Arch desktop and the `archlinux` WSL2 distro. The dynamic cursors repair was verified on the physical desktop. The live Weaselway checks below were run on WSL2. Hyprland 0.57.2, Quickshell 0.3.2, Fastfetch 2.71.0 and Kitty 0.51.1 were used for the checks below.
 
 Inspect `git status --short` first and preserve existing edits. Treat the verified fixes below as completed. The user will provide the next tasks in a fresh context.
 
@@ -13,6 +13,14 @@ After the user marks a task done, update this file with the outcome, relevant pa
 - Quickshell's root is `quickshell/.config/quickshell/shell.qml`. Its user service is `quickshell.service`. The launcher, bar, settings and lock each have their own components and IPC handlers. Use `systemctl --user restart quickshell.service` when a restart is needed.
 - Matugen templates live in `matugen/.config/matugen/templates/`. The theme engine generates and commits files under `~/.local/state/theme/`. Change the template or generator for durable fixes. To validate or deploy one template in isolation, stage a render with `theme_engine_generate` from `theme-engine/.config/theme-engine/lib/generate.sh` and inspect the staged file before installing it.
 - `install.sh` and `stow.sh` are the shared onboarding entry points. The [installation guide](README.md#installation) documents both launch paths.
+
+## Thunar selection and theme carousel
+
+The user marked both fixes done on 2026-12-02.
+
+- `matugen/.config/matugen/templates/thunar.css` applies paired selection colors to file views in Thunar. `theme-engine/.config/theme-engine/lib/generate.sh` derives readable text colors for focused and unfocused selections. The native desktop has the updated Dracula stylesheet installed. Verified selected file and folder names in Icon, Compact, and Detailed views in nested Hyprland. The 44 focus and backdrop color pairs across 22 themes measured at least 4.59:1 contrast.
+- **Super+T** and **Style → Theme** open the searchable carousel in `quickshell/.config/quickshell/modules/launcher/ThemeMode.qml`. It shares `PickerCarousel.qml` with the wallpaper picker. `theme-engine/.config/theme-engine/theme-preview` renders the catalog with the same palette derivation as `theme-apply`. Browsing previews colors across Quickshell through `modules/Colours.qml`. **Enter** applies the full desktop theme, and **Esc** restores the saved colors.
+- Verified the carousel on the native shell and opened it through **Style → Theme** in nested Hyprland with software OpenGL. Verified live recoloring, search, Escape restoration, wallpaper filtering, and that Catppuccin Latte and Material You Light commit the previewed palettes in an isolated home. Dracula remains active on the physical desktop. `theme-parity`, `motion-lint`, and `quickshell-doctor --self-test` passed. Live Windows viewer verification remains open.
 
 ## Main bar shapes, dashboard, and menus
 
