@@ -159,14 +159,14 @@ Column {
     Flow {
         width: parent.width
         spacing: 5
-        AtlasButton {
+        SurfaceAction {
             text: panel.routing.route === panel.selectedStream && panel.routing.output === panel.selectedOutput && panel.routing.route ? "Stream routed" : "Apply to stream"; enabled: !!panel.selectedStream && !!panel.selectedOutput && !request.running
             onClicked: panel.apply(["route", panel.selectedStream, panel.selectedOutput])
         }
-        AtlasButton { text: "Bypass"; enabled: !!panel.routing.enabled && !request.running; onClicked: panel.apply(["bypass"]) }
+        SurfaceAction { text: "Bypass"; enabled: !!panel.routing.enabled && !request.running; onClicked: panel.apply(["bypass"]) }
         Repeater {
             model: ["Flat", "Warm", "Vocal", "Bright"]
-            AtlasButton {
+            SurfaceAction {
                 required property string modelData
                 text: modelData; enabled: !!panel.routing.route && !request.running
                 onClicked: panel.apply(modelData === "Flat" ? ["flat"] : ["preset", modelData.toLowerCase()])

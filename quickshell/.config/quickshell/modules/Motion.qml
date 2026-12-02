@@ -101,7 +101,7 @@ Singleton {
             id: motion
             // Match the rendered JSON keys exactly.
             property bool motion_enabled: true
-            property string motion_style: "serpantinum"
+            property string motion_style: "atlas"
             // Raw nested object — JsonAdapter maps only TOP-LEVEL JSON keys
             // to declared properties (verified against the installed
             // Quickshell.Io/quickshell-io.qmltypes: no nested-path mapping

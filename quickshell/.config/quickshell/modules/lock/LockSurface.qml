@@ -151,24 +151,27 @@ WlSessionLockSurface {
             }
         }
 
-        // The single focus-owning item. `Keys.onPressed` routes every
-        // keypress through `pam.handleKey`, regardless of which layout is
-        // loaded.
-        Item {
+        // The layouts paint a shared masked field. Let Qt compose and edit
+        // its contents using the active keyboard layout and input method.
+        TextInput {
             id: focusOwner
-
-            anchors.fill: parent
+            width: 1
+            height: 1
+            opacity: 0
             focus: true
-
-            onActiveFocusChanged: {
-                if (!activeFocus)
-                    forceActiveFocus();
-            }
-
-            Keys.onPressed: event => root.pam.handleKey(event)
+            echoMode: TextInput.Password
+            inputMethodHints: Qt.ImhHiddenText | Qt.ImhSensitiveData | Qt.ImhNoPredictiveText
+            readOnly: root.pam.passwd.active
+            onTextEdited: root.pam.buffer = text
+            onAccepted: root.pam.submit()
+            onActiveFocusChanged: if (!activeFocus) forceActiveFocus()
 
             Connections {
                 target: root.pam
+                function onBufferChanged() {
+                    if (focusOwner.text !== root.pam.buffer)
+                        focusOwner.text = root.pam.buffer;
+                }
                 function onFocusRequested() {
                     focusOwner.forceActiveFocus();
                 }

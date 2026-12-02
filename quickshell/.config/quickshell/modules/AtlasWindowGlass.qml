@@ -68,6 +68,7 @@ Loader {
             property vector2d lumaRange: glass.darkBacking
                 ? Qt.vector2d(0, Math.max(0, (glass.faintInk + 0.05) / 4.6 - 0.05))
                 : Qt.vector2d(Math.min(1, (glass.brightInk + 0.05) * 4.6 - 0.05), 1)
+            opacity: 0.82
             fragmentShader: Qt.resolvedUrl("shaders/window-glass.frag.qsb")
         }
     }

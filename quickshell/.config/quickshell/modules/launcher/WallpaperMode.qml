@@ -13,6 +13,7 @@ Item {
     readonly property string home: Quickshell.env("HOME")
     readonly property string picker: home + "/.config/hypr/scripts/wallpaper-picker.sh"
     signal searchRequested()
+    signal filterChosen()
     property real stageHeight: 720
     property int hue: -1
     property var hues: ({})
@@ -31,9 +32,18 @@ Item {
     property var cachedThumbs: ({})
     readonly property var favorites: Prefs.getValue("wallpaper.favorites")
     readonly property bool gridMode: Prefs.getValue("wallpaper.grid")
+    property string themeFilter: ""
+    function themeOf(entry) {
+        return entry.includes("/") ? entry.split("/")[0] : "";
+    }
+    function themeLabel(theme) {
+        return theme.split(/[-_ ]+/).map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+    }
+    readonly property var themeOptions: [{name: "All themes", value: ""}].concat(
+        Array.from(new Set(entries.map(themeOf).filter(Boolean))).sort().map(key => ({name: themeLabel(key), value: key})))
     property bool favoritesOnly: false
     readonly property var filtered: entries.filter(e => e.toLowerCase().includes(query.trim().toLowerCase())
-        && (hue < 0 || hues[e] === hue) && (!favoritesOnly || favorites.includes(e)))
+        && (!themeFilter || themeOf(e) === themeFilter) && (hue < 0 || hues[e] === hue) && (!favoritesOnly || favorites.includes(e)))
     readonly property int count: filtered.length
     readonly property int columns: gridMode ? Math.max(1, Math.floor(grid.width / 150)) : Math.max(1, count)
     property int currentIndex: 0
@@ -67,7 +77,7 @@ Item {
     property bool committed: false
     readonly property bool posterOnly: AppLaunch.softwareRendering || Prefs.getValue("appearance.staticArtwork")
     readonly property real posterHeight: Math.min(stageHeight * 0.41, width * 0.42)
-    implicitHeight: tools.height + 14 + (gridMode ? grid.height : posterHeight)
+    implicitHeight: themeRow.height + 8 + tools.height + 14 + (gridMode ? grid.height : posterHeight)
     function pathFor(entry) { return home + "/Pictures/Wallpapers/" + entry; }
     function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
     function star() {
@@ -82,7 +92,7 @@ Item {
         AppLaunch.execDetached([picker, "--set", selection]);
         if (dismissCallback) dismissCallback();
     }
-    onFilteredChanged: currentIndex = Math.max(0, Math.min(currentIndex, count - 1))
+    onFilteredChanged: currentIndex = Math.max(0, Math.min(currentIndex, filtered.length - 1))
     onSelectionChanged: dwell.restart()
     Process {
         command: [root.home + "/.config/hypr/scripts/atlas-wallpaper-thumb", "--catalog"]
@@ -97,6 +107,7 @@ Item {
                 root.entries = library.entries;
                 const i = root.filtered.indexOf(root.activePath);
                 if (i >= 0) root.currentIndex = i;
+                gallery.align();
                 root.ready = true;
             }
         }
@@ -125,7 +136,7 @@ Item {
         id: gallery
         anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
         height: root.posterHeight
-        visible: !root.gridMode
+        visible: root.ready && !root.gridMode
         clip: true
         readonly property real face: Math.min(width * 0.37, height * 1.56)
         readonly property real pitch: Math.max(38, Math.min(width * 0.098, height * 0.48))
@@ -133,7 +144,7 @@ Item {
         readonly property int pool: 2 * flank + 1
         property int target: 0
         property real position: target
-        Behavior on position { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.standardDuration; easing.type: Easing.OutCubic } }
+        Behavior on position { enabled: root.ready && Motion.motionEnabled; NumberAnimation { duration: Motion.standardDuration; easing.type: Easing.OutCubic } }
         function align() {
             if (!root.count) { target = 0; return; }
             let step = root.currentIndex - (((target % root.count) + root.count) % root.count);
@@ -179,9 +190,27 @@ Item {
     }
     GridView {
         id: grid
+        property bool positioned: false
+        function schedulePosition() {
+            positioned = false;
+            Qt.callLater(positionSelection);
+        }
+        function positionSelection() {
+            if (!root.gridMode || !root.ready) return;
+            forceLayout();
+            if (root.count) positionViewAtIndex(root.currentIndex, GridView.Contain);
+            positioned = true;
+        }
+        onModelChanged: schedulePosition()
+        onWidthChanged: schedulePosition()
+        Connections {
+            target: root
+            function onReadyChanged() { grid.schedulePosition(); }
+        }
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        visible: root.gridMode
+        visible: root.ready && root.gridMode
+        opacity: positioned ? 1 : 0
         width: Math.min(parent.width - 24, 1100); height: Math.min(root.stageHeight * 0.55, 460); clip: true
         model: root.gridMode ? root.filtered : []
         currentIndex: root.currentIndex
@@ -191,8 +220,44 @@ Item {
             pickerView: root
             width: GridView.view.cellWidth; height: GridView.view.cellHeight }
     }
+    Row {
+        id: themeRow
+        anchors.horizontalCenter: parent.horizontalCenter
+        spacing: 7
+        AudioRoutePicker {
+            width: Math.min(178, root.width * 0.43)
+            fieldLabel: "Filter wallpapers by theme"
+            model: root.themeOptions
+            textRole: "name"
+            valueRole: "value"
+            currentIndex: Math.max(0, root.themeOptions.findIndex(option => option.value === root.themeFilter))
+            onActivated: {
+                root.themeFilter = currentValue;
+                root.currentIndex = Math.max(0, root.filtered.indexOf(root.activePath));
+                root.filterChosen();
+            }
+        }
+        Rectangle {
+            visible: !!root.selection
+            width: Math.min(245, root.width * 0.48, selectedTheme.implicitWidth + 24)
+            height: 35
+            radius: 7
+            color: Qt.alpha(Colours.surface, 0.96)
+            ShellText {
+                id: selectedTheme
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width - 16)
+                elide: Text.ElideRight
+                color: Colours.onSurface
+                font.pixelSize: 14
+                text: "Theme · " + (root.themeLabel(root.themeOf(root.selection)) || "Unsorted")
+            }
+        }
+    }
     Rectangle {
         id: tools
+        anchors.top: themeRow.bottom
+        anchors.topMargin: 8
         anchors.horizontalCenter: parent.horizontalCenter
         width: buttons.width + 12; height: 42; radius: 11
         color: Qt.alpha(Colours.surface, 0.96)

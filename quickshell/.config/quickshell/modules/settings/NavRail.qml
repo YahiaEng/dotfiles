@@ -41,7 +41,7 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Colours.surface
+        color: Qt.alpha(Colours.surface, Prefs.getValue("appearance.windowMaterial") === "liquid-glass" ? 0.66 : 1)
     }
 
     Column {
@@ -79,7 +79,7 @@ Item {
                 const result = root.sState.searchResults[root.selectedResult];
                 if (result) { root.sState.selectSearchResult(result); root.destinationChosen(); }
             }
-            font.pixelSize: 14
+            font.pixelSize: 16
             color: Colours.onSurface
             placeholderTextColor: Colours.onSurfaceVariant
             leftPadding: Design.spacingMd
@@ -219,7 +219,7 @@ Item {
                             text: PageRegistry.categoryLabels[navSlot.modelData.category]
                             width: parent.width - 12
                             elide: Text.ElideRight
-                            font.pixelSize: 11
+                            font.pixelSize: 13
                             font.capitalization: Font.AllUppercase
                             font.letterSpacing: 0.5
                             font.weight: Design.weightEmphasis
@@ -244,7 +244,7 @@ Item {
                         // 56 -> 72: the row carries two lines of text now
                         // (label + description) at the settings scale, where
                         // it used to carry one at the shell scale.
-                        height: 34
+                        height: 42
                         // Was `Qt.alpha(Colours.secondaryContainer, 0)` for
                         // every unselected row — i.e. fully transparent, which
                         // is why the corner-radius grouping below has been
@@ -334,7 +334,7 @@ Item {
                                     id: navIcon
                                     anchors.centerIn: parent
                                     font.family: Design.symbolFontFamily
-                                    font.pixelSize: 19
+                                    font.pixelSize: 22
                                     text: navItem.modelData.icon
                                     color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurfaceVariant
                                 }
@@ -350,7 +350,7 @@ Item {
 
                                 ShellText {
                                     text: navItem.modelData.label
-                                    font.pixelSize: 14
+                                    font.pixelSize: 16
                                     font.weight: navItem.isCurrentPage ? Design.weightEmphasis : Design.weightBody
                                     color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurface
                                     elide: Text.ElideRight
@@ -420,7 +420,7 @@ Item {
 
                             ShellText {
                                 text: resultItem.modelData.label
-                                font.pixelSize: 14
+                                font.pixelSize: 16
                                 color: Colours.onSurface
                                 elide: Text.ElideRight
                                 width: parent.width
@@ -438,7 +438,7 @@ Item {
                             id: resultHover
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: { root.sState.selectSearchResult(resultItem.modelData); root.destinationChosen(); }
+                            onClicked: { root.destinationChosen(); root.sState.selectSearchResult(resultItem.modelData); }
                         }
                     }
                 }
@@ -446,7 +446,7 @@ Item {
                 ShellText {
                     visible: root.sState.searchResults.length === 0
                     text: "No matches"
-                    font.pixelSize: 14
+                    font.pixelSize: 16
                     color: Colours.onSurfaceVariant
                     width: searchColumn.width
                     horizontalAlignment: Text.AlignHCenter

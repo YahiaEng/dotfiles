@@ -84,10 +84,10 @@
   const pages=[
     {name:'Appearance',group:'Personalization',label:'Accent color',options:['Sage','Amber','Sky'],keywords:'theme palette colours'},
     {name:'Bar & dock',group:'Personalization',label:'Bar density',options:['Compact','Comfortable','Spacious'],keywords:'spacing icons rail'},
-    {name:'Motion',group:'Desktop',label:'Motion preset',options:['Serpantinum','Smooth','Elastic'],keywords:'animation window workspace'},
+    {name:'Motion',group:'Desktop',label:'Motion preset',options:['Atlas','Smooth','Elastic'],keywords:'animation window workspace'},
     {name:'Quick controls',group:'System',label:'Notifications',options:['Deliver','Do not disturb'],keywords:'dnd silence quiet notifications'}
   ];
-  const values=['Sage','Comfortable','Serpantinum','Deliver'];
+  const values=['Sage','Comfortable','Atlas','Deliver'];
   let pageIndex=0;
   function drawSettingsNav() {
     const q=el('set-search').value.trim().toLowerCase();
@@ -124,7 +124,7 @@
   let second=false, wide=false, closed=false;
   function applyMotionPreset(){
     const name=el('motion-preset').value;
-    const [duration,curve]={Serpantinum:[500,'cubic-bezier(.05,.9,.1,1.05)'],Smooth:[330,'cubic-bezier(.22,.67,.18,1)'],Elastic:[500,'cubic-bezier(.18,.88,.26,1.12)']}[name];
+    const [duration,curve]={Atlas:[500,'cubic-bezier(.05,.9,.1,1.05)'],Smooth:[330,'cubic-bezier(.22,.67,.18,1)'],Elastic:[500,'cubic-bezier(.18,.88,.26,1.12)']}[name];
     strip.style.setProperty('--dur',reduced.matches?'0ms':duration+'ms');strip.style.setProperty('--ease',curve);
   }
   function showMotion(){

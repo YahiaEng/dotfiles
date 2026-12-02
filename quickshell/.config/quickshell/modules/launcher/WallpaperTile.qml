@@ -13,6 +13,8 @@ Item {
     readonly property bool chosen: tile.pickerView.selection === modelData
     readonly property bool movingImage: galleryTile && chosen && !tile.pickerView.gridMode && !tile.pickerView.posterOnly && modelData.includes("/live/")
     readonly property bool liveEntry: modelData.includes("/live/")
+    readonly property string themeName: pickerView.themeLabel(pickerView.themeOf(modelData)) || "Unsorted"
+    readonly property string filename: modelData.split("/").pop()
     property url thumb: ""
     function loadThumbnail() {
         if (!pickerView || !modelData) return;
@@ -46,12 +48,13 @@ Item {
         anchors.margins: tile.galleryTile ? 1 : 6
         anchors.bottomMargin: tile.galleryTile ? 1 : caption.height + 6
         clip: true
-        color: Colours.surfaceVariant
+        color: tile.galleryTile && still.status !== Image.Ready ? "transparent" : Colours.surfaceVariant
         transform: Matrix4x4 {
             matrix: Qt.matrix4x4(1, tile.galleryTile ? -0.33 : 0, 0, tile.galleryTile ? frame.height * 0.165 : 0,
                                  0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
         }
         Image {
+            id: still
             anchors.fill: parent
             anchors.leftMargin: tile.galleryTile ? -frame.height * 0.17 : 0
             anchors.rightMargin: anchors.leftMargin
@@ -100,6 +103,25 @@ Item {
             }
         }
         Rectangle {
+            visible: !tile.galleryTile
+            x: 5; y: 5
+            width: Math.min(parent.width - 10, chipText.implicitWidth + 12)
+            height: chipText.implicitHeight + 5
+            radius: 4
+            color: Qt.alpha(Colours.surface, 0.94)
+            ShellText {
+                id: chipText
+                anchors.centerIn: parent
+                width: Math.min(implicitWidth, parent.width - 8)
+                text: tile.themeName
+                elide: Text.ElideRight
+                font.pixelSize: 12
+                color: Colours.onSurface
+            }
+        }
+        HoverHandler { id: galleryHover; enabled: tile.galleryTile }
+        ThemedToolTip { visible: galleryHover.hovered; text: tile.themeName + " · " + tile.filename }
+        Rectangle {
             anchors.fill: parent
             color: "transparent"
             border.width: tile.chosen && !tile.galleryTile ? 2 : 0
@@ -122,7 +144,7 @@ Item {
             horizontalAlignment: Text.AlignHCenter
             elide: Text.ElideMiddle
             color: tile.chosen ? Colours.onPrimary : Colours.onSurface
-            text: (tile.pickerView.favorites.includes(tile.modelData) ? "★ " : "") + tile.modelData
+            text: (tile.pickerView.favorites.includes(tile.modelData) ? "★ " : "") + tile.filename
         }
     }
     TapHandler {

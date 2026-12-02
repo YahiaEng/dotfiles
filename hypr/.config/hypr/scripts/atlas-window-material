@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case "${1:-}" in
+    blur) variant=kawase; index=0 ;;
+    liquid-glass) variant=acrylic; index=8 ;;
+    *) exit 2 ;;
+esac
+# Older compositors still have the wallpaper-backed shell material.
+current=$(hyprctl -j getoption decoration:blur:variant | jq -er '.int') || exit 0
+[[ $current == "$index" ]] || hyprctl eval "hl.config({decoration={blur={variant=\"$variant\"}}})"

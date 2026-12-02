@@ -87,6 +87,26 @@ ShellRoot {
     // no match.
     readonly property string _edgeBarStyleRaw: Prefs.getValue("edgeBar.style")
     readonly property var _edgeBarStyles: ["off", "continuous", "brackets", "segmented", "halo"]
+    readonly property string windowMaterial: Prefs.getValue("appearance.windowMaterial")
+    onWindowMaterialChanged: Qt.callLater(applyWindowMaterial)
+    function applyWindowMaterial() {
+        if (Quickshell.env("HYPRLAND_INSTANCE_SIGNATURE") && !Compositor.isMango && !Compositor.isNiri && !Compositor.isUmbriel)
+            materialUpdate.restart();
+    }
+    Timer {
+        id: materialUpdate
+        interval: 1
+        onTriggered: {
+            if (!materialProcess.running) {
+                materialProcess.command = [Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-window-material", root.windowMaterial];
+                materialProcess.running = true;
+            }
+        }
+    }
+    Process {
+        id: materialProcess
+        onExited: if (command[1] !== root.windowMaterial) root.applyWindowMaterial()
+    }
     readonly property string desktopLayout: Prefs.getValue("bar.layout")
     readonly property string edgeBarStyle: desktopLayout !== "rails" ? "off" : root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
     // Answers "is any rail present at all" — NEVER "is the style non-off"
@@ -696,6 +716,7 @@ ShellRoot {
     // existing summon shape (set the tab index, then activate the loader).
     component OutputBar: Bar {
         id: outputBar
+        visible: root.desktopLayout === "rails"
         // Quick task 260824-ns3, Task 3 (Q4b, REVERSES D-2) — threaded so
         // Bar.qml can weld its own slab to the edge bar's rails on
         // Continuous, the one style where the bar and the rail share a
@@ -718,17 +739,14 @@ ShellRoot {
         bluetoothBackend: bluetoothBackendInstance
         // Phase 18 Plan 15 (QBAR-07) — a binding, never an external write.
         // The same shape the backend gate properties above already use.
-        visibilityState: root.desktopLayout === "taskbar" ? "hidden-hard"
-            : root.desktopLayout === "dock" && Compositor.fullscreenOn(outputBar.screen) ? "hidden-hard"
-            : root.desktopLayout === "dock" && root.fullscreenBlocking && root.barVisibilityState === "hidden-hard" ? "visible"
-            : root.barVisibilityState
+        visibilityState: root.desktopLayout === "rails" ? root.barVisibilityState : "hidden-hard"
         // Phase 18 Plan 16 (QBAR-08) — the whole composition. BarReveal is
         // a pure function of live pointer/modifier state; 18-15 already
         // folded revealOverride into barRendered and excluded it from
         // zoneReserved, so nothing in Bar.qml itself changes to make
         // reveal work. See BarReveal.qml's own header for the full
         // ownership statement.
-        revealOverride: root.desktopLayout !== "taskbar" && BarReveal.revealActive
+        revealOverride: root.desktopLayout === "rails" && BarReveal.revealActive
         onPanelRequested: (name) => root.openPanel(name)
         onDashboardRequested: (tabIndex) => {
             root.dashboardScreen = outputBar.screen;
@@ -1894,6 +1912,7 @@ ShellRoot {
     Connections {
         target: Hyprland
         function onRawEvent(event) {
+            if (event.name === "configreloaded") root.applyWindowMaterial();
             if (event.name === "fullscreen") {
                 Hyprland.refreshToplevels();
             }
@@ -2057,6 +2076,7 @@ ShellRoot {
     }
     Component.onCompleted: {
         // Order is load-bearing — see the comment above.
+        root.applyWindowMaterial();
         root.reportFullscreenIntent();
         startupReassertTimer.running = true;
         // Operator round 12 — put the window border into the state the

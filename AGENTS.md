@@ -16,6 +16,10 @@ On 2026-12-03 the user confirmed playback through the motherboard analog **Line 
 
 ## Atlas Shell on main
 
+The 2026-12-03 desktop refinements are deployed on the native machine. **Linux** is the rails layout, macOS mounts only the bottom dock, and **Atlas** is the motion preset formerly named Serpantinum. The wallpaper gallery starts on the saved image and filters by theme. The refreshed profile image is the repo's `quickshell/.config/quickshell/assets/logo.png`, linked from `~/.face`. Liquid Glass also selects Hyprland's native acrylic blur for translucent windows. Verified that switching back restores Kawase blur and that the selection survives a compositor reload.
+
+The physical installation now includes the Atlas SDDM theme, Mango, Umbriel, and their Atlas session entries alongside Hyprland and Niri. Inspected the installed greeter's session selector in SDDM test mode. Mango and Umbriel opened the shell in nested sessions. Fresh physical SDDM logins into those two sessions are still open for verification. A nested Atlas lock using the production lock components and `/etc/pam.d/passwd` accepted the user's real account password and released the lock. A separate test with disposable credentials verified rejection followed by successful retry. The native desktop stayed unlocked throughout.
+
 The user approved the initial Atlas Shell window-material work on 2026-12-02. `main` is the release branch. `v2` archives the former desktop at `2171258b`. Blur and Liquid Glass apply to Settings, Appearance Atelier and Package Workbench. [Atlas user guide and measured results](README.md#using-atlas-shell)
 
 - The remaining case-study implementation adds wallpaper gallery/grid favorites, single-player video previews, a forecast orbit and per-output companion placement, taskbar and dock layouts, adaptive Settings navigation, anchored popout motion and notification history navigation. Desktop entry points include **Super+W**, **Super+D → Weather**, **Super+M** and **Super+, → Bar**. Existing rails remain the default. `modules/Compositor.qml` tracks alternate compositor workspaces. `shell.qml` owns output placement.

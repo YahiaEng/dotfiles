@@ -54,7 +54,7 @@ PageBase {
             readonly property string layoutStyle: Prefs.getValue("bar.layout")
             Rectangle {
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 5 }
-                height: 5; radius: 2; color: Colours.primary; visible: parent.layoutStyle !== "taskbar"
+                height: 5; radius: 2; color: Colours.primary; visible: parent.layoutStyle === "rails"
             }
             Rectangle {
                 anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 5 }
@@ -74,8 +74,8 @@ PageBase {
         }
         SelectRow {
             label: "Desktop layout"
-            subtext: "Rails, a bottom taskbar, or a floating dock with top status bar"
-            model: [{value: "rails", display: "Current rails"}, {value: "taskbar", display: "Windows taskbar"}, {value: "dock", display: "macOS dock"}]
+            subtext: "Linux rails, a Windows taskbar, or a floating macOS dock"
+            model: [{value: "rails", display: "Linux"}, {value: "taskbar", display: "Windows taskbar"}, {value: "dock", display: "macOS dock"}]
             currentValue: Prefs.getValue("bar.layout")
             onSelected: value => {
                 barSection.previousLayout = Prefs.getValue("bar.layout");

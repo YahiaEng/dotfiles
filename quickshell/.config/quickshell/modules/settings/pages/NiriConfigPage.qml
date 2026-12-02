@@ -16,7 +16,7 @@ PageBase {
         SelectRow {
             label: "Animation style"
             subtext: "Workspace travel, scrolling, window opening and tile resizing"
-            model: [{value: "serpantinum", display: "Serpantinum"}, {value: "smooth", display: "Smooth"}, {value: "elastic", display: "Elastic"}]
+            model: [{value: "atlas", display: "Atlas"}, {value: "smooth", display: "Smooth"}, {value: "elastic", display: "Elastic"}]
             currentValue: Motion.motionStyle
             onSelected: value => AppLaunch.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", value])
         }

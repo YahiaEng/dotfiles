@@ -75,17 +75,17 @@ Rectangle {
         }
     }
     Rectangle {
-        width: Math.min(386, parent.width - 28)
+        width: Math.min(416, parent.width - 28)
         height: Math.min(parent.height - 16, form.implicitHeight + 48)
         anchors.right: parent.right
         anchors.rightMargin: desktop.width >= 830 ? desktop.width * 0.08 : (desktop.width - width) / 2
         anchors.verticalCenter: parent.verticalCenter
         radius: 22
-        color: "#f0202d34"
+        color: "#e318292f"
         border.color: "#52686c"
         Flickable {
             anchors.fill: parent
-            anchors.margins: 18
+            anchors.margins: 23
             clip: true
             contentHeight: form.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
@@ -93,21 +93,27 @@ Rectangle {
                 id: form
                 width: parent.width
                 spacing: 9
-                Text {
-                    text: "Atlas Shell"
-                    color: desktop.accent
-                    font.pixelSize: 17
-                }
-                Text {
-                    text: "Sign in"
-                    color: desktop.ink
-                    font.pixelSize: 32
+                RowLayout {
+                    spacing: 16
+                    Image {
+                        source: "avatar.png"
+                        Layout.preferredWidth: 62
+                        Layout.preferredHeight: 62
+                        sourceSize: Qt.size(124, 124)
+                        fillMode: Image.PreserveAspectFit
+                    }
+                    Column {
+                        spacing: 2
+                        Text { text: "Atlas Shell"; color: desktop.accent; font.pixelSize: 15; font.weight: Font.DemiBold }
+                        Text { text: "Sign in"; color: desktop.ink; font.pixelSize: 30 }
+                    }
                 }
                 Label {
                     text: "Account"
                     color: desktop.ink
                 }
-                ComboBox {
+                AtlasChoice {
+                    accent: desktop.accent
                     id: account
                     editable: true
                     Layout.fillWidth: true
@@ -124,6 +130,15 @@ Rectangle {
                 TextField {
                     id: password
                     Layout.fillWidth: true
+                    implicitHeight: 42
+                    color: desktop.ink
+                    selectionColor: desktop.accent
+                    leftPadding: 12
+                    background: Rectangle {
+                        radius: 9
+                        color: "#263a41"
+                        border.color: password.activeFocus ? desktop.accent : "#667b81"
+                    }
                     echoMode: TextInput.Password
                     inputMethodHints: Qt.ImhSensitiveData
                     Accessible.name: "Password"
@@ -141,7 +156,8 @@ Rectangle {
                     text: "Desktop session"
                     color: desktop.ink
                 }
-                ComboBox {
+                AtlasChoice {
+                    accent: desktop.accent
                     id: sessions
                     model: sessionModel
                     textRole: "name"
@@ -149,7 +165,8 @@ Rectangle {
                     Layout.fillWidth: true
                     Accessible.name: "Desktop session"
                 }
-                ComboBox {
+                AtlasChoice {
+                    accent: desktop.accent
                     visible: keyboard.layouts.length > 1
                     Layout.fillWidth: true
                     model: keyboard.layouts
@@ -159,6 +176,22 @@ Rectangle {
                     Accessible.name: "Keyboard layout"
                 }
                 Button {
+                    id: submit
+                    implicitHeight: 43
+                    contentItem: Text {
+                        text: submit.text
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: 16
+                        font.weight: Font.DemiBold
+                        color: desktop.accent.hslLightness > 0.55 ? "#18242b" : "#ffffff"
+                    }
+                    background: Rectangle {
+                        radius: 9
+                        color: submit.down ? Qt.darker(desktop.accent, 1.18) : desktop.accent
+                        border.width: submit.visualFocus ? 2 : 0
+                        border.color: desktop.ink
+                    }
                     text: desktop.busy ? "Signing in…" : "Sign in"
                     Layout.fillWidth: true
                     enabled: !desktop.busy

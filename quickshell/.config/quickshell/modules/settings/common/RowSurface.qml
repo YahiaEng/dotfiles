@@ -49,7 +49,7 @@ Rectangle {
     property real cornerRadius: 7
 
     radius: root.cornerRadius
-    color: root.pressed ? Qt.alpha(Colours.onSurface, 0.13) : Colours.surfaceContainerHigh
+    color: root.pressed ? Qt.alpha(Colours.onSurface, 0.13) : Qt.alpha(Colours.surfaceContainerHigh, Prefs.getValue("appearance.windowMaterial") === "liquid-glass" ? 0.73 : 1)
     // No `Behavior on color` — press must be instantaneous, not a fade.
 
     border.width: 1

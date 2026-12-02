@@ -35,6 +35,6 @@ if [[ $1 == --appearance ]]; then
 fi
 magick "${picture}[0]" -auto-orient -resize '2560x1600>' -strip "$stage/wallpaper.webp"
 "${admin[@]}" install -d -m 755 "$destination"
-"${admin[@]}" install -m 644 "$theme/Main.qml" "$theme/metadata.desktop" "$stage/theme.conf" "$stage/wallpaper.webp" "$destination/"
+"${admin[@]}" install -m 644 "$theme/Main.qml" "$theme/AtlasChoice.qml" "$theme/metadata.desktop" "$theme/avatar.png" "$stage/theme.conf" "$stage/wallpaper.webp" "$destination/"
 printf '[Theme]\nCurrent=atlas\n' > "$stage/selection.conf"
 "${admin[@]}" install -Dm644 "$stage/selection.conf" "$dropin"

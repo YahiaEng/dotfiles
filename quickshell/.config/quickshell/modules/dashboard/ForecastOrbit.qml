@@ -134,37 +134,34 @@ FocusScope {
         id: controls
         anchors.bottom: parent.bottom
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Design.spacingXs
-        AtlasButton {
-            text: "‹"
-            Accessible.name: "Previous forecast"
-            onClicked: orbit.step(-1)
-        }
-        Label {
-            visible: !orbit.compact
+        spacing: 4
+        SurfaceAction { glyph: "chevron_left"; hint: "Previous forecast"; enabled: orbit.hours.length > 1; onClicked: orbit.step(-1) }
+        ShellText {
+            visible: !orbit.compact && !!orbit.current
             anchors.verticalCenter: parent.verticalCenter
-            text: orbit.current ? orbit.backend.formatHourLabel(orbit.current.time) + " · " + orbit.current.label : "No hourly forecast"
+            text: orbit.current ? orbit.backend.formatHourLabel(orbit.current.time) : ""
             color: Colours.onSurface
+            font.pixelSize: 14
+            font.weight: Font.DemiBold
         }
-        AtlasButton {
-            text: "›"
-            Accessible.name: "Next forecast"
-            onClicked: orbit.step(1)
-        }
-        AtlasButton {
+        SurfaceAction { glyph: "chevron_right"; hint: "Next forecast"; enabled: orbit.hours.length > 1; onClicked: orbit.step(1) }
+        Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 1; height: 16; color: Colours.outlineVariant }
+        SurfaceAction {
             visible: !orbit.compact
-            text: orbit.rotate ? "Pause" : "Rotate"
+            glyph: orbit.rotate ? "pause" : "play_arrow"
+            hint: orbit.rotate ? "Pause rotation" : "Rotate forecast"
             enabled: !Prefs.getValue("appearance.staticArtwork")
             onClicked: Prefs.setValue("weather.rotate", !orbit.rotate)
         }
-        AtlasButton {
+        SurfaceAction {
             visible: Prefs.getValue("weather.pin")
-            text: "Position"
+            glyph: "open_with"; hint: "Position floating forecast"
             onClicked: orbit.backend.editCompanion(orbit.QsWindow.window?.screen?.name || "")
         }
-        AtlasButton {
-            text: Prefs.getValue("weather.pin") ? "Unpin" : "Pin"
-            onClicked: Prefs.setValue("weather.pin", !Prefs.getValue("weather.pin"))
+        SurfaceAction {
+            glyph: "push_pin"; emphasized: Prefs.getValue("weather.pin")
+            hint: emphasized ? "Unpin forecast" : "Pin forecast"
+            onClicked: Prefs.setValue("weather.pin", !emphasized)
         }
     }
 }

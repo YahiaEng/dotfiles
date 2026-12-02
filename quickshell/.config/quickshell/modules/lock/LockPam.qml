@@ -71,30 +71,13 @@ Scope {
         root.focusRequested();
     }
 
-    // Copied verbatim from caelestia-lock/Pam.qml's character filter: the
-    // regex allows anything except control characters, Enter starts an
-    // auth attempt, Backspace deletes one character, Ctrl+Backspace clears
-    // the whole buffer. The howdy-trigger-on-empty-enter branch is
-    // dropped — there is no howdy context to trigger.
-    function handleKey(event) {
-        if (passwd.active)
+    function submit() {
+        if (passwd.active || !buffer.length)
             return;
-
-        if (state === LockPam.MaxTries)
-            return;
-
-        if (event.key === Qt.Key_Enter || event.key === Qt.Key_Return) {
-            passwd.start();
-        } else if (event.key === Qt.Key_Backspace) {
-            if (event.modifiers & Qt.ControlModifier) {
-                buffer = "";
-            } else {
-                buffer = buffer.slice(0, -1);
-            }
-        } else if (/^[^\x00-\x1F\x7F-\x9F]+$/.test(event.text)) {
-            // Allow anything except control characters
-            buffer += event.text;
-        }
+        pwdStateReset.stop();
+        lockMessage = "";
+        state = LockPam.None;
+        passwd.start();
     }
 
     PamContext {
@@ -103,7 +86,7 @@ Scope {
         config: "passwd"
 
         onMessageChanged: {
-            if (message.startsWith("The account is locked"))
+            if (message.toLowerCase().includes("account is locked"))
                 root.lockMessage = message;
             else if (root.lockMessage && message.endsWith(" left to unlock)"))
                 root.lockMessage += "\n" + message;
@@ -121,10 +104,11 @@ Scope {
             if (res === PamResult.Success)
                 return root.lock.unlockRequested();
 
-            if (res === PamResult.Error)
-                root.state = LockPam.Error;
-            else if (res === PamResult.MaxTries)
+            root.buffer = "";
+            if (root.lockMessage || res === PamResult.MaxTries)
                 root.state = LockPam.MaxTries;
+            else if (res === PamResult.Error)
+                root.state = LockPam.Error;
             else if (res === PamResult.Failed)
                 root.state = LockPam.Failed;
 
@@ -138,7 +122,7 @@ Scope {
 
         interval: 4000
         onTriggered: {
-            if (root.state !== LockPam.MaxTries)
+            if (!root.lockMessage)
                 root.state = LockPam.None;
         }
     }

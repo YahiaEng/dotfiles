@@ -100,7 +100,7 @@ $('#motion-toggle').onclick=()=>{
   range.setAttribute('aria-label',freq+' Hz visual equalizer');const update=()=>{range.setAttribute('aria-valuetext',range.value+' decibels');range.title=range.value+' dB'};update();range.oninput=update;
   label.append(range,document.createTextNode(freq));$('.bands').append(label);
 });
-const layouts={rails:'A continuous frame keeps status and workspaces close to the tiled windows.',taskbar:'One reserved bottom edge groups running windows beside pinned apps and the system tray.',dock:'A slim top status bar leaves a centered floating dock for applications.'};
+const layouts={rails:'A continuous frame keeps status and workspaces close to the tiled windows.',taskbar:'One reserved bottom edge groups running windows beside pinned apps and the system tray.',dock:'A centered floating dock groups pinned and running applications at the bottom edge.'};
 function setLayout(name){all('[data-layout]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.layout===name));$('.layout-canvas').dataset.layoutView=name;$('.layout-canvas').setAttribute('aria-label',$('[data-layout="'+name+'"]').textContent+' layout preview');$('#layout-desc').textContent=layouts[name]}
 all('[data-layout]').forEach(b=>b.onclick=()=>setLayout(b.dataset.layout));
 const navLinks=all('nav a');

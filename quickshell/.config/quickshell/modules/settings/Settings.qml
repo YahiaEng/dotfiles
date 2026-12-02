@@ -169,7 +169,7 @@ FloatingWindow {
     //    ~173px of air per side instead of ~330px.
     readonly property bool compactNavigation: width < 680
     property bool browsingPages: false
-    readonly property int navRailWidth: compactNavigation ? width : Math.min(225, Math.max(202, Math.round(width * 0.235)))
+    readonly property int navRailWidth: compactNavigation ? width : Math.min(304, Math.max(224, Math.round(width * 0.265)))
 
 
     Rectangle {
@@ -178,9 +178,9 @@ FloatingWindow {
         // The colour ROLE stays Colours.surface (the operator asked
         // for frost, not a different colour) — only the alpha channel
         // changes, via win.panelSurfaceOpacity above.
-        color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, win.panelSurfaceOpacity)
+        color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? 0.32 : win.panelSurfaceOpacity)
 
-        AtlasWindowGlass { anchors.fill: parent }
+        AtlasWindowGlass { id: glass; anchors.fill: parent }
 
         Behavior on color {
             enabled: Motion.motionEnabled

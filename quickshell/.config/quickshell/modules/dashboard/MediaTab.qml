@@ -725,16 +725,18 @@ Item {
         width: parent.width - 2 * x; spacing: 6
         Row {
             width: parent.width; spacing: 6
-            AtlasButton {
+            SurfaceAction {
                 id: eqToggle
-                text: "Equalizer"; checkable: true; checked: true; implicitHeight: 31
+                glyph: "tune"
+                text: "Equalizer"
+                checkable: true
+                checked: true
                 Shortcut { sequence: "E"; onActivated: eqToggle.toggle() }
-                Accessible.name: "Show ten-band equalizer"
             }
-            AtlasButton {
+            SurfaceAction {
+                glyph: Prefs.getValue("media.radial") ? "radio_button_checked" : "graphic_eq"
                 text: Prefs.getValue("media.radial") ? "Radial" : "Spectrum"
-                Accessible.name: "Switch spectrum style"
-                implicitHeight: 31
+                hint: "Switch visualizer style"
                 onClicked: Prefs.setValue("media.radial", !Prefs.getValue("media.radial"))
             }
             AtlasSpectrum {
@@ -799,128 +801,27 @@ Item {
             // overlap since the ring's radius is strictly outside the
             // art's own). Static geometry — repaints only on resize or a
             // theme-driven colour change, never per frame while idle.
-            // ── D-21-01 full expansion (21-06) — 60 radial bars replacing
-            //    BOTH the round-3 static dashed ring (formerly
-            //    `artRingPath`, a `PathAngleArc`) and 21-01's tracer single
-            //    "clock hand" (formerly `cavaBarPath`). Each bar is one
-            //    straight radial segment — the reference shell's "clock
-            //    hand" construction, never an arc. Bar index maps to angle
-            //    deterministically (index * 360/60), never sorted,
-            //    filtered or re-keyed, so identical audio always produces
-            //    the identical arrangement across a shell restart.
-            //
-            //    Silence AND failure both render the SAME silhouette: when
-            //    the service is not streaming, or a given band's index is
-            //    missing from a short/malformed array, that bar falls
-            //    through to the minimum sliver in the outline role — this
-            //    is the exact geometric equivalence the round-3 ring was
-            //    accepted on (21-CONTEXT.md D-21-01's silence-state
-            //    argument), now reproduced per-bar rather than as one
-            //    static dashed circle.
-            Shape {
-                id: artRing
+            // Removing the radial visualizer destroys all of its bars together.
+            Loader {
                 anchors.fill: parent
-                asynchronous: true
-                preferredRendererType: Shape.CurveRenderer
-
-                // Repeater CANNOT instantiate ShapePath directly. Repeater
-                // requires Item-derived delegates, and ShapePath is not an
-                // Item — so a bare `Repeater { ShapePath {...} }` silently
-                // creates ZERO bars: no QML error, no warning, an empty
-                // ring. That is exactly the defect this file shipped with
-                // until it was caught live (the ring rendered completely
-                // bare after the static dashed arc it replaced was removed).
-                // 21-RESEARCH.md:311's claim that this was "the existing
-                // Shape extended with a Repeater as its content" was wrong.
-                //
-                // The documented workaround (Qt Forum 104917) is to wrap
-                // each ShapePath in an Item delegate and push it into the
-                // Shape's `data` on completion. The forum's "won't update"
-                // caveat concerns MODEL changes under a custom
-                // QAbstractListModel; our model is the constant 60, and the
-                // per-bar amplitude/colour bindings below keep evaluating
-                // normally after the push, so it does not apply here.
-                Repeater {
-                    model: Prefs.getValue("media.radial") ? root.visualiserBarCount : 0
-
-                    delegate: Item {
-                        id: barDelegate
-
-                        readonly property int barIndex: index
-
-                        Component.onCompleted: artRing.data.push(barDelegate.barPath)
-
-                        readonly property ShapePath barPath: ShapePath {
-                        id: visualiserBar
-                        fillColor: "transparent"
-                        strokeWidth: root.visualiserBarStrokeWidth
-                        capStyle: ShapePath.RoundCap
-
-                        readonly property int barIndex: barDelegate.barIndex
-                        readonly property real angleRad: (visualiserBar.barIndex * (360 / root.visualiserBarCount) - 90) * Math.PI / 180
-
-                        // Per-bar fallback: the ACTIVE PLAYER is playing, AND
-                        // cava is streaming, AND this specific index is
-                        // present in the published array. A short or torn
-                        // frame (fewer values than barCount) still leaves
-                        // every out-of-range bar on the silence sliver rather
-                        // than stale/undefined geometry.
-                        //
-                        // `root.backendPlaying` is load-bearing, not
-                        // belt-and-braces. Cava monitors the SYSTEM AUDIO
-                        // OUTPUT, not the selected MPRIS player — so with a
-                        // browser still playing, cava keeps streaming no
-                        // matter which player the switcher has selected.
-                        // Gating on CavaService.streaming alone therefore drew
-                        // a live ring around a PAUSED source's cover art
-                        // whenever anything else on the system was making
-                        // noise (operator-reported at Plan 08's gate: browser
-                        // playing, switch to a paused Spotify, ring still
-                        // dancing). Consulting the active player's own play
-                        // state is what ties the ring to the art it surrounds.
-                        //
-                        // A paused source therefore shows the even ring of
-                        // slivers — the same silent-state silhouette the
-                        // stopped-audio case renders, which is the
-                        // equivalence the live-ring design was accepted on.
-                        readonly property bool hasLiveData: root.backendPlaying
-                            && CavaService.streaming
-                            && CavaService.bars.length > visualiserBar.barIndex
-                        readonly property real amplitude: visualiserBar.hasLiveData
-                            ? Math.max(0, Math.min(1, CavaService.bars[Math.floor(visualiserBar.barIndex * CavaService.barCount / root.visualiserBarCount)]))
-                            : 0
-                        // Curved, not linear — see visualiserResponseExponent.
-                        readonly property real shapedAmplitude: Math.pow(visualiserBar.amplitude, root.visualiserResponseExponent)
-                        readonly property real outerRadius: root.ringRadius
-                            + root.visualiserMinSliver
-                            + visualiserBar.shapedAmplitude * (root.visualiserMaxExtension - root.visualiserMinSliver)
-
-                        startX: artSlot.width / 2 + root.ringRadius * Math.cos(visualiserBar.angleRad)
-                        startY: artSlot.height / 2 + root.ringRadius * Math.sin(visualiserBar.angleRad)
-
-                        PathLine {
-                            x: artSlot.width / 2 + visualiserBar.outerRadius * Math.cos(visualiserBar.angleRad)
-                            y: artSlot.height / 2 + visualiserBar.outerRadius * Math.sin(visualiserBar.angleRad)
-                        }
-
-                        // D-21-04: outline at silence/no-data, primary
-                        // (accent) only while this band genuinely carries
-                        // amplitude — reusing the file's own existing
-                        // stroke-colour transition idiom (motion-gated,
-                        // Motion.standardDuration/standardEasing), not a
-                        // newly invented animation path.
-                        strokeColor: (visualiserBar.hasLiveData && visualiserBar.amplitude > 0)
-                            ? Colours.primary
-                            : Colours.outline
-
-                        Behavior on strokeColor {
-                            enabled: Motion.motionEnabled
-                            ColorAnimation {
-                                duration: Motion.colourDuration
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Motion.colourEasing
-                            }
-                        }
+                active: Prefs.getValue("media.radial")
+                sourceComponent: Item {
+                    Repeater {
+                        model: root.visualiserBarCount
+                        Rectangle {
+                            required property int index
+                            readonly property real angle: index * 2 * Math.PI / root.visualiserBarCount
+                            readonly property real amplitude: root.backendPlaying && CavaService.streaming
+                                ? Math.max(0, Math.min(1, CavaService.bars[index] || 0)) : 0
+                            width: root.visualiserBarStrokeWidth
+                            height: root.visualiserMinSliver + Math.pow(amplitude, root.visualiserResponseExponent)
+                                * (root.visualiserMaxExtension - root.visualiserMinSliver)
+                            x: parent.width / 2 + Math.sin(angle) * root.ringRadius - width / 2
+                            y: parent.height / 2 - Math.cos(angle) * root.ringRadius - height
+                            transformOrigin: Item.Bottom
+                            rotation: index * 360 / root.visualiserBarCount
+                            radius: width / 2
+                            color: amplitude > 0 ? Colours.primary : Colours.outline
                         }
                     }
                 }

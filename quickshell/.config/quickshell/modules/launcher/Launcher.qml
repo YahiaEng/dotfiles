@@ -1341,6 +1341,7 @@ PanelWindow {
 
                 WallpaperMode {
                     stageHeight: launcherWindow.height
+                    onFilterChosen: Qt.callLater(() => searchField.forceActiveFocus())
                     onSearchRequested: { launcherWindow.wallpaperSearch = !launcherWindow.wallpaperSearch; searchField.forceActiveFocus(); }
                     dismissCallback: launcherWindow._beginDismiss
                     query: LauncherState.query

@@ -74,8 +74,8 @@
     "border-rotate": { "duration_ms": 10000, "easing": "linear" }
   },
   "styles": {
-    "serpantinum": {
-      "label": "Serpantinum",
+    "atlas": {
+      "label": "Atlas",
       "description": "Full workspace slides, scaling windows and fading layers.",
       "_source": "ilyamiro/serpantinum@9dafd49, compositors/hyprland/config/settings.lua. Shell travel follows the music popup's 400 ms OutCubic motion.",
       "easings": {
@@ -180,10 +180,11 @@
     }
   },
   "legacy_styles": {
-    "snap": "serpantinum",
-    "md3": "serpantinum",
-    "snappy": "serpantinum",
-    "precise": "serpantinum",
+    "serpantinum": "atlas",
+    "snap": "atlas",
+    "md3": "atlas",
+    "snappy": "atlas",
+    "precise": "atlas",
     "caelestia": "smooth",
     "zen": "smooth",
     "bouncy": "elastic",

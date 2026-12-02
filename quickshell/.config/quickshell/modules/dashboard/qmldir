@@ -140,3 +140,4 @@ BluetoothBackend 1.0 BluetoothBackend.qml
 AlbumArtwork 1.0 AlbumArtwork.qml
 AudioRoutePicker 1.0 AudioRoutePicker.qml
 AudioChannelTitle 1.0 AudioChannelTitle.qml
+SurfaceAction 1.0 SurfaceAction.qml
