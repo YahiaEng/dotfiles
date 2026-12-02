@@ -49,7 +49,6 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "bar"
-import "bar/barshape.js" as BarShape
 import "dashboard"
 import "security"
 
@@ -308,27 +307,9 @@ PanelWindow {
     property bool edgeBarPanelsAttach: false
 
     readonly property bool pacmanAttached: !BarStyle.styled && edgeBarPanelsAttach
-    readonly property bool belowHorizontalBar: !!hostBar && !hostBar.vertical && hostBar.zoneReserved
-    readonly property bool spineJoined: BarStyle.shape === "spine" && belowHorizontalBar
-        && hostBar.barRendered && drawerWidth + 2 * Design.barSideMargin <= width
+    readonly property bool spineJoined: BarStyle.joinsTop(hostBar, drawerWidth)
 
-    // The top rail reserves its flat thickness. Leave room for its bulge
-    // when a horizontal bar has not already moved the drawer below it.
-    readonly property int railOverhang: {
-        if (!edgeBarPanelsAttach || belowHorizontalBar || !hostBar)
-            return 0;
-        const style = hostBar.edgeBarStyle;
-        const thickness = style === "halo" ? Design.edgeBarHaloThickness : Design.edgeBarThickness;
-        return BarStyle.railDepth(style, false) - thickness;
-    }
-
-    margins.top: {
-        if (spineJoined)
-            return -BarStyle.spineJoinOverlap;
-        if (BarStyle.styled)
-            return railOverhang + Math.max(Design.spacingXs, BarStyle.profile.gap);
-        return pacmanAttached ? 0 : 10;
-    }
+    margins.top: BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : (pacmanAttached ? 0 : 10)
 
     // ── Dynamic per-tab geometry (D-02/D-04 SUPERSEDED, render-gate
     //    checkpoint feedback 2026-07-29) ───────────────────────────────────
@@ -750,7 +731,6 @@ PanelWindow {
         anchors.fill: parent
         active: BarStyle.styled
         sourceComponent: BarPlate {
-            corners: BarShape.corners(BarStyle.shape, "start")
             openEdge: dashboardWindow.spineJoined
         }
     }

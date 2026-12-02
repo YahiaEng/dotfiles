@@ -1001,6 +1001,7 @@ ShellRoot {
 
         AudioPanel {
             screen: root.mainScreen
+            hostBar: barInstance
             backend: audioBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
             attached: root.edgeBarPanelsAttach
@@ -1086,6 +1087,7 @@ ShellRoot {
 
         WifiPanel {
             screen: root.mainScreen
+            hostBar: barInstance
             backend: wifiBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
             attached: root.edgeBarPanelsAttach
@@ -1154,6 +1156,7 @@ ShellRoot {
 
         BluetoothPanel {
             screen: root.mainScreen
+            hostBar: barInstance
             backend: bluetoothBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
             attached: root.edgeBarPanelsAttach
@@ -1242,6 +1245,7 @@ ShellRoot {
 
         Launcher {
             screen: root.launcherScreen
+            hostBar: root.launcherScreen ? PopoutController.barForScreen(root.launcherScreen) : barInstance
             // Threaded from the single shell-root resolution point (Task
             // 4/6, D-5; split into two predicates by quick task 260824-ns3
             // Task 1, Q2) — Launcher.qml has no `root` id of its own to

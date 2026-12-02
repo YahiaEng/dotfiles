@@ -616,10 +616,8 @@ PanelWindow {
         onCleared: powerWindow.requestDismiss()
     }
 
-    // ── The ring — six pure-circle pills plus a centre label, no card,
-    //    no header, no rim (D-20-21 revised). Content-only Item, centred
-    //    in the output, sized to Design.sessionSurfaceDiameter on both
-    //    axes since the content is circular. ─────────────────────────────
+    // Six actions around a centre label. Each action has its own frame and
+    // the ring's layout stays circular in every style.
     Item {
         id: ring
         anchors.centerIn: parent
@@ -780,6 +778,7 @@ PanelWindow {
                 Rectangle {
                     id: pillFill
                     anchors.fill: parent
+                    visible: !BarStyle.styled
                     radius: width / 2
                     color: Qt.rgba(powerWindow.surfaceColour.r, powerWindow.surfaceColour.g, powerWindow.surfaceColour.b,
                                    pill.hovered ? 0.65 : Design.sessionPillFillOpacity)
@@ -800,6 +799,7 @@ PanelWindow {
                 Rectangle {
                     id: pillRim
                     anchors.fill: parent
+                    visible: !BarStyle.styled
                     radius: width / 2
                     color: "transparent"
                     // Suppressed while focused (third revision follow-up,
@@ -881,7 +881,17 @@ PanelWindow {
                     color: "transparent"
                     border.width: Design.borderWidth
                     border.color: Colours.onSurface
-                    visible: pill.isFocused
+                    visible: !BarStyle.styled && pill.isFocused
+                }
+
+                Loader {
+                    anchors.fill: parent
+                    active: BarStyle.styled
+                    sourceComponent: BarPlate {
+                        fill: pill.hovered ? BarRoles.shapeRaised : BarRoles.shapeSurface
+                        rim: pill.isFocused ? Colours.onSurface : BarRoles.shapeRim
+                        lineWidth: pill.isFocused ? Design.borderWidth : 1
+                    }
                 }
 
                 // Icon only — no label, no mnemonic letter on or under
@@ -988,16 +998,27 @@ PanelWindow {
     //    own machine down. There is no "Are you sure?" confirmation
     //    anywhere on this surface, warned or not (D-20-28's own rule
     //    extends to copy).
-    Rectangle {
+    Item {
         id: warningChip
         visible: powerWindow.warningActive
         anchors.top: ring.bottom
         anchors.topMargin: Design.spacingLg
         anchors.horizontalCenter: ring.horizontalCenter
-        radius: Design.popoutCornerRadius
         width: Math.min(Design.sessionSurfaceDiameter, warningColumn.implicitWidth + Design.spacingMd * 2)
         height: warningColumn.implicitHeight + Design.spacingMd * 2
-        color: Qt.rgba(powerWindow.surfaceColour.r, powerWindow.surfaceColour.g, powerWindow.surfaceColour.b, powerWindow.panelSurfaceOpacity)
+
+        Rectangle {
+            anchors.fill: parent
+            visible: !BarStyle.styled
+            radius: Design.popoutCornerRadius
+            color: Qt.rgba(powerWindow.surfaceColour.r, powerWindow.surfaceColour.g, powerWindow.surfaceColour.b, powerWindow.panelSurfaceOpacity)
+        }
+
+        Loader {
+            anchors.fill: parent
+            active: BarStyle.styled && warningChip.visible
+            sourceComponent: BarPlate {}
+        }
 
         Column {
             id: warningColumn

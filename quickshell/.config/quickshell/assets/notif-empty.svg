@@ -14,14 +14,10 @@
   competing for attention. A bell is the least ambiguous "notifications"
   symbol available and needs no second glyph to read correctly.
 
-  Drawn as a single flat fill (#000000, no gradients, no internal
-  shading) so it reads correctly as a silhouette once
-  QtQuick.Effects.MultiEffect recolours every non-transparent pixel to
-  BarRoles.accent at runtime (colorization: 1) — the exact mechanism
-  Caelestia's own Colouriser wrapper uses. The literal fill colour below
-  is never seen on screen; only its alpha shape is.
+  The white silhouette provides full brightness for the notification
+  centre's theme tint. Transparent pixels remain outside the bell.
 -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="#000000">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" fill="#ffffff">
   <path d="M60 12c-4 0-7 3-7 7v4c-16 4-27 18-27 35v14c0 9-8 15-8 15h84s-8-6-8-15V58c0-17-11-31-27-35v-4c0-4-3-7-7-7z"/>
   <circle cx="60" cy="98" r="9"/>
 </svg>

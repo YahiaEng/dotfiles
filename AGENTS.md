@@ -14,15 +14,18 @@ After the user marks a task done, update this file with the outcome, relevant pa
 - Matugen templates live in `matugen/.config/matugen/templates/`. The theme engine generates and commits files under `~/.local/state/theme/`. Change the template or generator for durable fixes. To validate or deploy one template in isolation, stage a render with `theme_engine_generate` from `theme-engine/.config/theme-engine/lib/generate.sh` and inspect the staged file before installing it.
 - `install.sh` and `stow.sh` are the shared onboarding entry points. The [installation guide](README.md#installation) documents both launch paths.
 
-## Main bar shapes and dashboard
+## Main bar shapes, dashboard, and menus
 
 The user approved the shape study and marked the implementation done on 2026-12-02.
+The user also marked the follow-up to match the Super menus done on 2026-12-02.
 
 - **Settings → Bar → Bar shape** selects Pacman, Bevel, Notch, Orbit, Split, or Spine. Pacman is the default. `quickshell/.config/quickshell/modules/bar/BarStyle.qml` owns the choices and module glyphs. `WorkspaceMark.qml` renders each shape's workspace states, and `BarRoles.qml` gets the colors from the active Quickshell palette.
 - `modules/Bar.qml` and `modules/EdgeBar.qml` keep Pacman's existing Continuous weld and give the other shapes a separate frame. `modules/bar/SectionPopout.qml` places and styles each design's cards. Split aligns to the owning shelf, and Spine joins the bar.
 - **Super+D** opens `modules/Dashboard.qml`. The dashboard shares the popout fill, rim, and corner profiles through `BarRoles.qml`, `BarPlate.qml`, and `barshape.js`. Pacman keeps its gradient rim and rail flares where attached. Spine joins a visible horizontal bar when the dashboard fits along it and uses a closed top card with a vertical or hidden bar.
 - Verified the bar and dashboard in all 60 shape, orientation, and rail combinations in nested Hyprland. Measured popout clearance and Continuous joins at 100% and 125%. Two simulated Weaselway outputs using software OpenGL mounted their own bars and popouts. Verified shape changes while the dashboard was open and recoloring of the open popouts and dashboard with generated Catppuccin Latte and Material You palettes.
 - Moving the bar's inline plate mask to `modules/bar/BarPlateRegion.qml` restored hot reload when the live shell was stuck on Pacman. Verified Bevel and Split through the live Settings picker. The running shell loaded the dashboard update with Split active. The bar shape and edge-path tests, `motion-lint`, and `quickshell-doctor --self-test` passed. Visual verification of the dashboard on the physical desktop and verification through the Windows viewer remain open.
+- `modules/launcher/Launcher.qml` styles the Super-tap menu, app launcher, and quick pickers. The shared frames also reach the audio, Wi-Fi, and Bluetooth panels through `modules/dashboard/PanelDialog.qml`, the notification center through `modules/centre/NotifCentre.qml`, the power actions through `modules/session/PowerMenu.qml`, and workspace tiles through `modules/overview/WorkspaceTile.qml`. `BarStyle.qml` shares rail clearance and Spine attachment rules across the top-opening menus. The launcher follows the bottom rail when rails are enabled.
+- Verified the main menu and audio panel across all 60 shape, orientation, and rail combinations in nested Hyprland. Opened the other shortcut surfaces, switched the launcher shape and theme while it was open, and verified the notification illustration uses the active accent. At 125% on two simulated Weaselway outputs, verified launcher and panel placement on the main display and overview placement on the focused display with icon previews. The native service reloaded and opened the main menu and audio panel with Bevel selected. Bevel is active at handoff. Live Windows viewer verification remains open.
 
 ## Animation presets and app launch
 

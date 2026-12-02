@@ -26,6 +26,7 @@ Singleton {
     }
 
     readonly property var profile: root.profiles[root.shape]
+    readonly property int menuGap: Math.max(Design.spacingXs, root.profile.gap)
     readonly property var profiles: ({
         pacman: { extraDepth: 0, gap: 0, icons: {} },
         bevel: {
@@ -59,15 +60,34 @@ Singleton {
         return root.profile.icons[role] ?? fallback;
     }
 
+    function reservesTop(bar) {
+        return !!bar && !bar.vertical && bar.zoneReserved;
+    }
+
+    function joinsTop(bar, cardWidth) {
+        return root.shape === "spine" && root.reservesTop(bar) && bar.barRendered
+            && cardWidth + 2 * Design.barSideMargin <= bar.width;
+    }
+
+    function topMenuMargin(bar, joined) {
+        if (joined)
+            return -root.spineJoinOverlap;
+        return root.menuGap + (root.reservesTop(bar) ? 0 : root.railOverhang(bar?.edgeBarStyle));
+    }
+
+    // The layer reservation covers the flat rail. Its bulge can extend past it.
+    function railOverhang(style) {
+        if (style === "halo")
+            return Design.edgeBarHaloBulgeSwellExtra;
+        return style === "continuous" || style === "segmented" ? Design.edgeBarBulgeSwellExtra : 0;
+    }
+
     // The outer rail paints at the screen edge. Reserve enough clearance for
     // its largest dashboard swell, whether the bulge is static or animated.
     function railDepth(style, vertical) {
         if (style === "off" || (vertical && style === "segmented"))
             return 0;
-        if (style === "brackets" || vertical)
-            return style === "halo" ? Design.edgeBarHaloThickness : Design.edgeBarThickness;
-        if (style === "halo")
-            return Design.edgeBarHaloThickness + Design.edgeBarHaloBulgeSwellExtra;
-        return Design.edgeBarThickness + Design.edgeBarBulgeSwellExtra;
+        const thickness = style === "halo" ? Design.edgeBarHaloThickness : Design.edgeBarThickness;
+        return thickness + (vertical ? 0 : root.railOverhang(style));
     }
 }

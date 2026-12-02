@@ -248,14 +248,16 @@ PanelWindow {
     //    so a flush corner would look like a mistake, not a design
     //    choice. ─────────────────────────────────────────────────────
     Rectangle {
-        id: background
         anchors.fill: parent
+        visible: !BarStyle.styled
         radius: Design.popoutCornerRadius
         color: BarRoles.notifSurface
     }
 
     GradientBorder {
         anchors.fill: parent
+        visible: !BarStyle.styled
+        active: visible
         borderWidth: Design.borderWidth
         // GradientBorder has no uniform `radius` shorthand (per-corner only
         // — see its own header comment) — all four set to match the
@@ -264,6 +266,15 @@ PanelWindow {
         topRightRadius: Design.popoutCornerRadius
         bottomLeftRadius: Design.popoutCornerRadius
         bottomRightRadius: Design.popoutCornerRadius
+    }
+
+    Loader {
+        anchors.fill: parent
+        active: centreWindow.visible && BarStyle.styled
+        sourceComponent: BarPlate {
+            vertical: true
+            part: "end"
+        }
     }
 
     Item {
@@ -568,7 +579,7 @@ PanelWindow {
                                 textFormat: Text.PlainText
                                 font.pixelSize: Design.fontBody
                                 font.weight: Design.weightEmphasis
-                                color: BarRoles.accent
+                                color: BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
                             }
                         }
 
@@ -1122,7 +1133,7 @@ PanelWindow {
                             source: emptyIllustrationSource
                             visible: !emptyIllustrationHost._hasOverride
                             colorization: 1.0
-                            colorizationColor: BarRoles.accent
+                            colorizationColor: BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
                         }
                     }
 

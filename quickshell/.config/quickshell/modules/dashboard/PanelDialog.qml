@@ -46,6 +46,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../"
+import "../bar"
 
 PanelWindow {
     id: panelWindow
@@ -70,8 +71,6 @@ PanelWindow {
     //    that surface") ──────────────────────────────────────────────────
     property var bodyCascadeBands: []
     readonly property int headerHeight: 72
-    readonly property int panelTopMargin: 10
-    readonly property int cornerRadius: 28
 
     // ── D-15-09 fourth-state vocabulary — only `populated` and `empty` are
     //    exercised this plan; `pending`/`failed` are declared in
@@ -150,33 +149,16 @@ PanelWindow {
         panelWindow.requestDismiss();
     }
 
-    // ── Layer posture (D-15-03 inherits Dashboard.qml's D-03 verbatim) ──
-    // ── ATTACHED TO THE RAIL (quick task 260825-pyf, operator request) ──
-    // These three panels spawn from the top, exactly where the dashboard
-    // does, so they now spawn from the same BULGE and in the same way: they
-    // weld to the rail rather than floating below it, they carry the same
-    // concave flares, and they slide in and out on the dashboard's own
-    // motion instead of the compositor's `slide`.
-    //
-    // Threaded from shell.qml rather than derived here — `edgeBarPanelsAttach`
-    // is the shell's single resolution point, and it is false for TWO
-    // different reasons (no rail at all, and Brackets' rail which nothing
-    // welds to). A predicate false for two reasons cannot be re-derived from
-    // one of them; that is the trap `Dashboard.qml` already had to fix once.
+    property Bar hostBar: null
     property bool attached: false
-
-    // The flares sit BESIDE the panel at its top, so the room they need is
-    // horizontal. `implicitHeight` is untouched.
-    readonly property int flareRadius: panelWindow.attached ? Design.attachedCornerRadius : 0
+    readonly property bool pacmanAttached: attached && !BarStyle.styled
+    readonly property bool spineJoined: BarStyle.joinsTop(hostBar, panelWidth)
+    readonly property int pacmanTopRadius: pacmanAttached ? 0 : Design.popoutCornerRadius
+    readonly property int flareRadius: pacmanAttached ? Design.attachedCornerRadius : 0
 
     anchors.top: true
-    // Welded: flush to the rail's inner edge, the dashboard's `margins.top:
-    // edgeBarPanelsAttach ? 0 : drawerTopMargin` exactly. Unwelded: the real
-    // window top, read live — the hardcoded 10 this replaced was measured
-    // when gaps_out was 10 and gaps_out is 20 now, so the panel was landing
-    // 10px above the windows it was meant to line up with (measured:
-    // quickshell-wifi-panel at y=16 against a true window top of 26).
-    margins.top: panelWindow.attached ? 0 : WindowInset.insetFor("top")
+    margins.top: BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined)
+        : (pacmanAttached ? 0 : WindowInset.insetFor("top"))
     implicitWidth: panelWindow.panelWidth + 2 * panelWindow.flareRadius
     implicitHeight: panelWindow.panelHeight
     exclusiveZone: 0
@@ -205,12 +187,6 @@ PanelWindow {
     readonly property real lineHeightNormal: 1.5
     readonly property int iconSizeMd: Design.iconSizeMd
     readonly property string symbolFontFamily: Design.symbolFontFamily
-    readonly property color surfaceBase: Colours.surface
-    readonly property real panelSurfaceOpacity: 0.78
-    // 15-10 (G-15-1b): Hyprland's border-width parity number, read from the
-    // one shared home (Design.qml) that Dashboard.qml's own GradientBorder
-    // consumer also reads — never restated as a second literal here.
-    readonly property int borderWidth: Design.borderWidth
 
     // ── The panel proper (quick task 260825-pyf) ────────────────────────
     // Everything that used to fill the WINDOW now fills this, so the two
@@ -259,15 +235,21 @@ PanelWindow {
         }
     }
 
-    // ── Background (bottom-only rounding, D-15-03/D-03) ─────────────────
-    Rectangle {
-        id: background
+    Loader {
         anchors.fill: panel
-        topLeftRadius: 0
-        topRightRadius: 0
-        bottomLeftRadius: panelWindow.cornerRadius
-        bottomRightRadius: panelWindow.cornerRadius
-        color: Qt.rgba(panelWindow.surfaceBase.r, panelWindow.surfaceBase.g, panelWindow.surfaceBase.b, panelWindow.panelSurfaceOpacity)
+        active: BarStyle.styled
+        sourceComponent: BarPlate {
+            openEdge: panelWindow.spineJoined
+        }
+    }
+
+    Rectangle {
+        anchors.fill: panel
+        visible: !BarStyle.styled
+        radius: Design.popoutCornerRadius
+        topLeftRadius: panelWindow.pacmanTopRadius
+        topRightRadius: panelWindow.pacmanTopRadius
+        color: BarRoles.popoutFill
 
         Behavior on color {
             enabled: Motion.motionEnabled
@@ -279,92 +261,45 @@ PanelWindow {
         }
     }
 
-    // ── Animated gradient rim (15-10, G-15-1b) — matches Hyprland's own
-    //    window border exactly as Dashboard.qml's own rim does, so all
-    //    three panels read as part of the same desktop rather than as
-    //    foreign surfaces. Declared AFTER `background` so it paints on top
-    //    of the translucent surface, and BEFORE `content` so it never
-    //    overlays the header band or the Advanced button — byte-for-byte
-    //    the same position Dashboard.qml:387 occupies relative to its own
-    //    background/content pair. Radii are handed across from the SAME
-    //    `panelWindow.cornerRadius` the `background` Rectangle above uses,
-    //    so the rim and the surface can never disagree about the frame's
-    //    shape.
-    // ── Attached-edge border clip ───────────────────────────────────────
-    // `Dashboard.qml`'s `dashboardBorderClip`, verbatim in mechanism. These
-    // panels shipped without it and the operator reported the symptom that
-    // block was written to fix: "corner flares while still having the old
-    // square corners", and "the edge that is attached to the bulge, which
-    // is supposed to be gone".
-    //
-    // Once a flare is welded across a corner, the attached edge and the
-    // adjacent `attachedCornerRadius` of both neighbouring sides stop being
-    // outer edges of the merged panel+flare silhouette. Drawn anyway, the
-    // panel's own border runs straight past the flare's arc as a second
-    // parallel rim line.
-    //
-    // Insetting the TOP moves the clip's origin down, so the ring inside is
-    // shifted up by the same amount to stay registered with the panel — the
-    // two must move together or the rim shifts, exactly as Dashboard.qml
-    // and Launcher.qml both note about their own twins.
     Item {
-        id: panelBorderClip
         anchors.fill: panel
         anchors.topMargin: panelWindow.flareRadius
+        visible: !BarStyle.styled
         clip: true
 
         GradientBorder {
             id: panelRim
-            x: 0
+            active: visible
             y: -panelWindow.flareRadius
             width: panel.width
             height: panel.height
-            borderWidth: panelWindow.borderWidth
-            topLeftRadius: 0
-            topRightRadius: 0
-            bottomLeftRadius: panelWindow.cornerRadius
-            bottomRightRadius: panelWindow.cornerRadius
+            borderWidth: Design.borderWidth
+            topLeftRadius: panelWindow.pacmanTopRadius
+            topRightRadius: panelWindow.pacmanTopRadius
+            bottomLeftRadius: Design.popoutCornerRadius
+            bottomRightRadius: Design.popoutCornerRadius
         }
     }
 
-    // ── The weld flares (quick task 260825-pyf) ─────────────────────────
-    // `Dashboard.qml`'s own `dashboardFlareLeft`/`Right` pair, same
-    // component and same inputs — these panels attach to the SAME top rail
-    // in the SAME direction, so unlike the bar popouts nothing is
-    // transposed here and `edge`/`side` read literally.
-    //
-    // Measured on the live dashboard before copying: its panel spans
-    // x 875..1635, and at y=6 the material reaches out to 854 and 1656 —
-    // ~21px of visible flare each side against `attachedCornerRadius` 24,
-    // the remainder being the arc's own falloff into the rail. That spread
-    // is what welds it, and it is exactly what these panels were missing.
-    AttachedCorner {
-        id: panelFlareLeft
-        visible: panelWindow.attached
-        edge: "top"
-        side: "left"
-        flareRadius: Design.attachedCornerRadius
-        anchors.right: panel.left
-        anchors.top: panel.top
-        fillColour: background.color
-        borderWidth: panelWindow.borderWidth
-        angle: panelRim.startAngle + panelRim.angle
-        gradientCentre: Qt.point(panel.width / 2 - panelFlareLeft.x, panel.height / 2 - panelFlareLeft.y)
-        gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
-    }
-    AttachedCorner {
-        id: panelFlareRight
-        visible: panelWindow.attached
-        edge: "top"
-        side: "right"
-        flareRadius: Design.attachedCornerRadius
-        anchors.left: panel.right
-        anchors.top: panel.top
-        fillColour: background.color
-        borderWidth: panelWindow.borderWidth
-        angle: panelRim.startAngle + panelRim.angle
-        gradientCentre: Qt.point(panel.width / 2 - panelFlareRight.x, panel.height / 2 - panelFlareRight.y)
-        gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
+    Repeater {
+        model: panelWindow.pacmanAttached ? 2 : 0
+
+        delegate: AttachedCorner {
+            required property int index
+            readonly property bool first: index === 0
+
+            edge: "top"
+            side: first ? "left" : "right"
+            flareRadius: Design.attachedCornerRadius
+            anchors.right: first ? panel.left : undefined
+            anchors.left: first ? undefined : panel.right
+            anchors.top: panel.top
+            fillColour: BarRoles.popoutFill
+            borderWidth: Design.borderWidth
+            angle: panelRim.startAngle + panelRim.angle
+            gradientCentre: Qt.point(panel.x + panel.width / 2 - x, panel.y + panel.height / 2 - y)
+            gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
+        }
     }
 
     // ── Dismissal (D-15-20): HyprlandFocusGrab clears the drawer's own
@@ -428,7 +363,7 @@ PanelWindow {
                     font.family: panelWindow.symbolFontFamily
                     font.pixelSize: panelWindow.iconSizeMd
                     text: panelWindow.panelGlyph
-                    color: Colours.onSurface
+                    color: BarStyle.styled ? BarRoles.shapeAccent : Colours.onSurface
                 }
                 Text {
                     text: panelWindow.panelTitle

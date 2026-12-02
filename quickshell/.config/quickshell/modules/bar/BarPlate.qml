@@ -5,7 +5,8 @@ import "barshape.js" as BarShape
 
 Shape {
     id: root
-    required property var corners
+    property string part: "start"
+    property var corners: BarShape.corners(BarStyle.shape, part)
     property bool vertical: false
     property bool openEdge: false
     property color fill: BarRoles.shapeSurface

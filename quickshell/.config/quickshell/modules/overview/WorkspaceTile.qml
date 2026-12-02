@@ -36,6 +36,7 @@ import QtQuick.Shapes
 import Quickshell
 import "../"
 import "../dashboard"
+import "../bar"
 
 Item {
     id: root
@@ -54,8 +55,11 @@ Item {
 
     property var monitor: null
     readonly property var sourceScreen: Quickshell.screens.find(screen => screen.name === monitor?.name)
+    // Keep previews inside the clipped and rounded corners of styled tiles.
+    readonly property int captureInset: BarStyle.styled ? Design.spacingMd : 0
     readonly property real captureScale: sourceScreen?.width > 0 && sourceScreen?.height > 0
-        ? Math.min(width / sourceScreen.width, height / sourceScreen.height) : 0
+        ? Math.max(0, Math.min((width - 2 * captureInset) / sourceScreen.width,
+            (height - 2 * captureInset) / sourceScreen.height)) : 0
 
     // D-16-13/D-16-20: clicking a tile's empty area (behind every
     // thumbnail) focuses this tile's own workspace and closes the
@@ -130,6 +134,7 @@ Item {
     Rectangle {
         id: background
         anchors.fill: parent
+        visible: !BarStyle.styled
         radius: root.tileRadius
         // Same lit-tile treatment QuickToggles.qml's ToggleChip already
         // ships (fill shifts to Colours.primary, Behavior on the standard
@@ -222,6 +227,18 @@ Item {
         }
     }
 
+    Loader {
+        anchors.fill: parent
+        active: BarStyle.styled
+        sourceComponent: BarPlate {
+            fill: root.dropTargetActive ? Colours.primary : BarRoles.shapeSurface
+            rim: root.keyboardSelected ? Colours.secondary
+                : (root.isFocusedWorkspace ? Colours.outline : BarRoles.shapeRim)
+            lineWidth: root.keyboardSelected ? root.sweepRingWidth
+                : (root.isFocusedWorkspace ? Design.borderWidth : 1)
+        }
+    }
+
     // Whole-tile click target BEHIND the thumbnails (D-16-20's "click a
     // tile's empty area focuses the workspace" meaning). Declared before
     // the Repeater below so it paints — and, if anything above it ever
@@ -258,6 +275,7 @@ Item {
         anchors.centerIn: parent
         width: (root.sourceScreen?.width ?? 0) * root.captureScale
         height: (root.sourceScreen?.height ?? 0) * root.captureScale
+        clip: BarStyle.styled
     }
 
     Repeater {
@@ -364,7 +382,7 @@ Item {
         color: "transparent"
         border.width: Design.borderWidth
         border.color: Colours.outline
-        visible: root.isFocusedWorkspace
+        visible: !BarStyle.styled && root.isFocusedWorkspace
     }
 
     // Keyboard selection ring (Phase 16 Plan 07, D-16-15/D-16-16): a
@@ -409,7 +427,7 @@ Item {
     Shape {
         id: sweepRing
         anchors.fill: parent
-        visible: root.keyboardSelected && root.animateSelection
+        visible: !BarStyle.styled && root.keyboardSelected && root.animateSelection
         // The default triangulating renderer re-tessellates this two-subpath
         // annulus as the gradient angle changes; CurveRenderer resolves the
         // fill per-fragment instead, which is what keeps an animated gradient
@@ -488,7 +506,7 @@ Item {
         color: "transparent"
         border.width: Design.borderWidth * 2
         border.color: Colours.secondary
-        visible: root.keyboardSelected && !root.animateSelection
+        visible: !BarStyle.styled && root.keyboardSelected && !root.animateSelection
     }
 
     // Monitor badge: only rendered when 2+ displays are connected. This

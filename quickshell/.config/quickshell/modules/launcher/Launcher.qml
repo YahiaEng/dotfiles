@@ -47,6 +47,7 @@ import Quickshell.Hyprland
 import ".."
 import "."
 import "../dashboard"
+import "../bar"
 import "../packages"
 import "fuzzy.js" as Fuzzy
 
@@ -75,6 +76,9 @@ PanelWindow {
     // welded/square-round corner shape, the flare and the rim clip below
     // branch on THIS one.
     property bool edgeBarPanelsAttach: false
+    property Bar hostBar: null
+    readonly property bool spineJoined: !edgeBarRailPresent && BarStyle.joinsTop(hostBar, panel.width)
+    readonly property color menuAccent: BarStyle.styled ? BarRoles.shapeAccent : Colours.primary
 
     // ── Animated dismiss (quick task 260822-sht, Task 1 REWORK) ─────────
     // Mirrors Dashboard.qml's own `_dismissing`/`_beginDismiss` shape: the
@@ -150,21 +154,16 @@ PanelWindow {
     anchors.left: true
     anchors.right: true
 
-    // Same value and same rationale as Dashboard.qml's own
-    // `drawerTopMargin`: lands the panel's top edge where a real tiled
-    // Hyprland window starts (`hyprland.lua`'s `general.gaps_out: 10`),
-    // not flush against the bar. Per P-2, this margin applies only when
-    // no rail is present (R3: exactly today's behaviour); when a rail IS
-    // present the launcher is bottom-anchored instead (below) and, if its
-    // panels weld to that rail, sits flush (margin 0) against the true
-    // screen edge so the flares actually meet the strip.
     readonly property int drawerTopMargin: 10
-    margins.top: launcherWindow.edgeBarRailPresent ? 0 : launcherWindow.drawerTopMargin
-    // Third state (quick task 260824-ns3, Q3-brackets): a rail present but
-    // NOT welded (Brackets) floats the panel off the bottom screen edge by
-    // the same drawerTopMargin the off-mode top drop uses, rather than
-    // sitting flush against an edge it is not welded to.
-    margins.bottom: (launcherWindow.edgeBarRailPresent && !launcherWindow.edgeBarPanelsAttach) ? launcherWindow.drawerTopMargin : 0
+    margins.top: edgeBarRailPresent ? 0
+        : (BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : drawerTopMargin)
+    margins.bottom: {
+        if (!edgeBarRailPresent)
+            return 0;
+        if (BarStyle.styled)
+            return BarStyle.menuGap + BarStyle.railOverhang(hostBar?.edgeBarStyle);
+        return edgeBarPanelsAttach ? 0 : drawerTopMargin;
+    }
 
     // Reserve nothing — the launcher never displaces the bar's own
     // reservation, matching Dashboard.qml's own exclusiveZone/exclusionMode
@@ -176,22 +175,10 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell-launcher"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    // Only the background Rectangle below paints — the window itself stays
-    // transparent, matching Dashboard.qml's own rounded-corner technique.
     color: "transparent"
 
-    readonly property color surfaceBase: Colours.surface
-    // Mirrors Dashboard.qml's own `drawerSurfaceOpacity` (D-21-26, frost
-    // unification) so the two summonable surfaces read as siblings at the
-    // same frost strength — see windowrules.lua's per-surface
-    // `ignore_alpha` override for `quickshell-launcher`, which this value
-    // must stay above (0.38 > 0.2) or blur dies silently on this panel.
-    readonly property real drawerSurfaceOpacity: 0.38
-
-    // Radii shared between `background` and `GradientBorder` below so the
-    // rim and the surface can never disagree about the drawer's shape —
-    // same discipline as Dashboard.qml's own `cornerRadius`.
-    readonly property int cornerRadius: 28
+    readonly property int pacmanTopRadius: edgeBarRailPresent ? Design.popoutCornerRadius : 0
+    readonly property int pacmanBottomRadius: edgeBarPanelsAttach ? 0 : Design.popoutCornerRadius
 
     // ── Sort mode (quick task 260822-sht, Task 1 REWORK ROUND 3, operator
     //    tracer-gate feedback) — A→Z vs most-launched-first. Persisted via
@@ -712,150 +699,71 @@ PanelWindow {
             }
         }
 
-        Rectangle {
-            id: background
+        Loader {
+            id: styledFrame
             anchors.fill: parent
-            // Per D-5 (quick task 260823-9ak, Task 6), extended to a
-            // three-state shape by quick task 260824-ns3 Task 1
-            // (Q3-brackets): the TOP pair follows DIRECTION
-            // (edgeBarRailPresent) — round the end the panel rises from,
-            // square the top when it drops from the top instead — and the
-            // BOTTOM pair follows ATTACHMENT (edgeBarPanelsAttach) — square
-            // only when the panel is genuinely welded to the rail it rose
-            // from. A rail present but unattached (Brackets) therefore
-            // gets top=round (railPresent) AND bottom=round (not attached)
-            // — round on all four corners, a floating panel — while
-            // leaving both the no-rail (off) and rail+attached (Continuous
-            // etc.) cases at their original byte-identical values.
-            topLeftRadius: launcherWindow.edgeBarRailPresent ? launcherWindow.cornerRadius : 0
-            topRightRadius: launcherWindow.edgeBarRailPresent ? launcherWindow.cornerRadius : 0
-            bottomLeftRadius: launcherWindow.edgeBarPanelsAttach ? 0 : launcherWindow.cornerRadius
-            bottomRightRadius: launcherWindow.edgeBarPanelsAttach ? 0 : launcherWindow.cornerRadius
-            color: Qt.rgba(launcherWindow.surfaceBase.r, launcherWindow.surfaceBase.g, launcherWindow.surfaceBase.b, launcherWindow.drawerSurfaceOpacity)
+            active: BarStyle.styled
+            sourceComponent: BarPlate {
+                openEdge: launcherWindow.spineJoined
+                transform: Scale {
+                    origin.y: styledFrame.height / 2
+                    yScale: launcherWindow.edgeBarRailPresent ? -1 : 1
+                }
+            }
         }
 
-        // DASH-10's animated gradient rim, reused verbatim — matches
-        // Hyprland's own window border so the drawer reads as part of the
-        // same desktop rather than as a foreign panel. Radii are handed
-        // across from the same properties `background` uses, mirroring
-        // Dashboard.qml:672-680.
-        // ── Attached-edge border clip (OPERATOR FEEDBACK ROUND 3,
-        //    2026-08-23) ───────────────────────────────────────────────
-        // The operator reported "the concave flares exist alongside the
-        // old geometry", and a region capture of this panel's own bottom-
-        // left corner showed exactly that: TWO parallel rim lines, the
-        // flare's arc curving out to the strip and the panel's own side
-        // border still running straight down past it to a hard 90 degree
-        // junction, with the flare's solid fill sandwiched between them.
-        //
-        // The flare geometry was never wrong. AttachedCorner deliberately
-        // omits a rim on its panel-touching run (see its header) so it
-        // does not double-stroke the shared seam — but once a flare is
-        // attached, that seam stops being an OUTER edge at all. The last
-        // `flareRadius` of each side, and the whole attached edge, become
-        // INTERIOR to the merged panel+flare silhouette, and an interior
-        // line is precisely what a window border must not draw.
-        //
-        // So the ring is clipped rather than redrawn: GradientBorder keeps
-        // the panel's full geometry (its corner radii must still land in
-        // the panel's own corners), and this wrapper hides the attached
-        // edge plus the adjacent `attachedCornerRadius` of both sides.
-        // What survives ends exactly where the flare's arc leaves the
-        // panel edge — AttachedCorner's arc endpoint on the touching run
-        // is `flareRadius` from the attached edge, the same inset clipped
-        // here — so the two read as one continuous line.
-        //
-        // Clipping rather than teaching GradientBorder an "open edge"
-        // mode: that component has 13 consumers, and an open-ring path
-        // built from two nested closed subpaths under OddEvenFill is a
-        // real rewrite of its `_ringPath`. This costs one Item.
-        // Third state (quick task 260824-ns3, Q3-brackets): "no rim
-        // clipping" for a rail present but unattached (Brackets) panel —
-        // topMargin already reads 0 whenever a rail is present (matching
-        // the welded case, since the panel never attaches at the TOP in
-        // either rail-present state) and bottomMargin reads 0 whenever
-        // panels do not attach, so both land at 0 together for Brackets:
-        // the clip rect equals the panel's own full bounds, i.e. no
-        // effective clipping — the full ring is drawn, exactly as the
-        // brief asks.
+        Rectangle {
+            anchors.fill: parent
+            visible: !BarStyle.styled
+            topLeftRadius: launcherWindow.pacmanTopRadius
+            topRightRadius: launcherWindow.pacmanTopRadius
+            bottomLeftRadius: launcherWindow.pacmanBottomRadius
+            bottomRightRadius: launcherWindow.pacmanBottomRadius
+            color: BarRoles.popoutFill
+        }
+
+        // Keep the gradient rim clear of the Pacman flares.
         Item {
             id: launcherBorderClip
             anchors.fill: parent
             anchors.topMargin: launcherWindow.edgeBarRailPresent ? 0 : Design.attachedCornerRadius
             anchors.bottomMargin: launcherWindow.edgeBarPanelsAttach ? Design.attachedCornerRadius : 0
+            visible: !BarStyle.styled
             clip: true
 
             GradientBorder {
                 id: launcherGradientBorder
-                x: 0
-                // Mirrors `anchors.topMargin` above (not `edgeBarPanelsAttach`
-                // alone) so the rim offset stays correct for the no-rail
-                // (off) case, which is the only one where this needs to be
-                // nonzero — both rail-present states (welded or not) sit at 0.
-                y: launcherWindow.edgeBarRailPresent ? 0 : -Design.attachedCornerRadius
+                active: visible
+                y: -launcherBorderClip.anchors.topMargin
                 width: panel.width
                 height: panel.height
                 borderWidth: Design.borderWidth
-                // Mirrors `background`'s own radii (comment above them):
-                // top pair follows direction, bottom pair follows
-                // attachment — see that Rectangle's comment for the full
-                // three-state derivation.
-                topLeftRadius: launcherWindow.edgeBarRailPresent ? launcherWindow.cornerRadius : 0
-                topRightRadius: launcherWindow.edgeBarRailPresent ? launcherWindow.cornerRadius : 0
-                bottomLeftRadius: launcherWindow.edgeBarPanelsAttach ? 0 : launcherWindow.cornerRadius
-                bottomRightRadius: launcherWindow.edgeBarPanelsAttach ? 0 : launcherWindow.cornerRadius
+                topLeftRadius: launcherWindow.pacmanTopRadius
+                topRightRadius: launcherWindow.pacmanTopRadius
+                bottomLeftRadius: launcherWindow.pacmanBottomRadius
+                bottomRightRadius: launcherWindow.pacmanBottomRadius
             }
         }
 
-        // ── Attached corners (quick task 260823-9ak, Task 1+6, R7/P-1/D-5) ─
-        // Two concave flares joining the panel's own top corners (no rail)
-        // or bottom corners (rail welded) to the screen edge the panel
-        // hangs from — siblings of `background`, painting OUTSIDE the
-        // panel's own bounds (`panel` carries no `clip` here, unlike
-        // Dashboard.qml's own panel — see that file's own Task 2 note).
-        // Per D-5, only the EDGE branches (`edge` ternary + the `y`
-        // positioning below, which replaces a fixed `anchors.top: panel.top`
-        // so either panel edge can be targeted) — the corner SHAPE itself
-        // (AttachedCorner's own geometry) is never branched; it is present
-        // and identically shaped whenever visible. `angle` reads
-        // `startAngle + angle` off the SAME GradientBorder instance above,
-        // so the rim's gradient sweep never drifts out of phase with the
-        // panel's own rim.
-        //
-        // `visible` is the third state's own addition (quick task
-        // 260824-ns3, Q3-brackets): "no flare" for a rail present but
-        // unattached (Brackets) panel. True whenever the panel is NOT in
-        // that specific floating state — i.e. true for both the no-rail
-        // (off, welds to the plain top screen edge, unchanged) and
-        // rail+attached (welds to the rail) cases, false only when a rail
-        // is present without attachment.
-        AttachedCorner {
-            id: launcherFlareLeft
-            visible: !launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach
-            edge: launcherWindow.edgeBarPanelsAttach ? "bottom" : "top"
-            side: "left"
-            flareRadius: Design.attachedCornerRadius
-            anchors.right: panel.left
-            y: launcherWindow.edgeBarPanelsAttach ? panel.height - flareRadius : 0
-            fillColour: Qt.rgba(launcherWindow.surfaceBase.r, launcherWindow.surfaceBase.g, launcherWindow.surfaceBase.b, launcherWindow.drawerSurfaceOpacity)
-            borderWidth: Design.borderWidth
-            angle: launcherGradientBorder.startAngle + launcherGradientBorder.angle
-            gradientCentre: Qt.point(panel.width / 2 - launcherFlareLeft.x, panel.height / 2 - launcherFlareLeft.y)
-            gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
-        }
-        AttachedCorner {
-            id: launcherFlareRight
-            visible: !launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach
-            edge: launcherWindow.edgeBarPanelsAttach ? "bottom" : "top"
-            side: "right"
-            flareRadius: Design.attachedCornerRadius
-            anchors.left: panel.right
-            y: launcherWindow.edgeBarPanelsAttach ? panel.height - flareRadius : 0
-            fillColour: Qt.rgba(launcherWindow.surfaceBase.r, launcherWindow.surfaceBase.g, launcherWindow.surfaceBase.b, launcherWindow.drawerSurfaceOpacity)
-            borderWidth: Design.borderWidth
-            angle: launcherGradientBorder.startAngle + launcherGradientBorder.angle
-            gradientCentre: Qt.point(panel.width / 2 - launcherFlareRight.x, panel.height / 2 - launcherFlareRight.y)
-            gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
+        Repeater {
+            model: !BarStyle.styled && (!launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach) ? 2 : 0
+
+            delegate: AttachedCorner {
+                required property int index
+                readonly property bool first: index === 0
+
+                edge: launcherWindow.edgeBarPanelsAttach ? "bottom" : "top"
+                side: first ? "left" : "right"
+                flareRadius: Design.attachedCornerRadius
+                anchors.right: first ? panel.left : undefined
+                anchors.left: first ? undefined : panel.right
+                y: launcherWindow.edgeBarPanelsAttach ? panel.height - flareRadius : 0
+                fillColour: BarRoles.popoutFill
+                borderWidth: Design.borderWidth
+                angle: launcherGradientBorder.startAngle + launcherGradientBorder.angle
+                gradientCentre: Qt.point(panel.width / 2 - x, panel.height / 2 - y)
+                gradientHalfDiagonal: Math.sqrt(panel.width * panel.width + panel.height * panel.height) / 2
+            }
         }
 
         Column {
@@ -940,7 +848,7 @@ PanelWindow {
                         // so far, so the feedback starts on keystroke one.
                         text: LauncherState.routePrefix.length > 0 ? LauncherState.routePrefix : (LauncherState.routePartial ? LauncherState.query : "")
                         font: searchField.font
-                        color: LauncherState.routePrefix.length > 0 ? Colours.primary : Colours.tertiary
+                        color: LauncherState.routePrefix.length > 0 ? launcherWindow.menuAccent : Colours.tertiary
                         textFormat: Text.PlainText
 
                         Behavior on color {
@@ -1578,7 +1486,7 @@ PanelWindow {
 
                                 Text {
                                     text: providerDelegate.modelData.prefix
-                                    color: Colours.primary
+                                    color: launcherWindow.menuAccent
                                     font.pixelSize: 15
                                     font.bold: true
                                 }
