@@ -105,7 +105,6 @@ hl.window_rule({
     float = true,
     size = "85% 85%",
     center = true,
-    animation = "popin",
 })
 
 hl.window_rule({
@@ -114,7 +113,6 @@ hl.window_rule({
     float = true,
     size = "85% 85%",
     center = true,
-    animation = "popin",
 })
 
 hl.window_rule({
@@ -123,7 +121,6 @@ hl.window_rule({
     float = true,
     size = "85% 85%",
     center = true,
-    animation = "popin",
 })
 
 -- ── Yazi file manager (floating kitty) ───────────────
@@ -134,7 +131,6 @@ hl.window_rule({
     float = true,
     size = "70% 65%",
     center = true,
-    animation = "popin",
 })
 
 -- ── AI Dashboard kitty surfaces (MENU-03, D-21/D-24) ─

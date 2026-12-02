@@ -29,7 +29,6 @@
 //     warned against under the prior click-driven design.
 import QtQuick
 import Quickshell
-import Quickshell.Io
 // Quickshell.Widgets (IconImage) dropped with the icon-theme resolution chain — GATE-02 defect 4.
 import "../"
 import "../dashboard"
@@ -229,16 +228,6 @@ BarCapsule {
             }
         }
 
-        // Fixed four-element argv — the launcher wrapper, its
-        // subcommand, the argument separator, and this cell's own
-        // `desktopId` literal (D-09's GUI-app convention). Nothing read
-        // from the desktop-entry database ever reaches this array.
-        Process {
-            id: launchProcess
-            environment: AppLaunch.environment
-            command: ["uwsm", "app", "--", cellItem.entry.desktopId]
-        }
-
         MouseArea {
             id: cellMouseArea
             anchors.fill: parent
@@ -249,7 +238,7 @@ BarCapsule {
                 // requestCollapse() below re-lays this capsule — the
                 // recorded detached-launch-vs-lifetime-bound regression
                 // this repo has already paid for once.
-                launchProcess.startDetached();
+                AppLaunch.launchDesktop(cellItem.entry.desktopId);
                 launcherCapsule.requestCollapse();
             }
         }

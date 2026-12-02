@@ -7,17 +7,6 @@
 // key (`gaps_in`/`gaps_out` parse the first component of the `.css`
 // four-tuple, never `.int`).
 //
-// N-01 (Animation) — the Motion preset row moved here in Task 2 was
-// relabelled "Animation speed" and paired with an InfoRow. quick-260821-swp
-// (D-01/D-03) replaces that single speed axis with two independent rows:
-// an "Animation style" picker (curve shape/duration character/Hyprland
-// entry shape — config/animations.lua derives every style-varying leaf
-// from motion.json's active `.styles` entry, so a second compositor knob
-// would still be the same "second owner of a value motion.json owns"
-// violation animations.lua's own header refuses to make) and a separate
-// "Reduce motion" row for the accessibility axis (off/reduced/full),
-// reachable without touching the style picker at all.
-//
 // N-02 (Borders) — an InfoRow beside border size states that border
 // colour follows the active theme: theme-engine/lib/reload.sh runs
 // `hyprctl reload` on every theme apply, which re-sources hyprland.lua's
@@ -456,136 +445,23 @@ PageBase {
         }
     }
 
-    // ── Animation — N-01, rebased onto the style/accessibility axis split
-    //    by quick-260821-swp (D-01/D-03). The old single Motion preset
-    //    conflated curve SHAPE with reduce-motion; this page now offers TWO
-    //    independent rows: an animation STYLE picker (curve shape, duration
-    //    character, Hyprland entry shape — `config/animations.lua` derives
-    //    every style-varying leaf from the active style, same "one owner"
-    //    reasoning the old comment gave) and a separate reduce-motion row
-    //    (D-01: reachable from a control that is NOT the style picker).
-    //    ──────────────────────────────────────────────────────────────
     property var motionStyleOptions: []
-    property var motionAccessibilityOptions: []
 
     Process {
-        id: motionListProc
-        running: false
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--list"]
-        stdout: StdioCollector {
-            id: motionListCollector
-        }
-        onExited: (exitCode, exitStatus) => {
-            // motion-switch.sh --list's contract (R-2/R-3): a header line,
-            // then one style per line as "  <key>\t<label>" — two leading
-            // spaces, tab-separated. This parser and that format change
-            // together, never one without the other.
-            var lines = motionListCollector.text.split("\n");
-            var opts = [];
-            for (var i = 0; i < lines.length; i++) {
-                var m = lines[i].match(/^  (\S+)\t(.+)$/);
-                if (m) {
-                    opts.push({ value: m[1], display: m[2] });
-                }
-            }
-            root.motionStyleOptions = opts;
+        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--list-details"]
+        stdout: StdioCollector { id: motionListCollector }
+        onExited: (exitCode) => {
+            if (exitCode === 0)
+                root.motionStyleOptions = JSON.parse(motionListCollector.text);
         }
         Component.onCompleted: running = true
     }
 
-    Process {
-        id: motionAccessListProc
-        running: false
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--list-accessibility"]
-        stdout: StdioCollector {
-            id: motionAccessListCollector
-        }
-        onExited: (exitCode, exitStatus) => {
-            var lines = motionAccessListCollector.text.split("\n");
-            var opts = [];
-            for (var i = 0; i < lines.length; i++) {
-                var m = lines[i].match(/^  (\S+)\t(.+)$/);
-                if (m) {
-                    opts.push({ value: m[1], display: m[2] });
-                }
-            }
-            root.motionAccessibilityOptions = opts;
-        }
-        Component.onCompleted: running = true
-    }
-
-    Process {
-        id: motionGetProc
-        running: false
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--get"]
-        stdout: StdioCollector {
-            id: motionGetCollector
-        }
-        onExited: (exitCode, exitStatus) => {
-            root.currentMotionStyle = motionGetCollector.text.trim();
-        }
-        Component.onCompleted: running = true
-    }
-    property string currentMotionStyle: "md3"
-
-    Process {
-        id: motionAccessGetProc
-        running: false
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--get-accessibility"]
-        stdout: StdioCollector {
-            id: motionAccessGetCollector
-        }
-        onExited: (exitCode, exitStatus) => {
-            root.currentMotionAccessibility = motionAccessGetCollector.text.trim();
-        }
-        Component.onCompleted: running = true
-    }
-    property string currentMotionAccessibility: "full"
-
-    // The authoritative re-read MUST be chained off the apply process's own
-    // onExited, never fired alongside it. motion-switch.sh writes
-    // ~/.local/state/theme/motion-style and then re-renders; `--get` reads
-    // that same file. Starting both in one tick raced them: `--get` won,
-    // read the PREVIOUS value, and wrote it back over currentMotionStyle.
-    // Since SelectRow is fully controlled (its currentDisplay derives only
-    // from currentValue), the row visibly snapped back to the old style and
-    // the user had to pick twice — the second pick reading the value the
-    // FIRST pick had by then finished writing.
     Process {
         id: motionApplyProc
-        running: false
         command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", root.pendingMotionStyle]
-        onExited: (exitCode, exitStatus) => {
-            motionGetProc.running = true;
-        }
     }
     property string pendingMotionStyle: ""
-
-    Process {
-        id: motionAccessApplyProc
-        running: false
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--accessibility", root.pendingMotionAccessibility]
-        onExited: (exitCode, exitStatus) => {
-            motionAccessGetProc.running = true;
-        }
-    }
-    property string pendingMotionAccessibility: ""
-
-    // The optimistic assignment gives the row instant feedback instead of
-    // leaving it on the old value for the whole re-render; the chained
-    // `--get` above is still the authority and will correct it if the apply
-    // failed.
-    function applyMotionStyle(name) {
-        root.pendingMotionStyle = name;
-        root.currentMotionStyle = name;
-        motionApplyProc.running = true;
-    }
-
-    function applyMotionAccessibility(name) {
-        root.pendingMotionAccessibility = name;
-        root.currentMotionAccessibility = name;
-        motionAccessApplyProc.running = true;
-    }
 
     SettingsSection {
         id: motionSection
@@ -594,17 +470,17 @@ PageBase {
 
         SelectRow {
             label: "Animation style"
-            subtext: "Controls animation shape, duration character, and Hyprland entry shape — the bar, panels, and window manager"
+            subtext: root.motionStyleOptions.find(option => option.value === Motion.motionStyle)?.description
+                ?? "Choose how windows, workspaces and shell panels move."
             model: root.motionStyleOptions
-            currentValue: root.currentMotionStyle
-            onSelected: (value) => root.applyMotionStyle(value)
-        }
-        SelectRow {
-            label: "Reduce motion"
-            subtext: "Shortens or disables animation everywhere — independent of the style above"
-            model: root.motionAccessibilityOptions
-            currentValue: root.currentMotionAccessibility
-            onSelected: (value) => root.applyMotionAccessibility(value)
+            currentValue: Motion.motionStyle
+            enabled: !motionApplyProc.running
+            onSelected: (value) => {
+                if (value !== Motion.motionStyle) {
+                    root.pendingMotionStyle = value;
+                    motionApplyProc.running = true;
+                }
+            }
         }
     }
 

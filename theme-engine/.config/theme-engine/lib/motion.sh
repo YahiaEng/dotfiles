@@ -1,160 +1,47 @@
 #!/usr/bin/env bash
-# theme-engine/lib/motion.sh — motion-token theme-orthogonal axis (D-01,
-# D-05, D-09, D-21; mirrors font.sh's three-shape convention exactly)
-#
-# Motion is the THIRD theme-orthogonal state axis, after font-choice and
-# icon-theme: its own state file under $STATE_DIR (motion-scale), excluded
-# from commit.sh's rsync --delete via contract.json's engine_owned_files,
-# and re-rendered on EVERY theme-apply run regardless of which theme or mode
-# is active — same four guarantees font.sh already established twice. New
-# relative to font.sh: a render-time validation + clamp pass (D-02(a)/D-09)
-# runs before any of the three motion targets is written, because the
-# Hyprland and GTK4 targets have no readback and GTK4 silently drops a
-# single bad rule (the Phase 9 finding) — a malformed value must never
-# reach either parser.
-#
-# motion.json (hand-authored, $HOME/.config/theme-engine/motion.json) is the
-# SOLE source of every duration/control-point number this file emits (D-05):
-# durations + easings are the two base layers, semantic pairs reference them
-# BY NAME, never by inlined value — no number is ever written twice anywhere
-# in this pipeline.
-
+# Resolve and render the active animation preset for Hyprland, Quickshell
+# and GTK. The selected style is independent of the color theme.
 MOTION_STATE_DIR="$HOME/.local/state/theme"
-# quick-260821-swp: the single motion-scale axis (a duration multiplier)
-# split into two theme-orthogonal state files — a STYLE (curve shape) and
-# an ACCESSIBILITY (reduce-motion/off) axis. MOTION_LEGACY_FILE is the old
-# single-axis state file; theme_engine_migrate_motion_state (below) is the
-# ONE place a legacy value ever gets read. Every path is a plain variable
-# (not inlined `$HOME/...` at each call site) so a caller — this file's own
-# verify block included — can point the whole migration at a scratch
-# directory by reassigning these four names after sourcing.
 MOTION_STYLE_FILE="$MOTION_STATE_DIR/motion-style"
-MOTION_ACCESS_FILE="$MOTION_STATE_DIR/motion-accessibility"
-MOTION_LEGACY_FILE="$MOTION_STATE_DIR/motion-scale"
-MOTION_DEFAULT_STYLE="md3"
-MOTION_DEFAULT_ACCESS="full"
+MOTION_DEFAULT_STYLE="snap"
 MOTION_JSON="$HOME/.config/theme-engine/motion.json"
 
-# D-13: Hyprland's animation `speed` unit, confirmed by a human-observed
-# extreme-value probe (13-01 Task 2 — `speed = 500` on a live `layers` slot
-# timed at ~50s, falsifying/confirming the wiki's documented ds claim
-# against a stopwatch rather than trusting a readback). 1 speed unit = 100ms.
+# Hyprland animation speeds are in deciseconds and capped at 100.
 MOTION_HYPR_SPEED_DIVISOR_DS=100
-
-# 14-04 render-gate fix: Hyprland's `hl.animation()` rejects any `speed`
-# field above 100.00 — confirmed live via `hyprctl configerrors` after
-# switching to the `lively` motion-scale preset:
-# `hl.animation("borderangle"): field "speed": value 125.00 is more than
-# the maximum of 100.00`. `border-rotate`'s 10000ms duration_ms is already
-# at exactly this ceiling at the "normal" (1.0x) multiplier — D-09's
-# existing floor_ms clamp only protects the LOW end, so "lively"'s 1.25x
-# multiplier pushed it to 12500ms/speed 125.00 with nothing to catch it
-# before it reached a Hyprland-consumed field, a pre-existing gap in the
-# motion pipeline that this plan's segmented row was the first thing in
-# this repo to actually press. Mirrors D-09's WARN-never-fail posture: the
-# emitted speed is clamped to this ceiling (never dropped, never a hard
-# failure) and a WARN line records every clamp event through the same
-# GENERATE_LOG channel the floor clamp already uses.
 MOTION_HYPR_MAX_SPEED=100.00
 
-# theme_engine_migrate_motion_state
-# Idempotent one-way migration from the single motion-scale axis to the
-# style + accessibility pair (quick-260821-swp/R-4). Returns immediately —
-# a no-op — once $MOTION_STYLE_FILE already exists, so a second call (or a
-# second theme-apply run) never re-derives anything from a legacy value
-# that may no longer even be present. With a legacy file present: the
-# disabled value ("off") maps to accessibility "off", the halved value
-# ("reduced") maps to accessibility "reduced", anything else (including
-# "normal" and "lively" — lively's 1.25x has no home in the new model and
-# is a deliberate, stated loss) maps to accessibility "full". The style
-# axis always seeds "md3" on migration, regardless of the legacy value,
-# since shape was never user-configurable before this task. With NEITHER
-# file present (a genuinely fresh install), this seeds both defaults —
-# same call, same idempotent shape. Every path comes from the module-level
-# variables above, never inlined, so a caller can redirect the whole
-# function at a scratch state dir for testing.
-theme_engine_migrate_motion_state() {
+theme_engine_seed_motion_style() {
     if [[ -f "$MOTION_STYLE_FILE" ]]; then
         return 0
     fi
-
-    mkdir -p "$(dirname "$MOTION_STYLE_FILE")"
-
-    local access="$MOTION_DEFAULT_ACCESS"
-    if [[ -f "$MOTION_LEGACY_FILE" ]]; then
-        local legacy
-        legacy="$(cat "$MOTION_LEGACY_FILE" 2>/dev/null || echo "")"
-        case "$legacy" in
-            off) access="off" ;;
-            reduced) access="reduced" ;;
-            *) access="$MOTION_DEFAULT_ACCESS" ;;
-        esac
+    mkdir -p "$(dirname "$MOTION_STYLE_FILE")" || return 1
+    local temp
+    temp="$(mktemp "$MOTION_STYLE_FILE.XXXXXX")" || return 1
+    printf '%s\n' "$MOTION_DEFAULT_STYLE" > "$temp" && mv -n "$temp" "$MOTION_STYLE_FILE"
+    local status=$?
+    if [[ -f "$temp" ]]; then
+        rm -f "$temp"
     fi
-
-    printf '%s\n' "$MOTION_DEFAULT_STYLE" > "$MOTION_STYLE_FILE.tmp" \
-        && mv "$MOTION_STYLE_FILE.tmp" "$MOTION_STYLE_FILE"
-    printf '%s\n' "$access" > "$MOTION_ACCESS_FILE.tmp" \
-        && mv "$MOTION_ACCESS_FILE.tmp" "$MOTION_ACCESS_FILE"
-
-    if [[ -f "$MOTION_LEGACY_FILE" ]]; then
-        rm -f "$MOTION_LEGACY_FILE"
-    fi
-
-    return 0
+    return "$status"
 }
 
-# theme_engine_read_motion_style
-# Echoes the current motion-style state value, defaulting to "md3" when
-# the axis has never been set OR holds a value that is not one of
-# motion.json's OWN `.styles` keys. The valid set is derived from the
-# rendered/hand-authored motion.json every call — never a hardcoded list —
-# so a style added purely as JSON data (D-04) is immediately a valid,
-# selectable value with no code change here. Runs the migration first so a
-# reader invoked before any writer still sees the post-migration value.
+# Resolve saved and CLI style names to one of the current presets.
+theme_engine_resolve_motion_style() {
+    jq -er --arg style "$1" '
+        (.legacy_styles[$style] // $style) as $key
+        | select(.styles | has($key))
+        | $key
+    ' "$MOTION_JSON" 2>/dev/null
+}
+
 theme_engine_read_motion_style() {
-    theme_engine_migrate_motion_state
-    local v
-    v="$(cat "$MOTION_STYLE_FILE" 2>/dev/null || echo "$MOTION_DEFAULT_STYLE")"
-    if [[ -s "$MOTION_JSON" ]] && jq -e . "$MOTION_JSON" >/dev/null 2>&1; then
-        local valid
-        valid="$(jq -r '.styles | keys[]' "$MOTION_JSON" 2>/dev/null)"
-        if printf '%s\n' "$valid" | grep -qx -- "$v"; then
-            echo "$v"
-            return 0
-        fi
-    fi
-    echo "$MOTION_DEFAULT_STYLE"
+    local saved
+    saved="$(cat "$MOTION_STYLE_FILE" 2>/dev/null || true)"
+    theme_engine_resolve_motion_style "$saved" || printf '%s\n' "$MOTION_DEFAULT_STYLE"
 }
 
-# theme_engine_read_motion_accessibility
-# Echoes the current motion-accessibility state value, defaulting to
-# "full" when the axis has never been set OR holds an unrecognised value.
-# A literal closed `case`, not a motion.json-derived set (unlike the style
-# reader above) — this axis's three values (full/reduced/off) are fixed by
-# design, not data the JSON slate is meant to grow (R-4). This value flows
-# into jq filters and into a file Hyprland's config parser consumes, so an
-# arbitrary string must never pass through unvalidated (ASVS V5). Runs the
-# migration first, same reasoning as the style reader above.
-theme_engine_read_motion_accessibility() {
-    theme_engine_migrate_motion_state
-    local v
-    v="$(cat "$MOTION_ACCESS_FILE" 2>/dev/null || echo "$MOTION_DEFAULT_ACCESS")"
-    case "$v" in
-        full|reduced|off) echo "$v" ;;
-        *) echo "$MOTION_DEFAULT_ACCESS" ;;
-    esac
-}
-
-# theme_engine_build_effective_motion_json <out_path> <style>
-# Writes the ONE effective motion document for the active style to
-# <out_path>: the base `easings`/`semantic`/`hypr_leaves` tables SHALLOW-
-# merged with `.styles[<style>]`'s own override objects (jq's `+` —
-# RHS keys replace their LHS entry wholesale; a key the style does not
-# mention keeps the base value). Every other top-level key (durations,
-# indicators, accessibility, floor_ms, styles itself) passes through
-# unchanged. This is the SOLE merge point (quick-260821-swp Task 1B/3) —
-# every renderer below reads THIS file instead of $MOTION_JSON directly,
-# so two writers can never resolve a style's numbers differently.
+# Merge shared easing and semantic overrides. The preset owns the entire
+# Hyprland override table so omitted nodes inherit from their parent.
 theme_engine_build_effective_motion_json() {
     local out_path="$1"
     local style="$2"
@@ -164,11 +51,11 @@ theme_engine_build_effective_motion_json() {
         | $m
         | .easings = ($m.easings + ($ov.easings // {}))
         | .semantic = ($m.semantic + ($ov.semantic // {}))
-        | .hypr_leaves = ($m.hypr_leaves + ($ov.hypr_leaves // {}))
+        | .hypr_leaves = ($ov.hypr_leaves // {})
     ' "$MOTION_JSON" > "$out_path"
 }
 
-# theme_engine_validate_motion_values <multiplier> <floor_ms>
+# theme_engine_validate_motion_values <effective-json> <style>
 # D-02(a) render-time guard — the ONLY guard that reaches the Hyprland and
 # GTK4 targets (neither has a readback, and GTK4 silently drops a single bad
 # rule rather than failing loud). Asserts the two-layer schema is
@@ -180,8 +67,6 @@ theme_engine_build_effective_motion_json() {
 theme_engine_validate_motion_values() {
     local motion_json_effective="$1"
     local style="$2"
-    local multiplier="$3"
-    local floor_ms="$4"
 
     if [[ ! -s "$MOTION_JSON" ]] || ! jq -e . "$MOTION_JSON" >/dev/null 2>&1; then
         echo "motion.sh: $MOTION_JSON is missing, empty, or not valid JSON" >&2
@@ -241,30 +126,15 @@ theme_engine_validate_motion_values() {
         .durations as $D
         | .semantic | to_entries[]
         | .value.duration as $dn | ($D[$dn]) as $dv
-        | select(($dv | type != "number") or ($dv | isnan) or ($dv | isinfinite))
+        | select(($dv | type != "number") or ($dv | isnan) or ($dv | isinfinite) or ($dv <= 0))
         | .key' "$motion_json_effective" 2>/dev/null)"
     if [[ -n "$bad_durations" ]]; then
-        echo "motion.sh: semantic pair(s) reference a non-numeric duration value: $bad_durations" >&2
+        echo "motion.sh: semantic pair(s) reference a non-positive or non-numeric duration: $bad_durations" >&2
         return 1
     fi
 
-    local positivity
-    positivity="$(jq -n --argjson floor "$floor_ms" --argjson mult "$multiplier" '$floor > 0 and $mult > 0' 2>/dev/null)"
-    if [[ "$positivity" != "true" ]]; then
-        echo "motion.sh: floor_ms ($floor_ms) and the active accessibility entry's multiplier ($multiplier) must both be positive numbers" >&2
-        return 1
-    fi
-
-    local bad_resolved
-    bad_resolved="$(jq -r --argjson mult "$multiplier" --argjson floor "$floor_ms" '
-        .durations as $D
-        | .semantic | to_entries[]
-        | .value.duration as $dn | ($D[$dn] * $mult) as $scaled
-        | (if $scaled < $floor then $floor else $scaled end) as $clamped
-        | select(($clamped | floor) <= 0)
-        | .key' "$motion_json_effective" 2>/dev/null)"
-    if [[ -n "$bad_resolved" ]]; then
-        echo "motion.sh: semantic pair(s) resolve to a non-positive duration after the D-09 clamp: $bad_resolved" >&2
+    if ! jq -e '.floor_ms | type == "number" and . > 0' "$motion_json_effective" >/dev/null; then
+        echo "motion.sh: floor_ms must be a positive number" >&2
         return 1
     fi
 
@@ -288,84 +158,49 @@ theme_engine_validate_motion_values() {
         return 1
     fi
 
-    # quick-260821-swp Task 1A schema invariants — checked against the RAW
-    # $MOTION_JSON (every style, not just the active one): a style's
-    # easings/semantic/hypr_leaves override keys must be a subset of the
-    # base table's own keys (a style changes points behind a name, never
-    # adds one), and every style-string value that reaches Hyprland's own
-    # parser must match a strict lowercase-word[-space-percent] pattern
-    # (ASVS V5, mirroring the existing palette-name posture).
-    local bad_style_subset
-    bad_style_subset="$(jq -r '
-        (.easings // {} | keys) as $BE
-        | (.semantic // {} | keys) as $BS
-        | (.hypr_leaves // {} | keys) as $BH
-        | (.styles // {}) | to_entries[]
-        | .key as $sk | .value as $sv
+    local bad_overrides
+    bad_overrides="$(jq -r '
+        (.easings | keys) as $easing_keys
+        | (.semantic | keys) as $semantic_keys
+        | .styles | to_entries[]
+        | .key as $style | .value
         | (
-            (((($sv.easings // {}) | keys) - $BE) | map("\($sk).easings.\(.)"))
-            + (((($sv.semantic // {}) | keys) - $BS) | map("\($sk).semantic.\(.)"))
-            + (((($sv.hypr_leaves // {}) | keys) - $BH) | map("\($sk).hypr_leaves.\(.)"))
+            (((.easings // {}) | keys) - $easing_keys | map("\($style).easings.\(.)"))
+            + (((.semantic // {}) | keys) - $semantic_keys | map("\($style).semantic.\(.)"))
           )[]
-    ' "$MOTION_JSON" 2>/dev/null)"
-    if [[ -n "$bad_style_subset" ]]; then
-        echo "motion.sh: style override(s) introduce a key absent from the base table (a style may only override an EXISTING name): $bad_style_subset" >&2
+    ' "$MOTION_JSON")" || return 1
+    if [[ -n "$bad_overrides" ]]; then
+        echo "motion.sh: style overrides unknown shared tokens: $bad_overrides" >&2
         return 1
     fi
 
-    local bad_style_strings
-    bad_style_strings="$(jq -r '
-        (.styles // {}) | to_entries[]
-        | .key as $sk | (.value.hypr_leaves // {}) | to_entries[]
-        | select((.value.style // empty) != "" and ((.value.style | test("^[a-z]+( [0-9]{1,3}%)?$")) | not))
-        | "\($sk).hypr_leaves.\(.key).style=\(.value.style)"
-    ' "$MOTION_JSON" 2>/dev/null)"
-    if [[ -z "$bad_style_strings" ]]; then
-        bad_style_strings="$(jq -r '
-            (.hypr_leaves // {}) | to_entries[]
-            | select((.value.style // empty) != "" and ((.value.style | test("^[a-z]+( [0-9]{1,3}%)?$")) | not))
-            | "base.hypr_leaves.\(.key).style=\(.value.style)"
-        ' "$MOTION_JSON" 2>/dev/null)"
-    fi
-    if [[ -n "$bad_style_strings" ]]; then
-        echo "motion.sh: hypr_leaves style string does not match the lowercase[ NNN%] pattern Hyprland's own parser requires: $bad_style_strings" >&2
-        return 1
-    fi
-
-    local bad_access
-    bad_access="$(jq -r '
-        (.accessibility // {}) | to_entries[]
-        | select((.value.multiplier | type) != "number" or (.value.animations_enabled | type) != "boolean")
-        | .key' "$MOTION_JSON" 2>/dev/null)"
-    if [[ -n "$bad_access" ]]; then
-        echo "motion.sh: accessibility entry(s) missing a numeric multiplier or boolean animations_enabled: $bad_access" >&2
+    local bad_leaves
+    bad_leaves="$(jq -r '
+        .easings as $easings | .semantic as $semantic
+        | .hypr_leaves | to_entries[]
+        | .value as $leaf
+        | select(
+            (.key | test("^[a-z]+(_[a-z]+)*$") | not)
+            or (($easings[$leaf.curve] | length) != 4)
+            or ($semantic[$leaf.speed_key // $leaf.curve] == null)
+            or (($leaf.style // "") | test("^([a-z]+( ([0-9]{1,3}%|top|bottom|left|right))?)?$") | not)
+          )
+        | .key
+    ' "$motion_json_effective")" || return 1
+    if [[ -n "$bad_leaves" ]]; then
+        echo "motion.sh: invalid Hyprland animation leaves for '$style': $bad_leaves" >&2
         return 1
     fi
 
     return 0
 }
 
-# theme_engine_render_motion_files <tmp_dir>
-# Renders motion.json, gtk-4.0-motion.css and hyprland-tokens.lua into the
-# tmp render tree — same call shape as theme_engine_render_font_files. Reads
-# the motion-scale axis, resolves its multiplier/animations_enabled from
-# motion.json's OWN scales table (D-21 — the multiplier table lives in
-# data, not here), validates BEFORE any write, then emits all targets
-# from one shared jq computation so they can never disagree with each
-# other or with the WARN pass below.
-#
-# 13.1-10: the hyprland-motion.conf (hyprlang) emitter that used to write
-# here alongside the Lua token merge was retired once the operator
-# resolved Task 2's one-way decision as retire-now — the merged
-# hyprland-tokens.lua table (theme_engine_render_hypr_tokens, below) is now
-# the sole Hyprland-side motion output. See
-# 13.1-EQUIVALENCE-REPORT.md's "Decision (Task 2)" section.
+# Render the active preset to a staging directory after validating its tokens.
 theme_engine_render_motion_files() {
     local tmp="$1"
-    local style accessibility multiplier animations_enabled floor_ms
+    local style floor_ms
 
     style="$(theme_engine_read_motion_style)"
-    accessibility="$(theme_engine_read_motion_accessibility)"
 
     if [[ ! -s "$MOTION_JSON" ]] || ! jq -e . "$MOTION_JSON" >/dev/null 2>&1; then
         echo "motion.sh: $MOTION_JSON is missing, empty, or not valid JSON" >&2
@@ -373,8 +208,8 @@ theme_engine_render_motion_files() {
     fi
 
     # quick-260821-swp Task 1B.3: build the ONE effective document for the
-    # active style (base easings/semantic/hypr_leaves shallow-merged with
-    # `.styles[$style]`'s own overrides) BEFORE any other read below — every
+    # active style (merged easings and semantic pairs, plus the preset
+    # Hyprland overrides) BEFORE any other read below — every
     # jq call in this function and in theme_engine_render_hypr_tokens/
     # theme_engine_render_motion_scss (called from here, sharing this local
     # via bash's dynamic scoping) reads THIS file, never $MOTION_JSON
@@ -393,38 +228,20 @@ theme_engine_render_motion_files() {
     trap 'rm -f "$motion_eff"; trap - RETURN' RETURN
     theme_engine_build_effective_motion_json "$motion_eff" "$style"
 
-    multiplier="$(jq -r --arg a "$accessibility" '.accessibility[$a].multiplier // empty' "$motion_eff")"
-    # D-08/D-20 fix: `// empty` treats JSON `false` as absent (jq's `//`
-    # alternative operator falls through on both null AND false), which
-    # silently broke the "off" preset — its whole point is
-    # animations_enabled == false. `has()` distinguishes "key present and
-    # false" from "key genuinely missing", which `// empty` cannot.
-    animations_enabled="$(jq -r --arg a "$accessibility" '
-        if (.accessibility[$a] // {} | has("animations_enabled"))
-        then (.accessibility[$a].animations_enabled | tostring)
-        else empty end' "$motion_eff")"
-    floor_ms="$(jq -r '.floor_ms // empty' "$motion_eff")"
-
-    if [[ -z "$multiplier" || -z "$animations_enabled" || -z "$floor_ms" ]]; then
-        echo "motion.sh: motion.json is missing accessibility.'$accessibility' or floor_ms" >&2
-        return 1
-    fi
-
-    if ! theme_engine_validate_motion_values "$motion_eff" "$style" "$multiplier" "$floor_ms"; then
-        return 1
-    fi
+    theme_engine_validate_motion_values "$motion_eff" "$style" || return 1
+    floor_ms="$(jq -r '.floor_ms' "$motion_eff")"
 
     # Single shared resolution, TSV: token, easing-name, resolved-ms,
     # clamped(true|false) — every writer below AND the WARN pass read this
     # SAME computation.
     local resolved
-    resolved="$(jq -r --argjson mult "$multiplier" --argjson floor "$floor_ms" '
+    resolved="$(jq -r --argjson floor "$floor_ms" '
         .durations as $D
         | .semantic | to_entries[]
         | .key as $k | .value as $v
-        | ($D[$v.duration] * $mult) as $scaled
-        | (if $scaled < $floor then $floor else $scaled end) as $clamped
-        | [$k, $v.easing, (($clamped | floor) | tostring), ($scaled < $floor | tostring)]
+        | $D[$v.duration] as $duration
+        | (if $duration < $floor then $floor else $duration end) as $clamped
+        | [$k, $v.easing, (($clamped | floor) | tostring), ($duration < $floor | tostring)]
         | @tsv
     ' "$motion_eff")"
 
@@ -436,7 +253,7 @@ theme_engine_render_motion_files() {
         [[ -z "$token" ]] && continue
         if [[ "$clamped_flag" == "true" ]]; then
             local warn_msg
-            warn_msg="WARN — ${token} collapsed to the ${floor_ms}ms floor at motion-style '${style}'/accessibility '${accessibility}'; this is expected and imperceptible, not a failure."
+            warn_msg="WARN — ${token} collapsed to the ${floor_ms}ms floor in animation style '${style}'."
             warn_msg="$(printf '%s' "$warn_msg" | head -c 200 | tr -d '\000-\011\013\014\016-\037')"
             printf '%s\n' "$warn_msg" >> "${GENERATE_LOG:-/dev/null}"
         fi
@@ -452,22 +269,22 @@ theme_engine_render_motion_files() {
     # feel-changing slots now reference their settled curve names as
     # literals in animations.conf instead.)
     local speed_semantic
-    speed_semantic="$(jq -r --argjson mult "$multiplier" --argjson floor "$floor_ms" '
+    speed_semantic="$(jq -r --argjson floor "$floor_ms" '
         .durations as $D
         | .semantic | to_entries[]
         | .key as $k | .value as $v
-        | ($D[$v.duration] * $mult) as $scaled
-        | (if $scaled < $floor then $floor else $scaled end) as $clamped
+        | $D[$v.duration] as $duration
+        | (if $duration < $floor then $floor else $duration end) as $clamped
         | [($k | gsub("-"; "_")), (($clamped | floor) | tostring)]
         | @tsv
     ' "$motion_eff")"
 
     local speed_indicators
-    speed_indicators="$(jq -r --argjson mult "$multiplier" --argjson floor "$floor_ms" '
+    speed_indicators="$(jq -r --argjson floor "$floor_ms" '
         (.indicators // {}) | to_entries[]
         | .key as $k | .value as $v
-        | ($v.duration_ms * $mult) as $scaled
-        | (if $scaled < $floor then $floor else $scaled end) as $clamped
+        | $v.duration_ms as $duration
+        | (if $duration < $floor then $floor else $duration end) as $clamped
         | [($k | gsub("-"; "_")), (($clamped | floor) | tostring)]
         | @tsv
     ' "$motion_eff")"
@@ -482,7 +299,7 @@ theme_engine_render_motion_files() {
     #    one-way decision as retire-now (see
     #    13.1-EQUIVALENCE-REPORT.md's "Decision (Task 2)" section). Reuses
     #    this function's already-validated
-    #    $animations_enabled/$speed_semantic/$speed_indicators/$MOTION_JSON
+    #    $speed_semantic/$speed_indicators/$MOTION_JSON
     #    locals via bash's dynamic scoping, same pattern as
     #    theme_engine_render_motion_scss below. ─────────────────────────
     theme_engine_render_hypr_tokens "$out_dir" || return 1
@@ -513,52 +330,22 @@ theme_engine_render_motion_files() {
     # ── 3. QML target: plain JSON — contract.sh's existing `json` handler
     #    already works generically, no new format branch needed ──────────
     #
-    # `indicators` is emitted here as well as to the Hyprland target (DASH-10).
-    # It was previously Hyprland-only, so a QML surface had no way to read
-    # `border-rotate` at all — the drawer's animated gradient border needs the
-    # SAME rotation period Hyprland's `borderangle` uses, or the two visibly
-    # drift apart on screen.
-    #
-    # Indicators get the same multiplier and the same floor_ms clamp as the
-    # semantic pairs, PLUS the Hyprland speed ceiling ($hypr_ceiling_ms, the
-    # ms form of $MOTION_HYPR_MAX_SPEED). The ceiling matters because
-    # `border-rotate` sits at exactly 10000ms — the ceiling — at the 1.0x
-    # multiplier, so at `lively` (1.25x) the token resolves to 12500ms while
-    # Hyprland itself clamps to 10000ms. Emitting the unclamped number to QML
-    # would make the drawer's border rotate slower than every window border on
-    # screen. Applying the ceiling to the whole bucket is a deliberate no-op
-    # for the other two indicators (blink-slow 1000ms, blink-fast 500ms, both
-    # an order of magnitude below it) and keeps one rule rather than a
-    # per-token carve-out.
+    # Preserve the resolved indicator periods used by the shell and GTK.
     local hypr_ceiling_ms
     hypr_ceiling_ms="$(awk -v s="$MOTION_HYPR_MAX_SPEED" -v d="$MOTION_HYPR_SPEED_DIVISOR_DS" 'BEGIN{printf "%d", s*d}')"
-    # G-15-1: emit the resolved multiplier itself as a top-level number,
-    # alongside motion_style/motion_accessibility/motion_enabled. QML needs
-    # the NUMBER, not just the axis NAMES, so a continuous loop-period
-    # token (e.g. Motion.qml's
-    # `ambientDuration`) can divide the multiplier back out and never
-    # shrink its period when the multiplier drops below 1.0 — the
-    # accessibility ("reduced") preset must not make an indicator faster.
-    # $mult is already in scope from this function's own --argjson binding
-    # above; nothing else in this block changes (the semantic/indicators
-    # clamping arithmetic stays exactly as it was).
-    jq -n --argjson mult "$multiplier" --argjson floor "$floor_ms" \
-        --argjson ceil "$hypr_ceiling_ms" \
-        --arg style "$style" --arg accessibility "$accessibility" \
-        --argjson enabled "$animations_enabled" \
+    jq -n --argjson floor "$floor_ms" --argjson ceil "$hypr_ceiling_ms" \
+        --arg style "$style" \
         --slurpfile src "$motion_eff" '
         $src[0] as $m
         | $m.durations as $D | $m.easings as $E
         | {
             motion_style: $style,
-            motion_accessibility: $accessibility,
-            motion_enabled: $enabled,
-            motion_multiplier: $mult,
+            motion_enabled: true,
             floor_ms: $floor,
             semantic: ($m.semantic | with_entries(
                 .value as $v
-                | ($D[$v.duration] * $mult) as $scaled
-                | (if $scaled < $floor then $floor else $scaled end | floor) as $clamped
+                | $D[$v.duration] as $duration
+                | (if $duration < $floor then $floor else $duration end | floor) as $clamped
                 | .value = {
                     duration_ms: $clamped,
                     easing: $v.easing,
@@ -567,8 +354,8 @@ theme_engine_render_motion_files() {
               )),
             indicators: (($m.indicators // {}) | with_entries(
                 .value as $v
-                | ($v.duration_ms * $mult) as $scaled
-                | (if $scaled < $floor then $floor else $scaled end) as $floored
+                | $v.duration_ms as $duration
+                | (if $duration < $floor then $floor else $duration end) as $floored
                 | (if $floored > $ceil then $ceil else $floored end | floor) as $clamped
                 | .value = {
                     duration_ms: $clamped,
@@ -587,7 +374,7 @@ theme_engine_render_motion_files() {
     #    function returns, from theme_engine_generate) via `@use "motion" as
     #    m;` with --load-path pointed at this same tmp tree. Called from
     #    inside THIS function (not a separate top-level call site in
-    #    generate.sh) specifically so it reuses $resolved/$multiplier/
+    #    generate.sh) specifically so it reuses $resolved/
     #    $floor_ms/$MOTION_JSON already computed above — bash's dynamic
     #    scoping makes every one of those visible here with no re-validation
     #    and no risk of the two writers ever disagreeing about a value.
@@ -640,7 +427,7 @@ _hypr_clamp_speed_ms() {
 # written by the additive [templates.hyprland_lua] matugen target into this
 # SAME tmp render tree, if present) with the motion resolution
 # theme_engine_render_motion_files already computed — the SAME
-# $animations_enabled/$speed_semantic/$speed_indicators/$MOTION_JSON locals
+# $speed_semantic/$speed_indicators/$MOTION_JSON locals
 # declared `local` in that function are visible here via bash's dynamic
 # scoping, exactly like theme_engine_render_motion_scss below — into ONE
 # generated Lua table: $out_dir/hyprland-tokens.lua (D-02/D-05).
@@ -684,7 +471,6 @@ theme_engine_render_hypr_tokens() {
         fi
         echo "    },"
         echo "    motion = {"
-        printf '        enabled = %s,\n' "$animations_enabled"
         echo "        speed = {"
         # motion.speed.<token> — one entry per $motion_speed_<sem_token>
         # variable (key name = the variable name with the motion_speed_
@@ -736,41 +522,13 @@ theme_engine_render_hypr_tokens() {
             "            [\"\(.key)\"] = { type = \"bezier\", points = { {\(.value[0]), \(.value[1])}, {\(.value[2]), \(.value[3])} } },"' \
             "$motion_eff"
         echo "        },"
-        # quick-260821-swp: motion.hypr_leaves.<key> — one entry per
-        # style-varying Hyprland leaf (windows_in/out/move, workspaces,
-        # special_workspace, layers/in/out), {curve, style} from the
-        # EFFECTIVE document, so animations.lua reads the active style's
-        # own leaf shape without ever knowing what "style" means. Every
-        # string reaches Lua source ONLY through _hypr_lua_quote_string
-        # (T-13.1-01) — never printf'd raw.
-        echo "    hypr_leaves = {"
-        jq -r '(.hypr_leaves // {}) | keys[]' "$motion_eff" | while IFS= read -r leaf_key; do
-            [[ -z "$leaf_key" ]] && continue
-            local leaf_curve leaf_style leaf_speed_key
-            leaf_curve="$(jq -r --arg k "$leaf_key" '.hypr_leaves[$k].curve // empty' "$motion_eff")"
-            leaf_style="$(jq -r --arg k "$leaf_key" '.hypr_leaves[$k].style // empty' "$motion_eff")"
-            # OPTIONAL speed_key: the `semantic` entry whose duration drives
-            # this leaf's speed, when that must differ from the leaf's own
-            # curve name. Absent for almost every leaf, and absent means
-            # "use the curve name" — register_hypr_leaf applies that default,
-            # so omitting it here is byte-identical to the pre-2026-08-25
-            # behaviour. It exists because a leaf's curve and its duration
-            # were previously welded together, which made two leaves sharing
-            # one curve unable to hold different speeds.
-            leaf_speed_key="$(jq -r --arg k "$leaf_key" '.hypr_leaves[$k].speed_key // empty' "$motion_eff")"
-            printf '        ["%s"] = {\n' "$leaf_key"
-            if [[ -n "$leaf_curve" ]]; then
-                printf '            curve = %s,\n' "$(_hypr_lua_quote_string "$leaf_curve")"
-            fi
-            if [[ -n "$leaf_style" ]]; then
-                printf '            style = %s,\n' "$(_hypr_lua_quote_string "$leaf_style")"
-            fi
-            if [[ -n "$leaf_speed_key" ]]; then
-                printf '            speed_key = %s,\n' "$(_hypr_lua_quote_string "$leaf_speed_key")"
-            fi
-            echo "        },"
-        done
-        echo "    },"
+        echo "        hypr_leaves = {"
+        jq -r '
+            .hypr_leaves | to_entries | sort_by(.key)[]
+            | (.value | to_entries | map(select(.key == "curve" or .key == "speed_key" or .key == "style") | "\(.key) = \(.value | @json)") | join(", ")) as $fields
+            | "            [\(.key | @json)] = { \($fields) },"
+        ' "$motion_eff"
+        echo "        },"
         echo "    },"
         echo "}"
     } > "$out_file"
@@ -784,11 +542,11 @@ theme_engine_render_hypr_tokens() {
 # Writes $out_dir/_motion.scss — the sass partial GTK3 surfaces consume via
 # `@use "motion" as m;` (D-01). Deliberately called from INSIDE
 # theme_engine_render_motion_files (see call site above) so it shares that
-# function's already-validated $resolved/$multiplier/$floor_ms/$MOTION_JSON
+# function's already-validated $resolved/$floor_ms/$MOTION_JSON
 # locals via bash's dynamic scoping — same TSV-driven loop shape as the GTK4
 # :root writer immediately above it in this file, same unconditional
 # `.easings | to_entries[]` emit so the two writers can never disagree about
-# which easings exist (D-05/one-source-of-truth), same multiplier/floor
+# which easings exist (D-05/one-source-of-truth), same duration floor
 # clamp on indicator durations as the semantic pairs so `reduced`/`lively`
 # reach GTK3 indicators too.
 theme_engine_render_motion_scss() {
@@ -810,14 +568,14 @@ theme_engine_render_motion_scss() {
         ' "$motion_eff"
 
         # $motion-indicator-<name>-duration / -easing — one pair per
-        # .indicators entry, scaled/clamped by the SAME multiplier/floor as
+        # .indicators entry, clamped to the same duration floor as
         # the semantic pairs above.
-        jq -r --argjson mult "$multiplier" --argjson floor "$floor_ms" '
+        jq -r --argjson floor "$floor_ms" '
             .easings as $E
             | (.indicators // {}) | to_entries[]
             | .key as $k | .value as $v
-            | ($v.duration_ms * $mult) as $scaled
-            | (if $scaled < $floor then $floor else $scaled end | floor) as $clamped
+            | $v.duration_ms as $duration
+            | (if $duration < $floor then $floor else $duration end | floor) as $clamped
             | ($E[$v.easing] | join(", ")) as $bez
             | "$motion-indicator-\($k)-duration: \($clamped)ms;\n$motion-indicator-\($k)-easing: cubic-bezier(\($bez));"
         ' "$motion_eff"

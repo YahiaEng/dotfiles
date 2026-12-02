@@ -398,25 +398,6 @@ theme_engine_wallpaper_sync_owner() {
     # here — return quietly rather than error.
     [[ -x "$owner" ]] || return 0
 
-    # ── Reduced-motion intent FIRST, before any selection intent — a
-    # selection made under reduced motion must never briefly start a
-    # player and then immediately stop it. D-31 is a three-valued axis
-    # (quick-260821-swp: now the `accessibility` axis, not motion-scale —
-    # style never suppresses wallpaper motion, only accessibility does):
-    # only the literal "off" suppresses; "reduced", "full" and a
-    # missing/unreadable file all show. theme_engine_read_motion_accessibility
-    # is in scope here: theme-apply sources lib/generate.sh (which sources
-    # lib/motion.sh) before lib/wallpaper.sh's callers ever run this
-    # function, so the closed-set reader (never a raw file read) is always
-    # available.
-    local motion_access
-    motion_access="$(theme_engine_read_motion_accessibility 2>/dev/null || echo full)"
-    if [[ "$motion_access" == "off" ]]; then
-        "$owner" motion hide >/dev/null 2>&1 || true
-    else
-        "$owner" motion show >/dev/null 2>&1 || true
-    fi
-
     # ── Selection: take ref from $2 when the caller supplied one
     # (including the empty string, meaning "a wallpaper outside this
     # theme, nothing to remember" — the picker's out-of-theme STILL-pick

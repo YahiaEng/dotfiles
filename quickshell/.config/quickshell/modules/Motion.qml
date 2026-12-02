@@ -99,39 +99,9 @@ Singleton {
 
         JsonAdapter {
             id: motion
-            // These MUST carry motion.json's own snake_case key names.
-            // JsonAdapter maps top-level JSON keys to declared properties by
-            // EXACT name — there is no snake_case-to-camelCase conversion
-            // (verified behaviourally in 14-09: with the state file at `off`
-            // and the rendered file carrying "motion_enabled": false, a
-            // camelCase `motionEnabled` property silently kept its `true`
-            // default and every motion gate in the shell stayed live). The
-            // `semantic` property below never showed the fault because its
-            // name already matches its key exactly, which is precisely what
-            // masked this for two phases. The public camelCase aliases below
-            // are what every consumer and motion-lint's CHECK A read; only
-            // the binding names change here.
-            //
-            // quick-260821-swp: `motion_scale` (a duration multiplier) is
-            // replaced by `motion_style` (a curve-shape name) — the renderer
-            // no longer emits `motion_scale` at all, and this binding's own
-            // name change is exactly the divergence-catching mechanism the
-            // comment above describes; a stale `motion_scale` property here
-            // would silently keep reading `undefined` forever rather than
-            // failing loud. `motion_accessibility` is new alongside it.
+            // Match the rendered JSON keys exactly.
             property bool motion_enabled: true
-            property string motion_style: "md3"
-            property string motion_accessibility: "full"
-            // G-15-1: the resolved multiplier itself, as a bare scalar (not
-            // a duration/easing pair, so it takes no part in `_pairNames`/
-            // `pairs`). QML needs this NUMBER, not just `motion_scale`'s
-            // NAME, so a continuous loop-period token (`ambientDuration`
-            // below) can divide the active multiplier back out and never
-            // shrink its period under a smaller motion scale. Defaults to
-            // 1.0 (unscaled) rather than 0 so a missing key degrades
-            // safely — a 0 divisor downstream would be a division-by-zero,
-            // not just an unscaled fallback (T-15-11-01).
-            property real motion_multiplier: 1.0
+            property string motion_style: "snap"
             // Raw nested object — JsonAdapter maps only TOP-LEVEL JSON keys
             // to declared properties (verified against the installed
             // Quickshell.Io/quickshell-io.qmltypes: no nested-path mapping
@@ -146,17 +116,13 @@ Singleton {
             // and same reason as `semantic` above — JsonAdapter maps only
             // TOP-LEVEL keys, so this receives motion.json's `indicators`
             // sub-object verbatim and the per-token fields are read out of it
-            // below. Emitted to this file by lib/motion.sh as of the drawer's
-            // animated gradient border, which needs the SAME `border-rotate`
-            // period Hyprland's `borderangle` runs at.
+            // below. The shell uses these for continuous indicators.
             property var indicators: ({})
         }
     }
 
     readonly property alias motionEnabled: motion.motion_enabled
     readonly property alias motionStyle: motion.motion_style
-    readonly property alias motionAccessibility: motion.motion_accessibility
-    readonly property alias motionMultiplier: motion.motion_multiplier
 
     // True once ANY of this phase's three semantic names is present in the
     // rendered file. False for a missing-file or empty-semantic
@@ -335,46 +301,8 @@ Singleton {
     // Emphasized (opacity) reversal — the fade that rides alongside it.
     readonly property var emphasizedInReverseEasing: root._reverseEasing(emphasizedInEasing)
 
-    // ── ambient (G-15-1) — a LOOP PERIOD, not a one-shot transition; the
-    //    fifth `_pairNames` entry appended above. `pairs[4].duration` is
-    //    ALREADY multiplier-scaled and floor-clamped by lib/motion.sh (the
-    //    same render-time resolution every other semantic pair goes
-    //    through) — this alias then divides that resolved value by the
-    //    active multiplier CAPPED AT 1.0 FROM ABOVE:
-    //      - a multiplier above 1.0 (`lively`, 1.25x) is capped to 1.0, so
-    //        dividing by 1.0 is a no-op and the already-lengthened period
-    //        stays lengthened, as the user asked for;
-    //      - a multiplier below 1.0 (`reduced`, 0.5x) divides straight
-    //        through, undoing the shrink and returning the period to its
-    //        `normal`-scale value.
-    //    This is the whole reason `motionMultiplier` is emitted at all: a
-    //    reduced-motion accessibility preset making a continuous indicator
-    //    MORE frenetic is the exact inversion this token exists to prevent
-    //    (T-15-11-01). Floored to an integer, matching every other
-    //    duration alias in this file.
-    //
-    //    Contrast with `borderRotateDuration` immediately below in the
-    //    Indicator tokens section: that property is ALSO a loop period, but
-    //    is DELIBERATELY NOT put through this same clamp — it has to stay
-    //    in lockstep with Hyprland's own `borderangle`, which Hyprland
-    //    scales by the identical multiplier with no floor of its own;
-    //    clamping it here would make the drawer's rim drift out of step
-    //    with every window border on screen. The asymmetry is intentional,
-    //    not an oversight: `ambient` has no external counterpart and is
-    //    consumed only by in-shell indicators, so it is free — and
-    //    required — to be scale-floored this way.
-    //
-    //    Fallback authored base (1000, `extra-long4`) and fallback easing
-    //    (linear's own 6-element form) match motion.json's own authored
-    //    values for "ambient", so a missing/malformed entry degrades to the
-    //    intended period/shape rather than an arbitrary one.
-    readonly property int ambientDuration: {
-        var raw = pairs[4].duration || 1000;
-        var divisor = Math.min(root.motionMultiplier, 1.0);
-        if (!(divisor > 0))
-            divisor = 1.0;
-        return Math.floor(raw / divisor);
-    }
+    // Shared period for continuous indicators.
+    readonly property int ambientDuration: pairs[4].duration || 1000
     readonly property var ambientEasing: pairs[4].easingValid ? pairs[4].easing : [1, 1, 1, 1, 1, 1]
 
     // ── Indicator tokens (DASH-10) ──────────────────────────────────────
@@ -383,13 +311,7 @@ Singleton {
     // above and maps to `semantic`, so an indicator key there would both
     // re-point nothing correctly and look up the wrong sub-object.
     //
-    // These are continuous/looping animations rather than one-shot
-    // transitions, which is why they carry only a period. `border-rotate` is
-    // the one Hyprland also consumes (as `borderangle`); lib/motion.sh emits
-    // it here already multiplier-scaled, floor-clamped AND ceiling-clamped to
-    // Hyprland's own speed ceiling, so this number is what Hyprland is
-    // actually running — the drawer's border and every window border stay in
-    // step instead of drifting apart at non-default motion scales.
+    // The drawer and bars share the shell gradient period.
     //
     // Fallback 10000 matches motion.json's own authored value, so a missing
     // or malformed indicators bucket degrades to the intended period rather

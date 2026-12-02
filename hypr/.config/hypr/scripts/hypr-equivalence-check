@@ -953,345 +953,71 @@ for k, cnt in sorted(removed.items(), key=lambda kv: dict(kv[0]).get('key') or '
 PYEOF
 }
 
-# ── animations.json comparison (13.1-08, operator decision) ──────────────
-# ── `hyprctl -j animations` returns a 2-element wrapper [leaves, curves].  ─
-# ── Leaves (data[0], 35 records) determine runtime animation behaviour     ─
-# ── directly (leaf name, bezier reference, enabled, speed, style) and stay ─
-# ── BYTE-EXACT POSITIONAL — 13.1-03's empirical check found zero divergence─
-# ── class here, and loosening it would hide a real future regression.      ─
-# ── Curves (data[1]) get a SET comparison on the full tuple (name, X0, Y0, ─
-# ── X1, Y1) instead of positional diff -u. Reason: config/animations.lua's ─
-# ── curve registration iterates tokens.motion.curves with pairs() over a   ─
-# ── Lua hash table, and Lua 5.5 randomizes its string-hash seed PER        ─
-# ── PROCESS — proven live by running 5 separate `lua` processes over the   ─
-# ── real hyprland-tokens.lua motion.curves table and observing 5 different─
-# ── orderings. Sorted-key registration (also fixed in this same task) made─
-# ── registration order deterministic WITHIN a process, but the committed   ─
-# ── baseline's own curve order came from the old theme-engine-emitted      ─
-# ── hyprlang fragment and is neither alphabetical nor declaration order —  ─
-# ── so even deterministic-but-different orderings would never match it     ─
-# ── positionally. Curve IDENTITY is (name, control points); array POSITION ─
-# ── carries no compositor-observable meaning (Hyprland resolves a leaf's   ─
-# ── `bezier = "motion-X"` reference by NAME, not by array index). A        ─
-# ── changed control point, a missing curve, or an extra curve still FAILs  ─
-# ── and still names the offending curve — this is a normalization of       ─
-# ── ORDER only, not of VALUE.
-#
-# ── Motion-scale awareness (added after Phase 14's regression gate) ───────
-# ── The committed baseline was captured under the `normal` motion-scale    ─
-# ── preset (multiplier 1.0). Every animation leaf's `speed` is a RENDERED  ─
-# ── value — lib/motion.sh emits floor(duration_ms * multiplier), clamped   ─
-# ── to motion.json's floor_ms at the low end and to Hyprland's own 100.00  ─
-# ── speed ceiling at the high end — so ANY preset other than `normal`      ─
-# ── makes every overridden leaf diverge from the baseline by exactly that  ─
-# ── multiplier and the gate reports a whole-file FAIL. Observed live under ─
-# ── `lively` (1.25x): 2.0 -> 2.5, 3.0 -> 3.75, 1.5 -> 1.87, 10.0 -> 12.5.  ─
-# ── That is the renderer working correctly, not a migration divergence,    ─
-# ── and it dragged theme-doctor to exit 1 for any operator not sitting on  ─
-# ── `normal`.                                                              ─
-# ──                                                                        ─
-# ── The forgiveness is NARROW, in the same shape as the mouse-field one:   ─
-# ── a leaf is forgiven ONLY when `speed` is the sole differing field AND   ─
-# ── the live value equals the renderer's expected scaled value derived     ─
-# ── from the baseline. Every other field stays byte-exact positional, and  ─
-# ── a speed that is merely "different" (not the scaled value) still FAILs. ─
-# ── Under `normal` the multiplier is 1.0, so this reduces to the original  ─
-# ── byte-exact comparison and changes nothing.                             ─
-# ──                                                                        ─
-# ── The arithmetic below MIRRORS lib/motion.sh's emission (its jq          ─
-# ── `($D[$v.duration] * $mult)` -> floor clamp -> `| floor`, then the      ─
-# ── MOTION_HYPR_MAX_SPEED ceiling). motion.sh remains the source of truth; ─
-# ── if its rounding ever changes, this mirror must change with it.         ─
-_compare_animations() {
+# Compare active preset overrides against the motion data and other nodes
+# against the original baseline. Hyprland reports inherited nodes with
+# overridden=false and empty curve/style fields.
+_compare_animations() (
     local baseline="$1" live="$2"
-    local motion_json="$HOME/.config/theme-engine/motion.json"
-    local style access mult floor_ms
-
-    # quick-260821-swp: the third legacy motion-scale closed-set reader
-    # (R-4 — the BRIEF named only motion-switch.sh and lib/motion.sh; this
-    # one hid at ~line 921 reading the legacy state file directly) moves
-    # onto the two new state files, each read through a closed-set case
-    # defaulting to md3/full — never flows on raw, same discipline as
-    # lib/motion.sh's own readers.
-    style="$(cat "$HOME/.local/state/theme/motion-style" 2>/dev/null || echo md3)"
-    if [[ -s "$motion_json" ]] && jq -e . "$motion_json" >/dev/null 2>&1; then
-        local valid_styles
-        valid_styles="$(jq -r '.styles | keys[]' "$motion_json" 2>/dev/null)"
-        printf '%s\n' "$valid_styles" | grep -qx -- "$style" || style=md3
-    else
-        style=md3
+    local motion_lib="$HOME/.config/theme-engine/lib/motion.sh"
+    if [[ ! -r "$motion_lib" ]]; then
+        motion_lib="$REPO_ROOT/theme-engine/.config/theme-engine/lib/motion.sh"
     fi
-    access="$(cat "$HOME/.local/state/theme/motion-accessibility" 2>/dev/null || echo full)"
-    case "$access" in
-        full|reduced|off) ;;
-        *) access=full ;;
-    esac
+    source "$motion_lib" || return 1
 
-    mult="$(jq -r --arg a "$access" '.accessibility[$a].multiplier // 1' "$motion_json" 2>/dev/null || echo 1)"
-    floor_ms="$(jq -r '.floor_ms // 40' "$motion_json" 2>/dev/null || echo 40)"
-    [[ -n "$mult" && "$mult" != "null" ]] || mult=1
-    [[ -n "$floor_ms" && "$floor_ms" != "null" ]] || floor_ms=40
+    local style motion_eff
+    style="$(theme_engine_read_motion_style)"
+    motion_eff="$(mktemp)" || return 1
+    trap 'rm -f "$motion_eff"' EXIT
+    theme_engine_build_effective_motion_json "$motion_eff" "$style" || return 1
 
-    # The SAME shallow-merge lib/motion.sh's own
-    # theme_engine_build_effective_motion_json performs — mirrored here
-    # (not sourced; this gate must work standalone) because the curve/leaf
-    # comparisons below need the ACTIVE style's own resolved easings/
-    # hypr_leaves, not the base table alone. If motion.sh's merge semantics
-    # ever change, this mirror must change with them (same warning the
-    # speed-scaling arithmetic below already carries).
-    local motion_eff
-    motion_eff="$(mktemp)"
-    trap 'rm -f "$motion_eff"; trap - RETURN' RETURN
-    jq --arg style "$style" '
-        . as $m
-        | ($m.styles[$style] // {}) as $ov
-        | $m
-        | .easings = ($m.easings + ($ov.easings // {}))
-        | .semantic = ($m.semantic + ($ov.semantic // {}))
-        | .hypr_leaves = ($m.hypr_leaves + ($ov.hypr_leaves // {}))
-    ' "$motion_json" > "$motion_eff" 2>/dev/null
-
-    python3 - "$baseline" "$live" "$mult" "$floor_ms" "$access" "$style" "$motion_eff" <<'PYEOF'
+    python3 - "$baseline" "$live" "$style" "$motion_eff" "$MOTION_HYPR_MAX_SPEED" <<'PYEOF'
 import json
-import math
+import re
 import sys
 
-baseline_path, live_path = sys.argv[1], sys.argv[2]
-MULTIPLIER = float(sys.argv[3])
-FLOOR_MS = float(sys.argv[4])
-ACCESS_NAME = sys.argv[5]
-STYLE_NAME = sys.argv[6]
-motion_eff_path = sys.argv[7]
-try:
-    with open(motion_eff_path, 'r', encoding='utf-8') as fh:
-        EFF = json.load(fh)
-except (OSError, json.JSONDecodeError):
-    EFF = {}
-
-# Hyprland rejects any animation `speed` above this (lib/motion.sh's
-# MOTION_HYPR_MAX_SPEED, 14-04 render-gate fix) — in milliseconds here.
-MAX_SPEED_MS = 10000.0
+baseline_path, live_path, STYLE_NAME, effective_path, max_speed = sys.argv[1:]
 
 
 def load(path):
-    try:
-        with open(path, 'r', encoding='utf-8') as fh:
-            data = json.load(fh)
-    except (OSError, json.JSONDecodeError) as exc:
-        print(f"{path}: cannot read/parse — {exc}", file=sys.stderr)
-        sys.exit(2)
-    if not isinstance(data, list) or len(data) != 2:
-        print(
-            f"{path}: expected a 2-element [leaves, curves] wrapper array, "
-            f"got {type(data).__name__} of length "
-            f"{len(data) if isinstance(data, list) else 'n/a'}",
-            file=sys.stderr,
-        )
-        sys.exit(2)
-    leaves, curves = data[0], data[1]
-    if not isinstance(leaves, list) or not isinstance(curves, list):
-        print(f"{path}: leaves/curves elements must both be arrays", file=sys.stderr)
-        sys.exit(2)
-    return leaves, curves
+    with open(path, encoding='utf-8') as fh:
+        return json.load(fh)
 
 
 baseline_leaves, baseline_curves = load(baseline_path)
 live_leaves, live_curves = load(live_path)
-
+EFF = load(effective_path)
 diffs = []
+expected_leaves = {leaf['name']: leaf for leaf in baseline_leaves}
 
-# quick-260821-swp: the eight style-varying leaves' `bezier`/`style` fields
-# now legitimately diverge from the frozen (pre-migration) baseline even
-# under the DEFAULT style — Task 1 renamed the curves they reference
-# (emphasized-decelerate/emphasized-accelerate/standard -> spatial-in/
-# spatial-out/spatial-move), so `bezier` differs by name even though the
-# underlying control points are identical. LEAF_TO_HYPR_LEAVES_KEY maps a
-# leaf's Hyprland name to its motion.json `hypr_leaves` key so the
-# forgiveness below can ask "does this match what the ACTIVE STYLE says it
-# should be", never "does this match the frozen baseline byte-for-byte".
-LEAF_TO_HYPR_LEAVES_KEY = {
-    'windowsIn': 'windows_in', 'windowsOut': 'windows_out', 'windowsMove': 'windows_move',
-    'workspaces': 'workspaces', 'specialWorkspace': 'special_workspace',
-    'layers': 'layers', 'layersIn': 'layers_in', 'layersOut': 'layers_out',
-    # 2026-08-25: the five fade leaves joined this table when they stopped
-    # being hardcoded in animations.lua and started reading `hypr_leaves`
-    # like the eight above. Their BASE entries reproduce the old hardcoded
-    # curve/speed pairs exactly, so this is not a behaviour change for any
-    # existing style — it only makes them reachable by a style override,
-    # which 'zen' is the first to use.
-    'fadeIn': 'fade_in', 'fadeOut': 'fade_out', 'fadeSwitch': 'fade_switch',
-    'fadeShadow': 'fade_shadow', 'fadeDim': 'fade_dim',
-}
+# Reset the leaves that the old motion config overrode. The active preset
+# may set some of them again or explicitly override other nodes.
+for name, leaf in expected_leaves.items():
+    if leaf['bezier'].startswith('motion-'):
+        expected_leaves[name] = dict(name=name, overridden=False, bezier='',
+                                     enabled=True, speed=0, style='')
+# Hyprland explicitly disables angle animations by default, as it does
+# for shadowangle and glowangle in the baseline.
+expected_leaves['borderangle'] = dict(expected_leaves['shadowangle'], name='borderangle')
 
-# quick-260821-swp: every OTHER leaf that carries a speed (the five fade
-# leaves) still resolves its speed from a semantic entry whose DURATION can
-# ALSO vary per style (Task 2 gives smooth/snappy/bouncy/wavy their own
-# "standard"/emphasized-in/emphasized-out duration names) — even though
-# these five leaves' bezier/style never change. Missing this class entirely
-# was a real gap found live: fadeSwitch/fadeShadow/fadeDim's speed differs
-# from the frozen baseline under EVERY non-md3 style (they all resolve
-# "standard"), and the old single-multiplier-only forgiveness had no way to
-# explain that divergence. border/borderangle are absent here deliberately:
-# they resolve "ambient"/indicator_border_rotate, neither of which any style
-# overrides, so their speed never differs from baseline scaled by the
-# accessibility multiplier alone.
-FADE_LEAF_TO_SEMANTIC_KEY = {
-    'fadeIn': 'emphasized-in', 'fadeOut': 'emphasized-out',
-    'fadeSwitch': 'standard', 'fadeShadow': 'standard', 'fadeDim': 'standard',
-}
+for key, leaf in EFF['hypr_leaves'].items():
+    name = re.sub(r'_([a-z])', lambda m: m[1].upper(), key)
+    curve = leaf['curve']
+    semantic = EFF['semantic'][leaf.get('speed_key', curve)]
+    milliseconds = EFF['durations'][semantic['duration']]
+    speed = min(float(max_speed), int(max(EFF['floor_ms'], milliseconds)) / 100)
+    expected_leaves[name] = dict(name=name, overridden=True, bezier='motion-' + curve,
+                                 enabled=True, speed=speed, style=leaf.get('style', ''))
 
+live_by_name = {leaf['name']: leaf for leaf in live_leaves}
+if len(live_by_name) != len(live_leaves):
+    diffs.append('live animations contain duplicate leaf names')
+for name in sorted(expected_leaves.keys() | live_by_name.keys()):
+    expected = expected_leaves.get(name)
+    actual = live_by_name.get(name)
+    if actual != expected:
+        diffs.append(f"leaf {name!r}: expected={expected!r} live={actual!r}")
 
-def _leaf_semantic_key(leaf_name):
-    """The EFFECTIVE `semantic` key (post style-merge) whose duration drives
-    this leaf's speed. For the eight style-varying leaves this is read from
-    the EFFECTIVE `hypr_leaves` entry's own `curve` field (never hardcoded —
-    a style could point ONE of these at a different name and this must
-    follow, though no shipped style currently does); for the five fade
-    leaves it is the fixed mapping above (their curve/style never change,
-    only the semantic entry's duration can)."""
-    key = LEAF_TO_HYPR_LEAVES_KEY.get(leaf_name)
-    if key is not None:
-        entry = (EFF.get('hypr_leaves') or {}).get(key) or {}
-        # `speed_key` wins when present: it is the whole point of the field,
-        # which exists so a leaf's duration can be chosen independently of
-        # its curve name (animations.lua: (entry.speed_key or curve)). Falling
-        # back to the curve name reproduces the pre-2026-08-25 rule exactly
-        # for every leaf that does not set it.
-        return entry.get('speed_key') or entry.get('curve')
-    return FADE_LEAF_TO_SEMANTIC_KEY.get(leaf_name)
-
-
-def _expected_leaf_fields(leaf_name):
-    key = LEAF_TO_HYPR_LEAVES_KEY.get(leaf_name)
-    if key is None:
-        return None
-    entry = (EFF.get('hypr_leaves') or {}).get(key)
-    if not entry:
-        return None
-    curve = entry.get('curve')
-    return {
-        'bezier': ('motion-' + curve) if curve else None,
-        # A leaf entry that declares NO `style` key is not an incomplete
-        # entry — it is a deliberate "pass no style, take Hyprland's own
-        # default", which register_hypr_leaf implements by omitting
-        # args.style when entry.style is nil. Hyprland then reports that
-        # leaf's style as the EMPTY STRING, so '' is the correct expected
-        # value here. Reading it as None instead made such a leaf
-        # unforgivable by construction (the caller bails on
-        # `exp.get(k) is None`), which is exactly what the 'zen' style hit
-        # in 2026-08-25: it is the first shipped style to leave a leaf
-        # unstyled. `entry` is already known non-empty above, so an absent
-        # key really does mean "omitted on purpose", never "no such leaf".
-        'style': entry['style'] if 'style' in entry else '',
-    }
-
-
-def _expected_speed_for_leaf(leaf_name):
-    """Mirrors lib/motion.sh's own emission EXACTLY: resolve the semantic
-    key this leaf's speed traces to (in the EFFECTIVE, active-style
-    document), take ITS duration name, scale by the accessibility
-    multiplier, clamp low to floor_ms and high to Hyprland's own speed
-    ceiling, truncate to whole ms, convert to Hyprland's decisecond speed
-    unit. If motion.sh's rounding/clamp order ever changes, this mirror
-    must change with it (same warning the rest of this function already
-    carries)."""
-    sem_key = _leaf_semantic_key(leaf_name)
-    if sem_key is None:
-        return None
-    sem = (EFF.get('semantic') or {}).get(sem_key)
-    if not sem:
-        return None
-    dur_name = sem.get('duration')
-    base_ms = (EFF.get('durations') or {}).get(dur_name)
-    if not isinstance(base_ms, (int, float)):
-        return None
-    scaled = base_ms * MULTIPLIER
-    if scaled < FLOOR_MS:
-        scaled = FLOOR_MS
-    if scaled > MAX_SPEED_MS:
-        scaled = MAX_SPEED_MS
-    return math.floor(scaled) / 100.0
-
-
-def leaf_is_forgivable(b, l):
-    """True when EVERY differing field is explainable: `speed` matching the
-    renderer's own resolved expectation (active style's duration for
-    whichever semantic key this leaf traces to, scaled by the accessibility
-    multiplier), and/or `bezier`/`style` matching the ACTIVE STYLE's own
-    hypr_leaves entry for this leaf. Any other differing field, or a
-    differing bezier/style/speed that does NOT match its expectation, is
-    not forgiven — narrow, in the same shape as the pre-existing
-    mouse-field forgiveness, never widened into a skip."""
-    if set(b.keys()) != set(l.keys()):
-        return False, []
-    differing = [k for k in b if b[k] != l[k]]
-    if not differing:
-        return True, []
-    if any(k not in ('speed', 'bezier', 'style') for k in differing):
-        return False, []
-    exp = _expected_leaf_fields(b.get('name'))
-    notes = []
-    for k in differing:
-        if k == 'speed':
-            expected_speed = _expected_speed_for_leaf(b.get('name'))
-            if expected_speed is None:
-                return False, []
-            try:
-                if abs(float(l.get('speed')) - expected_speed) >= 0.005:
-                    return False, []
-            except (TypeError, ValueError):
-                return False, []
-            notes.append(f"speed {b.get('speed')} -> {l.get('speed')}")
-        else:
-            if exp is None or exp.get(k) is None or l.get(k) != exp.get(k):
-                return False, []
-            notes.append(f"{k} {b.get(k)!r} -> {l.get(k)!r}")
-    return True, notes
-
-
-# ── Leaves: byte-exact positional, with the narrow forgiveness above ─────
-if len(baseline_leaves) != len(live_leaves):
-    diffs.append(
-        f"leaf count mismatch: baseline={len(baseline_leaves)} live={len(live_leaves)}"
-    )
-scaled_forgiven = []
-for i, (b, l) in enumerate(zip(baseline_leaves, live_leaves)):
-    if b == l:
-        continue
-    ok, notes = leaf_is_forgivable(b, l)
-    if ok:
-        scaled_forgiven.append(f"leaf {b.get('name')!r}: " + ", ".join(notes))
-        continue
-    diffs.append(f"leaf record {i} (name={b.get('name')!r}): baseline={b!r} live={l!r}")
-
-# Never silent: forgiven leaves are always reported. These go to STDERR on
-# purpose — the caller captures stdout into $diff_out and only echoes it on
-# FAIL, so a stdout note would vanish on exactly the runs it needs to explain.
-if scaled_forgiven:
-    print(
-        f". active style {STYLE_NAME!r} / accessibility {ACCESS_NAME!r} "
-        f"(multiplier {MULTIPLIER}): {len(scaled_forgiven)} leaf field(s) "
-        f"match the renderer's own resolved expectation — normalized, not ignored",
-        file=sys.stderr,
-    )
-    for line in scaled_forgiven:
-        print(f".   {line}", file=sys.stderr)
-
-# ── Curves ─────────────────────────────────────────────────────────────
-# quick-260821-swp: the style axis means a "motion-"-prefixed curve's
-# CONTROL POINTS legitimately vary by active style — comparing them against
-# the frozen (single-style) baseline byte-for-byte would FAIL every style
-# but the one the baseline happened to capture. Instead: derive the
-# expected value from the CURRENT effective `easings` table (the exact
-# source lib/motion.sh's own renderer reads) and compare live against THAT
-# — a real divergence (a rendering bug) still FAILs, a value that merely
-# differs from the frozen baseline because the active style says so is
-# reported (never silently) as normalized. Every curve NAME present in the
-# baseline must still be registered live (a name a style can never drop),
-# and every live "motion-" curve must be one this build's motion.json
-# actually declares (an orphan still FAILs). Non-"motion-" curves (Hyprland
-# built-ins, hyprpm-plugin-registered) are UNTOUCHED by the style axis and
-# keep the pre-existing byte-exact SET comparison exactly as it was.
+# Compare curve identities and control points independent of output order.
 EXPECTED_CURVE_KEYS = {"name", "X0", "Y0", "X1", "Y1"}
 for label, curves in (("baseline", baseline_curves), ("live", live_curves)):
     for c in curves:
@@ -1429,7 +1155,7 @@ if diffs:
 
 sys.exit(0)
 PYEOF
-}
+)
 
 # ── Lua option-key extractor (260818 follow-up) ──────────────────────────
 # The Lua counterpart of _parse_config_tree above: walks every `hl.config({…})`
@@ -1887,19 +1613,11 @@ for rf in binds.json animations.json options.jsonl; do
     fi
 
     if [[ "$rf" == "animations.json" ]]; then
-        # 13.1-08 (operator decision): leaves (data[0]) byte-exact
-        # positional, curves (data[1]) set-compared on (name, X0, Y0, X1,
-        # Y1) — see _compare_animations's header comment for the full
-        # rationale (Lua 5.5 per-process string-hash-seed randomization
-        # makes curve REGISTRATION order nondeterministic across fresh
-        # compositor starts, and the committed baseline's own order is
-        # neither alphabetical nor declaration order, so no registration
-        # order could ever match it positionally).
         if diff_out="$(_compare_animations "$baseline_file" "$live_file")"; then
-            echo "  [PASS] $rf: matches baseline (leaves byte-exact positional, curves set-compared)"
+            echo "  [PASS] $rf: matches active preset and compositor defaults"
             PASS=$((PASS + 1))
         else
-            echo "  [FAIL] $rf: differs from baseline (leaves byte-exact positional, curves set-compared)"
+            echo "  [FAIL] $rf: differs from active preset or compositor defaults"
             echo "$diff_out"
             FAIL=$((FAIL + 1))
         fi

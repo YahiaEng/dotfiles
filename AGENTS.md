@@ -14,6 +14,15 @@ After the user marks a task done, update this file with the outcome, relevant pa
 - Matugen templates live in `matugen/.config/matugen/templates/`. The theme engine generates and commits files under `~/.local/state/theme/`. Change the template or generator for durable fixes. To validate or deploy one template in isolation, stage a render with `theme_engine_generate` from `theme-engine/.config/theme-engine/lib/generate.sh` and inspect the staged file before installing it.
 - `install.sh` and `stow.sh` are the shared onboarding entry points. The [installation guide](README.md#installation) documents both launch paths.
 
+## Animation presets and app launch
+
+The user marked this task done on 2026-12-02.
+
+- **Settings → Window manager → Animation style** and the dashboard offer **Snap**, **Smooth**, and **Elastic**. The presets live in `theme-engine/.config/theme-engine/motion.json`. The theme engine renders the shared tokens and `hypr/.config/hypr/config/animations.lua` registers the selected Hyprland overrides. `hypr/.config/hypr/scripts/motion-switch.sh --list` lists the presets. It resolves saved `caelestia` and `zen` selections to Smooth. The Reduce motion setting was retired, and theme reload clears its old GTK and wallpaper overrides.
+- Snap opens windows from 80% scale with a slight rebound over 175 ms, fades them in over 130 ms, and moves tiled windows over 160 ms. Workspace switches use short slides with crossfades. Smooth preserves the upstream Caelestia Hyprland animation configuration and maps the Caelestia Shell v2.5.0 motion tokens onto Quickshell. Elastic slides windows up from the bottom with a rebound and sweeps workspaces vertically. Snap is active on the physical desktop at handoff. [Caelestia Hyprland source](https://github.com/caelestia-dots/caelestia/blob/66125ba4c71072fe1a290f40c9656b7917b7a8c9/hypr/hyprland/animations.lua)
+- `hypr/.config/hypr/scripts/app-launch` uses the warm UWSM app daemon for the main Hyprland app shortcuts, Quickshell's Apps list and pinned apps. It falls back to `uwsm app` if the daemon is unavailable. Verified that **Super+Return** and the Apps list open Kitty in its own systemd scope. In paired native launches, median time from launch to Kitty window mapping fell from 195 ms to 133 ms.
+- On Hyprland 0.57.2, Smooth matched all 35 upstream animation records. In nested captures, Snap reached 98% of the final window width in a median 84 ms, down from 118 ms. The live Snap animation check passed, Hyprland reported no config errors, and `motion-lint` passed 837 checks. The broader equivalence check still reports the existing hardware-cursor baseline difference. Live WSL2 verification of the presets and faster app launch remains open.
+
 ## System checkpoints
 
 The user marked this task done on 2026-12-02.

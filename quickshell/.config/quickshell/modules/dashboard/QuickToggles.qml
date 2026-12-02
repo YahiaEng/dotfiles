@@ -25,12 +25,7 @@
 // second one straight from `shell.qml`, so neither `Dashboard.qml` nor
 // `DashboardTab.qml` needed an edit for this plan.
 //
-// The full-width `Off | Reduced | Normal | Lively` motion-scale segmented
-// row is DELIBERATELY NOT part of this promotion — D-23's own text (see
-// below) already establishes it sits OUTSIDE the DASH-07 mirror proof by
-// construction (no external-daemon counterpart, a one-way view of a state file),
-// so it stays exactly where it was: local state, local to this file, not
-// mirrored, not promoted.
+// The animation selector reads the active preset from Motion.
 //
 // ── Design constants — NOT read off `dashboardWindow` ───────────────────
 // Dashboard.qml's header comment states plans 14-03..14-08 should read its
@@ -465,66 +460,17 @@ Item {
         }
     }
 
-    // ═══════════════════════════════════════════════════════════════════
-    // Animation-style segmented row (D-24; rebased onto the accessibility
-    // axis by quick-260821-swp, then onto the STYLE axis on 2026-08-22 at
-    // the operator's request) — full-width, direct jump, one press =
-    // exactly one theme-apply re-render. Sits OUTSIDE the DASH-07 mirror
-    // proof by construction (D-23): there is no external-daemon counterpart
-    // for this control, it is a one-way view of a state file — and, per
-    // this plan's own header note, deliberately NOT part of the D-19-19
-    // singleton promotion either.
-    //
-    // This row shows the STYLE axis; reduce-motion/off moved to
-    // Settings > Window manager > Reduce motion. D-01 is still satisfied:
-    // it required reduce-motion to be reachable from "a control that is not
-    // the style picker", and that Settings row is a SelectRow entirely
-    // separate from the Animation style SelectRow beside it.
-    //
-    // The model is read from `motion-switch.sh --list` rather than written
-    // out here. That is deliberate: this task already tripped over THREE
-    // separate hardcoded `off|reduced|normal|lively` closed sets that all
-    // had to be found and changed together, and a fourth copy of the style
-    // list would be the same bug waiting to happen. The parser matches
-    // WindowManagerPage.qml's, and `--list`'s "  <key>\t<label>" contract
-    // and these two parsers change together, never one without the other.
-    // ═══════════════════════════════════════════════════════════════════
-
-    FileView {
-        id: motionStyleFile
-        path: root.homeDir + "/.local/state/theme/motion-style"
-        watchChanges: true
-        onFileChanged: reload()
-    }
-    readonly property string motionStyleRaw: (motionStyleFile.text() || "").trim()
-    // Validated against the LIVE list, not a literal — an unknown or empty
-    // read falls back to the first listed style rather than to a name that
-    // might no longer exist.
-    readonly property string motionStyleState: {
-        for (var i = 0; i < root.presetModel.length; i++)
-            if (root.presetModel[i].value === root.motionStyleRaw)
-                return root.motionStyleRaw;
-        return root.presetModel.length > 0 ? root.presetModel[0].value : "";
-    }
-
+    // Use rendered motion state so migrated styles and failed renders are
+    // reflected consistently in the dashboard and Settings.
+    readonly property string motionStyleState: Motion.motionStyle
     property var presetModel: []
 
     Process {
-        id: presetListProcess
-        running: false
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--list"]
-        stdout: StdioCollector {
-            id: presetListCollector
-        }
-        onExited: (exitCode, exitStatus) => {
-            var lines = presetListCollector.text.split("\n");
-            var opts = [];
-            for (var i = 0; i < lines.length; i++) {
-                var m = lines[i].match(/^  (\S+)\t(.+)$/);
-                if (m)
-                    opts.push({ value: m[1], label: m[2], tooltip: "" });
-            }
-            root.presetModel = opts;
+        command: [root.homeDir + "/.config/hypr/scripts/motion-switch.sh", "--list-details"]
+        stdout: StdioCollector { id: presetListCollector }
+        onExited: (exitCode) => {
+            if (exitCode === 0)
+                root.presetModel = JSON.parse(presetListCollector.text);
         }
         Component.onCompleted: running = true
     }
@@ -544,14 +490,18 @@ Item {
         id: presetProcess
         running: false
         command: []
+        onExited: (exitCode) => {
+            if (exitCode !== 0) {
+                root.presetPending = false;
+                presetWatchdogTimer.stop();
+            }
+        }
     }
     function pressPreset(value) {
-        if (root.presetPending)
+        if (root.presetPending || presetProcess.running || value === root.motionStyleState)
             return;
         root.presetPending = true;
         presetWatchdogTimer.restart();
-        // The style is a POSITIONAL argument; only the accessibility axis
-        // takes the --accessibility flag.
         presetProcess.command = [root.homeDir + "/.config/hypr/scripts/motion-switch.sh", value];
         presetProcess.running = true;
     }
@@ -561,7 +511,7 @@ Item {
         id: segItem
 
         property int segIndex: 0
-        property int segCount: 4
+        property int segCount: 0
         property string segValue: ""
         property string segLabel: ""
         property string segTooltip: ""
@@ -669,8 +619,8 @@ Item {
                     segIndex: index
                     segCount: root.presetModel.length
                     segValue: modelData.value
-                    segLabel: modelData.label
-                    segTooltip: modelData.tooltip
+                    segLabel: modelData.display
+                    segTooltip: modelData.description
                 }
             }
         }

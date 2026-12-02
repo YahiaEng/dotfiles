@@ -1,0 +1,16 @@
+#!/usr/bin/env sh
+# Keep desktop-entry resolution and per-app scopes through UWSM.
+if command -v uwsm-app >/dev/null 2>&1; then
+    runtime_dir=${XDG_RUNTIME_DIR:-}
+    if [ -n "$runtime_dir" ] &&
+        [ -p "$runtime_dir/uwsm-app-daemon-in" ] &&
+        [ -p "$runtime_dir/uwsm-app-daemon-out" ] &&
+        systemctl --user is-active --quiet wayland-wm-app-daemon.service; then
+        exec uwsm-app -- "$@"
+    fi
+
+    # A cold daemon can delay uwsm-app by a second while it waits for
+    # its pipes. Start it for the next launch and use the direct client now.
+    systemctl --user start --no-block wayland-wm-app-daemon.service >/dev/null 2>&1 || true
+fi
+exec uwsm app -- "$@"

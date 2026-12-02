@@ -55,6 +55,9 @@ hl.on("hyprland.start", function()
     -- state write with no daemon dependency, unlike everything below it.
     hl.exec_cmd("echo off > ~/.cache/gaming-mode")
 
+    -- Warm the UWSM launch daemon before the first interactive launch.
+    hl.exec_cmd("command -v uwsm-app >/dev/null && systemctl --user start --no-block wayland-wm-app-daemon.service")
+
     -- ── Wallpaper daemon ─────────────────────────────────
     hl.exec_cmd("uwsm app -- awww-daemon")
 

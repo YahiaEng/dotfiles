@@ -49,9 +49,10 @@
 --     positional string with no config-load error.
 
 local mainMod = "SUPER"
-local terminal = "uwsm app -- kitty.desktop"
-local fileExplorer = "uwsm app -- thunar.desktop"
-local tui = 'uwsm app -- kitty --class yazi-fm --title "Yazi" -- yazi'
+local appLaunch = '"$HOME/.config/hypr/scripts/app-launch" '
+local terminal = appLaunch .. "kitty.desktop"
+local fileExplorer = appLaunch .. "thunar.desktop"
+local tui = appLaunch .. 'kitty --class yazi-fm --title "Yazi" -- yazi'
 -- Quick task 260827-833 Task 7 (LOCK-01) — repointed onto the in-process
 -- Quickshell lock screen's own `lock` IPC target. The old external lock
 -- binary this replaced, along with its config, matugen template and
@@ -61,7 +62,7 @@ local tui = 'uwsm app -- kitty --class yazi-fm --title "Yazi" -- yazi'
 -- bind has no fallback, and a `timeout` that fires here would leave the
 -- session UNLOCKED — strictly worse than a bind that blocks briefly.
 local lockScreen = "qs ipc call lock lock"
-local codeEditor = "uwsm app -- codium.desktop --enable-features=UseOzonePlatform --ozone-platform=wayland --log debug"
+local codeEditor = appLaunch .. "codium.desktop --enable-features=UseOzonePlatform --ozone-platform=wayland --log debug"
 
 -- ── Core ─────────────────────────────────────────────
 hl.bind(mainMod .. " + Return", hl.dsp.exec_cmd(terminal)) -- Open terminal

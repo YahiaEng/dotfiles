@@ -1,37 +1,5 @@
 #!/usr/bin/env bash
-# ╔══════════════════════════════════════════════════════╗
-# ║   MOTION STYLE + ACCESSIBILITY SWITCHER — CLI (D-06/  ║
-# ║   D-07, rebased for the style/accessibility axis split ║
-# ║   by quick-260821-swp)                                 ║
-# ╚══════════════════════════════════════════════════════╝
-#
-# Usage: motion-switch.sh <style>
-#        motion-switch.sh --accessibility <full|reduced|off>
-#        motion-switch.sh --get
-#        motion-switch.sh --get-accessibility
-#        motion-switch.sh --list
-#        motion-switch.sh --list-accessibility
-#        motion-switch.sh --help
-#
-# Unlike fastfetch-logo-switch.sh (a thin kitty+fzf launcher), this
-# script IS the axis's whole interface this phase (D-07) — it writes the
-# state file directly and triggers exactly one theme-apply re-render,
-# never a second entrypoint.
-#
-# quick-260821-swp: this script used to hand-duplicate lib/motion.sh's own
-# closed-set reader "in miniature" (the file's own prior header warned that
-# drift between the two copies would be a bug) — it now SOURCES lib/motion.sh
-# instead, so there is exactly one reader/migration implementation in the
-# whole repo. lib/motion.sh defines only constants and functions at its top
-# level, so sourcing it here has no side effects of its own.
-#
-# 13-01/D-21 shipped a second, temporary two-argument flag here selecting
-# the A/B curve-comparison toggle (md3 vs. legacy). It was removed in
-# plan 13-07 — the soak gate that would have driven a D-22 retune was
-# waived by explicit operator decision rather than passed (see
-# 13-MOTION-SOAK-VERDICT.md), so the toggle's measuring-instrument job was
-# done and it does not ship: it was never a user-facing setting or a
-# reversion path.
+# Select an animation style and re-render the current theme.
 
 set -euo pipefail
 
@@ -59,7 +27,7 @@ CURRENT_THEME_FILE="$HOME/.local/state/theme/current-theme"
 THEME_APPLY="$HOME/.config/theme-engine/theme-apply"
 
 usage() {
-    echo "Usage: motion-switch.sh <style|--accessibility <value>|--get|--get-accessibility|--list|--list-accessibility>" >&2
+    echo "Usage: motion-switch.sh <style|--get|--list|--list-details>" >&2
     echo "Valid styles:" >&2
     if [[ -s "$MOTION_JSON" ]] && jq -e . "$MOTION_JSON" >/dev/null 2>&1; then
         jq -r '.styles | keys[]' "$MOTION_JSON" 2>/dev/null | while IFS= read -r p; do
@@ -68,14 +36,9 @@ usage() {
     else
         echo "  (motion.json unreadable — cannot enumerate styles)" >&2
     fi
-    echo "Valid accessibility values: full, reduced, off" >&2
 }
 
-# list_styles — one style per line, two tab-separated fields (key, label),
-# under a header line. The two-space indent + tab-separated shape is a
-# CONTRACT with WindowManagerPage.qml's SelectRow parser (R-2/R-3's
-# "the CLI's list format and the QML parser change together" rule) — never
-# change one without the other in the same commit.
+# Keep the tab-separated listing available for CLI callers.
 list_styles() {
     if [[ ! -s "$MOTION_JSON" ]] || ! jq -e . "$MOTION_JSON" >/dev/null 2>&1; then
         echo "motion-switch.sh: $MOTION_JSON is missing, empty, or not valid JSON" >&2
@@ -88,29 +51,12 @@ list_styles() {
         done
 }
 
-# list_accessibility — same two-space/tab-separated shape as list_styles,
-# for the second (reduce-motion) SelectRow.
-list_accessibility() {
-    echo "Motion accessibility values:"
-    printf '  %s\t%s\n' "full" "Full"
-    printf '  %s\t%s\n' "reduced" "Reduced"
-    printf '  %s\t%s\n' "off" "Off"
+list_details() {
+    jq '[.styles | to_entries[] | {
+        value: .key, display: .value.label, description: .value.description
+    }]' "$MOTION_JSON"
 }
 
-get_current_style() {
-    theme_engine_read_motion_style
-}
-
-get_current_accessibility() {
-    theme_engine_read_motion_accessibility
-}
-
-# _trigger_theme_apply — D-36's ONE entrypoint, literally: this is the
-# single call site in the whole script that invokes $THEME_APPLY. Both the
-# style-preset path and the --accessibility path below call this same
-# function after writing their own state file — never a second render path,
-# per TOKEN-05/D-36's "driven through theme-apply's existing single
-# entrypoint" contract. This script never writes a rendered file itself.
 _trigger_theme_apply() {
     local current_theme
     current_theme="$(cat "$CURRENT_THEME_FILE" 2>/dev/null || echo "catppuccin")"
@@ -123,9 +69,34 @@ _trigger_theme_apply() {
         THEME_APPLY_QUIET=1 "$THEME_APPLY" "$current_theme"
         return $?
     else
-        echo "motion-switch.sh: $THEME_APPLY not found or not executable — state written but not re-rendered" >&2
+        echo "motion-switch.sh: $THEME_APPLY not found or not executable — could not re-render the selected style" >&2
         return 1
     fi
+}
+
+apply_motion_style() {
+    local value="$1" file="$MOTION_STYLE_FILE"
+    local previous dir
+    dir="$(dirname "$file")"
+    mkdir -p "$dir"
+    (
+        # Serialize switches from Settings, the dashboard and the CLI.
+        flock -x 9
+        theme_engine_seed_motion_style
+        previous="$(cat "$file" 2>/dev/null || true)"
+        printf '%s\n' "$value" > "$file.tmp"
+        mv "$file.tmp" "$file"
+        if _trigger_theme_apply 9<&-; then
+            return 0
+        fi
+        # A reload can fail after the render has already been committed.
+        if ! jq -e --arg value "$value" \
+            '.motion_style == $value' "$dir/motion.json" >/dev/null 2>&1; then
+            printf '%s\n' "$previous" > "$file.tmp"
+            mv "$file.tmp" "$file"
+        fi
+        return 1
+    ) 9<"$dir"
 }
 
 if [[ $# -lt 1 ]]; then
@@ -142,41 +113,13 @@ case "$1" in
         list_styles
         exit $?
         ;;
-    --list-accessibility)
-        list_accessibility
+    --list-details)
+        list_details
         exit $?
         ;;
     --get)
-        get_current_style
+        theme_engine_read_motion_style
         exit 0
-        ;;
-    --get-accessibility)
-        get_current_accessibility
-        exit 0
-        ;;
-    --accessibility)
-        if [[ $# -ne 2 ]]; then
-            echo "motion-switch.sh: --accessibility requires exactly one value" >&2
-            usage
-            exit 1
-        fi
-        ACCESS_VALUE="$2"
-        case "$ACCESS_VALUE" in
-            full|reduced|off) ;;
-            *)
-                echo "motion-switch.sh: unknown accessibility value '$ACCESS_VALUE'" >&2
-                usage
-                exit 1
-                ;;
-        esac
-        mkdir -p "$(dirname "$MOTION_ACCESS_FILE")"
-        # WR-02 idiom (commit.sh's current-theme write): temp-file + mv gives
-        # per-file atomicity — a concurrent reader sees the old value or the
-        # new one, never a truncated file.
-        printf '%s\n' "$ACCESS_VALUE" > "$MOTION_ACCESS_FILE.tmp" \
-            && mv "$MOTION_ACCESS_FILE.tmp" "$MOTION_ACCESS_FILE"
-        _trigger_theme_apply
-        exit $?
         ;;
 esac
 
@@ -185,33 +128,10 @@ if [[ $# -ne 1 ]]; then
     exit 1
 fi
 
-STYLE="$1"
-
-if [[ ! -s "$MOTION_JSON" ]] || ! jq -e . "$MOTION_JSON" >/dev/null 2>&1; then
-    echo "motion-switch.sh: $MOTION_JSON is missing, empty, or not valid JSON" >&2
-    exit 1
-fi
-
-# Security Domain V5 — validate against motion.json's ACTUAL .styles keys
-# before this value is ever written to a file the compositor parses.
-# Mirrors theme-apply's palette-name validation exactly (same posture,
-# higher stakes: this value ends up inside a Hyprland-consumed fragment).
-VALID_STYLES="$(jq -r '.styles | keys[]' "$MOTION_JSON" 2>/dev/null)"
-if ! printf '%s\n' "$VALID_STYLES" | grep -qx -- "$STYLE"; then
-    echo "motion-switch.sh: unknown style '$STYLE'" >&2
+if ! STYLE="$(theme_engine_resolve_motion_style "$1")"; then
+    echo "motion-switch.sh: unknown style '$1'" >&2
     usage
     exit 1
 fi
 
-mkdir -p "$(dirname "$MOTION_STYLE_FILE")"
-
-# WR-02 idiom (commit.sh's current-theme write): temp-file + mv gives
-# per-file atomicity — a concurrent reader sees the old value or the new
-# one, never a truncated file.
-printf '%s\n' "$STYLE" > "$MOTION_STYLE_FILE.tmp" \
-    && mv "$MOTION_STYLE_FILE.tmp" "$MOTION_STYLE_FILE"
-
-# One entrypoint, per TOKEN-05's "driven through theme-apply's existing
-# single entrypoint" — this script never writes a rendered file itself.
-_trigger_theme_apply
-exit $?
+apply_motion_style "$STYLE"

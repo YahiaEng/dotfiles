@@ -36,34 +36,17 @@ theme_engine_gtk_reload() {
     sleep 0.1
     gsettings set org.gnome.desktop.interface gtk-theme "$gtk3_theme" 2>/dev/null || true
 
-    # ── D-06/D-08/D-20: the accessibility axis's system-wide reduced-motion
-    # signal ── TOKEN-05 says "across every surface" — without this line,
-    # the axis would only affect the handful of surfaces this repo authors
-    # itself, which is a false accessibility claim rather than a partial
-    # implementation. org.gnome.desktop.interface enable-animations is read
-    # LIVE (no restart) through the portal by every third-party GTK3/GTK4
-    # and libadwaita application, exactly the surfaces this repo's own
-    # motion tokens cannot reach. theme_engine_read_motion_accessibility is
-    # already in scope here: theme-apply sources lib/generate.sh (which
-    # sources lib/motion.sh) before lib/gtk.sh, so the function exists in
-    # this process by the time theme_engine_gtk_reload runs.
-    #
-    # quick-260821-swp: this used to read the single motion-scale axis
-    # (off/reduced/normal/lively); "off" is now the accessibility axis's own
-    # "off" value, unchanged in meaning — style never affects this signal
-    # at all, since a style change (R-1/R-2) never disables animation, only
-    # the accessibility axis does. The mapping is total over the closed
-    # three-value set — "off" is the only value that disables at the
-    # toolkit level (D-08); "reduced" (which SCALES durations rather than
-    # removing them) and "full" both leave animations enabled, so no
-    # default branch can silently leave this key stale. This is the
-    # block's only writer for this key — no other line in the pipeline
-    # touches enable-animations.
-    local motion_access enable_animations
-    motion_access="$(theme_engine_read_motion_accessibility 2>/dev/null || echo full)"
-    enable_animations="true"
-    [[ "$motion_access" == "off" ]] && enable_animations="false"
-    gsettings set org.gnome.desktop.interface enable-animations "$enable_animations" 2>/dev/null || true
+    # Clear the retired setting after restoring the preferences it could
+    # suppress. The commit step preserves this marker until session reload.
+    local legacy_motion="$HOME/.local/state/theme/motion-accessibility"
+    if [[ -f "$legacy_motion" ]]; then
+        local wallpaper_owner="$HOME/.config/hypr/scripts/wallpaper-visibility.sh"
+        if { [[ "$(cat "$legacy_motion" 2>/dev/null)" != "off" ]] ||
+            gsettings reset org.gnome.desktop.interface enable-animations 2>/dev/null; } &&
+            { [[ ! -x "$wallpaper_owner" ]] || "$wallpaper_owner" motion show >/dev/null 2>&1; }; then
+            rm -f "$legacy_motion" || true
+        fi
+    fi
 
     # ── GTK4/libadwaita accent color (THEME-03/D-17, dark-only ceiling) ──
     # GTK4/libadwaita apps read color-scheme + accent-color live from

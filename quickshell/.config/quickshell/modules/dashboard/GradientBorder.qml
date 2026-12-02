@@ -9,8 +9,7 @@
 // component reproduces that treatment so the drawer reads as part of the same
 // desktop rather than as a foreign panel.
 //
-// EXACT PARITY, NOT AN IMITATION — every value below is either a token or a
-// live-verified Hyprland setting, none is a taste call:
+// The gradient shares the desktop theme and window border geometry:
 //   - stops       Colours.primary -> secondary -> tertiary. On this theme
 //                 those resolve to #ff79c6 / #bd93f9 / #8be9fd, which is
 //                 BYTE-IDENTICAL to the live `general:col.active_border`
@@ -19,11 +18,7 @@
 //                 re-themes with everything else on a theme switch.
 //   - width       `general:border_size` (3 on this host).
 //   - start angle `col.active_border`'s own 45deg.
-//   - period      Motion.borderRotateDuration — the SAME `border-rotate`
-//                 token Hyprland's `borderangle` consumes, already
-//                 ceiling-clamped by lib/motion.sh to what Hyprland actually
-//                 runs, so the drawer's rim and every window border on screen
-//                 stay in step at every motion-scale preset.
+//   - period      Motion.borderRotateDuration, shared with the shell bars.
 //
 // ── HOW THE RIM IS DRAWN, AND WHY NOT WITH A MASK ────────────────────────
 // The first implementation of this file drew the full gradient and masked it

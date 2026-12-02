@@ -28,6 +28,10 @@ Singleton {
         Quickshell.execDetached({ command: command, environment: environment });
     }
 
+    function launchDesktop(desktopId: string): void {
+        execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/app-launch", desktopId]);
+    }
+
     function openUrl(url: url): void {
         if (softwareRendering)
             execDetached(["xdg-open", url.toString()]);
