@@ -44,7 +44,61 @@ PageBase {
             command: [Quickshell.env("HOME") + "/.config/hypr/scripts/bar-orientation.sh", barSection.pendingOrientation]
         }
 
+        property string previousLayout: ""
+        // Show the occupied edges and app shelf at the same aspect ratio for each layout.
+        Rectangle {
+            width: parent.width
+            height: 60
+            radius: 8
+            color: Colours.surfaceContainerHigh
+            readonly property string layoutStyle: Prefs.getValue("bar.layout")
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 5 }
+                height: 5; radius: 2; color: Colours.primary; visible: parent.layoutStyle !== "taskbar"
+            }
+            Rectangle {
+                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 5 }
+                width: 4; color: Colours.primary; visible: parent.layoutStyle === "rails"
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom; anchors.bottomMargin: 4
+                height: 13; radius: parent.layoutStyle === "dock" ? 6 : 2
+                width: parent.layoutStyle === "dock" ? parent.width * 0.34 : parent.width - 10
+                visible: parent.layoutStyle !== "rails"; color: Colours.primaryContainer
+                Row {
+                    anchors.centerIn: parent; spacing: 5
+                    Repeater { model: 4; Rectangle { width: 5; height: 5; radius: 1; color: Colours.onPrimaryContainer } }
+                }
+            }
+        }
         SelectRow {
+            label: "Desktop layout"
+            subtext: "Rails, a bottom taskbar, or a floating dock with top status bar"
+            model: [{value: "rails", display: "Current rails"}, {value: "taskbar", display: "Windows taskbar"}, {value: "dock", display: "macOS dock"}]
+            currentValue: Prefs.getValue("bar.layout")
+            onSelected: value => {
+                barSection.previousLayout = Prefs.getValue("bar.layout");
+                Prefs.setValue("bar.layout", value);
+            }
+        }
+        NavRow {
+            visible: barSection.previousLayout !== "" && barSection.previousLayout !== Prefs.getValue("bar.layout")
+            label: "Restore previous layout"
+            onActivated: {
+                Prefs.setValue("bar.layout", barSection.previousLayout);
+                barSection.previousLayout = "";
+            }
+        }
+        ToggleRow {
+            visible: Prefs.getValue("bar.layout") !== "rails"
+            label: "Auto-hide bottom bar"
+            subtext: "Reveal the bar from the bottom edge and let windows use the space"
+            checked: Prefs.getValue("bar.autohideDock")
+            onToggled: value => Prefs.setValue("bar.autohideDock", value)
+        }
+        SelectRow {
+            enabled: Prefs.getValue("bar.layout") === "rails"
             label: "Bar orientation"
             subtext: "Where the bar sits and which axis it lays out along"
             model: [

@@ -1,15 +1,46 @@
 # Atlas Shell · Desktop v3
 
-Atlas Shell is a Quickshell desktop for native Arch Linux and Arch WSL2, built around Hyprland, an optional native Niri session, and wallpaper-driven Material You or hand-crafted palettes.
+Atlas Shell is a Quickshell desktop for Arch Linux and Arch WSL2. It combines wallpaper-driven themes with a choice of rails, taskbar or dock. Hyprland is the default compositor. Native Arch also supports Niri and offers experimental Mango and Umbriel sessions.
 
-**Try the first v3 feature.** Press **Super + comma**, then open **Appearance → Theme → Window material**. **Blur** uses the existing translucent surface and the compositor’s blur settings. **Liquid Glass** bends a still image of the current wallpaper around the edges of Settings, Appearance Atelier and Package Workbench. Changing the material takes effect in open windows and persists across sessions. Live wallpapers supply their poster frame. [View Liquid Glass in Settings](docs/desktop-v3/atlas-window-material.webp)
+The latest Atlas Shell is on `main`. The `v2` branch archives the previous desktop. [Design study](.planning/research/desktop-v3-serpantinum.md) · [Interactive case study](docs/desktop-v3/dist/index.html)
 
-The `v2` branch archives the previous desktop. The [v3 design study](.planning/research/desktop-v3-serpantinum.md) and its [interactive edition](docs/desktop-v3/dist/index.html) cover the rest of the overhaul.
+## Using Atlas Shell
+
+| Open | What to try |
+| --- | --- |
+| **Super+, → Bar → Desktop layout** | Choose the original rails, a full-width taskbar, or a centered dock with a top status bar. The preview shows the occupied edges. Click an app to focus it, or open its menu for individual windows, a new window and pinning. Auto-hide is optional. Switching back to rails restores the saved shape and orientation. |
+| **Super+W** | Browse the gallery with arrows, scroll or drag. Switch to Grid, type to filter, and star a wallpaper to keep it in Favorites. A settled selection previews on the current output. Enter applies it and Escape cancels. The gallery plays the selected movie muted. Grid, static artwork mode and the Windows viewer use posters. |
+| **Super+D → Weather** | Choose a day, then tap, swipe or use the arrows to bring an hour forward. Rotate starts the orbit. Pin adds a forecast to each desktop. Position brings the current output’s card forward so you can change its corner. Expand it for the next four hours and cache age. |
+| **Super+M → Equalizer** | Select a playback stream and its output, then choose Route to enable the ten bands. Flat resets the gains. Bypass returns the stream to its original device when available. Transport and seek stay in the same player. The Spectrum button switches between the strip and radial display. Software-rendered sessions sample 16 bands at 20 Hz while playing. |
+| **Super+, → Appearance** | Window material switches between Blur and Liquid Glass in Settings, Appearance Atelier and Package Workbench. Static artwork pauses ambient weather movement and uses still wallpaper previews. [Liquid Glass in Settings](docs/desktop-v3/atlas-window-material.webp) |
+| **Super+, → Window manager** | Snap, Smooth and Elastic tune window and workspace movement on Hyprland and Niri. Snap gives Hyprland workspace changes a short directional crossfade. Niri uses separate springs for workspace switching and horizontal scrolling. |
+| **Super+, then Ctrl+F** | Search Settings by feature or shortcut. Use the arrow keys and Enter to open a result. At narrow widths the destination button switches between the page and its navigation while retaining the current page. |
+
+### Native sessions and login
+
+| Session | Installation | Verified scope |
+| --- | --- | --- |
+| Hyprland 0.57.2 | Default native Arch and Arch WSL2 desktop | Physical shell entry points and nested desktop interactions. Atlas keeps the viewer’s software-rendering path. |
+| Niri 26.04 | `./install.sh --niri` | Native login from v2, plus nested Atlas picker, Settings, player, workspace reversal and lock. |
+| Mango 0.19.6 | `./install.sh --mango` | Experimental native profile. Two-output layers, fullscreen isolation, tagged workspaces, notifications, lock recovery and a ScreenCast portal frame. |
+| Umbriel 0.1.0, revision `a01c6b6d0366` | `./install.sh --umbriel` | Experimental native profile. Two-output layers, fullscreen isolation, workspace switching, notifications, lock recovery and a ScreenCast portal frame through the share picker. |
+
+Install optional sessions after the shared desktop and Stow packages. Add `--plan` to see their dependencies. Umbriel uses the AUR packages `umbriel-git` and `xdg-desktop-portal-umbriel-git`. Select the corresponding Atlas session in SDDM. **Super+Shift+Space** opens the menu, **Super+Space** opens Apps, and **Super+Tab** opens the compositor’s overview. Workspace and display controls use each compositor’s own facilities. WSL continues to use Hyprland.
+
+The Atlas SDDM theme is opt-in. **Settings → Session → Use this appearance at login** installs a system-readable still and accent from the current theme. To use the bundled landscape, run `system/install-atlas-greeter --install`. To return to the preceding system theme, run `system/install-atlas-greeter --restore`. Both take effect the next time the greeter starts. An Arch VM exercised password failure and retry, authenticated sign-in and restoration of the stock greeter.
+
+### Performance checks
+
+In nested Hyprland, the first wallpaper-picker open in a 100-entry library took 84 ms from the IPC request to a mapped layer. Across 30 warm opens, the median was 64 ms and p95 was 68 ms. The same v2 exercise measured 987 ms on its single cold open, then 63 ms median and 67 ms p95 warm. The libraries contained links to the same still. The probe includes IPC and layer polling. Distinct images, first paint, and latency through the Windows viewer need separate measurements.
+
+Across 14 switches between red and blue test windows, the median time to reach the destination color was 133 ms with v2 Snap and 109 ms with Atlas Snap. The first observed color change was about 13 ms in both runs. Both settings accepted all 30 rapid direction changes. These samples measure the nested compositor via screencopy. Physical 165 Hz presentation, fractional-scale Windows captures, and physical SDDM logins into Mango and Umbriel remain open.
+
+The equalizer test runs on a private session bus with its own PipeWire server. It compares both channels of a 1 kHz tone, resets the filters, switches outputs and checks the original route after bypass. Run `hypr/.config/hypr/scripts/tests/atlas-equalizer.sh` to reproduce it.
 
 ## ✨ Features
 
 - **Dynamic Material You theming** — colors auto-generated from your wallpaper via Matugen
-- **6 static themes** — Catppuccin Mocha, Dracula, Rosé Pine, Gruvbox Dark, Tokyo Night, Nord
+- **20 static themes** include Catppuccin, Dracula, Rosé Pine, Gruvbox, Tokyo Night and Nord
 - **Quickshell bar** — two orientations and six shapes under **Settings → Bar**, with workspace glyphs and popouts that follow the active theme
 - **In-shell picker switching** — change themes and bar orientation on the fly, from the native QML launcher
 - **Hardware-aware setup** — native GPU and display detection, plus Windows display and connectivity integration in Weaselway
@@ -21,7 +52,7 @@ The `v2` branch archives the previous desktop. The [v3 design study](.planning/r
 
 | Component       | Tool                  |
 |:----------------|:----------------------|
-| Window Manager  | Hyprland, [optional Niri on native Arch](#optional-niri-session) |
+| Window Manager  | Hyprland, Niri, Mango, Umbriel ([session details](#native-sessions-and-login)) |
 | Status Bar      | Quickshell            |
 | Launcher        | Quickshell (native QML) |
 | Terminal        | Kitty                 |
@@ -148,7 +179,7 @@ Log out and select **Niri (dotfiles, UWSM)** in SDDM. For a TTY login, run `uwsm
 
 Niri shares the Quickshell bar, launcher, theme, wallpaper, panels and lock screen. Tap **Super** or press **Super+Shift+Space** for the main menu. **Super+Space** opens Apps, **Super+Tab** opens Niri's overview, and **Super+F1** shows its hotkeys. The bar follows each display's dynamic workspaces. **Super+1–0** addresses workspace positions on the focused display. A lone tiled window fills the usable workspace with the usual gaps. **Super+Shift+F** widens the focused column, and **Super+F** enters fullscreen.
 
-Use **Settings → Display**, **Input**, or **Window manager** to open `~/.config/niri-local.kdl` for Niri-specific overrides. Niri applies valid edits live. The Niri profile locks after ten minutes of idle time and before sleep. Gaming Mode, the desktop recording toggle, and compositor animation presets are available in the Hyprland session. The dashboard animation picker still applies to Quickshell under Niri.
+Use **Settings → Display**, **Input**, or **Window manager** to open `~/.config/niri-local.kdl` for Niri-specific overrides. Niri applies valid edits live. The Niri profile locks after ten minutes of idle time and before sleep. Gaming Mode and the desktop recording toggle are available in Hyprland. The animation picker applies to Quickshell and the active Hyprland or Niri compositor.
 
 ### Arch WSL2 with Weaselway
 

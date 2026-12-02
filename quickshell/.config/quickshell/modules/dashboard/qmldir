@@ -106,8 +106,12 @@ singleton Design 1.0 Design.qml
 singleton WeatherPalette 1.0 WeatherPalette.qml
 singleton ToggleState 1.0 ToggleState.qml
 DashboardTab 1.0 DashboardTab.qml
+PlayerEqualizer 1.0 PlayerEqualizer.qml
+AtlasSpectrum 1.0 AtlasSpectrum.qml
 MediaTab 1.0 MediaTab.qml
 PerformanceTab 1.0 PerformanceTab.qml
+ForecastCompanion 1.0 ForecastCompanion.qml
+ForecastOrbit 1.0 ForecastOrbit.qml
 WeatherTab 1.0 WeatherTab.qml
 MediaBackend 1.0 MediaBackend.qml
 WeatherBackend 1.0 WeatherBackend.qml
@@ -133,3 +137,4 @@ WifiPanel 1.0 WifiPanel.qml
 WifiBackend 1.0 WifiBackend.qml
 BluetoothPanel 1.0 BluetoothPanel.qml
 BluetoothBackend 1.0 BluetoothBackend.qml
+AlbumArtwork 1.0 AlbumArtwork.qml

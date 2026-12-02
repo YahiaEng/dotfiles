@@ -4,6 +4,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 
 Singleton {
     id: root
@@ -12,6 +13,11 @@ Singleton {
     readonly property bool isWeaselway: Quickshell.env("DONT_PROMPT_WSL_INSTALL") === "1"
     readonly property bool isNiri: !isWeaselway && niriSocket.length > 0
         && Quickshell.env("XDG_CURRENT_DESKTOP").split(":").includes("niri")
+    readonly property var desktops: Quickshell.env("XDG_CURRENT_DESKTOP").toLowerCase().split(":")
+    readonly property bool isMango: !isWeaselway && desktops.includes("mango")
+    readonly property bool isUmbriel: !isWeaselway && desktops.includes("umbriel")
+    readonly property bool externalWorkspaces: isNiri || isMango || isUmbriel
+    readonly property string sessionName: isMango ? "Mango" : isUmbriel ? "Umbriel" : isNiri ? "Niri" : "Hyprland"
     readonly property bool niriInstalled: niriSessionFile.loaded
     readonly property bool niriFullscreen: isNiri
         && ToplevelManager.toplevels.values.some(window => window.activated && window.fullscreen)
@@ -87,12 +93,89 @@ Singleton {
         onFileChanged: reload()
     }
 
+    FileView { id: mangoEntry; path: "/usr/share/wayland-sessions/mango-atlas.desktop"; preload: true; printErrors: false }
+    FileView { id: umbrielEntry; path: "/usr/share/wayland-sessions/umbriel-atlas.desktop"; preload: true; printErrors: false }
+    readonly property bool alternateSessionInstalled: niriInstalled || mangoEntry.loaded || umbrielEntry.loaded
+
+    function fullscreenOn(output) {
+        if (isMango || isUmbriel) return windows.some(w => w.fullscreen && w.visible && w.output === output?.name);
+        if (!output) return false;
+        if (!isNiri) return !!Hyprland.monitorFor(output)?.activeWorkspace?.hasFullscreen;
+        const active = workspacesFor(output.name).find(ws => ws.is_active);
+        if (!active) return false;
+        return ToplevelManager.toplevels.values.some(t => t.fullscreen && t.screens.includes(output)
+            && (t.activated || windows.some(w => w.workspace_id === active.id && w.title === t.title && w.app_id === t.appId)));
+    }
+
+    function overlapsBottom(output, width, depth) {
+        if (!output) return false;
+        if (isNiri) return true; // Niri's IPC exposes column-relative layout, not screen rectangles.
+        const left = output.x + (output.width - width) / 2;
+        const top = output.y + output.height - depth;
+        function intersects(x, y, w, h) {
+            return x < left + width && x + w > left && y < top + depth && y + h > top;
+        }
+        if (isMango || isUmbriel)
+            return windows.some(w => w.visible && w.output === output.name && intersects(w.x, w.y, w.width, w.height));
+        const monitor = Hyprland.monitorFor(output);
+        return (monitor?.activeWorkspace?.toplevels.values || []).some(t => {
+            const win = t.lastIpcObject;
+            return win?.at && win?.size && intersects(win.at[0], win.at[1], win.size[0], win.size[1]);
+        });
+    }
+
+    function applySnapshot(msg) {
+        if (isMango && msg.all_tags) {
+            const tags = [];
+            for (const monitor of msg.all_tags)
+                for (const t of monitor.tags)
+                    tags.push({id:t.index, idx:t.index, output:monitor.monitor, is_active:t.is_active,
+                               is_urgent:t.is_urgent, occupied:t.client_count > 0});
+            workspaces = tags;
+        } else if (isMango && msg.clients) {
+            windows = msg.clients.map(w => ({id:w.id, app_id:w.appid, output:w.monitor, tags:w.tags,
+                x:w.x, y:w.y, width:w.width, height:w.height, fullscreen:w.is_fullscreen, visible:w.is_visible}));
+        } else if (isUmbriel && msg.event === "workspaces") {
+            workspaces = msg.data.map(w => ({id:w.id, idx:w.index, output:w.output, is_active:w.active,
+                is_urgent:w.urgent, occupied:w.occupied}));
+        } else if (isUmbriel && msg.event === "windows") {
+            windows = msg.data.map(w => ({id:w.id, app_id:w.app_id, workspace_id:w.workspace, output:w.output,
+                x:w.x, y:w.y, width:w.w, height:w.h, fullscreen:w.fullscreen, visible:w.visible}));
+        }
+    }
+
+    Instantiator {
+        model: root.isMango ? [["mmsg","watch","all-tags"],["mmsg","watch","all-clients"]]
+            : root.isUmbriel ? [["umbriel","subscribe","workspaces,windows"]] : []
+        delegate: Process {
+            id: feed
+            required property var modelData
+            command: modelData
+            running: true
+            stdout: SplitParser { onRead: line => {
+                try { root.applySnapshot(JSON.parse(line)); } catch (error) { console.warn(root.sessionName, error); }
+            } }
+            onExited: {
+                if (root.isUmbriel || modelData.includes("all-tags")) root.workspaces = [];
+                if (root.isUmbriel || modelData.includes("all-clients")) root.windows = [];
+                retry.restart();
+            }
+            property Timer retryTimer: Timer { id: retry; interval: 1000; onTriggered: feed.running = true }
+        }
+    }
+
     function workspacesFor(output) {
         return workspaces.filter(workspace => workspace.output === output)
             .sort((a, b) => a.idx - b.idx);
     }
 
-    function focusWorkspace(id) {
+    function focusWorkspace(id, output) {
+        if (isMango || isUmbriel) {
+            const space = workspacesFor(output).find(ws => ws.id === id);
+            if (space) Quickshell.execDetached(isMango ? ["mmsg", "dispatch", "viewcrossmon," + space.idx + "," + output]
+                : ["umbriel", "msg", "workspace-switch", String(space.idx), "--output", output]);
+            return;
+        }
         if (!workspaces.some(workspace => workspace.id === id))
             return;
         requestedWorkspace = id;

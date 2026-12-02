@@ -102,7 +102,7 @@
         "windows_in": { "curve": "spatial-in", "style": "popin 80%" },
         "windows_out": { "curve": "spatial-out", "style": "popin 90%" },
         "windows_move": { "curve": "spatial-move" },
-        "workspaces": { "curve": "spatial-move", "style": "slidefade 9%" },
+        "workspaces": { "curve": "spatial-move", "speed_key": "emphasized-in", "style": "slidefade 7%" },
         "special_workspace": { "curve": "spatial-move", "style": "slidefadevert 8%" },
         "layers_in": { "curve": "effects", "speed_key": "leaf-quick", "style": "fade" },
         "layers_out": { "curve": "effects", "speed_key": "leaf-short2", "style": "fade" },

@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Control the Atlas stereo filter without changing the desktop's default sink."""
+
+import argparse
+import fcntl
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from contextlib import suppress
+from itertools import pairwise
+from pathlib import Path
+
+BANDS = (31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+SINK = "atlas.eq.input"
+OUTPUT = "atlas.eq.output"
+UNIT = "atlas-equalizer.service"
+STATE = Path(os.getenv("XDG_STATE_HOME", Path.home() / ".local/state")) / "atlas-shell"
+FLAT = [0.0] * len(BANDS)
+
+
+def command(*args):
+    return subprocess.check_output(args, text=True, timeout=12).strip()
+
+
+def pulse(kind):
+    return json.loads(command("pactl", "-f", "json", "list", kind))
+
+
+def audio():
+    sinks = pulse("sinks")
+    devices = {s["index"]: s for s in sinks}
+    streams = []
+    playback = None
+    for item in pulse("sink-inputs"):
+        props = item["properties"]
+        if props.get("node.name") == OUTPUT:
+            playback = item
+        elif props.get("media.role", "").lower() not in ("phone", "communication"):
+            streams.append(
+                {
+                    "id": str(props.get("object.serial", item["index"])),
+                    "index": item["index"],
+                    "name": props.get("application.name")
+                    or props.get("media.name")
+                    or "Playback",
+                    "sink": devices.get(item["sink"], {}).get("name", ""),
+                }
+            )
+    return sinks, streams, playback
+
+
+def filter_graph():
+    nodes = [
+        {
+            "type": "builtin",
+            "name": "preamp",
+            "label": "linear",
+            "control": {"Mult": 1.0},
+        }
+    ]
+    for i, freq in enumerate(BANDS):
+        nodes.append(
+            {
+                "type": "builtin",
+                "name": f"band{i}",
+                "label": "bq_peaking",
+                "control": {"Freq": freq, "Q": 1.4, "Gain": 0.0},
+            }
+        )
+    links = [
+        {"output": a["name"] + ":Out", "input": b["name"] + ":In"}
+        for a, b in pairwise(nodes)
+    ]
+    return {
+        "node.description": "Atlas Equalizer",
+        "audio.channels": 2,
+        "audio.position": ["FL", "FR"],
+        "filter.graph": {"nodes": nodes, "links": links},
+        "capture.props": {
+            "node.name": SINK,
+            "media.class": "Audio/Sink",
+            "priority.session": 1,
+            "node.virtual": True,
+        },
+        "playback.props": {
+            "node.name": OUTPUT,
+            "node.passive": True,
+            "node.dont-fallback": False,
+        },
+    }
+
+
+def controls(node, gains):
+    # Reserve headroom for positive boosts before the biquads.
+    params = ["preamp:Mult", 10 ** (-max(0, *gains) / 20)]
+    for i, gain in enumerate(gains):
+        params.extend([f"band{i}:Gain", gain])
+    command("pw-cli", "set-param", str(node), "Props", json.dumps({"params": params}))
+    # Pulse indices may differ from PipeWire global ids. Callers resolve the node by name.
+
+
+def node_id():
+    for obj in json.loads(command("pw-dump")):
+        if (
+            obj.get("type") == "PipeWire:Interface:Node"
+            and obj["info"]["props"].get("node.name") == SINK
+        ):
+            return obj["id"]
+    raise ValueError("The equalizer node is unavailable")
+
+
+def save(state):
+    with tempfile.NamedTemporaryFile(mode="w", dir=STATE, delete=False) as out:
+        json.dump(state, out)
+    os.replace(out.name, STATE / "equalizer.json")
+
+
+def run(args):
+    if args.action == "serve":
+        os.execlp(
+            "pw-cli",
+            "pw-cli",
+            "-m",
+            "load-module",
+            "libpipewire-module-filter-chain",
+            json.dumps(filter_graph()),
+        )
+    STATE.mkdir(parents=True, exist_ok=True)
+    with (STATE / "equalizer.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        try:
+            state = json.loads((STATE / "equalizer.json").read_text())
+        except FileNotFoundError:
+            state = {}
+        sinks, streams, playback = audio()
+        devices = [
+            {"name": s["name"], "label": s["description"]}
+            for s in sinks
+            if s["name"] != SINK
+        ]
+        route = next((s for s in streams if s["sink"] == SINK), None)
+        outputs = [d["name"] for d in devices]
+        current = next(
+            (s["name"] for s in sinks if playback and s["index"] == playback["sink"]),
+            None,
+        )
+        selected = current or (command("pactl", "get-default-sink") if outputs else "")
+        presets = state.setdefault("presets", {})
+        gains = presets.get(selected, FLAT)
+        if args.action == "route":
+            stream = next((s for s in streams if s["id"] == args.stream), None)
+            if stream is None or args.device not in outputs:
+                raise ValueError("That stream or output disconnected")
+            if playback is None:
+                command("systemctl", "--user", "start", UNIT)
+                for _ in range(30):
+                    _, _, playback = audio()
+                    if playback is not None:
+                        break
+                    time.sleep(0.1)
+                if playback is None:
+                    raise ValueError("PipeWire did not create the equalizer")
+            prior_output = current or selected
+            prior_return = state.get("original")
+            replacing = route and route["id"] != stream["id"]
+            try:
+                if replacing:
+                    command(
+                        "pactl",
+                        "move-sink-input",
+                        str(route["index"]),
+                        prior_return if prior_return in outputs else args.device,
+                    )
+                command("pactl", "move-sink-input", str(playback["index"]), args.device)
+                controls(node_id(), presets.get(args.device, FLAT))
+                command("pactl", "move-sink-input", str(stream["index"]), SINK)
+                if stream["sink"] != SINK:
+                    state["original"] = stream["sink"]
+                save(state)
+            except (OSError, ValueError, subprocess.SubprocessError):
+                # Unplugging a device midway must leave a previously audible
+                # stream on a surviving output. Device disappearance is benign.
+                if stream["sink"] in outputs:
+                    with suppress(subprocess.SubprocessError):
+                        command(
+                            "pactl",
+                            "move-sink-input",
+                            str(stream["index"]),
+                            stream["sink"],
+                        )
+                if prior_output in outputs:
+                    with suppress(subprocess.SubprocessError):
+                        command(
+                            "pactl",
+                            "move-sink-input",
+                            str(playback["index"]),
+                            prior_output,
+                        )
+                        controls(node_id(), presets.get(prior_output, FLAT))
+                if replacing:
+                    with suppress(subprocess.SubprocessError):
+                        command("pactl", "move-sink-input", str(route["index"]), SINK)
+                raise
+        elif args.action in ("band", "flat"):
+            if not route or not current:
+                raise ValueError("Choose an active playback stream first")
+            gains = list(gains)
+            if args.action == "band":
+                if not math.isfinite(args.gain) or abs(args.gain) > 12:
+                    raise ValueError("Gain must be between -12 and 12 dB")
+                gains[args.band] = args.gain
+            else:
+                gains = list(FLAT)
+            controls(node_id(), gains)
+            presets[current] = gains
+            save(state)
+        elif args.action == "bypass":
+            if route:
+                original = state.get("original")
+                command(
+                    "pactl",
+                    "move-sink-input",
+                    str(route["index"]),
+                    original if original in outputs else selected,
+                )
+            command("systemctl", "--user", "stop", UNIT)
+        if args.action == "status":
+            print(
+                json.dumps(
+                    {
+                        "streams": streams,
+                        "devices": devices,
+                        "route": route["id"] if route else "",
+                        "output": selected,
+                        "gains": gains,
+                        "enabled": playback is not None,
+                    }
+                )
+            )
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    modes = parser.add_subparsers(dest="action", required=True)
+    for mode in ("status", "serve", "bypass", "flat"):
+        modes.add_parser(mode)
+    route = modes.add_parser("route")
+    route.add_argument("stream")
+    route.add_argument("device")
+    band = modes.add_parser("band")
+    band.add_argument("band", type=int, choices=range(10))
+    band.add_argument("gain", type=float)
+    try:
+        run(parser.parse_args())
+    except (ValueError, OSError, subprocess.SubprocessError) as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)

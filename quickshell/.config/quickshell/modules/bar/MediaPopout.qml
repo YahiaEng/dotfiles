@@ -54,8 +54,13 @@ SectionPopout {
     // already uses (D-14's per-summon LazyLoader lifecycle), no
     // separate visibility computation needed here either. Never gated
     // on playback state — no pause term anywhere in this file.
-    Component.onCompleted: CavaService.claim()
-    Component.onDestruction: CavaService.release()
+    Loader {
+        active: root._backendPlaying && root.visible
+        sourceComponent: QtObject {
+            Component.onCompleted: CavaService.claim()
+            Component.onDestruction: CavaService.release()
+        }
+    }
 
     // Plain circular mask path — the shape the cover art uses after the
     // operator reversed D-21-02 on 2026-08-16. Duplicated from MediaTab.qml
@@ -137,7 +142,7 @@ SectionPopout {
     // proportions to read at this scale. Bar count, cap style, and the
     // two-role outline/primary silence-to-live transition are all
     // UNCHANGED from the tab (one behaviour across both surfaces).
-    readonly property int _visualiserBarCount: 60
+    readonly property int _visualiserBarCount: CavaService.barCount
     readonly property real _ringGap: 3
     readonly property real _ringRadius: root._artSize / 2 + root._ringGap
     // Scaled up with MediaTab.qml on the same operator "too subtle"
@@ -195,7 +200,7 @@ SectionPopout {
                 // fails silently to zero bars. Item-wrapper + data.push is
                 // the documented workaround (Qt Forum 104917).
                 Repeater {
-                    model: root._visualiserBarCount
+                    model: Prefs.getValue("media.radial") ? root._visualiserBarCount : 0
 
                     delegate: Item {
                         id: popoutBarDelegate
@@ -227,7 +232,7 @@ SectionPopout {
                             && CavaService.streaming
                             && CavaService.bars.length > popoutVisualiserBar.barIndex
                         readonly property real amplitude: popoutVisualiserBar.hasLiveData
-                            ? Math.max(0, Math.min(1, CavaService.bars[popoutVisualiserBar.barIndex]))
+                            ? Math.max(0, Math.min(1, CavaService.bars[Math.floor(popoutVisualiserBar.barIndex * CavaService.barCount / root._visualiserBarCount)]))
                             : 0
                         readonly property real shapedAmplitude: Math.pow(popoutVisualiserBar.amplitude, root._visualiserResponseExponent)
                         readonly property real outerRadius: root._ringRadius
@@ -276,19 +281,10 @@ SectionPopout {
                     visible: false
                 }
 
-                Image {
+                AlbumArtwork {
                     id: artImage
                     anchors.fill: parent
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: false
-                    sourceSize.width: root._artSize
-                    sourceSize.height: root._artSize
-                    // This file's own trust boundary (see header): reads
-                    // only the backend's already-resolved artPath, never
-                    // the raw remote art URL — unchanged by this task.
-                    source: (root.mediaBackend && root.mediaBackend.artPath) ? ("file://" + root.mediaBackend.artPath) : ""
-                    // Painted only through the MultiEffect below.
+                    source: root.mediaBackend?.artPath ? "file://" + root.mediaBackend.artPath : ""
                     visible: false
                 }
 
@@ -546,4 +542,11 @@ SectionPopout {
         font.pixelSize: Design.fontLabel
         color: BarRoles.capsuleFg
     }
+    AtlasSpectrum {
+        visible: root.bodyState === "populated" && !Prefs.getValue("media.radial")
+        width: parent.width
+        height: 24
+        playing: root._backendPlaying
+    }
+
 }

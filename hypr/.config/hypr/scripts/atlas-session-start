@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+set -euo pipefail
+case ${XDG_CURRENT_DESKTOP,,} in
+    *umbriel*) socket_var=UMBRIEL_SOCKET ;;
+    *mango*) socket_var=MANGO_INSTANCE_SIGNATURE ;;
+    *) exit 1 ;;
+esac
+uwsm finalize "$socket_var"
+systemctl --user start --no-block quickshell.service wayland-wm-app-daemon.service atlas-wallpaper.service
+uwsm app -- /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
+uwsm app -- wl-paste --type text --watch cliphist -max-items 100 store &
+uwsm app -- wl-paste --type image --watch cliphist -max-items 100 store &
+uwsm app -- swayidle -w timeout 600 'qs ipc call lock lock' lock 'qs ipc call lock lock' \
+    before-sleep 'qs ipc call lock lock && timeout 3 sh -c '\''until [ "$(qs ipc call lock isSecure)" = true ]; do sleep .1; done'\''' &
+for i in {1..25}; do awww query >/dev/null 2>&1 && break; sleep .1; done
+exec "$HOME/.config/hypr/scripts/theme-init.sh"

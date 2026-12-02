@@ -45,6 +45,7 @@ Singleton {
 
     readonly property list<var> rows: [
         // ── pageIdx 0 — Appearance ───────────────────────────────────────
+        { pageIdx: 0, section: "Theme", label: "Static artwork", keywords: "ambient motion weather video animation" },
         { pageIdx: 0, section: "Theme", label: "Window material", keywords: "blur liquid glass wallpaper frost refraction transparency" },
         { pageIdx: 0, section: "Theme", label: "Theme", keywords: "theme palette colour color scheme dracula matugen" },
         { pageIdx: 0, section: "Theme", label: "What Theme actually re-themes", keywords: "theme scope border terminal gtk" },
@@ -67,7 +68,10 @@ Singleton {
         { pageIdx: 1, section: "Motion", label: "Wallpaper motion", keywords: "wallpaper motion video playing stopped animation" },
 
         // ── pageIdx 2 — Bar ───────────────────────────────────────────────
+        { pageIdx: 2, section: "Bar", label: "Restore previous layout", keywords: "undo taskbar dock" },
         { pageIdx: 2, section: "Bar", label: "Bar orientation", keywords: "bar orientation horizontal vertical dock topbar" },
+        { pageIdx: 2, section: "Bar", label: "Auto-hide bottom bar", keywords: "reserve space hover reveal dock taskbar" },
+        { pageIdx: 2, section: "Bar", label: "Desktop layout", keywords: "dock bottom mac windows taskbar rails running apps" },
         { pageIdx: 2, section: "Bar", label: "Bar shape", keywords: "bar shape pacman bevel notch orbit split spine silhouette workspace glyph popout" },
         { pageIdx: 2, section: "Visibility", label: "Bar visible", keywords: "bar hide show visibility toggle" },
         { pageIdx: 2, section: "Idle behaviour", label: "Idle auto-hide", keywords: "bar idle hide autohide timeout" },
@@ -137,6 +141,7 @@ Singleton {
         //    real inline controls, same labels retained. Bluetooth moved
         //    out to its own page below in quick task 260825-wj2 Task 4,
         //    D-8 — this block is Wi-Fi only now). ─────────────────────────
+        { pageIdx: 4, section: "Wi-Fi", label: "Open Windows Wi-Fi settings", keywords: "wsl wireless host" },
         { pageIdx: 4, section: "Wi-Fi", label: "Wi-Fi", keywords: "wifi wi-fi wireless network internet toggle radio" },
         { pageIdx: 4, section: "Wi-Fi", label: "Wi-Fi hardware is off", keywords: "wifi radio blocked airplane mode hardware switch" },
         { pageIdx: 4, section: "Wi-Fi", label: "Turn on Wi-Fi to see nearby networks", keywords: "wifi off networks list" },
@@ -146,6 +151,7 @@ Singleton {
         //    D-8) — moved out of Network above; sub-page 1 is device info
         //    (D-5: jumpSubPageIdx 0, since device info cannot be opened
         //    cold without a selected device). ───────────────────────────
+        { pageIdx: 5, section: "Bluetooth", label: "Open Windows Bluetooth settings", keywords: "wsl pairing host" },
         { pageIdx: 5, section: "Bluetooth", label: "Bluetooth", keywords: "bluetooth pairing devices toggle radio" },
         { pageIdx: 5, section: "Bluetooth", label: "No Bluetooth adapter found", keywords: "bluetooth adapter missing controller" },
         { pageIdx: 5, section: "Bluetooth", label: "Bluetooth is blocked", keywords: "bluetooth rfkill blocked hardware switch" },
@@ -157,6 +163,9 @@ Singleton {
         { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Forget this device", keywords: "bluetooth device info forget remove unpair", jumpSubPageIdx: 0 },
 
         // ── pageIdx 6 — Display ───────────────────────────────────────────
+        { pageIdx: 6, section: "Arrangement", label: "Display scaling", keywords: "wsl windows monitor dpi" },
+        { pageIdx: 6, section: "Arrangement", label: "Open Arch Linux display settings", keywords: "wsl viewer monitor assignments" },
+        { pageIdx: 6, section: "Display", label: "Windows display scale", keywords: "wsl monitor dpi auto" },
         { pageIdx: 6, section: "Display", label: "Resolution & refresh rate", keywords: "resolution refresh rate monitor screen display hz" },
         { pageIdx: 6, section: "Display", label: "Scale", keywords: "scale scaling dpi zoom monitor screen display" },
         { pageIdx: 6, section: "Display", label: "Position", keywords: "position monitor arrangement layout left right above below" },
@@ -209,6 +218,7 @@ Singleton {
         { pageIdx: 9, section: "Content sources", label: "News sources", keywords: "news source feed rss" },
 
         // ── pageIdx 10 — Session ───────────────────────────────────────────
+        { pageIdx: 10, section: "Login screen", label: "Use this appearance at login", keywords: "sddm greeter wallpaper login accent" },
         { pageIdx: 10, section: "Compositor", label: "Switch compositor", keywords: "niri hyprland window manager log out login session" },
         { pageIdx: 10, section: "Idle & lock", label: "Idle lock", keywords: "niri idle lock suspend timeout" },
         { pageIdx: 10, section: "Idle & lock", label: "Bar idle-hide", keywords: "idle bar hide auto-hide timeout" },

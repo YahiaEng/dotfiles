@@ -361,7 +361,9 @@ PanelWindow {
     // header-derived measurement (tab button width, indicator geometry)
     // already reads off `header.width` reactively, so nothing downstream
     // needed a change to follow this resize.
-    readonly property real drawerWidth: Math.max(drawerMinWidth, activeContentWidth + spacingLg * 2)
+    readonly property real drawerWidth: Math.min(
+        Math.max(280, (screen?.width || Quickshell.screens[0]?.width || drawerMinWidth) - spacingLg * 2),
+        Math.max(drawerMinWidth, activeContentWidth + spacingLg * 2))
     readonly property real drawerHeight: Math.max(drawerMinHeight, tabBarHeight + activeContentHeight + spacingLg * 2)
     // No implicitWidth/implicitHeight: the surface takes its extent from the
     // four anchors and never resizes. `panel` carries both size animations.
@@ -419,7 +421,7 @@ PanelWindow {
     //    inherit by naming their own surfaces `quickshell-<surface>`. ─────
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-dashboard"
-    WlrLayershell.keyboardFocus: Compositor.isNiri ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     // Leave the desktop visible around the drawer.
     color: "transparent"
@@ -598,7 +600,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [ dashboardWindow ]
-        active: !Compositor.isNiri
+        active: !Compositor.externalWorkspaces
         onCleared: dashboardWindow._beginDismiss()
     }
 

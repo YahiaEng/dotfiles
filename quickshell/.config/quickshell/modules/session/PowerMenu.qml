@@ -614,7 +614,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [ powerWindow ]
-        active: !Compositor.isNiri
+        active: !Compositor.externalWorkspaces
         onCleared: powerWindow.requestDismiss()
     }
 

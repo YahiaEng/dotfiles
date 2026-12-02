@@ -79,6 +79,7 @@ import "../"
 
 Singleton {
     id: root
+    readonly property int forecastOrbitPeriod: 60000
 
     // ── Spacing scale — 14-UI-SPEC.md, multiples of 4, D-06's 8dp grid ──
     readonly property int spacingXs: 4

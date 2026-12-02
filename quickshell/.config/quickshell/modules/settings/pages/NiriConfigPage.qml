@@ -10,6 +10,19 @@ PageBase {
     property bool showOutputs: false
 
     SettingsSection {
+        title: "Animation"
+        visible: Compositor.isNiri && page.title === "Window manager"
+        icon: "tune"
+        SelectRow {
+            label: "Animation style"
+            subtext: "Workspace travel, scrolling, window opening and tile resizing"
+            model: [{value: "snap", display: "Snap"}, {value: "smooth", display: "Smooth"}, {value: "elastic", display: "Elastic"}]
+            currentValue: Motion.motionStyle
+            onSelected: value => AppLaunch.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", value])
+        }
+    }
+
+    SettingsSection {
         visible: page.showOutputs
         title: "Connected displays"
         icon: "desktop_windows"
@@ -25,15 +38,15 @@ PageBase {
     }
 
     SettingsSection {
-        title: "Niri configuration"
+        title: Compositor.sessionName + " configuration"
         icon: "tune"
 
         NavRow {
-            label: "Edit Niri settings"
-            subtext: "Open ~/.config/niri-local.kdl in Neovim. Niri reloads valid changes when saved."
+            label: "Edit " + Compositor.sessionName + " settings"
+            subtext: "Open the current compositor configuration in Neovim"
             icon: "edit"
             onActivated: AppLaunch.execDetached(["uwsm", "app", "--", "kitty", "-e", "nvim",
-                Quickshell.env("HOME") + "/.config/niri-local.kdl"])
+                Quickshell.env("HOME") + (Compositor.isMango ? "/.config/mango/config.conf" : Compositor.isUmbriel ? "/.config/umbriel/config.toml" : "/.config/niri-local.kdl")])
         }
     }
 }

@@ -74,7 +74,7 @@ Singleton {
     // Exposed for a consumer that genuinely needs it. See the header for
     // why it is not part of `inset`.
     property int borderSize: 0
-    readonly property int defaultGap: Compositor.isNiri ? 20 : 10
+    readonly property int defaultGap: Compositor.externalWorkspaces ? 20 : 10
 
     // Seeded with the value that was hardcoded across the tree, so the
     // very first frame after a cold start is never WORSE than the
@@ -180,7 +180,7 @@ Singleton {
     }
 
     function refresh() {
-        if (Compositor.isNiri)
+        if (Compositor.externalWorkspaces)
             return;
         gapsProcess.running = true;
         borderProcess.running = true;

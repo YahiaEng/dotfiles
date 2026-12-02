@@ -6,6 +6,16 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## Atlas Shell on main
+
+The user approved the initial Atlas Shell window-material work on 2026-12-02. `main` is the release branch. `v2` archives the former desktop at `2171258b`. Blur and Liquid Glass apply to Settings, Appearance Atelier and Package Workbench. [Atlas user guide and measured results](README.md#using-atlas-shell)
+
+- The remaining case-study implementation adds wallpaper gallery/grid favorites, single-player video previews, a forecast orbit and per-output companion placement, taskbar and dock layouts, adaptive Settings navigation, anchored popout motion and notification history navigation. Desktop entry points include **Super+W**, **Super+D → Weather**, **Super+M** and **Super+, → Bar**. Existing rails remain the default. `modules/Compositor.qml` tracks alternate compositor workspaces. `shell.qml` owns output placement.
+- Verified wallpaper cancellation and still application in nested Hyprland, and video application through a simulated software-rendered viewer profile. A 640-pixel Settings window reached Window manager through keyboard search. VLC playback exercised the actual player and EQ UI. The shared CAVA process appeared while playing and stopped after pause and its five-second grace period. Generated all three Niri motion profiles with the normal motion switch. The Snap workspace change uses a 7% slidefade over 130 ms.
+- The audible EQ uses `hypr/.config/hypr/scripts/atlas-eq` and the on-demand `atlas-equalizer.service`. The private PipeWire regression in `hypr/.config/hypr/scripts/tests/atlas-equalizer.sh` measured −12.00 dB in both channels at 1 kHz and confirmed Flat, switching outputs, bypass and the default sink.
+- Native optional profiles live under `mango/` and `umbriel/`. Their installers are `./install.sh --mango` and `./install.sh --umbriel`. In two-output isolated sessions, tested launchers, Settings, per-output fullscreen suppression, notification delivery, workspace changes, capture through the desktop portal, and lock recovery after a forced shell restart. Native Arch and simulated WSL installer plans were checked. Physical SDDM logins into both experimental sessions, Windows-side presentation, and physical high-refresh and multi-display feel remain open.
+- The opt-in SDDM theme lives under `system/usr/share/sddm/themes/atlas`. A disposable Arch VM ran the real appearance installer, exercised failed-password retry and a successful PAM login, then ran the restore path and displayed the previous greeter. The release checks include motion-lint, theme-parity, settings-index-check, both bar geometry suites and quickshell-doctor's self-test.
+
 ## Where changes belong
 
 - GNU Stow packages live under each app directory, usually at `<package>/.config/<app>/`. Edit the repo sources. On this machine Hyprland, Quickshell and Fastfetch resolve back to them. Fish's plugin directories contain individual symlinks and host-local plugin files, so a new Fish function needs its own link or a restow.

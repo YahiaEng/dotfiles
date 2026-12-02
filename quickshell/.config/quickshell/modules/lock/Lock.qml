@@ -25,7 +25,9 @@ Scope {
 
     FileView {
         id: lockState
-        path: Compositor.isNiri ? Compositor.niriSocket + ".quickshell-lock"
+        path: Compositor.isMango || Compositor.isUmbriel
+            ? root.runtimeDir + "/atlas-lock-" + encodeURIComponent(Quickshell.env(Compositor.isMango ? "MANGO_INSTANCE_SIGNATURE" : "UMBRIEL_SOCKET") || Quickshell.env("WAYLAND_DISPLAY"))
+            : Compositor.isNiri ? Compositor.niriSocket + ".quickshell-lock"
             : root.instance && root.runtimeDir ? root.runtimeDir + "/hypr/" + root.instance + "/quickshell-lock.state" : ""
         blockLoading: true
         blockWrites: true

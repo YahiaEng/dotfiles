@@ -1,0 +1,43 @@
+[general]
+autostart = ["~/.config/hypr/scripts/atlas-session-start"]
+show_cheatsheet = false
+
+[layout]
+mode = "scrolling"
+
+[[window_rule]]
+match.app_id = "^org[.]quickshell$"
+default_floating = true
+
+[keybinds]
+"Mod+Tab" = "overview-toggle"
+"Mod+Q" = "window-close"
+"Mod+F" = "window-toggle-fullscreen"
+"Mod+Return" = { action = "spawn uwsm app -- kitty.desktop", repeat = false }
+"Mod+space" = { action = "spawn qs ipc call launcher open apps", repeat = false }
+"Mod+Shift+space" = { action = "spawn qs ipc call launcher toggleMenu", repeat = false }
+"Mod+w" = { action = "spawn qs ipc call launcher open wallpaper", repeat = false }
+"Mod+d" = { action = "spawn qs ipc call dashboard toggle", repeat = false }
+"Mod+m" = { action = "spawn qs ipc call dashboard toggleMedia", repeat = false }
+"Mod+comma" = { action = "spawn qs ipc call settings toggle", repeat = false }
+"Mod+l" = { action = "spawn qs ipc call lock lock", repeat = false }
+"Mod+t" = { action = "spawn qs ipc call launcher open theme", repeat = false }
+"Mod+a" = { action = "spawn qs ipc call panel toggle audio", repeat = false }
+"Mod+1" = "workspace-switch 1"
+"Mod+Shift+1" = "window-move-to-workspace 1"
+"Mod+2" = "workspace-switch 2"
+"Mod+Shift+2" = "window-move-to-workspace 2"
+"Mod+3" = "workspace-switch 3"
+"Mod+Shift+3" = "window-move-to-workspace 3"
+"Mod+4" = "workspace-switch 4"
+"Mod+Shift+4" = "window-move-to-workspace 4"
+"Mod+5" = "workspace-switch 5"
+"Mod+Shift+5" = "window-move-to-workspace 5"
+"Mod+6" = "workspace-switch 6"
+"Mod+Shift+6" = "window-move-to-workspace 6"
+"Mod+7" = "workspace-switch 7"
+"Mod+Shift+7" = "window-move-to-workspace 7"
+"Mod+8" = "workspace-switch 8"
+"Mod+Shift+8" = "window-move-to-workspace 8"
+"Mod+9" = "workspace-switch 9"
+"Mod+Shift+9" = "window-move-to-workspace 9"

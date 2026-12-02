@@ -17,10 +17,11 @@ CORE_ONLY=false
 GAMING_ONLY=false
 PLAN_ONLY=false
 NIRI_ONLY=false
+EXTRA_SESSION=""
 
 usage() {
     cat <<'USAGE'
-Usage: install.sh [--core-only | --gaming-only | --niri] [--plan] [--help]
+Usage: install.sh [--core-only | --gaming-only | --niri | --mango | --umbriel] [--plan] [--help]
 
   A full install detects native Arch or Arch WSL2 and sets up Hyprland
   for that environment. Run ./stow.sh afterwards to link your dotfiles.
@@ -28,6 +29,8 @@ Usage: install.sh [--core-only | --gaming-only | --niri] [--plan] [--help]
   --core-only   Install shared desktop tools for the verification gate.
   --gaming-only Install gaming tools and apply this host's gaming setup.
   --niri        Add the Niri session to an existing native Arch setup.
+  --mango       Add the experimental Mango Atlas session on native Arch.
+  --umbriel     Add the experimental Umbriel Atlas session on native Arch.
   --plan        Print the detected environment, packages and setup steps.
                 Runs without sudo and makes no changes.
   --help, -h    Show this help message and exit.
@@ -42,6 +45,11 @@ while [[ $# -gt 0 ]]; do
             ;;
         --gaming-only)
             GAMING_ONLY=true
+            shift
+            ;;
+        --mango|--umbriel)
+            [[ -z "$EXTRA_SESSION" ]] || { echo "Select one compositor per invocation." >&2; exit 2; }
+            EXTRA_SESSION=${1#--}
             shift
             ;;
         --niri)
@@ -77,6 +85,41 @@ fi
 PLATFORM=native
 if [[ "$(systemd-detect-virt 2>/dev/null || true)" == wsl || "$(uname -r)" == *[Mm]icrosoft* ]]; then
     PLATFORM=wsl
+fi
+
+if [[ -n "$EXTRA_SESSION" ]]; then
+    if [[ $PLATFORM != native ]] || "$CORE_ONLY" || "$GAMING_ONLY" || "$NIRI_ONLY"; then
+        echo 'Choose one native compositor session for this installation.' >&2
+        exit 2
+    fi
+    packages=(swayidle)
+    aur=()
+    if [[ $EXTRA_SESSION == mango ]]; then
+        packages+=(mangowm xdg-desktop-portal-wlr)
+    else
+        aur+=(umbriel-git xdg-desktop-portal-umbriel-git)
+    fi
+    if "$PLAN_ONLY"; then
+        printf 'Environment: Native Arch\nSession: %s\nPacman: %s\nAUR: %s\n' "$EXTRA_SESSION" "${packages[*]}" "${aur[*]}"
+        exit 0
+    fi
+    [[ -x "$HOME/.config/hypr/scripts/atlas-session-start" ]] || { echo 'Install and stow the shared desktop first.' >&2; exit 1; }
+    stow --simulate --restow --dir "$REPO_DIR" --target "$HOME" "$EXTRA_SESSION"
+    if (( ${#aur[@]} )); then
+        helper=$(command -v paru || command -v yay) || { echo 'Install paru or yay to build the Umbriel packages.' >&2; exit 1; }
+        "$helper" -S --needed "${aur[@]}"
+    fi
+    sudo pacman -S --needed "${packages[@]}"
+    if [[ $EXTRA_SESSION == mango ]]; then
+        mango -p -c "$REPO_DIR/mango/.config/mango/config.conf"
+    else
+        umbriel config validate -c "$REPO_DIR/umbriel/.config/umbriel/config.toml"
+    fi
+    stow --restow --dir "$REPO_DIR" --target "$HOME" "$EXTRA_SESSION"
+    sudo install -Dm644 "$REPO_DIR/system/usr/share/wayland-sessions/$EXTRA_SESSION-atlas.desktop" \
+        "/usr/share/wayland-sessions/$EXTRA_SESSION-atlas.desktop"
+    systemctl --user daemon-reload
+    exit 0
 fi
 
 if "$NIRI_ONLY"; then

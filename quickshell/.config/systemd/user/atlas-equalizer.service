@@ -1,0 +1,7 @@
+[Unit]
+Description=Atlas Shell per-stream stereo equalizer
+After=pipewire.service
+BindsTo=pipewire.service
+
+[Service]
+ExecStart=%h/.config/hypr/scripts/atlas-eq serve

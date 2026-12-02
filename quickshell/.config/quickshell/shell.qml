@@ -54,9 +54,11 @@ ShellRoot {
 
     // Weaselway assigns the chosen main display to its first virtual output.
     readonly property var mainScreen: Quickshell.env("DONT_PROMPT_WSL_INSTALL") === "1"
-        ? Quickshell.screens.find(screen => screen.name === "Virtual-1") ?? null : null
-    readonly property var additionalScreens: mainScreen
-        ? Quickshell.screens.filter(screen => /^Virtual-[2-4]$/.test(screen.name)) : []
+        ? Quickshell.screens.find(screen => screen.name === "Virtual-1") ?? null
+        : null
+    readonly property var primaryBarScreen: mainScreen || Quickshell.screens[0] || null
+    readonly property var additionalScreens: primaryBarScreen
+        ? Quickshell.screens.filter(screen => screen !== primaryBarScreen && (!Compositor.isWeaselway || /^Virtual-[2-4]$/.test(screen.name))) : []
     property var dashboardScreen: mainScreen
     property var launcherScreen: mainScreen
 
@@ -85,7 +87,8 @@ ShellRoot {
     // no match.
     readonly property string _edgeBarStyleRaw: Prefs.getValue("edgeBar.style")
     readonly property var _edgeBarStyles: ["off", "continuous", "brackets", "segmented", "halo"]
-    readonly property string edgeBarStyle: root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
+    readonly property string desktopLayout: Prefs.getValue("bar.layout")
+    readonly property string edgeBarStyle: desktopLayout !== "rails" ? "off" : root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
     // Answers "is any rail present at all" — NEVER "is the style non-off"
     // reasoned about at a call site. Launcher.qml's direction branch reads
     // ONLY this predicate, per Q2b — the load-bearing detail that keeps a
@@ -573,7 +576,7 @@ ShellRoot {
         // Widened by Phase 18 Plan 05's bar always-on charge — see the
         // named comment block beside audioTruthNeeded below for the full
         // reasoning; the same charge applies here.
-        drawerOpen: dashboardLoader.active || barInstance.requiresMedia
+        drawerOpen: dashboardLoader.active || barInstance.requiresMedia || secondaryBars.instances.some(bar => bar.requiresMedia)
     }
 
     // ── In-process lock screen (quick task 260827-833, LOCK-01) ──────────
@@ -624,7 +627,17 @@ ShellRoot {
 
     WeatherBackend {
         id: weatherBackendInstance
-        drawerOpen: dashboardLoader.active
+        drawerOpen: !lockInstance.lock.locked && (dashboardLoader.active || forecastCards.instances.some(item => item.active))
+    }
+
+    Variants {
+        id: forecastCards
+        model: Quickshell.screens
+        LazyLoader {
+            required property var modelData
+            active: Prefs.getValue("weather.pin") && !lockInstance.lock.locked && !Compositor.fullscreenOn(modelData)
+            ForecastCompanion { screen: modelData; backend: weatherBackendInstance }
+        }
     }
 
     // ── News backend (quick task 260819-6oy) — the notification centre's
@@ -659,7 +672,7 @@ ShellRoot {
         // Widened by Phase 18 Plan 05's bar always-on charge — see the
         // named comment block beside audioTruthNeeded below for the full
         // reasoning; the same charge applies here.
-        drawerOpen: dashboardLoader.active || barInstance.requiresResources
+        drawerOpen: dashboardLoader.active || barInstance.requiresResources || secondaryBars.instances.some(bar => bar.requiresResources)
     }
 
     // ── QML bar (Phase 18 Plan 01 tracer, QBAR-01; wired up in full by
@@ -697,7 +710,7 @@ ShellRoot {
         // Holds the swell for as long as the surface it summoned is up, so
         // the bulge does not collapse under the dashboard the moment the
         // pointer leaves it and enters the panel.
-        dashboardOpen: dashboardLoader.active && (!root.mainScreen || root.dashboardScreen === outputBar.screen)
+        dashboardOpen: dashboardLoader.active && (root.dashboardScreen || root.primaryBarScreen) === outputBar.screen
         audioBackend: audioBackendInstance
         mediaBackend: mediaBackendInstance
         systemResources: systemResourcesInstance
@@ -705,17 +718,20 @@ ShellRoot {
         bluetoothBackend: bluetoothBackendInstance
         // Phase 18 Plan 15 (QBAR-07) — a binding, never an external write.
         // The same shape the backend gate properties above already use.
-        visibilityState: root.barVisibilityState
+        visibilityState: root.desktopLayout === "taskbar" ? "hidden-hard"
+            : root.desktopLayout === "dock" && Compositor.fullscreenOn(outputBar.screen) ? "hidden-hard"
+            : root.desktopLayout === "dock" && root.fullscreenBlocking && root.barVisibilityState === "hidden-hard" ? "visible"
+            : root.barVisibilityState
         // Phase 18 Plan 16 (QBAR-08) — the whole composition. BarReveal is
         // a pure function of live pointer/modifier state; 18-15 already
         // folded revealOverride into barRendered and excluded it from
         // zoneReserved, so nothing in Bar.qml itself changes to make
         // reveal work. See BarReveal.qml's own header for the full
         // ownership statement.
-        revealOverride: BarReveal.revealActive
+        revealOverride: root.desktopLayout !== "taskbar" && BarReveal.revealActive
         onPanelRequested: (name) => root.openPanel(name)
         onDashboardRequested: (tabIndex) => {
-            root.dashboardScreen = root.mainScreen ? outputBar.screen : null;
+            root.dashboardScreen = outputBar.screen;
             root.dashboardTabIndex = tabIndex;
             dashboardLoader.active = true;
         }
@@ -729,12 +745,12 @@ ShellRoot {
         // the same `openSettings()` verb Super+comma and the QML menu
         // already call — never a second summon path.
         onSettingsRequested: root.openSettings()
-        onDashboardDwellTriggered: root.hoverDashboard(root.mainScreen ? outputBar.screen : null)
+        onDashboardDwellTriggered: root.hoverDashboard(outputBar.screen)
     }
 
     OutputBar {
         id: barInstance
-        screen: root.mainScreen
+        screen: root.primaryBarScreen
     }
 
     Binding {
@@ -853,7 +869,7 @@ ShellRoot {
     // stashed — on a restart with a rail already up the live value is
     // already 0, and capturing that would destroy the remembered size.
     function _applyWindowRim(): void {
-        if (Compositor.isNiri)
+        if (Compositor.externalWorkspaces)
             return;
         if (root.edgeBarStyle === "off") {
             root._setBorderSize(Prefs.getValue("edgeBar.restoreBorderSize"));
@@ -903,6 +919,23 @@ ShellRoot {
     readonly property bool edgeBarRightRail: root.edgeBarMergedTop || root.edgeBarDetachedContinuous
     readonly property bool outerBarRailCovered: BarStyle.styled && root.barVisibilityState !== "hidden-hard"
 
+    Variants {
+        model: Quickshell.screens
+        LazyLoader {
+            id: outputDock
+            required property var modelData
+            active: root.desktopLayout !== "rails" && !lockInstance.lock.locked
+                && !Compositor.fullscreenOn(modelData)
+                && (root.barVisibilityState !== "hidden-hard" || root.fullscreenBlocking)
+            AtlasDock {
+                screen: outputDock.modelData
+                taskbar: root.desktopLayout === "taskbar"
+                onLauncherRequested: root.hoverLauncher(outputDock.modelData)
+                onDashboardRequested: root.hoverDashboard(outputDock.modelData)
+            }
+        }
+    }
+
     component OutputEdges: Scope {
         id: outputEdges
         property var outputScreen: null
@@ -924,11 +957,11 @@ ShellRoot {
                 runsToCorner: root.edgeBarDetachedContinuous
                 cornerRunExtension: outputEdges.rightJoinExtension
                 absoluteEdge: outputEdges.outerBrackets || (root.outerBarRailCovered && !BarEntryModel.isVertical)
-                bulgeWidth: root._openTopPanel && outputEdges.outputScreen === root.mainScreen
+                bulgeWidth: root._openTopPanel && outputEdges.outputScreen === root.primaryBarScreen
                     ? root._openTopPanel.panelWidth : Design.edgeBarBulgeWidthTop
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
                 surfaceOpen: (dashboardLoader.active && outputEdges.outputScreen === root.dashboardScreen)
-                    || (root._openTopPanel !== null && outputEdges.outputScreen === root.mainScreen)
+                    || (root._openTopPanel !== null && outputEdges.outputScreen === root.primaryBarScreen)
                 onBulgeHoverTriggered: root.hoverDashboard(outputEdges.outputScreen)
             }
         }
@@ -982,7 +1015,7 @@ ShellRoot {
         }
     }
 
-    OutputEdges { outputScreen: root.mainScreen }
+    OutputEdges { outputScreen: root.primaryBarScreen }
 
     Variants {
         model: root.additionalScreens
@@ -1218,6 +1251,10 @@ ShellRoot {
     // again DURING the exit is a no-op rather than an instant reopen,
     // because `_beginDismiss()` guards re-entry.
     function toggleOverview() {
+        if (Compositor.isMango || Compositor.isUmbriel) {
+            Quickshell.execDetached(Compositor.isMango ? ["mmsg","dispatch","toggleoverview"] : ["umbriel","msg","overview-toggle"]);
+            return;
+        }
         if (Compositor.isNiri) {
             Quickshell.execDetached(["niri", "msg", "action", "toggle-overview"]);
             return;
@@ -1843,7 +1880,7 @@ ShellRoot {
     // permanently unsummonable if the IPC read is ever momentarily
     // unavailable — failing closed would sacrifice DASH-01 to protect
     // DASH-08.
-    readonly property bool fullscreenBlocking: Compositor.isNiri ? Compositor.niriFullscreen
+    readonly property bool fullscreenBlocking: Compositor.isMango || Compositor.isUmbriel ? Compositor.fullscreenOn(root.dashboardScreen || root.mainScreen) : Compositor.isNiri ? Compositor.niriFullscreen
         : (Hyprland.activeToplevel?.lastIpcObject?.fullscreen ?? 0) === 2
 
     // Hyprland.activeToplevel.lastIpcObject can lag the instant a

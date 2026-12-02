@@ -165,7 +165,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-" + panelWindow.namespaceSuffix
-    WlrLayershell.keyboardFocus: Compositor.isNiri ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     color: "transparent"
 
     // ── Design-derived constants, re-declared exactly as Dashboard.qml's
@@ -308,7 +308,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [ panelWindow ]
-        active: !Compositor.isNiri
+        active: !Compositor.externalWorkspaces
         onCleared: panelWindow.requestDismiss()
     }
 

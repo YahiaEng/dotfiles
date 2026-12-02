@@ -61,6 +61,7 @@ Singleton {
     // state or an error. The value is only ever COMPARED here; it never
     // reaches a dispatch string, a process argument or a constructed path.
     readonly property string orientation: {
+        if (Prefs.getValue("bar.layout") !== "rails") return root.orientationHorizontal;
         var raw = (orientationFile.text() || "").trim();
         return raw === root.orientationVertical ? root.orientationVertical : root.orientationHorizontal;
     }

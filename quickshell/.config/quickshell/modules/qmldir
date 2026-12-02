@@ -79,3 +79,5 @@ ThemedScrollBar 1.0 ThemedScrollBar.qml
 # shell.qml mounts two ordinary instances (top and bottom), the same
 # "one type, N instances" posture as ThemedToolTip above.
 EdgeBar 1.0 EdgeBar.qml
+AtlasPalette 1.0 AtlasPalette.qml
+AtlasButton 1.0 AtlasButton.qml

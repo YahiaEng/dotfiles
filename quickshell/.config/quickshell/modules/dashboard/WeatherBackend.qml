@@ -95,6 +95,13 @@ import "../"
 Scope {
     id: root
 
+    property string editingOutput: ""
+    function editCompanion(name) {
+        editingOutput = name;
+        editTimeout.restart();
+    }
+    Timer { id: editTimeout; interval: 30000; onTriggered: root.editingOutput = "" }
+
     // D-41: "populated" | "pending" | "empty"
     property string widgetState: "empty"
 
@@ -806,8 +813,8 @@ Scope {
     function formatDayLabel(isoDate, nowDate) {
         try {
             var d = new Date(isoDate.replace(/-/g, "/"));
-            var now = nowDate || new Date(root.nowMs);
-            if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate())
+            var today = nowDate ? Qt.formatDateTime(nowDate, "yyyy-MM-dd") : root.placeTime.slice(0, 10);
+            if (isoDate === today)
                 return "Today";
             return Qt.formatDateTime(d, "ddd");
         } catch (e) {
@@ -862,27 +869,40 @@ Scope {
     // array cannot silently offset the whole strip). Short of a full
     // window, the short list is published as-is — the tab renders its
     // fixed cells with placeholders in the empty slots.
+    // Open-Meteo returns local civil times and the location's UTC offset.
+    readonly property string placeTime: {
+        const offset = payload?.utc_offset_seconds ?? -new Date(nowMs).getTimezoneOffset() * 60;
+        return new Date(nowMs + offset * 1000).toISOString();
+    }
+
+    function hoursForDay(day) {
+        if (!day || day === placeTime.slice(0, 10))
+            return hourlyWindow;
+        const hourly = payload?.hourly;
+        if (!Array.isArray(hourly?.time) || !Array.isArray(hourly.temperature_2m)) return [];
+        const indices = [];
+        for (let i = 0; i < hourly.time.length; i++)
+            if (hourly.time[i].startsWith(day + "T") && Number.isFinite(hourly.temperature_2m[i]))
+                indices.push(i);
+        const count = Math.min(hourColumns, indices.length);
+        return Array.from({length: count}, (_, n) => {
+            const i = indices[Math.floor(n * indices.length / count)];
+            return {time: hourly.time[i], temperature: hourly.temperature_2m[i], label: labelForWeatherCode(hourly.weather_code?.[i])};
+        });
+    }
+
     readonly property var hourlyWindow: {
         if (!root.hasPayload || !root.payload || !root.payload.hourly)
             return [];
         var h = root.payload.hourly;
         if (!Array.isArray(h.time) || !Array.isArray(h.temperature_2m))
             return [];
-        var now = new Date(root.nowMs);
-        var startIdx = 0;
-        for (var i = 0; i < h.time.length; i++) {
-            var t = new Date(h.time[i].replace("T", " "));
-            if (t.getFullYear() === now.getFullYear() && t.getMonth() === now.getMonth() && t.getDate() === now.getDate() && t.getHours() === now.getHours()) {
-                startIdx = i;
-                break;
-            }
-            if (t > now) {
-                startIdx = i;
-                break;
-            }
-        }
+        const localHour = root.placeTime.slice(0, 13);
+        const startIdx = h.time.findIndex(time => time.slice(0, 13) >= localHour);
+        if (startIdx < 0) return [];
         var out = [];
         for (var j = startIdx; j < h.time.length && out.length < root.hourColumns; j++) {
+            if (!Number.isFinite(h.temperature_2m[j])) continue;
             var code = (Array.isArray(h.weather_code) && h.weather_code[j] !== undefined) ? h.weather_code[j] : null;
             out.push({
                 time: h.time[j],
@@ -902,12 +922,10 @@ Scope {
         var d = root.payload.daily;
         if (!Array.isArray(d.time))
             return [];
-        var now = new Date(root.nowMs);
-        var todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+        const today = root.placeTime.slice(0, 10);
         var out = [];
         for (var i = 0; i < d.time.length && out.length < root.forecastDays; i++) {
-            var dayDate = new Date(d.time[i].replace(/-/g, "/"));
-            if (dayDate.getTime() < todayStart)
+            if (d.time[i] < today)
                 continue;
             var code = (Array.isArray(d.weather_code) && d.weather_code[i] !== undefined) ? d.weather_code[i] : null;
             out.push({

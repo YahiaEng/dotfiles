@@ -279,6 +279,9 @@ theme_engine_generate() {
     # return here into .last-render-error.log while leaving the desktop
     # unchanged.
     theme_engine_render_motion_files "$tmp" || return 1
+    local motion_style
+    motion_style=$(jq -er '.motion_style' "$tmp$STATE_DIR/motion.json") || return 1
+    cat "$LIB_DIR/../niri-motion/$motion_style.kdl" >> "$tmp$STATE_DIR/niri.kdl" || return 1
 
     # TOKEN-03/D-01/D-34: sass precompile of GTK3-consumed stylesheets — a
     # fourth sibling writer, same shape and same propagated-never-swallowed

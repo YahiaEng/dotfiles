@@ -91,6 +91,13 @@ PageBase {
         title: "Theme"
         icon: "palette"
 
+        ToggleRow {
+            label: "Static artwork"
+            subtext: "Pause ambient forecast rotation and use still wallpaper previews"
+            checked: Prefs.getValue("appearance.staticArtwork")
+            onToggled: value => Prefs.setValue("appearance.staticArtwork", value)
+        }
+
         SelectRow {
             label: "Window material"
             subtext: "Surface finish for shell windows"

@@ -173,7 +173,7 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
-    WlrLayershell.keyboardFocus: Compositor.isNiri ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     color: "transparent"
 
@@ -1540,7 +1540,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: grab
         windows: [launcherWindow]
-        active: !Compositor.isNiri
+        active: !Compositor.externalWorkspaces
         onCleared: launcherWindow._beginDismiss()
     }
 

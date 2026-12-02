@@ -478,6 +478,12 @@ PanelWindow {
         //    Design.popoutMaxWidth. ───────────────────────────────────
         Column {
             id: bodyColumn
+            transformOrigin: popoutWindow.vertical ? Item.Right : Item.Top
+            scale: popoutWindow.opened ? 1 : 0.94
+            Behavior on scale {
+                enabled: Motion.motionEnabled && popoutWindow._armed
+                NumberAnimation { duration: Motion.spatialInDuration; easing.type: Easing.OutCubic }
+            }
             anchors.top: popoutHeader.bottom
             anchors.left: parent.left
             anchors.leftMargin: Design.spacingMd

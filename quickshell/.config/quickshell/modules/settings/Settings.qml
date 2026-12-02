@@ -143,10 +143,10 @@ FloatingWindow {
     readonly property color surfaceBase: Colours.surfaceVariant
     readonly property real panelSurfaceOpacity: 0.78
     color: "transparent"
-    minimumSize.width: 800
+    minimumSize.width: 340
     minimumSize.height: 500
     implicitHeight: Math.max(500, Math.round(win._screenHeight * win._heightMult))
-    implicitWidth: Math.max(800, Math.round(win.implicitHeight * win._aspectRatio))
+    implicitWidth: Math.min((win.screen?.width || 1920) - 24, Math.max(800, Math.round(win.implicitHeight * win._aspectRatio)))
 
     // ── Nav rail width — Caelestia's own formula, verbatim ──────────────
     //    `Math.min(maxNavWidth, width / 3)` with maxNavWidth 600
@@ -167,7 +167,10 @@ FloatingWindow {
     //    The knock-on is the point, not a side effect: at 597 the content
     //    pane is 1195 wide, so PageBase's centred 800px column sits in
     //    ~173px of air per side instead of ~330px.
-    readonly property int navRailWidth: Math.min(600, Math.round(Math.max(win.width, win.implicitWidth) / 3))
+    readonly property bool compactNavigation: width < 880
+    property bool browsingPages: false
+    readonly property int navRailWidth: compactNavigation ? width : Math.min(600, Math.round(width / 3))
+
 
     Rectangle {
         id: background
@@ -189,21 +192,40 @@ FloatingWindow {
         }
     }
 
+    AtlasButton {
+        id: destinations
+        visible: win.compactNavigation
+        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 6 }
+        text: win.browsingPages ? "Back to " + PageRegistry.pages[win.sState.currentPageIdx].label
+            : "Settings  ›  " + PageRegistry.pages[win.sState.currentPageIdx].label
+        Accessible.name: win.browsingPages ? text : "Choose a settings page"
+        onClicked: win.browsingPages = !win.browsingPages
+    }
+
     Row {
         anchors.fill: parent
-
+        anchors.topMargin: win.compactNavigation ? destinations.height + 12 : 0
         NavRail {
             id: navRail
             width: win.navRailWidth
             height: parent.height
+            visible: !win.compactNavigation || win.browsingPages
             sState: win.sState
+            onDestinationChosen: win.browsingPages = false
         }
-
         Pages {
             id: pagesHost
-            width: parent.width - navRail.width
+            visible: !win.compactNavigation || !win.browsingPages
+            width: win.compactNavigation ? parent.width : parent.width - navRail.width
             height: parent.height
             sState: win.sState
+        }
+    }
+    Shortcut {
+        sequence: "Ctrl+F"
+        onActivated: {
+            if (win.compactNavigation) win.browsingPages = true;
+            navRail.focusSearch();
         }
     }
 
@@ -220,6 +242,7 @@ FloatingWindow {
         // affordance's own action; only closes the whole window once the
         // sub-page stack is empty.
         Keys.onEscapePressed: {
+            if (win.compactNavigation && win.browsingPages) { win.browsingPages = false; return; }
             if (win.sState.subPageIdxStack.length > 0)
                 win.sState.closeSubPage();
             else
@@ -324,7 +347,7 @@ FloatingWindow {
         // windows belong to another process and cannot join `windows`
         // above, so the exclusive grab has to step aside or their clicks
         // land here instead.
-        active: !Compositor.isNiri && !win.sState.externalDialogOpen
+        active: !Compositor.externalWorkspaces && !win.sState.externalDialogOpen
         // Guarded for the same reason: with the grab released, the
         // ordinary click-outside dismiss must not fire and close Settings
         // out from under the dialog the operator is typing into.

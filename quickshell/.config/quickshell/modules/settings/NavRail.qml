@@ -28,6 +28,9 @@ import "../dashboard"
 Item {
     id: root
 
+    signal destinationChosen()
+    property int selectedResult: 0
+    function focusSearch() { searchField.forceActiveFocus(); searchField.selectAll(); }
     required property SettingsState sState
 
     Rectangle {
@@ -46,7 +49,19 @@ Item {
             id: searchField
             width: parent.width
             placeholderText: "Search settings"
-            onTextChanged: root.sState.searchText = text
+            onTextChanged: { root.selectedResult = 0; root.sState.searchText = text; }
+            Keys.onDownPressed: event => {
+                event.accepted = !!text && root.sState.searchResults.length > 0;
+                if (event.accepted) root.selectedResult = Math.min(root.sState.searchResults.length - 1, root.selectedResult + 1);
+            }
+            Keys.onUpPressed: event => {
+                event.accepted = !!text && root.sState.searchResults.length > 0;
+                if (event.accepted) root.selectedResult = Math.max(0, root.selectedResult - 1);
+            }
+            onAccepted: {
+                const result = root.sState.searchResults[root.selectedResult];
+                if (result) { root.sState.selectSearchResult(result); root.destinationChosen(); }
+            }
             font.pixelSize: Design.settingsFontRow
             color: Colours.onSurface
             placeholderTextColor: Colours.onSurfaceVariant
@@ -326,7 +341,7 @@ Item {
                             id: navMouseArea
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: root.sState.goToPage(navSlot.index)
+                            onClicked: { root.sState.goToPage(navSlot.index); root.destinationChosen(); }
                         }
 
                     }
@@ -345,6 +360,7 @@ Item {
 
                     delegate: Rectangle {
                         id: resultItem
+                        required property int index
 
                         required property var modelData
 
@@ -353,7 +369,7 @@ Item {
                         radius: 12
                         color: "transparent"
                         border.width: 2
-                        border.color: resultHover.containsMouse ? Colours.primary : Qt.alpha(Colours.primary, 0)
+                        border.color: resultHover.containsMouse || (searchField.activeFocus && index === root.selectedResult) ? Colours.primary : Qt.alpha(Colours.primary, 0)
 
                         Behavior on border.color {
                             enabled: Motion.motionEnabled
@@ -392,7 +408,7 @@ Item {
                             id: resultHover
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: root.sState.selectSearchResult(resultItem.modelData)
+                            onClicked: { root.sState.selectSearchResult(resultItem.modelData); root.destinationChosen(); }
                         }
                     }
                 }

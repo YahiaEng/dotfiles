@@ -162,11 +162,11 @@ PanelWindow {
     //    `groupedHistory` — D-19-26's "auto-collapses when it empties" is
     //    therefore a structural consequence of the grouping above, not a
     //    branch this map has to implement. ───────────────────────────────
-    property var expandedApps: ({})
+    readonly property var expandedApps: NotifServer.historyExpandedApps
     function toggleGroupExpanded(appName) {
         var next = Object.assign({}, centreWindow.expandedApps);
         next[appName] = !next[appName];
-        centreWindow.expandedApps = next;
+        NotifServer.historyExpandedApps = next;
     }
 
     // ── One shared clock for every relative timestamp in the centre
@@ -219,7 +219,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-notif-centre"
     // GATE-02 supersession of D-19-18 — see this file's own header.
-    WlrLayershell.keyboardFocus: Compositor.isNiri ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     color: "transparent"
 
     // ── Click-outside dismissal (GATE-02 supersession of D-19-18) ───────
@@ -231,7 +231,7 @@ PanelWindow {
     HyprlandFocusGrab {
         id: centreFocusGrab
         windows: [centreWindow]
-        active: !Compositor.isNiri && NotifServer.centreOpen
+        active: !Compositor.externalWorkspaces && NotifServer.centreOpen
         onCleared: centreWindow.close()
     }
 
@@ -1173,6 +1173,18 @@ PanelWindow {
                 // finishes.
                 ListView {
                     id: historyList
+                    onMovementEnded: {
+                        const i = indexAt(1, contentY + 1);
+                        if (i >= 0) NotifServer.historyAnchor = centreWindow.groupedHistory[i].appName;
+                    }
+                    onCountChanged: if (count && NotifServer.historyAnchor && !restored) Qt.callLater(restoreAnchor)
+                    property bool restored: false
+                    function restoreAnchor() {
+                        if (!count || restored) return;
+                        restored = true;
+                        const i = centreWindow.groupedHistory.findIndex(g => g.appName === NotifServer.historyAnchor);
+                        if (i >= 0) positionViewAtIndex(i, ListView.Beginning);
+                    }
                     anchors.fill: parent
                     model: centreWindow.visible ? centreWindow.groupedHistory : []
                     spacing: Design.spacingSm

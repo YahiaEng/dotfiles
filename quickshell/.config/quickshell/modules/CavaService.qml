@@ -40,13 +40,14 @@ Singleton {
     id: root
 
     readonly property string homeDir: Quickshell.env("HOME")
-    readonly property string cavaConfigPath: root.homeDir + "/.config/cava/config"
+    readonly property bool softwareRendering: Quickshell.env("QUICKSHELL_SOFTWARE_RENDERING") === "1"
+    readonly property string cavaConfigPath: root.homeDir + "/.config/cava/" + (softwareRendering ? "atlas-software.conf" : "config")
 
     // D-21-03's bar count. Also the cap the reader enforces on every
     // published frame (T-21-02) — a malformed or hostile stdout line
     // carrying more fields than this is truncated, never allowed to grow
     // the array without bound.
-    readonly property int barCount: 60
+    readonly property int barCount: softwareRendering ? 16 : 60
 
     // The parsed amplitude array, values 0..1, one per cava band.
     property var _bars: []

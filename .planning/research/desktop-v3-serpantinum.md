@@ -4,7 +4,11 @@
 
 Atlas Shell is the name of this desktop redesign. The engineering roadmap already records v3.0 *Quickshell Foundation & Motion Language* and v4.0 *Shell Migration & Debt Paydown* as shipped. A future implementation can take the next internal milestone number. This is a proposal against local commit `2171258`. The upstream checkout identified itself as 2.6.4 at `9dafd491`. [Existing roadmap](../ROADMAP.md) · [Upstream snapshot](https://github.com/ilyamiro/serpantinum/tree/9dafd49158fa301cedbae40d58b4ebba91d83f60)
 
-## First implementation on the v3 branch
+## Atlas Shell implementation
+
+The desktop implementation is on `main`. The user guide lists each entry point, the tested compositor versions, the sound and motion measurements, and the checks that still need physical hardware. The browser interactions below remain design prototypes. [Atlas Shell user guide](../../README.md#using-atlas-shell)
+
+## Initial window material implementation
 
 Settings → Appearance → Theme → Window material switches three Atlas windows between Blur and Liquid Glass. Settings, Appearance Atelier and Package Workbench share a shader that samples the active wallpaper or its video poster, bends the image around the window edges and blends it with the theme beneath the text. The Blur default inherits the compositor’s capabilities. Ordinary application windows use their compositor settings. The Settings rail also gives each group a visible heading. [Serpantinum’s style control](https://github.com/ilyamiro/serpantinum/blob/9dafd49158fa301cedbae40d58b4ebba91d83f60/src/quickshell/guide/theme/ThemeAppearanceSection.qml#L203-L226) · [Atlas material](../../quickshell/.config/quickshell/modules/AtlasWindowGlass.qml)
 

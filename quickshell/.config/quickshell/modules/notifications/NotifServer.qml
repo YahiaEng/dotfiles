@@ -62,6 +62,8 @@ Singleton {
     //    own item shape has to stand on its own regardless of whether a
     //    popup ever existed. Newest-first, same ordering convention as
     //    `popups`. Capped at Design.notifHistoryCap, oldest dropped.
+    property var historyExpandedApps: ({})
+    property string historyAnchor: ""
     property var history: []
 
     // ── Do-not-disturb (D-19-36, QNOTIF-09) — persisted to disk through

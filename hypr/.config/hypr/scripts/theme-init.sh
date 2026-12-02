@@ -34,7 +34,7 @@ if [[ -f "$WALLPAPER" ]]; then
 fi
 
 # Load the optional cursor plugin in the background during login.
-if [[ -z "${NIRI_SOCKET:-}" ]]; then
+if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
     ~/.config/hypr/scripts/hyprpm-complete.sh >/dev/null 2>&1 &
 fi
 

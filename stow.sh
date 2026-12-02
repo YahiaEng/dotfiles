@@ -41,6 +41,10 @@ if [[ "$(systemd-detect-virt 2>/dev/null || true)" != wsl && "$(uname -r)" != *[
     PACKAGES+=(niri)
 fi
 
+for session in mango umbriel; do
+    if [[ -f /usr/share/wayland-sessions/$session-atlas.desktop ]]; then PACKAGES+=("$session"); fi
+done
+
 echo "╔══════════════════════════════════════════╗"
 echo "║       Stowing dotfile packages...        ║"
 echo "╚══════════════════════════════════════════╝"

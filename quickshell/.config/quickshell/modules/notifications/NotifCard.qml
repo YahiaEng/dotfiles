@@ -132,6 +132,7 @@ Item {
         preventStealing: true
 
         property real _startY: 0
+        property bool expandedByDrag: false
 
         onEntered: card._pauseDismissTimer()
         onExited: {
@@ -145,6 +146,7 @@ Item {
         onPressed: event => {
             card._pauseDismissTimer();
             gestureArea._startY = event.y;
+            gestureArea.expandedByDrag = false;
             if (event.button === Qt.MiddleButton)
                 NotifServer.dismiss(card.notifId);
         }
@@ -159,12 +161,14 @@ Item {
         onPositionChanged: event => {
             if (gestureArea.pressed) {
                 var diffY = event.y - gestureArea._startY;
-                if (Math.abs(diffY) > Design.notifExpandThresholdPx)
+                if (Math.abs(diffY) > Design.notifExpandThresholdPx) {
+                    gestureArea.expandedByDrag = true;
                     card.expanded = diffY > 0;
+                }
             }
         }
         onClicked: event => {
-            if (event.button !== Qt.LeftButton)
+            if (event.button !== Qt.LeftButton || gestureArea.expandedByDrag)
                 return;
             if (card._liveActions.length === 1)
                 card._liveActions[0].invoke();

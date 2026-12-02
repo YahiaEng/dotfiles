@@ -284,6 +284,15 @@ Singleton {
         // (Icons/Fonts/Catalogue) it reopens on. Written by
         // `Atelier.qml`'s own `setTab()` every time the tab changes, so
         // the tab you left on is the tab you return to.
+        "weather.rotate",
+        "weather.pin",
+        "weather.corners",
+        "appearance.staticArtwork",
+        "wallpaper.grid",
+        "wallpaper.favorites",
+        "bar.layout",
+        "bar.autohideDock",
+        "media.radial",
         "appearance.windowMaterial",
         "appearance.atelierTab",
         // Operator round 1 (260828-ah9) — defect 4: the Atelier's own
@@ -346,6 +355,7 @@ Singleton {
         "bar.entries.clock": true,
         "bar.entries.gaming": true,
         "bar.entries.notifications": true,
+        "bar.entries.security": true,
         "bar.entries.settings": true,
         "bar.entries.power": true,
         // Quick task 260825-v3u — the six mediaConnectivity children.
@@ -432,6 +442,15 @@ Singleton {
         "screensaver.style": "terminal",
         // Quick task 260828-ah9 — the Atelier opens on Icons by default,
         // the D-01 "Ctrl-A browse" precedent's own primary surface.
+        "weather.rotate": false,
+        "weather.pin": false,
+        "weather.corners": {},
+        "appearance.staticArtwork": false,
+        "wallpaper.grid": false,
+        "wallpaper.favorites": [],
+        "bar.layout": "rails",
+        "bar.autohideDock": false,
+        "media.radial": false,
         "appearance.windowMaterial": "blur",
         "appearance.atelierTab": "icons",
         // Operator round 1 — 0 is the "unset" sentinel (see the allowlist
@@ -503,9 +522,19 @@ Singleton {
             return def;
         if (def !== undefined && typeof v !== typeof def)
             return def;
+        if (!validDesktopPreference(path, v)) return def;
         if (path === "appearance.windowMaterial" && !validWindowMaterial(v))
             return def;
         return v;
+    }
+
+    function validDesktopPreference(path, value) {
+        if (path === "bar.layout") return ["rails", "taskbar", "dock"].includes(value);
+        if (path === "wallpaper.favorites") return Array.isArray(value) && value.every(entry => typeof entry === "string");
+        if (path === "weather.corners")
+            return value !== null && typeof value === "object" && !Array.isArray(value)
+                && Object.keys(value).every(key => ["top-left", "top-right", "bottom-left", "bottom-right"].includes(value[key]));
+        return true;
     }
 
     function validWindowMaterial(value) {
@@ -542,6 +571,7 @@ Singleton {
             console.warn("Prefs: refusing to set " + path + " — expected " + typeof def + ", got " + typeof value + " (" + JSON.stringify(value) + ")");
             return false;
         }
+        if (!validDesktopPreference(path, value)) return false;
         if (path === "appearance.windowMaterial" && !validWindowMaterial(value))
             return false;
         if (path === "bar.shape" && !BarStyle.supports(value))

@@ -217,7 +217,7 @@ PageBase {
 
             SelectRow {
                 visible: root.weaselway
-                label: "Scale"
+                label: "Windows display scale"
                 subtext: root._scalePercent(monitorSection.modelData.scale) + " active · "
                     + monitorSection.modelData.width + " × " + monitorSection.modelData.height
                 model: root._windowsScaleOptions(monitorSection.windowsScale)

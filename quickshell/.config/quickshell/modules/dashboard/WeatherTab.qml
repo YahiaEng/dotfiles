@@ -191,7 +191,7 @@ Item {
     readonly property real naturalDayCellWidth: Math.max(dayLabelMetrics.advanceWidth, dayRangeMetrics.advanceWidth, root.cellSymbolSize) + root.spacingXs * 2
     readonly property real naturalHourStripWidth: root.hourColumns * root.naturalHourCellWidth
     readonly property real naturalDayRowWidth: root.dayCells * root.naturalDayCellWidth + (root.dayCells - 1) * root.spacingXs
-    readonly property real naturalHeroWidth: 420
+    readonly property real naturalHeroWidth: 520
 
     // The tab's own natural content width, independent of the frame. This is
     // both the advisory hint Dashboard.qml animates the frame toward AND the
@@ -547,115 +547,14 @@ Item {
                 }
             }
 
-            // ── The hour strip — fixed 8 columns, NOT scrollable (D-37) ──
-            Item {
+            ForecastOrbit {
                 id: hourStrip
                 anchors.top: heroBand.bottom
                 anchors.topMargin: root.spacingMd
                 anchors.left: parent.left
                 anchors.right: parent.right
-                height: hourColumnsRow.height
-
-                // Real, render-time cell width — 14-UI-SPEC.md's own
-                // spacing exception formula: the tab's own current width
-                // less twice the panel padding, divided by the column
-                // count. `contentColumn` above already applied the panel
-                // padding via its own anchors.margins, so this is exactly
-                // that formula with the padding subtraction already done.
-                readonly property real hourCellWidth: contentColumn.width / root.hourColumns
-
-                // ── Integer cell boundaries (quick task 260818-nwo, round 2)
-                // The formula above is the UI-SPEC's own, and it is
-                // FRACTIONAL for every column count except exactly 8:
-                // 664/8 = 83 but 664/6 = 110.667, 664/7 = 94.857,
-                // 664/9 = 73.778, 664/10 = 66.4. `hourColumns` is
-                // backend-driven, so the integer case is the exception, not
-                // the rule.
-                //
-                // A fractional cell width puts every cell at a fractional x,
-                // and each cell centres its content, so the glyphs inside
-                // land on fractional coordinates too. Qt then re-rasterises
-                // them at a different subpixel phase as the frame animates —
-                // which reads exactly as "the glyphs jitter left and right
-                // before settling into place", the residual reported after
-                // the width-pinning fix. Pinning the width could never fix
-                // this: the width was already constant, it was just not a
-                // whole number.
-                //
-                // Boundaries are rounded CUMULATIVELY rather than each width
-                // independently: cell i spans round(i*W/n) to round((i+1)*W/n).
-                // Every width is a whole number, every edge is a whole
-                // number, and they still sum to exactly W — whereas rounding
-                // each width on its own would drift the row's total by up to
-                // n/2 px and leave a ragged right edge.
-                function cellWidthAt(i) {
-                    var w = contentColumn.width;
-                    var n = root.hourColumns;
-                    if (n <= 0)
-                        return 0;
-                    return Math.round((i + 1) * w / n) - Math.round(i * w / n);
-                }
-
-                Row {
-                    id: hourColumnsRow
-                    width: parent.width
-
-                    Repeater {
-                        // Fixed count by construction — always hourColumns
-                        // cells whether or not the payload fills them
-                        // (D-41, zero-one-many row).
-                        model: root.hourColumns
-
-                        delegate: Item {
-                            id: hourCell
-                            required property int index
-                            width: hourStrip.cellWidthAt(index)
-                            height: hourCellColumn.height
-                            readonly property var entry: (!root.showPlaceholder && root.weatherBackend.hourlyWindow && index < root.weatherBackend.hourlyWindow.length) ? root.weatherBackend.hourlyWindow[index] : null
-
-                            Column {
-                                id: hourCellColumn
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                spacing: root.spacingXs
-
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: hourCell.entry ? root.weatherBackend.formatHourLabel(hourCell.entry.time) : "—"
-                                    font.pixelSize: root.fontLabel
-                                    font.weight: root.weightBody
-                                    color: Colours.onSurfaceVariant
-                                }
-
-                                ConditionGlyph {
-                                    id: hourCellGlyph
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    symbolName: hourCell.entry ? hourCell.entry.symbol : "help"
-                                    pixelSize: root.cellSymbolSize
-                                    baseFillAxis: 0
-                                    // 14-10 Task 1: the same resolved-colour
-                                    // expression this site always computed,
-                                    // moved across verbatim as the
-                                    // revert-path colour — the hour/temp
-                                    // labels beside it stay themed.
-                                    singleToneColor: hourCell.entry ? (WeatherPalette.forSymbol(hourCell.entry.symbol) || Colours.onSurface) : Colours.onSurfaceVariant
-                                    sunColor: root.weatherPaletteSun
-                                    moonColor: root.weatherPaletteMoon
-                                    cloudColor: root.weatherPaletteCloud
-                                    conditionLabel: hourCell.entry ? hourCell.entry.label : ""
-                                    tooltipDelay: root.tooltipDelayMs
-                                }
-
-                                Text {
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    text: (hourCell.entry && !root.showPlaceholder) ? root.weatherBackend.formatTemperature(hourCell.entry.temperature) : "—"
-                                    font.pixelSize: root.fontBody
-                                    font.weight: root.weightBody
-                                    color: Colours.onSurface
-                                }
-                            }
-                        }
-                    }
-                }
+                height: implicitHeight
+                backend: root.weatherBackend
             }
 
             // ── The five-day row (D-37) ──────────────────────────────────
@@ -715,6 +614,12 @@ Item {
                             height: dayCellColumn.height
                             readonly property var entry: (!root.showPlaceholder && root.weatherBackend.dailyWindow && index < root.weatherBackend.dailyWindow.length) ? root.weatherBackend.dailyWindow[index] : null
 
+                            TapHandler { onTapped: if (dayCell.entry) hourStrip.day = dayCell.entry.date }
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 8
+                                color: hourStrip.day === dayCell.entry?.date ? Colours.surfaceContainerHighest : "transparent"
+                            }
                             Column {
                                 id: dayCellColumn
                                 anchors.horizontalCenter: parent.horizontalCenter

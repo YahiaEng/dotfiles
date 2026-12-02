@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Umbriel (Atlas Shell, experimental)
+Exec=uwsm start -e -D umbriel -- umbriel
+TryExec=umbriel
+Type=Application
+DesktopNames=umbriel

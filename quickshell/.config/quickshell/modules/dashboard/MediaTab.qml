@@ -326,6 +326,7 @@ import QtQuick.Effects
 import "../"
 
 Item {
+    palette: AtlasPalette {}
     id: root
 
     anchors.fill: parent
@@ -364,20 +365,12 @@ Item {
     // `_claimed` guards the release: switching away before the timer fires
     // destroys this component with no claim outstanding, and an unmatched
     // release() would decrement a claim that was never taken.
-    property bool _claimed: false
-    Timer {
-        id: cavaClaimDelay
-        interval: Motion.standardDuration
-        repeat: false
-        running: true
-        onTriggered: {
-            CavaService.claim();
-            root._claimed = true;
+    Loader {
+        active: root.backendPlaying && root.visible
+        sourceComponent: QtObject {
+            Component.onCompleted: CavaService.claim()
+            Component.onDestruction: CavaService.release()
         }
-    }
-    Component.onDestruction: {
-        if (root._claimed)
-            CavaService.release();
     }
 
     // ── Constants mirrored from 14-UI-SPEC.md (see header comment above —
@@ -436,7 +429,7 @@ Item {
     //    spec-locked pixels — 21-UI-SPEC.md's own framing. Inner radius
     //    is `ringRadius` itself (unchanged), so the silence footprint
     //    lands pixel-for-pixel where the old dashed ring sat.
-    readonly property int visualiserBarCount: 60
+    readonly property int visualiserBarCount: CavaService.barCount
     // Outer radius at full amplitude = ringRadius + visualiserMaxExtension.
     // Raised from 14 to 18 on operator feedback ("too subtle"). Bounded by
     // the player pill 8px (spacingSm) below artSlot, not by the details
@@ -804,7 +797,7 @@ Item {
                 // per-bar amplitude/colour bindings below keep evaluating
                 // normally after the push, so it does not apply here.
                 Repeater {
-                    model: root.visualiserBarCount
+                    model: Prefs.getValue("media.radial") ? root.visualiserBarCount : 0
 
                     delegate: Item {
                         id: barDelegate
@@ -850,7 +843,7 @@ Item {
                             && CavaService.streaming
                             && CavaService.bars.length > visualiserBar.barIndex
                         readonly property real amplitude: visualiserBar.hasLiveData
-                            ? Math.max(0, Math.min(1, CavaService.bars[visualiserBar.barIndex]))
+                            ? Math.max(0, Math.min(1, CavaService.bars[Math.floor(visualiserBar.barIndex * CavaService.barCount / root.visualiserBarCount)]))
                             : 0
                         // Curved, not linear — see visualiserResponseExponent.
                         readonly property real shapedAmplitude: Math.pow(visualiserBar.amplitude, root.visualiserResponseExponent)
@@ -914,34 +907,10 @@ Item {
                     visible: false
                 }
 
-                Image {
+                AlbumArtwork {
                     id: artImage
                     anchors.fill: parent
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    // media-art-resolve.sh's `http(s)://` branch keys its
-                    // on-disk cache path off a sha256 of the FULL url, so
-                    // that path genuinely is stable per-track. Its
-                    // `file://` branch instead passes the third-party
-                    // player's own path straight through with no
-                    // repo-owned cache-path guarantee of its own — the
-                    // payload's `art` field never reveals which branch
-                    // produced it, so the two cannot be told apart here.
-                    // Firefox's own MPRIS art-thumbnail file (the case
-                    // observed live on this machine) is outside this
-                    // repo's control, and a wrongly-cached reused path
-                    // would show the previous track's art — a failure that
-                    // reads as a metadata bug, not a caching one. `cache:
-                    // false` is therefore the universally-safe choice:
-                    // it never shows stale art, and the only cost is a
-                    // redundant decode of bytes the resolver script (and,
-                    // for `file://`, the player itself) already cached on
-                    // disk.
-                    cache: false
-                    source: (root.mediaBackend && root.mediaBackend.artPath) ? ("file://" + root.mediaBackend.artPath) : ""
-                    // Rendered only through the `MultiEffect` below —
-                    // painting itself here too would double-draw an
-                    // unmasked square underneath the masked circle.
+                    source: root.mediaBackend?.artPath ? "file://" + root.mediaBackend.artPath : ""
                     visible: false
                 }
 
@@ -1527,8 +1496,27 @@ Item {
             anchors.left: artColumn.right
             anchors.leftMargin: root.sectionGap
             anchors.right: parent.right
-            anchors.verticalCenter: artColumn.verticalCenter
+            anchors.verticalCenter: parent.verticalCenter
             spacing: root.spacingMd
+
+            Row {
+                AtlasButton {
+                    text: Prefs.getValue("media.radial") ? "Radial" : "Spectrum"
+                    Accessible.name: "Switch spectrum style"
+                    onClicked: Prefs.setValue("media.radial", !Prefs.getValue("media.radial"))
+                }
+                AtlasButton {
+                id: eqToggle
+                text: checked ? "Hide equalizer" : "Equalizer"
+                checkable: true
+                }
+            }
+            AtlasSpectrum { width: parent.width; height: 24; visible: !Prefs.getValue("media.radial"); playing: root.backendPlaying }
+            Loader {
+                width: parent.width
+                active: eqToggle.checked
+                sourceComponent: PlayerEqualizer {}
+            }
 
             // ── 2. Type stack — fixed height, per-field fallbacks ───────
             Column {

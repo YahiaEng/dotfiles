@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+set -euo pipefail
+repo=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)
+theme="$repo/system/usr/share/sddm/themes/atlas"
+destination=/usr/share/sddm/themes/atlas
+dropin=/etc/sddm.conf.d/95-atlas-shell.conf
+admin=()
+if (( EUID != 0 )); then admin=(sudo); fi
+case "${1:-}" in
+    --restore) "${admin[@]}" rm -f -- "$dropin"; exit ;;
+    --appearance|--install) ;;
+    *) echo 'Usage: install-atlas-greeter --install | --appearance | --restore' >&2; exit 2 ;;
+esac
+[[ "$(systemd-detect-virt 2>/dev/null || true)" != wsl ]] || { echo 'The SDDM greeter requires a native desktop.' >&2; exit 1; }
+command -v sddm-greeter-qt6 >/dev/null || { echo 'Install the Qt 6 SDDM greeter first.' >&2; exit 1; }
+# The main SDDM file takes precedence over every conf.d selection.
+if [[ -r /etc/sddm.conf ]] && awk -F= '
+    /^[[:space:]]*\[/ { section = $0; gsub(/[[:space:]]/, "", section) }
+    section == "[Theme]" && $1 ~ /^[[:space:]]*Current[[:space:]]*$/ {
+        value = $2; gsub(/[[:space:]]/, "", value); found = 1
+    }
+    END { exit !(found && value != "atlas") }
+' /etc/sddm.conf; then
+    echo "The Current setting in [Theme] in /etc/sddm.conf overrides Atlas. Move that setting to a lower-numbered conf.d file to use the Atlas selector." >&2
+    exit 1
+fi
+stage=$(mktemp -d)
+trap 'rm -r -- "$stage"' EXIT
+cp "$theme/theme.conf" "$stage/theme.conf"
+picture="$theme/wallpaper.webp"
+if [[ $1 == --appearance ]]; then
+    picture="$HOME/.local/state/theme/current.jpg"
+    accent=$(jq -er '.primary | select(test("^#[0-9a-fA-F]{6}$"))' "$HOME/.local/state/theme/palette.json")
+    printf '[General]\nBackground=wallpaper.webp\nAccent=%s\n' "$accent" > "$stage/theme.conf"
+fi
+magick "${picture}[0]" -auto-orient -resize '2560x1600>' -strip "$stage/wallpaper.webp"
+"${admin[@]}" install -d -m 755 "$destination"
+"${admin[@]}" install -m 644 "$theme/Main.qml" "$theme/metadata.desktop" "$stage/theme.conf" "$stage/wallpaper.webp" "$destination/"
+printf '[Theme]\nCurrent=atlas\n' > "$stage/selection.conf"
+"${admin[@]}" install -Dm644 "$stage/selection.conf" "$dropin"

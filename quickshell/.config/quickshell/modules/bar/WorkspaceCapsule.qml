@@ -45,14 +45,14 @@ BarCapsule {
     capsuleId: "workspaces"
 
     property var niriSlotIds: []
-    readonly property var outputWorkspaces: Compositor.isNiri
+    readonly property var outputWorkspaces: Compositor.externalWorkspaces
         ? Compositor.workspacesFor(QsWindow.window?.screen?.name) : []
     onOutputWorkspacesChanged: {
         const ids = outputWorkspaces.map(workspace => workspace.id);
         if (ids.length !== niriSlotIds.length || ids.some((id, index) => id !== niriSlotIds[index]))
             niriSlotIds = ids;
     }
-    readonly property var activeWorkspace: Compositor.isNiri
+    readonly property var activeWorkspace: Compositor.externalWorkspaces
         ? outputWorkspaces.find(workspace => workspace.is_active)
         : (Hyprland.monitorFor(QsWindow.window?.screen)?.activeWorkspace ?? Hyprland.focusedWorkspace)
 
@@ -308,7 +308,7 @@ BarCapsule {
     readonly property string aiSlotGlyph: "auto_awesome"
 
     function isAiSlot(slotId) {
-        return !Compositor.isNiri && slotId === aiSlotId;
+        return !Compositor.externalWorkspaces && slotId === aiSlotId;
     }
 
     function identityFontFor(slotId) {
@@ -331,7 +331,7 @@ BarCapsule {
     // both the toplevel and the handle — the same shape 16-25's
     // normalizeAddress() null-guards its own input.
     function appIdFor(toplevel) {
-        if (Compositor.isNiri)
+        if (Compositor.externalWorkspaces)
             return toplevel?.app_id || "";
         if (!toplevel || !toplevel.wayland)
             return "";
@@ -382,7 +382,7 @@ BarCapsule {
     // Pure lookup over the live workspace list — Overview.qml's own
     // workspaceForSlot() shape, reused rather than re-derived.
     function workspaceForId(id) {
-        if (Compositor.isNiri)
+        if (Compositor.externalWorkspaces)
             return outputWorkspaces.find(workspace => workspace.id === id) ?? null;
         var list = Hyprland.workspaces.values;
         for (var i = 0; i < list.length; i++) {
@@ -397,8 +397,8 @@ BarCapsule {
     // result: WorkspaceTile.qml's own toplevel repeater follows the same
     // no-sort discipline, and this file matches it.
     function windowsFor(workspace) {
-        if (Compositor.isNiri)
-            return workspace ? Compositor.windows.filter(window => window.workspace_id === workspace.id) : [];
+        if (Compositor.externalWorkspaces)
+            return workspace ? Compositor.windows.filter(window => Compositor.isMango ? window.output === workspace.output && window.tags.includes(workspace.idx) : window.workspace_id === workspace.id) : [];
         if (!workspace || !workspace.toplevels || !workspace.toplevels.values)
             return [];
         return workspace.toplevels.values;
@@ -425,8 +425,8 @@ BarCapsule {
     // checked — no app id, window name or address is ever concatenated
     // anywhere in this file.
     function activateWorkspace(slotId) {
-        if (Compositor.isNiri) {
-            Compositor.focusWorkspace(slotId);
+        if (Compositor.externalWorkspaces) {
+            Compositor.focusWorkspace(slotId, QsWindow.window?.screen?.name);
             return true;
         }
         var workspace = workspaceCapsule.workspaceForId(slotId);
@@ -484,7 +484,7 @@ BarCapsule {
     // ascending by construction, so this is one comparison per dynamic
     // id, not a sorting algorithm over the whole set.
     readonly property var slotIds: {
-        if (Compositor.isNiri)
+        if (Compositor.externalWorkspaces)
             return workspaceCapsule.niriSlotIds;
         var ids = [];
         for (var p = 1; p <= workspaceCapsule.persistentSlotCount; p++)
@@ -554,12 +554,12 @@ BarCapsule {
 
         delegate: Item {
             id: slotItem
-            required property int modelData
-            readonly property int slotId: slotItem.modelData
+            required property var modelData
+            readonly property var slotId: slotItem.modelData
             readonly property var slotWorkspace: workspaceCapsule.workspaceForId(slotItem.slotId)
             readonly property var slotWindows: workspaceCapsule.windowsFor(slotItem.slotWorkspace)
-            readonly property bool slotFocused: workspaceCapsule.activeWorkspace?.id === slotItem.slotId
-            readonly property bool slotUrgent: !!(Compositor.isNiri ? slotWorkspace?.is_urgent : slotWorkspace?.urgent) && !slotItem.slotFocused
+            readonly property bool slotFocused: Compositor.externalWorkspaces ? !!slotWorkspace?.is_active : workspaceCapsule.activeWorkspace?.id === slotItem.slotId
+            readonly property bool slotUrgent: !!(Compositor.externalWorkspaces ? slotWorkspace?.is_urgent : slotWorkspace?.urgent) && !slotItem.slotFocused
 
             // D-07: the focused slot's fill — a filled pill, not a tint.
             // Every other state (default, urgent-and-unfocused) stays
@@ -585,7 +585,7 @@ BarCapsule {
             // state would be unreadable on exactly one slot.
             readonly property string slotStateGlyph: workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent)
                 || (workspaceCapsule.isAiSlot(slotItem.slotId) ? workspaceCapsule.aiSlotGlyph
-                    : String(Compositor.isNiri ? slotItem.slotWorkspace?.idx ?? slotItem.slotId : slotItem.slotId))
+                    : String(Compositor.externalWorkspaces ? slotItem.slotWorkspace?.idx ?? slotItem.slotId : slotItem.slotId))
             // True when the identity resolved to a numeral rather than a glyph.
             // Drives BOTH the rendered size and the metrics reservation, so the
             // two can never disagree about which size measured the slot.
@@ -721,9 +721,9 @@ BarCapsule {
 
                 WorkspaceMark {
                     visible: BarStyle.styled
-                    number: slotItem.slotId
+                    number: Compositor.externalWorkspaces ? slotItem.slotWorkspace?.idx ?? 0 : slotItem.slotId
                     focused: slotItem.slotFocused
-                    occupied: slotItem.slotWindows.length > 0
+                    occupied: slotItem.slotWindows.length > 0 || !!slotItem.slotWorkspace?.occupied
                     urgent: slotItem.slotUrgent
                     vertical: workspaceCapsule.vertical
                 }

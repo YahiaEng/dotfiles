@@ -407,7 +407,7 @@ Item {
             root.currentItem = null;
         }
         const page = PageRegistry.pages[idx];
-        const niriConfig = Compositor.isNiri && ["display", "input", "window-manager"].includes(page.slug);
+        const niriConfig = Compositor.externalWorkspaces && ["display", "input", "window-manager"].includes(page.slug);
         const comp = niriConfig ? PageCompRegistry.niriConfigComp : PageCompRegistry.comps[idx];
         const properties = niriConfig
             ? { sState: root.sState, title: page.label, showOutputs: page.slug === "display" }

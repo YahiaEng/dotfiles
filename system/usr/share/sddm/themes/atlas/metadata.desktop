@@ -1,0 +1,10 @@
+[SddmGreeterTheme]
+Name=Atlas Shell
+Description=Atlas Shell sign-in
+Type=sddm-theme
+Theme-Id=atlas
+Theme-API=2.0
+QtVersion=6
+Version=3
+MainScript=Main.qml
+ConfigFile=theme.conf

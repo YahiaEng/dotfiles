@@ -171,8 +171,10 @@ theme_engine_wallpaper_autoset() {
     # still inside live/ leaking into the image pool. No -iname filter here
     # (D-01 defines "live" by behaviour, not container; D-04 sends
     # everything under live/ to one backend).
-    local live_entries
-    live_entries=$(find "$theme_dir/live" -maxdepth 1 -type f -printf 'live/%f\n' 2>/dev/null | sort)
+    local live_entries=""
+    if [[ -d "$theme_dir/live" ]]; then
+        live_entries=$(find "$theme_dir/live" -maxdepth 1 -type f -printf 'live/%f\n' | sort)
+    fi
 
     # Empty/missing BOTH pools — keep the current wallpaper untouched (D-12
     # never-a-dead-end semantics on the apply side). This early return used

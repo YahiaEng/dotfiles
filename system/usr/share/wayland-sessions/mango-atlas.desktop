@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Mango (Atlas Shell, experimental)
+Exec=uwsm start -e -D mango -- mango
+TryExec=mango
+Type=Application
+DesktopNames=mango

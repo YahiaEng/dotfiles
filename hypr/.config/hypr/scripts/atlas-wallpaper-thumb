@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""Cache a still crop source for the wallpaper gallery, grid and desktop preview."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+
+VIDEO = {".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v"}
+
+
+def cache_path(source, size):
+    stat = source.stat()
+    identity = f"{source.resolve()}:{stat.st_size}:{stat.st_mtime_ns}:{size}"
+    cache = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache")) / "atlas-shell/wallpapers"
+    return cache / (hashlib.sha256(os.fsencode(identity)).hexdigest() + ".webp")
+
+
+def catalog():
+    library = Path.home() / "Pictures/Wallpapers"
+    if not library.is_dir():
+        return {"entries": [], "active": "", "thumbs": {}}
+    picker = Path.home() / ".config/hypr/scripts/wallpaper-picker.sh"
+    entries = subprocess.check_output([picker, "--list"], text=True).splitlines()
+    active = subprocess.check_output([picker, "--active"], text=True).strip()
+    thumbs = {}
+    for entry in entries:
+        try:
+            cached = cache_path(library / entry, 640)
+            if cached.is_file():
+                thumbs[entry] = cached.as_uri()
+        except OSError:
+            continue
+    return {"entries": entries, "active": active, "thumbs": thumbs}
+
+
+def thumbnail(source, size):
+    target = cache_path(source, size)
+    cache = target.parent
+    cache.mkdir(parents=True, exist_ok=True)
+    if target.is_file():
+        return target.as_uri()
+    with tempfile.NamedTemporaryFile(dir=cache, suffix=".webp", delete=False) as out:
+        staged = Path(out.name)
+    try:
+        if source.suffix.lower() in VIDEO:
+            # Indexing a page of movies should need at most one software decoder.
+            with (cache / "video.lock").open("a") as lock:
+                fcntl.flock(lock, fcntl.LOCK_EX)
+                if target.is_file():
+                    return target.as_uri()
+                subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-threads", "1",
+                                "-i", str(source.resolve()), "-an", "-frames:v", "1", "-vf",
+                                f"scale={size}:{size}:force_original_aspect_ratio=decrease",
+                                "-threads", "1", "-y", str(staged)], check=True, timeout=20)
+                os.replace(staged, target)
+        else:
+            from PIL import Image, ImageOps
+
+            with Image.open(source) as image:
+                image.draft("RGB", (size, size))
+                image.thumbnail((size, size))
+                ImageOps.exif_transpose(image).convert("RGB").save(staged, "WEBP", quality=84)
+            os.replace(staged, target)
+        return target.as_uri()
+    finally:
+        staged.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("path", nargs="?", type=Path)
+    parser.add_argument("--catalog", action="store_true")
+    parser.add_argument("--size", type=int, choices=(640, 1920), default=640)
+    args = parser.parse_args()
+    try:
+        if args.catalog:
+            print(json.dumps(catalog()))
+        elif args.path:
+            print(thumbnail(args.path, args.size))
+        else:
+            parser.error("provide a wallpaper or --catalog")
+    except (OSError, ValueError, subprocess.SubprocessError) as error:
+        print(error, file=sys.stderr)
+        sys.exit(1)
