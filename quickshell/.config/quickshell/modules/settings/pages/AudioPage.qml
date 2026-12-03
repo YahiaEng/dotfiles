@@ -94,6 +94,12 @@ PageBase {
     SettingsSection {
         title: "Interface sounds"
         icon: "graphic_eq"
+        SelectRow {
+            label: "Sound profile"
+            model: InterfaceSounds.profiles
+            currentValue: Prefs.getValue("sound.profile")
+            onSelected: value => Prefs.setValue("sound.profile", value)
+        }
         ToggleRow {
             label: "Control sounds"
             subtext: "Feedback for buttons, switches and wallpaper browsing"
@@ -112,10 +118,18 @@ PageBase {
             value: Prefs.getValue("sound.volume")
             onMoved: value => Prefs.setValue("sound.volume", value)
         }
+        SelectRow {
+            id: audition
+            label: "Preview action"
+            property string cue: "confirm"
+            model: InterfaceSounds.cues.map(c => ({value: c, display: c[0].toUpperCase() + c.slice(1)}))
+            currentValue: cue
+            onSelected: value => { cue = value; InterfaceSounds.play(cue, true); }
+        }
         NavRow {
             label: "Preview sound"
             icon: "play_arrow"
-            onActivated: InterfaceSounds.play("confirm", true)
+            onActivated: InterfaceSounds.play(audition.cue, true)
         }
     }
 

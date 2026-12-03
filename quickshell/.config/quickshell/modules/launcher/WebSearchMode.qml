@@ -26,7 +26,7 @@ Item {
     function activate() {
         if (root.searchQuery.length === 0)
             return;
-        AppLaunch.openUrl("https://www.google.com/search?q=" + encodeURIComponent(root.searchQuery));
+        AppLaunch.searchGoogle(root.searchQuery);
     }
 
     Rectangle {

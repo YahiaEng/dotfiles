@@ -125,6 +125,8 @@ Singleton {
         { pageIdx: 3, section: "Interface sounds", label: "Control sounds", keywords: "audio feedback click chime sound" },
         { pageIdx: 3, section: "Interface sounds", label: "Notification sounds", keywords: "audio feedback click chime sound" },
         { pageIdx: 3, section: "Interface sounds", label: "Interface volume", keywords: "audio feedback click chime sound" },
+        { pageIdx: 3, section: "Interface sounds", label: "Sound profile", keywords: "theme feedback sounds chime audition" },
+        { pageIdx: 3, section: "Interface sounds", label: "Preview action", keywords: "theme feedback sounds chime audition" },
         { pageIdx: 3, section: "Interface sounds", label: "Preview sound", keywords: "audio feedback click chime sound" },
         { pageIdx: 3, section: "Output", label: "Master volume", keywords: "audio volume sound output speaker" },
         { pageIdx: 3, section: "Output", label: "Mute", keywords: "audio mute output speaker sound" },
@@ -339,11 +341,9 @@ Singleton {
         { pageIdx: 18, section: "Shell", label: "Shell", keywords: "about shell quickshell config surfaces" },
         { pageIdx: 18, section: "Shell", label: "Credits", keywords: "about credits caelestia end-4 dots-hyprland reference" }
     ]
-    function search(query) {
-        var q = query.trim().toLowerCase();
-        if (q.length === 0)
-            return [];
-        var out = [];
+    // Rebuild the searchable text when the settings catalog or compositor changes.
+    readonly property var searchIndex: {
+        const index = [];
         var rows = root.rows;
         for (var i = 0; i < rows.length; i++) {
             var row = rows[i];
@@ -357,16 +357,16 @@ Singleton {
                 || (Compositor.externalWorkspaces && slug === "session" && row.label === "Bar watchdog")
                 || (Compositor.externalWorkspaces && slug === "session" && row.label !== "Idle lock" && ["Idle & lock", "Gaming", "Screen recording"].includes(row.section)))
                 continue;
-            var haystack = (row.label + " " + row.section + " " + (row.keywords || "")).toLowerCase();
-            if (haystack.indexOf(q) !== -1) {
-                out.push(row);
-                // Capped at a sane result count — a runaway match list is
-                // no more useful than the unfiltered page list it
-                // replaces.
-                if (out.length >= 20)
-                    break;
-            }
+            index.push({row, text: (row.label + " " + row.section + " " + (row.keywords || "")).toLowerCase()});
         }
+        return index;
+    }
+
+    function search(query) {
+        const q = query.trim().toLowerCase();
+        if (!q) return [];
+        const tokens = q.split(/\s+/);
+        const out = searchIndex.filter(hit => tokens.every(t => hit.text.includes(t))).map(hit => hit.row);
         if (Compositor.externalWorkspaces) {
             const label = "Edit " + Compositor.sessionName + " settings";
             const destinations = {"display": "display output monitor scaling resolution refresh",
@@ -377,7 +377,11 @@ Singleton {
                 out.unshift({pageIdx, section: Compositor.sessionName + " configuration", label});
             }
         }
-        return out;
+        function rank(row) {
+            const label = row.label.toLowerCase();
+            return label === q ? 3 : label.startsWith(q) ? 2 : label.includes(q) ? 1 : 0;
+        }
+        return out.sort((a, b) => rank(b) - rank(a)).slice(0, 20);
     }
 
 }

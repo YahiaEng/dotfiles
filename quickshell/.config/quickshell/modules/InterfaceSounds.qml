@@ -5,6 +5,13 @@ import Quickshell.Io
 
 Singleton {
     id: sounds
+    readonly property var profiles: [
+        {value: "atlas", display: "Atlas · electronic"},
+        {value: "felt", display: "Felt · soft percussion"},
+        {value: "prism", display: "Prism · tuned glass"}
+    ]
+    readonly property var cues: ["click", "tick", "on", "off", "launch", "place", "resize", "confirm", "dismiss", "notification"]
+    property int clickIndex: 0
     property double lastTick: 0
     property double lastNotification: 0
     function play(cue, preview = false) {
@@ -19,8 +26,11 @@ Singleton {
         if (notification) lastNotification = now;
         const voice = notification ? chime : cue === "tick" ? navigation : control;
         if (voice.running) return;
+        const profile = Prefs.getValue("sound.profile");
+        const sample = cue === "click" ? ["click", "tap", "touch"][clickIndex++ % 3] : cue;
+        const directory = profile === "atlas" ? "" : profile + "/";
         voice.command = ["pw-play", "--media-role", "Event", "--latency", "15ms", "--volume", String(volume),
-            Quickshell.shellDir + "/assets/sounds/" + cue + ".wav"];
+            Quickshell.shellDir + "/assets/sounds/" + directory + sample + ".wav"];
         voice.running = true;
     }
     Process { id: navigation }

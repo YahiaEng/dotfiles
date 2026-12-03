@@ -106,7 +106,11 @@ Item {
         }
         if (unified) {
             for (const entry of apps) {
-                const score = Fuzzy.score(q, entry.name || "");
+                let score = Fuzzy.score(q, entry.name || "");
+                if (score < 0 && q.length >= 2) {
+                    const terms = [entry.genericName || "", ...(entry.keywords || [])];
+                    if (terms.some(term => term.toLowerCase().includes(q))) score = 0;
+                }
                 if (score >= 0)
                     scored.push({row: {node: {text: entry.name, app: entry}, trail: "Application"}, _score: score});
             }
@@ -125,20 +129,27 @@ Item {
         scored.sort(function (a, b) {
             return b._score - a._score;
         });
-        return scored.map(function (s) {
-            return s.row;
-        });
+        const results = scored.map(hit => hit.row);
+        if (unified)
+            results.push({ node: {text: "Search Google for “" + LauncherState.query.trim() + "”", web: true}, trail: "Web · Ctrl+Enter" });
+        return results;
     }
 
     property int currentIndex: 0
     readonly property int count: root._rows.length
     on_RowsChanged: root.currentIndex = 0
 
+    function searchWeb() {
+        AppLaunch.searchGoogle(LauncherState.query);
+        if (typeof dismissCallback === "function") dismissCallback();
+    }
+
     function activate() {
         const row = root._rows[root.currentIndex];
         if (!row)
             return;
         const node = row.node;
+        if (node.web) { searchWeb(); return; }
         if (node.app) { appRequested(node.app); return; }
         if (node.setting) { settingsRequested(node.setting); return; }
 

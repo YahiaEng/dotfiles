@@ -35,6 +35,10 @@ Singleton {
         execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/app-launch", desktopId]);
     }
 
+    function searchGoogle(query: string): void {
+        if (query.trim()) openUrl("https://www.google.com/search?q=" + encodeURIComponent(query.trim()));
+    }
+
     function openUrl(url: url): void {
         if (softwareRendering || managedAllocator)
             execDetached(["xdg-open", url.toString()]);

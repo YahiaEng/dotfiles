@@ -386,6 +386,7 @@ PanelWindow {
 
     function launchEntry(entry) {
         if (entry && entry.id && entry.id.length > 0) {
+            InterfaceSounds.play("launch");
             AppLaunch.launchDesktop(entry.id + ".desktop");
             launcherWindow._bumpLaunchCount(entry);
         }
@@ -763,7 +764,7 @@ PanelWindow {
                     // "apps" while the panel shows a wallpaper strip is a lie
                     // about what typing will do.
                     placeholderText: LauncherState.mode === "wallpaper" ? "Search wallpapers…"
-                        : LauncherState.mode === "theme" ? "Search themes…" : "Search apps…"
+                        : LauncherState.mode === "theme" ? "Search themes…" : "Search..."
                     color: Colours.onSurface
                     font.pixelSize: 18
                     selectByMouse: true
@@ -837,11 +838,17 @@ PanelWindow {
                         event.accepted = true;
                     }
                     Keys.onReturnPressed: function (event) {
-                        launcherWindow.activateCurrent();
+                        if ((event.modifiers & Qt.ControlModifier) && resultsLoader.item?.unified)
+                            resultsLoader.item.searchWeb();
+                        else
+                            launcherWindow.activateCurrent();
                         event.accepted = true;
                     }
                     Keys.onEnterPressed: function (event) {
-                        launcherWindow.activateCurrent();
+                        if ((event.modifiers & Qt.ControlModifier) && resultsLoader.item?.unified)
+                            resultsLoader.item.searchWeb();
+                        else
+                            launcherWindow.activateCurrent();
                         event.accepted = true;
                     }
                     Keys.onDownPressed: function (event) {

@@ -9,6 +9,17 @@ PanelWindow {
     required property var weather
     required property var media
     property bool editing: false
+    readonly property var catalog: [
+        { id: "clock", label: "Clock", glyph: "schedule", x: 0, y: 0 },
+        { id: "weather", label: "Weather", glyph: "partly_cloudy_day", x: 1, y: 0 },
+        { id: "media", label: "Player", glyph: "music_note", x: 0, y: 1 },
+        { id: "calendar", label: "Calendar", glyph: "calendar_month", x: .5, y: 0 },
+        { id: "uptime", label: "Uptime", glyph: "timer", x: 0, y: .5 },
+        { id: "dial", label: "Analog clock", glyph: "watch", x: 1, y: .5 },
+        { id: "landscape", label: "Alpine print", glyph: "landscape", x: .5, y: .65 }
+    ]
+    readonly property bool grid: Prefs.getValue("desktop.grid")
+    property bool manipulating: false
     readonly property bool weatherEnabled: DesktopLayout.enabled(screen, "weather")
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: 0
@@ -28,6 +39,21 @@ PanelWindow {
         focus: desktop.editing
         Keys.onEscapePressed: desktop.finish()
         Rectangle { anchors.fill: parent; color: Qt.alpha(Colours.surface, 0.34); visible: desktop.editing }
+        Loader {
+            anchors.fill: parent
+            active: desktop.editing && desktop.grid
+            sourceComponent: Canvas {
+                property color line: Qt.alpha(Colours.onSurface, .22)
+                onLineChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d");
+                    ctx.reset(); ctx.strokeStyle = line; ctx.beginPath();
+                    for (let x = .5; x < width; x += 24) { ctx.moveTo(x, 0); ctx.lineTo(x, height); }
+                    for (let y = .5; y < height; y += 24) { ctx.moveTo(0, y); ctx.lineTo(width, y); }
+                    ctx.stroke();
+                }
+            }
+        }
         MouseArea {
             anchors.fill: parent
             acceptedButtons: desktopMenu.visible ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
@@ -49,49 +75,63 @@ PanelWindow {
         }
 
         Repeater {
-            model: ["weather", "clock", "media"]
+            model: desktop.catalog
             Loader {
                 id: slot
-                required property string modelData
-                active: DesktopLayout.enabled(desktop.screen, modelData)
-                readonly property var saved: DesktopLayout.state(desktop.screen, modelData)
+                required property var modelData
+                readonly property string kind: modelData.id
+                active: desktop.visible && DesktopLayout.enabled(desktop.screen, kind)
+                readonly property var saved: DesktopLayout.state(desktop.screen, kind)
                 readonly property string corner: Prefs.getValue("weather.corners")[DesktopLayout.identity(desktop.screen)] || "top-right"
-                readonly property real fractionX: saved.x ?? (modelData === "weather" ? (corner.endsWith("right") ? 1 : 0) : 0)
-                readonly property real fractionY: saved.y ?? (modelData === "weather" ? (corner.startsWith("bottom") ? 1 : 0) : modelData === "media" ? 1 : 0)
-                readonly property real inset: 14
-                readonly property real travelX: Math.max(0, canvas.width - width - inset * 2)
-                readonly property real travelY: Math.max(0, canvas.height - height - inset * 2)
-                x: inset + Math.max(0, Math.min(travelX, fractionX * travelX + (item?.dragX ?? 0)))
-                y: inset + Math.max(0, Math.min(travelY, fractionY * travelY + (item?.dragY ?? 0)))
-                width: Math.min(Math.max(1, canvas.width - inset * 2), saved.large ? 320 : 238)
+                readonly property real fractionX: saved.x ?? (kind === "weather" ? Number(corner.endsWith("right")) : modelData.x)
+                readonly property real fractionY: saved.y ?? (kind === "weather" ? Number(corner.startsWith("bottom")) : modelData.y)
+                property var live: null
+                width: live?.width ?? Math.min(canvas.width, saved.width || (saved.large ? 320 : 238))
+                height: live?.height ?? Math.min(canvas.height, saved.height || item?.implicitHeight || 120)
+                x: live?.x ?? Math.round(fractionX * (canvas.width - width))
+                y: live?.y ?? Math.round(fractionY * (canvas.height - height))
                 sourceComponent: Rectangle {
                     id: card
-                    property real dragX: 0
-                    property real dragY: 0
                     property bool expanded: false
                     implicitHeight: content.implicitHeight + 28
+                    clip: true
                     radius: 16
                     color: Qt.alpha(Colours.surface, 0.95)
                     border.color: desktop.editing ? Colours.primary : Colours.outlineVariant
                     Column {
                         id: content
-                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                        width: Math.max(164, Math.min(310, card.width - 28))
+                        scale: Math.min((card.width - 20) / width, (card.height - 16) / Math.max(1, implicitHeight))
+                        anchors.centerIn: parent
+                        transformOrigin: Item.Center
                         spacing: 5
                         Row {
                             width: parent.width
                             spacing: 8
                             ShellText {
-                                text: slot.modelData === "weather" ? "partly_cloudy_day" : slot.modelData === "clock" ? "schedule" : "music_note"
+                                text: slot.modelData.glyph
                                 font.family: Design.symbolFontFamily; color: Colours.primary; font.pixelSize: 18
                             }
                             ShellText {
-                                text: slot.modelData === "weather" ? "Weather" : slot.modelData === "clock" ? "Clock" : "Now playing"
+                                text: slot.modelData.label
                                 color: Colours.onSurfaceVariant; font.pixelSize: 14
                             }
                         }
                         Loader {
                             width: parent.width
-                            sourceComponent: slot.modelData === "clock" ? clockBody : slot.modelData === "weather" ? weatherBody : musicBody
+                            sourceComponent: {
+                                switch (slot.kind) {
+                                case "clock": return clockBody;
+                                case "weather": return weatherBody;
+                                case "media": return musicBody;
+                                case "calendar": return calendarBody;
+                                case "uptime": return uptimeBody;
+                                default: return artBody;
+                                }
+                            }
+                            Component { id: calendarBody; WidgetCalendar {} }
+                            Component { id: uptimeBody; WidgetUptime {} }
+                            Component { id: artBody; WidgetArt { dial: slot.kind === "dial" } }
                         }
                         Component {
                             id: clockBody
@@ -134,40 +174,79 @@ PanelWindow {
                                 }
                             }
                         }
-                        Row {
-                            visible: desktop.editing
-                            spacing: 6
-                            SurfaceAction { glyph: "aspect_ratio"; hint: "Change widget size"; onClicked: DesktopLayout.update(desktop.screen, slot.modelData, {large: !slot.saved.large}) }
-                            SurfaceAction { glyph: "remove"; hint: "Remove widget"; onClicked: DesktopLayout.update(desktop.screen, slot.modelData, {enabled: false}) }
-                        }
                     }
                     MouseArea {
-                        anchors { left: parent.left; right: parent.right; top: parent.top }
-                        height: 40
+                        id: grip
+                        anchors.fill: parent
                         enabled: desktop.editing
-                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        hoverEnabled: true
+                        property int edges: 0
                         property point origin
-                        onPressed: event => origin = mapToItem(canvas, event.x, event.y)
-                        onPositionChanged: event => {
+                        property rect initial
+                        function hit(x, y) {
+                            return (x < 12 ? 1 : x > width - 12 ? 2 : 0)
+                                | (y < 12 ? 4 : y > height - 12 ? 8 : 0);
+                        }
+                        readonly property int hoverEdges: pressed ? edges : hit(mouseX, mouseY)
+                        cursorShape: hoverEdges === 5 || hoverEdges === 10 ? Qt.SizeFDiagCursor
+                            : hoverEdges === 6 || hoverEdges === 9 ? Qt.SizeBDiagCursor
+                            : hoverEdges & 3 ? Qt.SizeHorCursor : hoverEdges & 12 ? Qt.SizeVerCursor
+                            : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+                        function snap(value) { return desktop.grid ? Math.round(value / 24) * 24 : Math.round(value); }
+                        onPressed: e => {
+                            edges = hit(e.x, e.y);
+                            origin = mapToItem(canvas, e.x, e.y);
+                            initial = Qt.rect(slot.x, slot.y, slot.width, slot.height);
+                            desktop.manipulating = true;
+                        }
+                        onPositionChanged: e => {
                             if (!pressed) return;
-                            const point = mapToItem(canvas, event.x, event.y);
-                            card.dragX = point.x - origin.x;
-                            card.dragY = point.y - origin.y;
+                            const point = mapToItem(canvas, e.x, e.y);
+                            const dx = point.x - origin.x, dy = point.y - origin.y;
+                            let x = initial.x, y = initial.y, right = x + initial.width, bottom = y + initial.height;
+                            if (!edges) {
+                                x = clamp(snap(x + dx), 0, canvas.width - initial.width);
+                                y = clamp(snap(y + dy), 0, canvas.height - initial.height);
+                                slot.live = Qt.rect(x, y, initial.width, initial.height);
+                            } else {
+                                const minW = Math.min(168, canvas.width), minH = Math.min(84, canvas.height);
+                                if (edges & 1) x = clamp(snap(x + dx), 0, right - minW);
+                                if (edges & 2) right = clamp(snap(right + dx), x + minW, canvas.width);
+                                if (edges & 4) y = clamp(snap(y + dy), 0, bottom - minH);
+                                if (edges & 8) bottom = clamp(snap(bottom + dy), y + minH, canvas.height);
+                                slot.live = Qt.rect(x, y, right - x, bottom - y);
+                            }
                         }
                         onReleased: {
-                            const x = slot.travelX ? (slot.x - slot.inset) / slot.travelX : 0;
-                            const y = slot.travelY ? (slot.y - slot.inset) / slot.travelY : 0;
-                            DesktopLayout.update(desktop.screen, slot.modelData, {x, y});
-                            card.dragX = 0; card.dragY = 0;
+                            if (slot.live) {
+                                const patch = {x: slot.x / Math.max(1, canvas.width - slot.width),
+                                               y: slot.y / Math.max(1, canvas.height - slot.height)};
+                                if (edges) { patch.width = slot.width; patch.height = slot.height; }
+                                DesktopLayout.update(desktop.screen, slot.kind, patch);
+                                InterfaceSounds.play(edges ? "resize" : "place");
+                            }
+                            slot.live = null; desktop.manipulating = false;
                         }
-                        onCanceled: { card.dragX = 0; card.dragY = 0; }
+                        onCanceled: { slot.live = null; desktop.manipulating = false; }
+                    }
+                    SurfaceAction {
+                        visible: desktop.editing
+                        anchors { top: parent.top; right: parent.right; margins: 13 }
+                        glyph: "remove"; hint: "Remove " + slot.modelData.label
+                        onClicked: DesktopLayout.update(desktop.screen, slot.kind, {enabled: false})
+                    }
+                    Rectangle {
+                        visible: desktop.editing
+                        width: 7; height: 7; radius: 2; color: Colours.primary
+                        anchors { bottom: parent.bottom; right: parent.right; margins: 5 }
                     }
                 }
             }
         }
 
         Rectangle {
-            visible: desktop.editing
+            visible: desktop.editing && !desktop.manipulating
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 12
@@ -177,16 +256,20 @@ PanelWindow {
             Flow {
                 id: tools
                 anchors { left: parent.left; top: parent.top; margins: 8 }
-                width: Math.min(420, canvas.width - 28)
+                width: Math.min(1000, canvas.width - 28)
                 spacing: 4
                 Repeater {
-                    model: ["weather", "clock", "media"]
+                    model: desktop.catalog
                     SurfaceAction {
-                        required property string modelData
-                        glyph: "add"; text: modelData === "media" ? "Player" : modelData === "weather" ? "Weather" : "Clock"
-                        enabled: !DesktopLayout.enabled(desktop.screen, modelData)
-                        onClicked: DesktopLayout.update(desktop.screen, modelData, {enabled: true})
+                        required property var modelData
+                        glyph: modelData.glyph; text: modelData.label
+                        enabled: !DesktopLayout.enabled(desktop.screen, modelData.id)
+                        onClicked: DesktopLayout.update(desktop.screen, modelData.id, {enabled: true})
                     }
+                }
+                SurfaceAction {
+                    glyph: "grid_on"; text: "Grid"; checked: desktop.grid
+                    onClicked: Prefs.setValue("desktop.grid", !desktop.grid)
                 }
                 SurfaceAction { glyph: "restart_alt"; hint: "Reset this display"; onClicked: DesktopLayout.reset(desktop.screen) }
                 SurfaceAction { text: "Done"; emphasized: true; onClicked: desktop.finish() }

@@ -142,3 +142,6 @@ AlbumArtwork 1.0 AlbumArtwork.qml
 AudioRoutePicker 1.0 AudioRoutePicker.qml
 AudioChannelTitle 1.0 AudioChannelTitle.qml
 SurfaceAction 1.0 SurfaceAction.qml
+WidgetUptime 1.0 WidgetUptime.qml
+WidgetCalendar 1.0 WidgetCalendar.qml
+WidgetArt 1.0 WidgetArt.qml

@@ -287,6 +287,8 @@ Singleton {
         "weather.rotate",
         "sound.controls",
         "sound.notifications",
+        "sound.profile",
+        "desktop.grid",
         "sound.volume",
         "quick.controls",
         "desktop.widgets",
@@ -451,6 +453,8 @@ Singleton {
         "weather.rotate": false,
         "sound.controls": false,
         "sound.notifications": false,
+        "sound.profile": "atlas",
+        "desktop.grid": false,
         "sound.volume": 0.5,
         "quick.controls": ["gaming", "dnd", "dark", "volume", "wifi", "bluetooth"],
         "desktop.widgets": {},
@@ -544,12 +548,14 @@ Singleton {
         if (path === "desktop.widgets") {
             const record = obj => obj && typeof obj === "object" && !Array.isArray(obj);
             return record(value) && Object.values(value).every(display => record(display) && Object.entries(display).every(([id, card]) =>
-                ["weather", "clock", "media"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
+                ["weather", "clock", "media", "calendar", "uptime", "dial", "landscape"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
                     key === "enabled" || key === "large" ? typeof v === "boolean" :
+                    key === "width" || key === "height" ? Number.isFinite(v) && v > 0 :
                     (key === "x" || key === "y") && Number.isFinite(v) && v >= 0 && v <= 1)));
         }
         if (path === "quick.controls") return Array.isArray(value) && value.length <= 7
             && new Set(value).size === value.length && value.every(id => ["gaming","dnd","dark","volume","wifi","bluetooth","output"].includes(id));
+        if (path === "sound.profile") return ["atlas", "felt", "prism"].includes(value);
         if (path === "sound.volume") return Number.isFinite(value) && value >= 0 && value <= 1;
         if (path === "bar.layout") return ["rails", "taskbar", "dock"].includes(value);
         if (path === "wallpaper.favorites" || path === "bar.hiddenDockApps") return Array.isArray(value) && value.every(entry => typeof entry === "string");
