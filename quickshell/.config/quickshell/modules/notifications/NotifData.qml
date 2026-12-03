@@ -32,6 +32,8 @@ QtObject {
     // never reassigned afterward.
     property var notification: null
 
+    signal notificationClosed()
+
     property bool popup: true
     property bool closed: false
 
@@ -58,6 +60,7 @@ QtObject {
     property Connections _liveBindings: Connections {
         target: root.notification
 
+        function onClosed(reason) { root.notificationClosed(); }
         function onSummaryChanged() { root.summary = root.notification.summary; }
         function onBodyChanged() { root.body = root.notification.body; }
         function onAppNameChanged() { root.appName = root.notification.appName; }

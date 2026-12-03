@@ -20,21 +20,8 @@
 // file's own acceptance criterion greps for the literal string this
 // paragraph is therefore careful never to use for anything else.
 //
-// ── The sender-liveness scope call (D-19-31, RESEARCH.md Pitfall 3) ─────
-// There is no signal anywhere in this Quickshell build for "the
-// notification's sender process is still alive" — the freedesktop spec
-// itself has none. The one cleanly-detectable case is a notification
-// reloaded from `notifications.json` after a restart: by construction any
-// process that sent it before this shell's last restart is a different,
-// almost-certainly-gone D-Bus session. `NotifServer.hasSessionActions(id)`
-// (Plan 19-06's own addition to NotifServer.qml) answers exactly this —
-// true only for a notification this SAME process instance has seen arrive
-// — so action buttons render for a live-session notification and are
-// hidden entirely (not disabled, not greyed) for a disk-reloaded one. A
-// notification received THIS session but with genuinely zero actions
-// renders no strip either way, the same as before this scope call existed.
-// This is a partial, honest satisfaction of QNOTIF-04's promise ("every
-// action button you can see, works") — not a defect.
+// History action buttons follow the live notification for this entry’s stable key.
+// Restored entries gain actions only when the server replays a live handle.
 //
 // ── Icon fallback — delegates to Quickshell.iconPath, never reimplements
 //    it (this file's own acceptance criterion) ──────────────────────────
@@ -453,12 +440,7 @@ Item {
                 width: rowsColumn.width
                 height: rowContentColumn.implicitHeight + Design.spacingSm * 2
 
-                // D-19-31 — see this file's own header. `_actions` is
-                // empty for BOTH a disk-reloaded row and a live one with
-                // genuinely zero actions; `_fromDisk` is the ONE property
-                // that actually decides whether the strip renders at all.
-                readonly property bool _fromDisk: !NotifServer.hasSessionActions(notifRow.modelData.id)
-                readonly property var _actions: NotifServer.actionsForHistoryId(notifRow.modelData.id)
+                readonly property var _actions: NotifServer.historyActions(notifRow.modelData.key)
                 // GATE-02 gap-closure fix (round 5 — restored "picture"
                 // feature; round 4's own item 3 read 19-DISCUSSION-LOG.md
                 // as settling this in favour of the single-slot icon-
@@ -665,7 +647,7 @@ Item {
                     }
 
                     Row {
-                        visible: !notifRow._fromDisk && notifRow._actions.length > 0
+                        visible: notifRow._actions.length > 0
                         spacing: Design.spacingSm
 
                         Repeater {
@@ -688,18 +670,7 @@ Item {
                                     color: BarRoles.capsuleFg
                                 }
                                 TapHandler {
-                                    // Gap-closure fix (GATE-02 crash) —
-                                    // `modelData` is now a plain
-                                    // `{identifier, text}` snapshot, never a
-                                    // live NotificationAction reference (see
-                                    // NotifServer.qml's own
-                                    // _sessionActionsById header for why).
-                                    // Invocation goes through
-                                    // NotifServer.invokeSessionAction(),
-                                    // which looks up the live object only
-                                    // at this exact imperative call, never
-                                    // as a bound property.
-                                    onTapped: NotifServer.invokeSessionAction(notifRow.modelData.id, actionChip.modelData.identifier)
+                                    onTapped: NotifServer.invokeSessionAction(notifRow.modelData.key, actionChip.modelData.identifier)
                                 }
                             }
                         }
