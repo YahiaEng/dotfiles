@@ -1,3 +1,6 @@
+[include.optional]
+files = ["~/.config/umbriel-local.toml"]
+
 [general]
 autostart = ["~/.config/hypr/scripts/atlas-session-start"]
 show_cheatsheet = false
