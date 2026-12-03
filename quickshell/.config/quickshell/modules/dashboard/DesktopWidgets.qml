@@ -99,8 +99,13 @@ PanelWindow {
         MouseArea {
             anchors.fill: parent
             cursorShape: Qt.ArrowCursor
-            acceptedButtons: desktopMenu.visible ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
+            acceptedButtons: desktop.editing ? Qt.LeftButton
+                : desktopMenu.visible ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
             onClicked: event => {
+                if (desktop.editing) {
+                    desktop.finish();
+                    return;
+                }
                 desktopMenu.visible = event.button === Qt.RightButton;
                 desktopMenu.x = Math.max(0, Math.min(width - desktopMenu.width, event.x));
                 desktopMenu.y = Math.max(0, Math.min(height - desktopMenu.height, event.y));
