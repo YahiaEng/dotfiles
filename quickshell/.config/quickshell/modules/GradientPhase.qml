@@ -35,25 +35,19 @@ import Quickshell
 Singleton {
     id: root
 
-    // 0 -> 1, one full period per cycle. Consumers multiply by their own
-    // period and use ShapeGradient.RepeatSpread, so a wrap is seamless.
-    readonly property real phase: _stepsPerCycle > 0
-        ? Math.floor(_animatedPhase * _stepsPerCycle) / _stepsPerCycle
-        : _animatedPhase
-
-    // Sample the bar and rail gradient at 20 Hz on the software renderer.
-    // The shared animation still completes in the same time.
-    readonly property int _stepsPerCycle: Quickshell.env("QUICKSHELL_SOFTWARE_RENDERING") === "1"
-        ? Math.max(1, Math.floor(Motion.borderRotateDuration / 50))
-        : 0
-    property real _animatedPhase: 0
-
-    NumberAnimation on _animatedPhase {
-        running: Motion.motionEnabled
-        from: 0
-        to: 1
-        duration: Motion.borderRotateDuration
-        loops: Animation.Infinite
-        easing.type: Easing.Linear
+    // Only the slow accent sweep is sampled. Panel transitions and pointer
+    // feedback keep using the display's native animation clock.
+    property real phase: 0
+    ElapsedTimer { id: elapsed }
+    Timer {
+        interval: Quickshell.env("QUICKSHELL_SOFTWARE_RENDERING") === "1" ? 50 : 33
+        repeat: true
+        running: Motion.motionEnabled && Motion.borderRotateDuration > 0
+            && Prefs.getValue("bar.layout") === "rails" && Prefs.getValue("edgeBar.style") !== "off"
+        onRunningChanged: {
+            elapsed.restartMs();
+            root.phase = 0;
+        }
+        onTriggered: root.phase = (elapsed.elapsedMs() % Motion.borderRotateDuration) / Motion.borderRotateDuration
     }
 }

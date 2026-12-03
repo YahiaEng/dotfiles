@@ -20,6 +20,7 @@
 module qs.modules
 AtlasWindowGlass 1.0 AtlasWindowGlass.qml
 GlassRim 1.0 GlassRim.qml
+WallpaperVideo 1.0 WallpaperVideo.qml
 singleton Colours 1.0 Colours.qml
 singleton Motion 1.0 Motion.qml
 singleton AppLaunch 1.0 AppLaunch.qml

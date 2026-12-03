@@ -36,6 +36,10 @@ The Atlas SDDM theme is opt-in. **Settings → Session → Use this appearance a
 
 ### Performance checks
 
+On the physical Mango desktop at 2560×1440 and 165 Hz, two six-second samples on an empty workspace with Linux rails visible measured Atlas at 32–33% of one CPU core before sampling the rail gradient, and 7–8% afterward. Mango fell from 41–45% to 12–17% across the same trials. The slow accent sweep samples at about 30 Hz on native hardware and 20 Hz with software rendering. Panel and workspace transitions retain their own animation clocks.
+
+After a fresh shell start, the test opened the player once and the still wallpaper gallery twice. Twelve seconds after closing them, Atlas used 594 MiB of proportional resident memory in the original run and 577–580 MiB in two optimized runs. These figures describe a short desktop workload. Video decoding and longer sessions can increase the working set. The gallery loads its video backend on the first settled video selection, and the notification surface unmaps after the last card exits.
+
 Before the full-width gallery redesign, the first wallpaper-picker open in nested Hyprland in a 100-entry library took 84 ms from the IPC request to a mapped layer. Across 30 warm opens, the median was 64 ms and p95 was 68 ms. The same v2 exercise measured 987 ms on its single cold open, then 63 ms median and 67 ms p95 warm. The libraries contained links to the same still. The probe includes IPC and layer polling. Distinct images, first paint, and latency through the Windows viewer need separate measurements.
 
 The current motion recording shows Atlas crossing between two populated workspaces and opening and closing Settings. The earlier Snap latency measurements covered a retired preset. Physical 165 Hz presentation, fractional-scale Windows captures, and physical SDDM logins into Mango and Umbriel remain open.

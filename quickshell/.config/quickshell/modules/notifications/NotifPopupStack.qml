@@ -111,6 +111,18 @@ PanelWindow {
     margins.left: popupStack._anchorLeft ? Design.barSideMargin : 0
     margins.right: !popupStack._anchorLeft ? Design.barSideMargin : 0
 
+    // Keep the notification service listening while the empty Wayland surface
+    // releases its render resources. Let the last card finish fading first.
+    visible: _totalCount > 0 || exitGrace.running
+    on_TotalCountChanged: {
+        if (_totalCount === 0) exitGrace.restart();
+        else exitGrace.stop();
+    }
+    Timer {
+        id: exitGrace
+        interval: Motion.emphasizedOutDuration
+    }
+
     implicitWidth: Design.notifSurfaceWidth
     implicitHeight: Math.max(0, notifListView.contentHeight)
 

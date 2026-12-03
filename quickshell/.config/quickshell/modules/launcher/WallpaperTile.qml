@@ -1,5 +1,4 @@
 import QtQuick
-import QtMultimedia
 import Quickshell.Io
 import ".."
 import "../dashboard"
@@ -11,7 +10,9 @@ Item {
     required property int index
     property bool galleryTile: false
     readonly property bool chosen: tile.pickerView.selection === modelData
-    readonly property bool movingImage: galleryTile && chosen && !tile.pickerView.gridMode && !tile.pickerView.posterOnly && modelData.includes("/live/")
+    readonly property bool movingImage: galleryTile && chosen && modelData === pickerView.settledSelection
+        && !tile.pickerView.gridMode && !tile.pickerView.posterOnly && modelData.includes("/live/")
+    readonly property bool videoEntry: /\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(modelData)
     readonly property bool liveEntry: modelData.includes("/live/")
     readonly property string themeName: pickerView.themeLabel(pickerView.themeOf(modelData)) || "Unsorted"
     readonly property string filename: modelData.split("/").pop()
@@ -77,20 +78,13 @@ Item {
                 matrix: Qt.matrix4x4(1, 0.33, 0, -frame.height * 0.165,
                                      0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
             }
-            sourceComponent: /\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(tile.modelData) ? videoComponent : animatedComponent
+            sourceComponent: tile.videoEntry ? videoComponent : animatedComponent
         }
         Component {
             id: videoComponent
-            VideoOutput {
-                id: output
-                fillMode: VideoOutput.PreserveAspectCrop
-                MediaPlayer {
-                    source: tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData))
-                    videoOutput: output
-                    audioOutput: null
-                    loops: MediaPlayer.Infinite
-                    autoPlay: true
-                }
+            Loader {
+                source: "../WallpaperVideo.qml"
+                onLoaded: item.mediaSource = Qt.binding(() => tile.movingImage && tile.videoEntry ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : "")
             }
         }
         Component {
@@ -99,7 +93,7 @@ Item {
                 asynchronous: true
                 cache: false
                 fillMode: Image.PreserveAspectCrop
-                source: tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData))
+                source: tile.movingImage && !tile.videoEntry ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : ""
             }
         }
         Rectangle {

@@ -47,7 +47,6 @@
 // extracts to ~/.local/state/theme/wallpaper-frames/ — so a live tile is
 // never an empty rectangle even before playback starts.
 import QtQuick
-import QtMultimedia
 import "../../"
 import "../../dashboard"
 
@@ -124,7 +123,7 @@ Item {
                 fillMode: Image.PreserveAspectCrop
                 sourceSize.width: 480
                 sourceSize.height: 480
-                visible: !root._isAnimatedImage && (!root._isVideo || video.position <= 0)
+                visible: !root._isAnimatedImage && (!root._isVideo || !(video.item?.position > 0))
                 source: {
                     if (root._isVideo)
                         return root.poster.length > 0 ? ("file://" + root.poster) : "";
@@ -192,33 +191,17 @@ Item {
                 source: root._isAnimatedImage && root.source.length > 0 ? ("file://" + root.source) : ""
             }
 
-            MediaPlayer {
+            Loader {
                 id: video
-
-                source: root._isVideo && root.source.length > 0 ? ("file://" + root.source) : ""
-                loops: MediaPlayer.Infinite
-                audioOutput: null
-                videoOutput: sink
-                // The gate. Never autoPlay — a tile that is instantiated but
-                // scrolled out of view must not decode.
-                onSourceChanged: if (root._isVideo && root.playing)
-                    play()
-            }
-
-            // Same treatment as `animated` above, and for the same reason —
-            // see its header. `sourceRect` is VideoOutput's own view of the
-            // decoded frame, so it is the aspect authority here; it is an
-            // empty rect until the first frame lands, which the guard covers.
-            VideoOutput {
-                id: sink
-
-                readonly property real srcAspect: (sourceRect.width > 0 && sourceRect.height > 0) ? (sourceRect.width / sourceRect.height) : (16 / 9)
-
-                anchors.centerIn: parent
-                width: Math.max(parent.width, parent.height * srcAspect)
-                height: Math.max(parent.height, parent.width / srcAspect)
-                visible: root._isVideo
-                fillMode: VideoOutput.PreserveAspectFit
+                anchors.fill: parent
+                property string loadedFor: ""
+                active: root._isVideo && root.source.length > 0 && (root.playing || loadedFor === root.source)
+                source: "../../WallpaperVideo.qml"
+                onLoaded: {
+                    loadedFor = root.source;
+                    item.playing = Qt.binding(() => root.playing);
+                    item.mediaSource = Qt.binding(() => "file://" + root.source);
+                }
             }
 
             // Live badge, so a still and a live tile are distinguishable
@@ -346,15 +329,5 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         onClicked: root.clicked()
-    }
-
-    // Start and stop with the viewport gate, not with construction.
-    onPlayingChanged: {
-        if (!root._isVideo)
-            return;
-        if (root.playing)
-            video.play();
-        else
-            video.pause();
     }
 }

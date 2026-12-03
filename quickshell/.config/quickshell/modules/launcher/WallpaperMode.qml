@@ -49,6 +49,7 @@ Item {
     property int currentIndex: 0
     readonly property string selection: filtered[currentIndex] || ""
     property string activePath: ""
+    property string settledSelection: ""
     property string previewPath: ""
     property url previewImage: ""
     onPreviewPathChanged: {
@@ -93,7 +94,10 @@ Item {
         if (dismissCallback) dismissCallback();
     }
     onFilteredChanged: currentIndex = Math.max(0, Math.min(currentIndex, filtered.length - 1))
-    onSelectionChanged: dwell.restart()
+    onSelectionChanged: {
+        settledSelection = "";
+        dwell.restart();
+    }
     Process {
         command: [root.home + "/.config/hypr/scripts/atlas-wallpaper-thumb", "--catalog"]
         running: true
@@ -115,7 +119,11 @@ Item {
     Timer {
         id: dwell
         interval: Motion.standardDuration
-        onTriggered: if (root.ready && !root.committed) root.previewPath = root.selection === root.activePath ? "" : root.selection
+        onTriggered: {
+            if (!root.ready || root.committed) return;
+            root.settledSelection = root.selection;
+            root.previewPath = root.selection === root.activePath ? "" : root.selection;
+        }
     }
     // A temporary desktop layer can be discarded even while an image is decoding.
     // The wallpaper owner and its live player keep their original state until Enter.
