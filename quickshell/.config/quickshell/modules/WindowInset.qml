@@ -74,7 +74,25 @@ Singleton {
     // Exposed for a consumer that genuinely needs it. See the header for
     // why it is not part of `inset`.
     property int borderSize: 0
-    readonly property int defaultGap: Compositor.externalWorkspaces ? 20 : 10
+    readonly property string session: Compositor.sessionName.toLowerCase()
+    FileView {
+        id: sessionLayout
+        path: Compositor.externalWorkspaces ? Quickshell.env("HOME") + "/.local/state/atlas-shell/"
+              + root.session + "-layout." + ({mango:"conf", niri:"kdl", umbriel:"toml"})[root.session] : ""
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+    }
+    readonly property int defaultGap: {
+        if (!Compositor.externalWorkspaces) return 10;
+        const header = sessionLayout.text().split("\n", 1)[0];
+        const start = header.indexOf(" Atlas ");
+        if (start >= 0) {
+            try { return ({compact:12, atlas:20, spacious:28})[JSON.parse(header.slice(start + 7)).spacing] ?? 20; }
+            catch (err) { console.warn("Unreadable Atlas window spacing:", err); }
+        }
+        return 20;
+    }
 
     // Seeded with the value that was hardcoded across the tree, so the
     // very first frame after a cold start is never WORSE than the

@@ -36,7 +36,7 @@ def bindings(session, config):
     inside = False
     for line in profile_lines(session, config):
         if session == "mango":
-            match = re.match(r"\s*bind[nrl]*\s*=\s*(.*)", line)
+            match = re.match(r"\s*bind[nrlpcs]*\s*=\s*(.*)", line)
             if match:
                 mods, key, action = match[1].split(",", 2)
                 yield "+".join(p for p in (mods.strip(), key.strip()) if p != "NONE"), action.replace(",", " ", 1)
@@ -56,7 +56,7 @@ def describe(action, session):
     args = shlex.split(action)
     if args[:4] == ["spawn", "qs", "ipc", "call"]:
         command = " ".join(args[4:])
-        names = {"dashboard toggleMedia": "Media player", "dashboard toggle": "Dashboard",
+        names = {"overview toggle": "Workspace overview", "dashboard toggleMedia": "Media player", "dashboard toggle": "Dashboard",
                  "settings toggle": "Settings", "notifs toggleCentre": "Notification inbox",
                  "launcher toggleMenu": "Main menu", "launcher toggle": "App launcher",
                  "panel toggle audio": "Audio mixer", "lock lock": "Lock screen",

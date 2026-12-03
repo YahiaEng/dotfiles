@@ -47,6 +47,7 @@ Probe 1.0 Probe.qml
 ScreencopyProbe 1.0 ScreencopyProbe.qml
 Dashboard 1.0 Dashboard.qml
 Overview 1.0 Overview.qml
+SessionOverview 1.0 SessionOverview.qml
 Bar 1.0 Bar.qml
 # CavaService (Phase 21 Plan 01, QMEDIA-02) — the shared cava subprocess
 # singleton. Registered here, not modules/dashboard/qmldir, because

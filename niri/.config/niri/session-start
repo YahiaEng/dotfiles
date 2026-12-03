@@ -11,8 +11,9 @@ fi
 dbus-update-activation-environment --systemd WAYLAND_DISPLAY DISPLAY NIRI_SOCKET XCURSOR_SIZE XCURSOR_THEME
 mkdir -p "$HOME/.cache"
 printf 'off\n' > "$HOME/.cache/gaming-mode"
-"$HOME/.config/hypr/scripts/bar-visibility.sh" idle show || true
-"$HOME/.config/hypr/scripts/bar-visibility.sh" fullscreen show || true
+for source in idle fullscreen gaming; do
+    "$HOME/.config/hypr/scripts/bar-visibility.sh" "$source" show || true
+done
 systemctl --user start --no-block quickshell.service wayland-wm-app-daemon.service \
     niri-wallpaper.service niri-super-tap.service
 uwsm app -- /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
@@ -24,8 +25,4 @@ lock_screen='qs ipc call lock lock'
 lock_before_sleep="$lock_screen; timeout 3 sh -c 'while [ \"\$(qs ipc call lock isSecure)\" != true ]; do sleep .1; done'"
 uwsm app -- swayidle -w timeout 600 "$lock_screen" lock "$lock_screen" before-sleep "$lock_before_sleep" &
 
-for ((attempt = 0; attempt < 15; attempt++)); do
-    awww query >/dev/null 2>&1 && break
-    sleep .1
-done
-exec "$HOME/.config/hypr/scripts/theme-init.sh"
+exec "$HOME/.config/hypr/scripts/theme-init.sh" --theme-only

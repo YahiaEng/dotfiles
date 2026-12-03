@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Check the optional session installations and user-selectable native layouts in a fresh home."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import tempfile
+import time
+import tomllib
+
+repo = Path(__file__).resolve().parents[5]
+helper = repo / "hypr/.config/hypr/scripts/atlas-window-layout"
+profiles = {
+    "mango": ("config.conf", "mango-layout.conf", "MANGO_INSTANCE_SIGNATURE", "atlas-wallpaper.service"),
+    "niri": ("config.kdl", "niri-layout.kdl", "NIRI_SOCKET", "niri-wallpaper.service"),
+    "umbriel": ("config.toml", "umbriel-layout.toml", "UMBRIEL_SOCKET", "atlas-wallpaper.service"),
+}
+
+
+def check_session(session, home, env):
+    def run(*args):
+        return subprocess.check_output(args, env=env, text=True, stderr=subprocess.STDOUT)
+
+    config_name, fragment, socket, wallpaper = profiles[session]
+    (home / ".config/systemd/user").mkdir(parents=True)
+    run("stow", "--dir", repo, "--target", home, session)
+    run("stow", "--no-folding", "--restow", "--dir", repo, "--target", home, session, "uwsm")
+    dropin = home / f".config/systemd/user/wayland-wm@{session}.service.d"
+    assert dropin.is_dir() and not dropin.is_symlink(), dropin
+    wants = next(line[6:].split() for line in (dropin / "atlas.conf").read_text().splitlines() if line.startswith("Wants="))
+    assert {"quickshell.service", wallpaper}.issubset(wants), wants
+    assert socket in (home / f".config/uwsm/env-{session}").read_text()
+    config = home / ".config" / session / config_name
+    text = config.read_text()
+    assert fragment in text
+    if session == "umbriel":
+        binding = tomllib.loads(text)["keybinds"]["Mod+Tab"]["action"]
+        assert binding == "spawn qs ipc call overview toggle"
+    elif session == "mango":
+        assert "bindn=SUPER,Tab,spawn,qs ipc call overview toggle" in text.splitlines()
+    else:
+        assert 'Mod+Tab repeat=false { spawn "qs" "ipc" "call" "overview" "toggle"; }' in text
+
+    def validate():
+        if session == "mango":
+            run("mango", "-p", "-c", config)
+        elif session == "niri":
+            run("niri", "validate", "-c", config)
+        else:
+            run("umbriel", "config", "validate", "-c", config)
+
+    validate()
+    defaults = {"spacing": "atlas", "borders": "off", "speed": "quick"}
+    assert json.loads(run(helper, session)) == defaults
+    for spacing, speed, borders in (("compact", "standard", "on"), ("spacious", "relaxed", "off"), ("atlas", "quick", "off")):
+        for key, value in (("spacing", spacing), ("speed", speed), ("borders", borders)):
+            run(helper, session, key, value)
+        assert json.loads(run(helper, session)) == dict(spacing=spacing, speed=speed, borders=borders)
+        validate()
+        native = (home / ".local/state/atlas-shell" / fragment).read_text()
+        outer = {"atlas": 20, "compact": 12, "spacious": 28}[spacing]
+        duration = {"quick": 180, "standard": 250, "relaxed": 320}[speed]
+        border_width = 2 if borders == "on" else 0
+        if session == "umbriel":
+            values = tomllib.loads(native)
+            assert values["animation"]["duration_ms"] == duration
+            assert all(values["layout"]["gap"] + pad == outer for pad in values["layout"]["struts"].values())
+            assert values["appearance"]["border_width"] == border_width
+        elif session == "mango":
+            assert f"border_px={border_width}" in native.splitlines()
+            assert all(f"animation_duration_{effect}={duration}" in native.splitlines() for effect in ("move", "open", "tag"))
+            for axis in ("horizontal", "vertical"):
+                assert f"gap_outer_{axis}={outer}" in native.splitlines()
+        else:
+            slowdown = {"quick": 0.8, "standard": 1.0, "relaxed": 1.3}[speed]
+            assert f"slowdown {slowdown};" in native
+            assert f"border {{ {borders}; width 2; }}" in native
+            half = outer // 2
+            assert f"gaps {half}" in native
+            assert all(f"{edge} {half};" in native for edge in ("left", "right", "top", "bottom"))
+
+
+def live_overview():
+    desktops = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
+    session = next((name for name in profiles if name in desktops), None)
+    if not session:
+        raise SystemExit("--live needs an Atlas Mango, Niri or Umbriel session")
+
+    def call(*args):
+        return subprocess.check_output(args, text=True, timeout=5).strip()
+
+    def query(*args):
+        return json.loads(call(*args))
+
+    if session == "mango":
+        monitor = next(m for m in query("mmsg", "get", "all-monitors")["monitors"] if m["active"])
+        spaces = monitor["tags"]
+        expected_windows = sum(tag["client_count"] for tag in spaces)
+    elif session == "niri":
+        spaces = query("niri", "msg", "-j", "workspaces")
+        output = next(w["output"] for w in spaces if w["is_focused"])
+        spaces = [w for w in spaces if w["output"] == output]
+        ids = {w["id"] for w in spaces}
+        expected_windows = sum(w["workspace_id"] in ids for w in query("niri", "msg", "-j", "windows"))
+    else:
+        spaces = query("umbriel", "workspaces", "--json")
+        output = next(w["output"] for w in spaces if w["focused"])
+        spaces = [w for w in spaces if w["output"] == output]
+        ids = {w["id"] for w in spaces}
+        expected_windows = sum(w["workspace"] in ids for w in query("umbriel", "windows", "--json"))
+    ipc = ("qs", "ipc", "call", "overview")
+    opened_here = call(*ipc, "status").startswith("active=false")
+    if opened_here:
+        call(*ipc, "toggle")
+    try:
+        for _ in range(30):
+            status = call(*ipc, "status")
+            match = re.search(r"active=true tiles=(\d+) windows=(\d+) withContent=(\d+)", status)
+            if match and list(map(int, match.groups())) == [len(spaces), expected_windows, expected_windows]:
+                print(f"{session}: {status}")
+                return
+            time.sleep(.05)
+        raise AssertionError(f"Expected {len(spaces)} workspaces and {expected_windows} window entries, got {status}")
+    finally:
+        if opened_here and call(*ipc, "status").startswith("active=true"):
+            call(*ipc, "toggle")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--live", action="store_true", help="briefly open the overview and compare it with compositor IPC")
+    if parser.parse_args().live:
+        live_overview()
+    else:
+        for session in profiles:
+            with tempfile.TemporaryDirectory(prefix=f"atlas-{session}-") as folder:
+                home = Path(folder)
+                env = {"HOME": folder, "PATH": os.environ["PATH"], "XDG_CONFIG_HOME": str(home / ".config")}
+                check_session(session, home, env)
+                print(f"{session}: installation, overview binding, defaults and three native layouts passed")

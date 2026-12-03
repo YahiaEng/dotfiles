@@ -1,5 +1,8 @@
+[include]
+files = ["atlas-layout.toml"]
+
 [include.optional]
-files = ["~/.config/umbriel-local.toml"]
+files = ["~/.local/state/atlas-shell/umbriel-layout.toml", "~/.config/umbriel-local.toml"]
 
 [general]
 autostart = ["~/.config/hypr/scripts/atlas-session-start"]
@@ -13,7 +16,7 @@ match.app_id = "^org[.]quickshell$"
 default_floating = true
 
 [keybinds]
-"Mod+Tab" = "overview-toggle"
+"Mod+Tab" = { action = "spawn qs ipc call overview toggle", repeat = false }
 "Mod+Q" = "window-close"
 "Mod+F" = "window-toggle-fullscreen"
 "Mod+Return" = { action = "spawn uwsm app -- kitty.desktop", repeat = false }

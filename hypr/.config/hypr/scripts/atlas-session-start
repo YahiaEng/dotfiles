@@ -6,14 +6,24 @@ case ${XDG_CURRENT_DESKTOP,,} in
         # its children. Only the activation environment needs updating here.
         dbus-update-activation-environment --systemd WAYLAND_DISPLAY UMBRIEL_SOCKET ${DISPLAY:+DISPLAY}
         ;;
-    *mango*) uwsm finalize MANGO_INSTANCE_SIGNATURE ;;
+    *mango*)
+        # UWSM can finish the readiness handshake before this startup command.
+        if [[ -z ${NOTIFY_SOCKET:-} ]] || ! uwsm finalize MANGO_INSTANCE_SIGNATURE; then
+            dbus-update-activation-environment --systemd WAYLAND_DISPLAY MANGO_INSTANCE_SIGNATURE ${DISPLAY:+DISPLAY}
+        fi
+        ;;
     *) exit 1 ;;
 esac
+mkdir -p "$HOME/.cache"
+printf 'off\n' > "$HOME/.cache/gaming-mode"
+for source in idle fullscreen gaming; do
+    "$HOME/.config/hypr/scripts/bar-visibility.sh" "$source" show || true
+done
 systemctl --user start --no-block quickshell.service wayland-wm-app-daemon.service atlas-wallpaper.service
 uwsm app -- /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1 &
 uwsm app -- wl-paste --type text --watch cliphist -max-items 100 store &
 uwsm app -- wl-paste --type image --watch cliphist -max-items 100 store &
-uwsm app -- swayidle -w timeout 600 'qs ipc call lock lock' lock 'qs ipc call lock lock' \
-    before-sleep 'qs ipc call lock lock && timeout 3 sh -c '\''until [ "$(qs ipc call lock isSecure)" = true ]; do sleep .1; done'\''' &
-for i in {1..25}; do awww query >/dev/null 2>&1 && break; sleep .1; done
-exec "$HOME/.config/hypr/scripts/theme-init.sh"
+lock_screen='qs ipc call lock lock'
+lock_before_sleep="$lock_screen; timeout 3 sh -c 'while [ \"\$(qs ipc call lock isSecure)\" != true ]; do sleep .1; done'"
+uwsm app -- swayidle -w timeout 600 "$lock_screen" lock "$lock_screen" before-sleep "$lock_before_sleep" &
+exec "$HOME/.config/hypr/scripts/theme-init.sh" --theme-only

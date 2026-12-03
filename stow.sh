@@ -289,6 +289,10 @@ for pkg in "${PACKAGES[@]}"; do
     if [[ -d "$pkg" ]]; then
         echo "  → Stowing: $pkg"
         stow_options=(--restow --target="$HOME")
+        # systemd discovers the session drop-ins inside real .service.d directories.
+        case "$pkg" in
+            niri|mango|umbriel) stow_options+=(--no-folding) ;;
+        esac
         if [[ "$pkg" == vscodium ]]; then
             stow_options+=(--no-folding --ignore='(^|/)settings\.json$' --ignore='(^|/)(intent|mimeinfo)\.cache$')
         fi

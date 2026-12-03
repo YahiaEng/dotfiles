@@ -7,4 +7,5 @@ After=graphical-session.target
 Type=exec
 Slice=app-graphical.slice
 ExecStart=/usr/bin/awww-daemon
+ExecStartPost=-%h/.config/hypr/scripts/theme-init.sh --restore-wallpaper
 Restart=on-failure

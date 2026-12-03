@@ -160,14 +160,14 @@ Singleton {
                                is_urgent:t.is_urgent, occupied:t.client_count > 0});
             workspaces = tags;
         } else if (isMango && msg.clients) {
-            windows = msg.clients.map(w => ({id:w.id, app_id:w.appid, output:w.monitor, tags:w.tags,
+            windows = msg.clients.map(w => ({id:w.id, app_id:w.appid, title:w.title, output:w.monitor, tags:w.tags,
                 x:w.x, y:w.y, width:w.width, height:w.height, fullscreen:w.is_fullscreen, visible:w.is_visible}));
         } else if (isUmbriel && msg.event === "workspaces") {
             focusedOutputName = msg.data.find(workspace => workspace.focused)?.output ?? focusedOutputName;
-            workspaces = msg.data.map(w => ({id:w.id, idx:w.index, output:w.output, is_active:w.active,
+            workspaces = msg.data.map(w => ({id:w.id, idx:w.index, name:w.named ? w.name : "", output:w.output, is_active:w.active,
                 is_urgent:w.urgent, occupied:w.occupied}));
         } else if (isUmbriel && msg.event === "windows") {
-            windows = msg.data.map(w => ({id:w.id, app_id:w.app_id, workspace_id:w.workspace, output:w.output,
+            windows = msg.data.map(w => ({id:w.id, app_id:w.app_id, title:w.title, workspace_id:w.workspace, output:w.output,
                 x:w.x, y:w.y, width:w.w, height:w.h, fullscreen:w.fullscreen, visible:w.visible}));
         }
     }
@@ -209,6 +209,12 @@ Singleton {
     function workspacesFor(output) {
         return workspaces.filter(workspace => workspace.output === output)
             .sort((a, b) => a.idx - b.idx);
+    }
+
+    function focusWindow(id) {
+        if (isNiri) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(id)]);
+        else if (isUmbriel) Quickshell.execDetached(["umbriel", "msg", "window-focus", String(id)]);
+        else if (isMango) Quickshell.execDetached(["mmsg", "dispatch", "focusid", "client," + id]);
     }
 
     function focusWorkspace(id, output) {

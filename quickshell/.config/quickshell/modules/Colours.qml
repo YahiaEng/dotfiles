@@ -47,15 +47,8 @@
 // value), so a syntactically-broken file is diagnosed by an explicit
 // `printErrors: true` + `onLoadFailed` branch on both FileViews below
 // rather than left to implicit adapter behaviour — inspectable in source.
-// Empirically observed live (this plan's Task 1 verification, see
-// 12-06-SUMMARY.md): on the FIRST read before palette.json has loaded, a
-// bound consumer briefly sees the declared magenta default, then the real
-// value the instant the async read completes — a one-frame fallback flash,
-// not a bug, and the direct answer to 12-UI-SPEC.md's RESEARCH carry-over
-// question about matugen's write atomicity (moot: this flash is about the
-// FIRST-EVER read racing FileView's own async load, not about matugen's
-// write mechanism, which commit.sh's atomic rsync already makes moot for
-// every read after the first).
+// Complete the first palette read before constructing visible surfaces.
+// Subsequent theme changes still use each FileView's asynchronous watcher.
 //
 // D-18: no quickshell step exists anywhere in theme-apply's reload fan-out
 // (grep lib/reload.sh — zero hits), and none should ever be added here for
@@ -79,6 +72,10 @@ Singleton {
     // diagnosability (e.g. a future log line) without another plan needing
     // to touch this file to add it.
     property bool loadHealthy: true
+    Component.onCompleted: {
+        baseFile.waitForJob();
+        onFile.waitForJob();
+    }
 
     // The theme carousel supplies an in-memory override while it is open.
     property var previewPalette: null

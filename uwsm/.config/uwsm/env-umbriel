@@ -1,0 +1,2 @@
+# Atlas uses the compositor IPC socket as soon as the shell starts.
+export UWSM_WAIT_VARNAMES="${UWSM_WAIT_VARNAMES:+$UWSM_WAIT_VARNAMES }UMBRIEL_SOCKET"

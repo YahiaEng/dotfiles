@@ -23,10 +23,25 @@ WALLPAPER="$HOME/.local/state/theme/current.jpg"
 
 THEME_APPLY="$HOME/.config/theme-engine/theme-apply"
 
+# UWSM starts the optional compositors' wallpaper services independently of
+# their startup hooks. Wait for an actual output before restoring the still.
+if [[ ${1:-} == --restore-wallpaper ]]; then
+    [[ -f "$WALLPAPER" ]] || exit 0
+    deadline=$((SECONDS + 6))
+    while (( SECONDS < deadline )); do
+        if [[ -n $(timeout 1 awww query 2>/dev/null) ]]; then
+            exec awww img "$WALLPAPER" --transition-type none
+        fi
+        sleep .1
+    done
+    echo "Wallpaper restore: awww did not report an output within six seconds" >&2
+    exit 1
+fi
+
 THEME=$(cat "$STATE_FILE" 2>/dev/null || echo "catppuccin")
 
 # Wallpaper-setting is owned by the picker/init, never by matugen (D-19).
-if [[ -f "$WALLPAPER" ]]; then
+if [[ ${1:-} != --theme-only && -f "$WALLPAPER" ]]; then
     awww img "$WALLPAPER" \
         --transition-type center \
         --transition-duration 1 \

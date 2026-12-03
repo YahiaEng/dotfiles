@@ -104,7 +104,7 @@ if [[ -n "$EXTRA_SESSION" ]]; then
         exit 0
     fi
     [[ -x "$HOME/.config/hypr/scripts/atlas-session-start" ]] || { echo 'Install and stow the shared desktop first.' >&2; exit 1; }
-    stow --simulate --restow --dir "$REPO_DIR" --target "$HOME" "$EXTRA_SESSION"
+    stow --simulate --no-folding --restow --dir "$REPO_DIR" --target "$HOME" "$EXTRA_SESSION"
     if (( ${#aur[@]} )); then
         helper=$(command -v paru || command -v yay) || { echo 'Install paru or yay to build the Umbriel packages.' >&2; exit 1; }
         "$helper" -S --needed "${aur[@]}"
@@ -115,7 +115,7 @@ if [[ -n "$EXTRA_SESSION" ]]; then
     else
         umbriel config validate -c "$REPO_DIR/umbriel/.config/umbriel/config.toml"
     fi
-    stow --restow --dir "$REPO_DIR" --target "$HOME" "$EXTRA_SESSION"
+    stow --no-folding --restow --dir "$REPO_DIR" --target "$HOME" "$EXTRA_SESSION"
     sudo install -Dm644 "$REPO_DIR/system/usr/share/wayland-sessions/$EXTRA_SESSION-atlas.desktop" \
         "/usr/share/wayland-sessions/$EXTRA_SESSION-atlas.desktop"
     systemctl --user daemon-reload
@@ -145,13 +145,14 @@ if "$NIRI_ONLY"; then
         echo 'install.sh: set up the shared desktop first with ./install.sh and ./stow.sh.' >&2
         exit 1
     fi
-    stow --simulate --restow --dir "$REPO_DIR" --target "$HOME" niri
+    stow --simulate --no-folding --restow --dir "$REPO_DIR" --target "$HOME" niri
     "$REPO_DIR/system/install-checkpoints"
     sudo pacman -S --needed "${niri_packages[@]}"
-    stow --restow --dir "$REPO_DIR" --target "$HOME" niri
+    stow --no-folding --restow --dir "$REPO_DIR" --target "$HOME" niri
     niri validate -c "$HOME/.config/niri/config.kdl"
     sudo install -Dm644 "$REPO_DIR/system/usr/share/wayland-sessions/niri-dotfiles.desktop" \
         /usr/share/wayland-sessions/niri-dotfiles.desktop
+    systemctl --user daemon-reload
     echo 'Select Niri (dotfiles, UWSM) at login, or run uwsm start -e -D niri -- niri --session from a TTY.'
     exit 0
 fi

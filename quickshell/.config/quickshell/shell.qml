@@ -117,6 +117,8 @@ ShellRoot {
             window.visible = true;
             Qt.callLater(() => { if (window) window.transferringOutput = false; });
         }
+        if (overviewLoader.active && !screens.includes(overviewScreen))
+            overviewScreen = fallback;
         if (dashboardLoader.active && missing(dashboardOutputName)) {
             dashboardScreen = fallback;
             dashboardOutputName = fallback.name;
@@ -1148,6 +1150,7 @@ ShellRoot {
             EdgeBar {
                 screen: outputEdges.outputScreen
                 edge: "top"
+                reservePaintedEdge: Compositor.externalWorkspaces && !(outputEdges.barReservation > 0 && !BarEntryModel.isVertical)
                 style: root.edgeBarStyle
                 runsToCorner: root.edgeBarDetachedContinuous
                 cornerRunExtension: outputEdges.rightJoinExtension
@@ -1166,6 +1169,7 @@ ShellRoot {
             EdgeBar {
                 screen: outputEdges.outputScreen
                 edge: "bottom"
+                reservePaintedEdge: Compositor.externalWorkspaces
                 style: root.edgeBarStyle
                 absoluteEdge: outputEdges.outerBrackets
                 runsToCorner: root.edgeBarRightRail
@@ -1182,6 +1186,7 @@ ShellRoot {
             EdgeBar {
                 screen: outputEdges.outputScreen
                 edge: "left"
+                reservePaintedEdge: Compositor.externalWorkspaces
                 style: root.edgeBarStyle
                 absoluteEdge: outputEdges.outerBrackets
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
@@ -1193,6 +1198,7 @@ ShellRoot {
             EdgeBar {
                 screen: outputEdges.outputScreen
                 edge: "right"
+                reservePaintedEdge: Compositor.externalWorkspaces && !(outputEdges.barReservation > 0 && BarEntryModel.isVertical)
                 style: root.edgeBarStyle
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
                 fullRun: root.edgeBarRightRail
@@ -1421,10 +1427,15 @@ ShellRoot {
         id: overviewLoader
         active: false
 
-        Overview {
-            screen: root.overviewScreen
-            onDismissRequested: overviewLoader.active = false
-        }
+        component: Compositor.externalWorkspaces ? sessionOverview : hyprOverview
+    }
+    Component {
+        id: sessionOverview
+        SessionOverview { screen: root.overviewScreen; onDismissRequested: overviewLoader.active = false }
+    }
+    Component {
+        id: hyprOverview
+        Overview { screen: root.overviewScreen; onDismissRequested: overviewLoader.active = false }
     }
 
     // D-16-19: the overview is deliberately exempt from the
@@ -1446,20 +1457,12 @@ ShellRoot {
     // again DURING the exit is a no-op rather than an instant reopen,
     // because `_beginDismiss()` guards re-entry.
     function toggleOverview(output) {
-        if (Compositor.isMango || Compositor.isUmbriel) {
-            Quickshell.execDetached(Compositor.isMango ? ["mmsg","dispatch","toggleoverview"] : ["umbriel","msg","overview-toggle"]);
-            return;
-        }
-        if (Compositor.isNiri) {
-            Quickshell.execDetached(["niri", "msg", "action", "toggle-overview"]);
-            return;
-        }
         if (overviewLoader.active)
             root._dismissLoader(overviewLoader);
         else {
-            root.overviewScreen = output ?? Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
-                ?? root.mainScreen;
+            root.overviewScreen = output ?? root.focusedMenuScreen();
             overviewLoader.active = true;
+            if (!output) confirmKeyboardOutput(overviewLoader, screen => root.overviewScreen = screen);
         }
     }
 

@@ -371,9 +371,12 @@ PanelWindow {
     // The joined right rail reserves its painted thickness. Hyprland adds
     // the anchored margin, leaving the configured window gap beyond it.
     // Brackets and Halo's right rail keep their existing overhang.
-    exclusiveZone: edgeBarWindow.absoluteEdge ? -1
+    // The main bar already reserves its own edge. On other edges even a
+    // detached rail needs to reserve its painted width before tiling gaps.
+    property bool reservePaintedEdge: false
+    exclusiveZone: reservePaintedEdge ? _t : edgeBarWindow.absoluteEdge ? -1
         : ((edgeBarWindow._brackets || (edgeBarWindow.edge === "right" && !edgeBarWindow.fullRun)) ? 0 : edgeBarWindow._t)
-    exclusionMode: edgeBarWindow.absoluteEdge ? ExclusionMode.Ignore : ExclusionMode.Normal
+    exclusionMode: edgeBarWindow.absoluteEdge && !reservePaintedEdge ? ExclusionMode.Ignore : ExclusionMode.Normal
     color: "transparent"
 
     // ── Colour (R9) — OPERATOR FEEDBACK ROUND 1, 2026-08-23 ─────────────

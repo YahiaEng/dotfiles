@@ -1,0 +1,18 @@
+[appearance]
+border_width = 0
+outer_border_width = 0
+
+[layout]
+gap = 10
+
+[layout.scrolling]
+default_extent_fraction = 1.0
+
+[layout.struts]
+left = 10
+right = 10
+top = 10
+bottom = 10
+
+[animation]
+duration_ms = 180

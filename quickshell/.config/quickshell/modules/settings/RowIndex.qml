@@ -359,6 +359,16 @@ Singleton {
                 continue;
             index.push({row, text: (row.label + " " + row.section + " " + (row.keywords || "")).toLowerCase()});
         }
+        if (Compositor.externalWorkspaces) {
+            const pageIdx = PageRegistry.pages.findIndex(page => page.slug === "window-manager");
+            for (const [section, label, keywords] of [
+                ["Tiled windows", "Window spacing", "gap padding rails"],
+                ["Tiled windows", "Window borders", "outline edges"],
+                ["Workspace navigation", "Animation speed", "motion performance"],
+                ["Workspace navigation", "Workspace overview", "super tab switcher"],
+                ...(Compositor.isNiri ? [["Animation", "Animation style", "motion preset"]] : [])
+            ]) index.push({row: {pageIdx, section, label}, text: (section + " " + label + " " + keywords).toLowerCase()});
+        }
         return index;
     }
 

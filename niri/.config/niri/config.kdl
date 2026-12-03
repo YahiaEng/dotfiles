@@ -8,6 +8,9 @@ input {
     }
 }
 
+// The theme engine writes this on theme apply. Niri watches the include.
+include optional=true "~/.local/state/theme/niri.kdl"
+
 layout {
     gaps 10
     struts {
@@ -20,17 +23,12 @@ layout {
     border {
         off
         width 2
-        active-color "#cba6f7"
-        inactive-color "#585b70"
     }
     default-column-width { proportion 0.6; }
 }
 
 prefer-no-csd
 hotkey-overlay { skip-at-startup; }
-
-// The theme engine writes this on theme apply. Niri watches the include.
-include optional=true "~/.local/state/theme/niri.kdl"
 
 spawn-at-startup "sh" "-c" "exec systemd-cat --identifier=niri-dotfiles \"$HOME/.config/niri/session-start\""
 
@@ -72,7 +70,7 @@ binds {
     Mod+N repeat=false { spawn "qs" "ipc" "call" "notifs" "toggleCentre"; }
     Mod+Shift+Q repeat=false { spawn "qs" "ipc" "call" "power" "toggle"; }
     Mod+L repeat=false allow-inhibiting=false { spawn "qs" "ipc" "call" "lock" "lock"; }
-    Mod+Tab repeat=false { toggle-overview; }
+    Mod+Tab repeat=false { spawn "qs" "ipc" "call" "overview" "toggle"; }
     Mod+F1 repeat=false { show-hotkey-overlay; }
 
     Mod+Left { focus-column-left; }
@@ -126,4 +124,6 @@ binds {
     XF86MonBrightnessDown allow-when-locked=true { spawn "qs" "ipc" "call" "osd" "lower"; }
 }
 
+animations { slowdown 0.8; }
+include optional=true "~/.local/state/atlas-shell/niri-layout.kdl"
 include optional=true "~/.config/niri-local.kdl"
