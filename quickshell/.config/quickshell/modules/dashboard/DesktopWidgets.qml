@@ -16,6 +16,9 @@ PanelWindow {
         { id: "calendar", label: "Calendar", glyph: "calendar_month", x: .5, y: 0 },
         { id: "uptime", label: "Uptime", glyph: "timer", x: 0, y: .5 },
         { id: "dial", label: "Analog clock", glyph: "watch", x: 1, y: .5 },
+        { id: "atlas", label: "Atlas", glyph: "public", x: .18, y: .65 },
+        { id: "terrain", label: "Wire terrain", glyph: "grid_4x4", x: .35, y: .25 },
+        { id: "rain", label: "Glyph rain", glyph: "terminal", x: .77, y: .32 },
         { id: "landscape", label: "Alpine print", glyph: "landscape", x: .5, y: .65 }
     ]
     readonly property bool grid: Prefs.getValue("desktop.grid")
@@ -27,6 +30,32 @@ PanelWindow {
     WlrLayershell.namespace: "atlas-desktop"
     WlrLayershell.layer: editing ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: editing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
+    function addWidget(kind) {
+        DesktopLayout.update(screen, kind, {enabled: true});
+        Qt.callLater(() => {
+            const all = Array.from({length: slots.count}, (_, i) => slots.itemAt(i)).filter(slot => slot?.active);
+            const tile = all.find(slot => slot.kind === kind);
+            if (!tile || tile.saved.x !== undefined) return;
+            const others = all.filter(slot => slot !== tile);
+            const xs = [tile.x, 0], ys = [tile.y, 0];
+            for (const other of others) {
+                xs.push(other.x + other.width + 12, other.x - tile.width - 12);
+                ys.push(other.y + other.height + 12, other.y - tile.height - 12);
+            }
+            let best = null, distance = Infinity;
+            for (const x of xs) for (const y of ys) {
+                if (x < 0 || y < 0 || x + tile.width > canvas.width || y + tile.height > canvas.height) continue;
+                if (others.some(o => x < o.x + o.width + 8 && o.x < x + tile.width + 8
+                        && y < o.y + o.height + 8 && o.y < y + tile.height + 8)) continue;
+                const cost = (x - tile.x) ** 2 + (y - tile.y) ** 2;
+                if (cost < distance) { best = {x, y}; distance = cost; }
+            }
+            if (best) DesktopLayout.update(screen, kind, {
+                x: best.x / Math.max(1, canvas.width - tile.width),
+                y: best.y / Math.max(1, canvas.height - tile.height)
+            });
+        });
+    }
     function finish() { DesktopLayout.editingOutput = ""; }
     Component.onCompleted: if (editing) Qt.callLater(() => canvas.forceActiveFocus())
     Shortcut { sequence: "Escape"; enabled: desktop.editing && desktop.visible; onActivated: desktop.finish() }
@@ -56,6 +85,7 @@ PanelWindow {
         }
         MouseArea {
             anchors.fill: parent
+            cursorShape: Qt.ArrowCursor
             acceptedButtons: desktopMenu.visible ? Qt.LeftButton | Qt.RightButton : Qt.RightButton
             onClicked: event => {
                 desktopMenu.visible = event.button === Qt.RightButton;
@@ -75,18 +105,20 @@ PanelWindow {
         }
 
         Repeater {
+            id: slots
             model: desktop.catalog
             Loader {
                 id: slot
                 required property var modelData
                 readonly property string kind: modelData.id
+                readonly property bool printFace: ["atlas", "rain", "terrain", "landscape"].includes(kind)
                 active: desktop.visible && DesktopLayout.enabled(desktop.screen, kind)
                 readonly property var saved: DesktopLayout.state(desktop.screen, kind)
                 readonly property string corner: Prefs.getValue("weather.corners")[DesktopLayout.identity(desktop.screen)] || "top-right"
                 readonly property real fractionX: saved.x ?? (kind === "weather" ? Number(corner.endsWith("right")) : modelData.x)
                 readonly property real fractionY: saved.y ?? (kind === "weather" ? Number(corner.startsWith("bottom")) : modelData.y)
                 property var live: null
-                width: live?.width ?? Math.min(canvas.width, saved.width || (saved.large ? 320 : 238))
+                width: live?.width ?? Math.min(canvas.width, saved.width || (saved.large || printFace ? 320 : 238))
                 height: live?.height ?? Math.min(canvas.height, saved.height || item?.implicitHeight || 120)
                 x: live?.x ?? Math.round(fractionX * (canvas.width - width))
                 y: live?.y ?? Math.round(fractionY * (canvas.height - height))
@@ -95,16 +127,20 @@ PanelWindow {
                     property bool expanded: false
                     implicitHeight: content.implicitHeight + 28
                     clip: true
-                    radius: 16
-                    color: Qt.alpha(Colours.surface, 0.95)
-                    border.color: desktop.editing ? Colours.primary : Colours.outlineVariant
+                    radius: slot.printFace ? 10 : 18
+                    gradient: Gradient {
+                        GradientStop { position: 0; color: slot.kind === "rain" ? "#132622" : Colours.surfaceContainerHigh }
+                        GradientStop { position: 1; color: slot.kind === "rain" ? "#071814" : Colours.surface }
+                    }
+                    border.color: desktop.editing ? Colours.primary : Qt.alpha(Colours.onSurface, .26)
+                    HoverHandler { enabled: !desktop.editing; cursorShape: Qt.ArrowCursor }
                     Column {
                         id: content
                         width: Math.max(164, Math.min(310, card.width - 28))
                         scale: Math.min((card.width - 20) / width, (card.height - 16) / Math.max(1, implicitHeight))
                         anchors.centerIn: parent
                         transformOrigin: Item.Center
-                        spacing: 5
+                        spacing: 9
                         Row {
                             width: parent.width
                             spacing: 8
@@ -113,8 +149,10 @@ PanelWindow {
                                 font.family: Design.symbolFontFamily; color: Colours.primary; font.pixelSize: 18
                             }
                             ShellText {
-                                text: slot.modelData.label
-                                color: Colours.onSurfaceVariant; font.pixelSize: 14
+                                text: slot.kind === "rain" ? "tty / glyph rain" : slot.modelData.label.toUpperCase()
+                                font.family: "monospace"; font.weight: Font.DemiBold
+                                font.letterSpacing: 1.3; font.pixelSize: 12
+                                color: slot.kind === "rain" ? "#c4efda" : Colours.onSurface
                             }
                         }
                         Loader {
@@ -126,18 +164,55 @@ PanelWindow {
                                 case "media": return musicBody;
                                 case "calendar": return calendarBody;
                                 case "uptime": return uptimeBody;
+                                case "rain": case "terrain": return terminalBody;
+                                case "atlas": case "landscape": return printBody;
                                 default: return artBody;
                                 }
                             }
                             Component { id: calendarBody; WidgetCalendar {} }
                             Component { id: uptimeBody; WidgetUptime {} }
-                            Component { id: artBody; WidgetArt { dial: slot.kind === "dial" } }
+                            Component { id: artBody; WidgetArt {} }
+                            Component {
+                                id: terminalBody
+                                TerminalScene {
+                                    terrain: slot.kind === "terrain"
+                                    moving: !Prefs.getValue("appearance.staticArtwork") && Motion.motionEnabled
+                                        && (desktop.editing || !Compositor.coversDesktopCard(desktop.screen,
+                                            canvas.width, canvas.height, slot.x, slot.y, slot.width, slot.height))
+                                }
+                            }
+                            Component {
+                                id: printBody
+                                Column {
+                                    spacing: 6
+                                    Image {
+                                        width: parent.width
+                                        height: width * (slot.kind === "atlas" ? 230 / 480 : 210 / 480)
+                                        source: Qt.resolvedUrl("../../assets/widgets/" + (slot.kind === "atlas" ? "atlas.svg" : "alpine.svg"))
+                                        sourceSize.width: Math.min(1600, Math.max(480, Math.round(slot.width * 2)))
+                                        fillMode: Image.PreserveAspectFit
+                                    }
+                                    Row {
+                                        width: parent.width
+                                        ShellText {
+                                            width: parent.width * .68
+                                            text: slot.kind === "atlas" ? "WORLD  /  LANDMASSES" : "ALPINE  /  DUSK"
+                                            color: Colours.onSurfaceVariant; font.family: "monospace"; font.pixelSize: 10
+                                        }
+                                        ShellText {
+                                            width: parent.width * .32; horizontalAlignment: Text.AlignRight
+                                            text: slot.kind === "atlas" ? "180°W–180°E" : "SCREEN PRINT"
+                                            color: Colours.primary; font.family: "monospace"; font.pixelSize: 9
+                                        }
+                                    }
+                                }
+                            }
                         }
                         Component {
                             id: clockBody
                             Column {
                                 SystemClock { id: clock; precision: SystemClock.Minutes }
-                                ShellText { text: Qt.formatTime(clock.date, Qt.locale().timeFormat(Locale.ShortFormat)); font.pixelSize: slot.saved.large ? 41 : 31; color: Colours.onSurface }
+                                ShellText { text: Qt.formatTime(clock.date, Qt.locale().timeFormat(Locale.ShortFormat)); font.family: "monospace"; font.weight: Font.Light; font.pixelSize: 40; color: Colours.primary }
                                 ShellText { text: Qt.formatDate(clock.date, "dddd, d MMMM"); color: Colours.onSurfaceVariant }
                             }
                         }
@@ -145,9 +220,22 @@ PanelWindow {
                             id: weatherBody
                             Column {
                                 spacing: 4
-                                AtlasButton {
-                                    width: parent.width
-                                    text: desktop.weather.current ? desktop.weather.formatTemperature(desktop.weather.current.temperature) + "  ·  " + desktop.weather.current.label : "Forecast unavailable"
+                                Row {
+                                    spacing: 10
+                                    ShellText {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: desktop.weather.current?.symbol || "cloud"
+                                        font.family: Design.symbolFontFamily; font.pixelSize: 36; color: Colours.tertiary
+                                    }
+                                    ShellText {
+                                        text: desktop.weather.current ? desktop.weather.formatTemperature(desktop.weather.current.temperature) : "—"
+                                        color: Colours.onSurface; font.pixelSize: 35
+                                    }
+                                }
+                                SurfaceAction {
+                                    text: desktop.weather.current?.label || "Forecast unavailable"
+                                    glyph: card.expanded ? "expand_less" : "expand_more"
+                                    hint: "Hourly forecast"
                                     onClicked: card.expanded = !card.expanded
                                 }
                                 Repeater {
@@ -164,8 +252,24 @@ PanelWindow {
                         Component {
                             id: musicBody
                             Column {
-                                ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.activePlayer ? desktop.media.displayTitle : "No active player"; font.pixelSize: slot.saved.large ? 23 : 18; color: Colours.onSurface }
-                                ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.displayArtist; visible: !!text; color: Colours.onSurfaceVariant }
+                                Row {
+                                    width: parent.width; spacing: 9
+                                    Rectangle {
+                                        width: 54; height: 54; radius: 8
+                                        color: Colours.primaryContainer; clip: true
+                                        ShellText { anchors.centerIn: parent; text: "album"; font.family: Design.symbolFontFamily; font.pixelSize: 31; color: Colours.primary }
+                                        Image {
+                                            anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+                                            sourceSize: Qt.size(128,128); asynchronous: true
+                                            source: desktop.media.artPath ? "file://" + desktop.media.artPath : ""
+                                        }
+                                    }
+                                    Column {
+                                        width: parent.width - 63; anchors.verticalCenter: parent.verticalCenter
+                                        ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.activePlayer ? desktop.media.displayTitle : "No active player"; color: Colours.onSurface; font.pixelSize: 16; font.weight: Font.DemiBold }
+                                        ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.displayArtist; color: Colours.onSurfaceVariant; visible: !!text }
+                                    }
+                                }
                                 Row {
                                     spacing: 4
                                     SurfaceAction { glyph: "skip_previous"; hint: "Previous track"; enabled: desktop.media.canGoPrevious; onClicked: desktop.media.previousTrack() }
@@ -178,8 +282,9 @@ PanelWindow {
                     MouseArea {
                         id: grip
                         anchors.fill: parent
-                        enabled: desktop.editing
-                        hoverEnabled: true
+                        visible: desktop.editing
+                        enabled: visible
+                        hoverEnabled: visible
                         property int edges: 0
                         property point origin
                         property rect initial
@@ -188,7 +293,8 @@ PanelWindow {
                                 | (y < 12 ? 4 : y > height - 12 ? 8 : 0);
                         }
                         readonly property int hoverEdges: pressed ? edges : hit(mouseX, mouseY)
-                        cursorShape: hoverEdges === 5 || hoverEdges === 10 ? Qt.SizeFDiagCursor
+                        cursorShape: !visible || (!containsMouse && !pressed) ? Qt.ArrowCursor
+                            : hoverEdges === 5 || hoverEdges === 10 ? Qt.SizeFDiagCursor
                             : hoverEdges === 6 || hoverEdges === 9 ? Qt.SizeBDiagCursor
                             : hoverEdges & 3 ? Qt.SizeHorCursor : hoverEdges & 12 ? Qt.SizeVerCursor
                             : pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
@@ -233,7 +339,7 @@ PanelWindow {
                     SurfaceAction {
                         visible: desktop.editing
                         anchors { top: parent.top; right: parent.right; margins: 13 }
-                        glyph: "remove"; hint: "Remove " + slot.modelData.label
+                        glyph: "remove"; activationSound: "dismiss"; hint: "Remove " + slot.modelData.label
                         onClicked: DesktopLayout.update(desktop.screen, slot.kind, {enabled: false})
                     }
                     Rectangle {
@@ -262,9 +368,10 @@ PanelWindow {
                     model: desktop.catalog
                     SurfaceAction {
                         required property var modelData
+                        activationSound: "place"
                         glyph: modelData.glyph; text: modelData.label
                         enabled: !DesktopLayout.enabled(desktop.screen, modelData.id)
-                        onClicked: DesktopLayout.update(desktop.screen, modelData.id, {enabled: true})
+                        onClicked: desktop.addWidget(modelData.id)
                     }
                 }
                 SurfaceAction {

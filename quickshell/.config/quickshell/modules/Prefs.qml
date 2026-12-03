@@ -548,7 +548,7 @@ Singleton {
         if (path === "desktop.widgets") {
             const record = obj => obj && typeof obj === "object" && !Array.isArray(obj);
             return record(value) && Object.values(value).every(display => record(display) && Object.entries(display).every(([id, card]) =>
-                ["weather", "clock", "media", "calendar", "uptime", "dial", "landscape"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
+                ["weather", "clock", "media", "calendar", "uptime", "dial", "landscape", "atlas", "rain", "terrain"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
                     key === "enabled" || key === "large" ? typeof v === "boolean" :
                     key === "width" || key === "height" ? Number.isFinite(v) && v > 0 :
                     (key === "x" || key === "y") && Number.isFinite(v) && v >= 0 && v <= 1)));

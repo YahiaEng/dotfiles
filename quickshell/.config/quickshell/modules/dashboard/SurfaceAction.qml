@@ -4,7 +4,8 @@ import "../"
 
 ToolButton {
     id: control
-    onClicked: InterfaceSounds.play("click")
+    property string activationSound: "click"
+    onClicked: if (activationSound) InterfaceSounds.play(activationSound)
     property string glyph: ""
     property string hint: text
     property bool emphasized: checked

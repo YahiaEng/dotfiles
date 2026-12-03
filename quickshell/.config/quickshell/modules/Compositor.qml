@@ -112,6 +112,24 @@ Singleton {
             && (t.activated || windows.some(w => w.workspace_id === active.id && w.title === t.title && w.app_id === t.appId)));
     }
 
+    // The layer may be shifted by a compositor's exclusive zones. Only pause
+    // background artwork if a single window covers every possible origin.
+    function coversDesktopCard(output, layerWidth, layerHeight, x, y, width, height) {
+        if (!output || isNiri) return false;
+        const left = output.x + x, top = output.y + y;
+        const right = left + width + Math.max(0, output.width - layerWidth);
+        const bottom = top + height + Math.max(0, output.height - layerHeight);
+        function covers(wx, wy, ww, wh) {
+            return wx <= left && wy <= top && wx + ww >= right && wy + wh >= bottom;
+        }
+        if (isMango || isUmbriel)
+            return windows.some(w => w.visible && w.output === output.name && covers(w.x, w.y, w.width, w.height));
+        return (Hyprland.monitorFor(output)?.activeWorkspace?.toplevels.values || []).some(t => {
+            const w = t.lastIpcObject;
+            return w?.at && w?.size && covers(w.at[0], w.at[1], w.size[0], w.size[1]);
+        });
+    }
+
     function overlapsBottom(output, width, depth) {
         if (!output) return false;
         if (isNiri) return true; // Niri's IPC exposes column-relative layout, not screen rectangles.

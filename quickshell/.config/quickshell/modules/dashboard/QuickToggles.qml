@@ -402,7 +402,7 @@ Item {
                     rippleGrowAnim.start();
                 }
                 onClicked: {
-                    InterfaceSounds.play("click");
+                    InterfaceSounds.play(chipItem.chipName === "output" || chipItem.chipName === "dark" ? "launch" : chipItem.lit ? "off" : "on");
                     if (chipItem.chipName === "output") root.openPanel("audio");
                     else ToggleState.pressChipByName(chipItem.chipName);
                 }

@@ -193,7 +193,7 @@ Singleton {
     }
     function undoDismissal() {
         if (!dismissedEntries.length) return;
-        InterfaceSounds.play("on");
+        InterfaceSounds.play("undo");
         const entries = new Map(dismissedEntries.map(item => [item.key, item]));
         const oldKeys = new Set(previousOrder);
         // A sender can arrive again with the same id and text during Undo.
