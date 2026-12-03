@@ -59,12 +59,10 @@
 // so they are placed on a circle of the item's half-diagonal to guarantee the
 // gradient spans the whole rim at every angle.
 //
-// The spin is gated on `Motion.motionEnabled`, so the `off` motion-scale
-// preset yields a still gradient rather than an animation that ignores the
-// axis. This surface is summon-only (the drawer's whole window is destroyed
-// on dismiss), so a continuously-running animation here does not violate the
-// zero-idle doctrine: nothing spins while the drawer is closed.
+// Quickshell can keep a hidden panel's content alive between openings.
+// Check its window as well as the item before ticking the shared animation driver.
 import QtQuick
+import QtQuick.Window
 import QtQuick.Shapes
 import "../"
 
@@ -189,7 +187,7 @@ Item {
     // BezierSpline would NOT produce uniform rotation. The period — the part
     // that actually has to match Hyprland — still comes from the token.
     NumberAnimation on angle {
-        running: Motion.motionEnabled && root.active
+        running: Motion.motionEnabled && root.active && root.visible && !!root.Window.window?.visible
         from: 0
         to: 360
         duration: Motion.borderRotateDuration
