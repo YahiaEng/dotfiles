@@ -6,6 +6,12 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## Atlas player handoff, Settings search and panel placement
+
+The user approved the improvements in `938e352c`. Under `quickshell/.config/quickshell/`, `modules/dashboard/MediaBackend.qml` keeps the last playing app selected on pause. On physical Mango, **Super+M** followed VLC through playing and paused states and returned to Zen when VLC closed. An isolated final-player exit cleared the artwork. VLC used dummy audio output.
+
+`modules/settings/NavRail.qml` and `Settings.qml` restore the search query and highlighted row with **Alt+Left**. Verified on Mango at 1,277 and 640 pixels wide. `shell.qml` and `modules/Compositor.qml` route keyboard-opened panels and bar clicks to their respective outputs. Inspected launcher, inbox, audio and calendar captures on two nested outputs in Mango, Umbriel and Hyprland and one output in Niri. Niri cross-monitor routing and the full-day physical Mango memory measurement remain open.
+
 ## Atlas notification inbox
 
 The user approved the completed inbox on 2026-12-03. The implementation is on main through `c533bc29`. The drawer and group rows live in `quickshell/.config/quickshell/modules/centre/`, and the bottom-bar bell lives in `modules/bar/AtlasDock.qml` under the same Quickshell package. **Super+N** opens the inbox in all three layouts. The macOS and Windows bells open the three most recent messages. Group headers dismiss all messages from one app. The drawer animates within a fixed layer surface to keep its bounds stable on Mango.
