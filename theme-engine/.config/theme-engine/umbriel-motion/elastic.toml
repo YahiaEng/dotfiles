@@ -1,0 +1,14 @@
+[animation]
+curve = "0.22,1.18,0.36,1"
+
+[animation.windows_in]
+style = "slide"
+scale = 0.80
+
+[animation.windows_out]
+style = "slide"
+scale = 0.80
+
+[animation.workspaces]
+style = "slide"
+curve = "0.28,1.24,0.35,1"

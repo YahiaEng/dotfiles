@@ -119,13 +119,7 @@ Item {
     readonly property int calendarCellSize: 40
     readonly property int calendarCellGap: 4
 
-    // Height is DERIVED from the right lane, never fixed. `QuickToggles`
-    // publishes an `implicitHeight` of `chipsRow + spacingSm + presetRow`
-    // (its chip row alone is 72), so a hand-picked constant here silently
-    // overlaps the bottom-anchored toggles onto the resources card above
-    // them — measured, not hypothetical: the first draft of this file fixed
-    // 440 and the toggles would have collided by ~76px.
-    //
+    // Measure the wrapped chip grid at the width of the right lane.
     // The floor keeps the calendar card from being squeezed below its own
     // fixed six-row grid if the toggles ever shrink.
     readonly property int rightLaneNaturalHeight:

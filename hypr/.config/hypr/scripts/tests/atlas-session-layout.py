@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -51,10 +52,37 @@ def check_session(session, home, env):
         else:
             run("umbriel", "config", "validate", "-c", config)
 
+    # A missing named destination otherwise silently lands on the last dynamic
+    # workspace. Check the names together with both keyboard actions.
+    names = [f"atlas-{n}" for n in range(1, 10)] + ["ai"]
+    if session == "umbriel":
+        config_data = tomllib.loads(text)
+        assert [ws["name"] for ws in config_data["workspace"]] == names
+    if session == "mango":
+        assert "tag_num=10" in text.splitlines()
+    for i, name in enumerate(names, 1):
+        digit = i % 10
+        if session == "niri":
+            assert f'workspace "{name}"' in text.splitlines()
+            assert f'Mod+{digit} {{ focus-workspace "{name}"; }}' in text
+            assert f'Mod+Shift+{digit} {{ move-column-to-workspace "{name}"; }}' in text
+        elif session == "umbriel":
+            assert config_data["keybinds"][f"Mod+{digit}"] == f"workspace-switch {name}"
+            assert config_data["keybinds"][f"Mod+Shift+{digit}"] == f"window-move-to-workspace {name}"
+        else:
+            assert f"bindn=SUPER,{digit},view,{i}" in text.splitlines()
+            assert f"bindn=SUPER+SHIFT,{digit},tag,{i}" in text.splitlines()
+
     validate()
     defaults = {"spacing": "atlas", "borders": "off", "speed": "quick"}
     assert json.loads(run(helper, session)) == defaults
-    for spacing, speed, borders in (("compact", "standard", "on"), ("spacious", "relaxed", "off"), ("atlas", "quick", "off")):
+    for style, (spacing, speed, borders) in zip(("atlas", "smooth", "elastic"), (("compact", "standard", "on"), ("spacious", "relaxed", "off"), ("atlas", "quick", "off")), strict=True):
+        extension = config.suffix
+        theme = home / ".local/state/theme"
+        theme.mkdir(parents=True, exist_ok=True)
+        filename = "niri.kdl" if session == "niri" else f"{session}-motion{extension}"
+        source = repo / f"theme-engine/.config/theme-engine/{session}-motion/{style}{extension}"
+        shutil.copyfile(source, theme / filename)
         for key, value in (("spacing", spacing), ("speed", speed), ("borders", borders)):
             run(helper, session, key, value)
         assert json.loads(run(helper, session)) == dict(spacing=spacing, speed=speed, borders=borders)

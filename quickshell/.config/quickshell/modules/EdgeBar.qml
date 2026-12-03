@@ -726,9 +726,9 @@ PanelWindow {
     // -1 means "light nothing", which is the CORRECT answer for a special
     // workspace or an id above the segment count, not a gap to paper over.
     readonly property int _activeSegment: {
-        if (Compositor.isNiri) {
+        if (Compositor.externalWorkspaces) {
             const current = Compositor.workspacesFor(edgeBarWindow.screen?.name).find(workspace => workspace.is_active);
-            const index = (current?.idx ?? 0) - 1;
+            const index = current ? Compositor.workspaceNumber(current) - 1 : -1;
             return index < Design.edgeBarSegmentCount ? index : -1;
         }
         if (!Hyprland.focusedWorkspace)

@@ -44,13 +44,13 @@ BarCapsule {
     id: workspaceCapsule
     capsuleId: "workspaces"
 
-    property var niriSlotIds: []
+    property var nativeSlotIds: []
     readonly property var outputWorkspaces: Compositor.externalWorkspaces
-        ? Compositor.workspacesFor(QsWindow.window?.screen?.name) : []
+        ? Compositor.barWorkspaces(QsWindow.window?.screen?.name) : []
     onOutputWorkspacesChanged: {
         const ids = outputWorkspaces.map(workspace => workspace.id);
-        if (ids.length !== niriSlotIds.length || ids.some((id, index) => id !== niriSlotIds[index]))
-            niriSlotIds = ids;
+        if (ids.length !== nativeSlotIds.length || ids.some((id, index) => id !== nativeSlotIds[index]))
+            nativeSlotIds = ids;
     }
     readonly property var activeWorkspace: Compositor.externalWorkspaces
         ? outputWorkspaces.find(workspace => workspace.is_active)
@@ -296,24 +296,9 @@ BarCapsule {
     // the de facto "AI" mark. The operator asked for this specifically after
     // trying a Nerd Font robot.
     //
-    // It comes from Material Symbols, so it is the ONE identity glyph in this
-    // file NOT drawn from appGlyphFontFamily (FiraCode Nerd Font), and
-    // identityFontFor() below exists solely to serve it. That special case is a
-    // known, accepted cost: an interim Nerd Font glyph had removed it, but the
-    // operator wants this specific mark, and matching the requested design beats
-    // keeping one font family. Keep the metrics path in step with it — the
-    // reservation and the render must agree on family AND size, or the slot
-    // mis-measures (that exact mismatch has already been fixed twice here).
+    // The AI star uses Material Symbols. The numbered slots use the bar glyph font.
     readonly property int aiSlotId: 10
     readonly property string aiSlotGlyph: "auto_awesome"
-
-    function isAiSlot(slotId) {
-        return !Compositor.externalWorkspaces && slotId === aiSlotId;
-    }
-
-    function identityFontFor(slotId) {
-        return isAiSlot(slotId) ? Design.symbolFontFamily : workspaceCapsule.appGlyphFontFamily;
-    }
 
     // Precedence matches slotTextColour's own: focused wins over urgent.
     // Anything else falls through to the caller's own numeral (String(
@@ -485,7 +470,7 @@ BarCapsule {
     // id, not a sorting algorithm over the whole set.
     readonly property var slotIds: {
         if (Compositor.externalWorkspaces)
-            return workspaceCapsule.niriSlotIds;
+            return workspaceCapsule.nativeSlotIds;
         var ids = [];
         for (var p = 1; p <= workspaceCapsule.persistentSlotCount; p++)
             ids.push(p);
@@ -557,8 +542,11 @@ BarCapsule {
             required property var modelData
             readonly property var slotId: slotItem.modelData
             readonly property var slotWorkspace: workspaceCapsule.workspaceForId(slotItem.slotId)
+            readonly property int number: Compositor.externalWorkspaces
+                ? (slotWorkspace ? Compositor.workspaceNumber(slotWorkspace) : 0) : slotId
+            readonly property bool ai: number === workspaceCapsule.aiSlotId
             readonly property var slotWindows: workspaceCapsule.windowsFor(slotItem.slotWorkspace)
-            readonly property bool slotFocused: Compositor.externalWorkspaces ? !!slotWorkspace?.is_active : workspaceCapsule.activeWorkspace?.id === slotItem.slotId
+            readonly property bool slotFocused: Compositor.externalWorkspaces ? (!!slotWorkspace?.is_active && slotWorkspace.output === QsWindow.window?.screen?.name) : workspaceCapsule.activeWorkspace?.id === slotItem.slotId
             readonly property bool slotUrgent: !!(Compositor.externalWorkspaces ? slotWorkspace?.is_urgent : slotWorkspace?.urgent) && !slotItem.slotFocused
 
             // D-07: the focused slot's fill — a filled pill, not a tint.
@@ -578,18 +566,13 @@ BarCapsule {
             // stateGlyphFor above; GATE-02 round 4 restored the numeral
             // for the default branch after live-observation showed
             // Athena never actually renders the ghost there).
-            // Precedence: focused/urgent state glyph, then the AI slot's own
-            // symbol, then the plain numeral. The AI symbol sits BELOW the state
-            // glyphs deliberately — when workspace 10 is focused it must show the
-            // same pacman every other focused workspace shows, or the focused
-            // state would be unreadable on exactly one slot.
-            readonly property string slotStateGlyph: workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent)
-                || (workspaceCapsule.isAiSlot(slotItem.slotId) ? workspaceCapsule.aiSlotGlyph
-                    : String(Compositor.externalWorkspaces ? slotItem.slotWorkspace?.idx ?? slotItem.slotId : slotItem.slotId))
+            // The AI star remains identifiable inside the focused or urgent pill.
+            readonly property string slotStateGlyph: slotItem.ai ? workspaceCapsule.aiSlotGlyph
+                : workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent) || String(slotItem.number)
             // True when the identity resolved to a numeral rather than a glyph.
             // Drives BOTH the rendered size and the metrics reservation, so the
             // two can never disagree about which size measured the slot.
-            readonly property bool slotIdentityIsNumeral: !workspaceCapsule.stateGlyphFor(slotItem.slotFocused, slotItem.slotUrgent) && !workspaceCapsule.isAiSlot(slotItem.slotId)
+            readonly property bool slotIdentityIsNumeral: !slotItem.slotFocused && !slotItem.slotUrgent && !slotItem.ai
 
             // The slot's own extent, stated explicitly from the tokens
             // rather than left implicit — the numeral's reserved
@@ -721,7 +704,7 @@ BarCapsule {
 
                 WorkspaceMark {
                     visible: BarStyle.styled
-                    number: Compositor.externalWorkspaces ? slotItem.slotWorkspace?.idx ?? 0 : slotItem.slotId
+                    number: slotItem.number
                     focused: slotItem.slotFocused
                     occupied: slotItem.slotWindows.length > 0 || !!slotItem.slotWorkspace?.occupied
                     urgent: slotItem.slotUrgent
@@ -757,11 +740,7 @@ BarCapsule {
                     // numeral — see stateGlyphFor's derivation table above.
                     text: slotItem.slotStateGlyph
                     font.pixelSize: slotItem.slotIdentityIsNumeral ? Design.barBodySize : Design.barGlyphSize
-                    // Material Symbols for the AI slot's sparkle, the Nerd Font
-                    // for every state glyph and numeral. A focused or urgent AI
-                    // slot shows the Nerd Font state glyph, so the family has to
-                    // follow the same precedence slotStateGlyph itself uses.
-                    font.family: slotItem.slotFocused || slotItem.slotUrgent ? workspaceCapsule.appGlyphFontFamily : workspaceCapsule.identityFontFor(slotItem.slotId)
+                    font.family: slotItem.ai ? Design.symbolFontFamily : workspaceCapsule.appGlyphFontFamily
                     // A NUMERAL is bar body text and renders at barBodySize
                     // (13) — Athena's workspace labels inherit its
                     // `* { font-size: 13px }`, and ours painting them at

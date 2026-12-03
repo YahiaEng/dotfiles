@@ -366,7 +366,7 @@ Singleton {
                 ["Tiled windows", "Window borders", "outline edges"],
                 ["Workspace navigation", "Animation speed", "motion performance"],
                 ["Workspace navigation", "Workspace overview", "super tab switcher"],
-                ...(Compositor.isNiri ? [["Animation", "Animation style", "motion preset"]] : [])
+                ["Animation", "Animation style", "motion preset atlas smooth elastic"]
             ]) index.push({row: {pageIdx, section, label}, text: (section + " " + label + " " + keywords).toLowerCase()});
         }
         return index;

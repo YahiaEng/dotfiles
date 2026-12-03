@@ -80,7 +80,7 @@ apply_motion_style() {
     dir="$(dirname "$file")"
     mkdir -p "$dir"
     (
-        # Serialize switches from Settings, the dashboard and the CLI.
+        # Serialize switches from Settings and the CLI.
         flock -x 9
         theme_engine_seed_motion_style
         previous="$(cat "$file" 2>/dev/null || true)"

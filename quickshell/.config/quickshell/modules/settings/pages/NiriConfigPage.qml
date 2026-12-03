@@ -77,11 +77,11 @@ PageBase {
 
     SettingsSection {
         title: "Animation"
-        visible: Compositor.isNiri && page.title === "Window manager"
+        visible: page.windowManager
         icon: "tune"
         SelectRow {
             label: "Animation style"
-            subtext: "Workspace travel, scrolling, window opening and tile resizing"
+            subtext: "Choose how windows open and workspaces move"
             model: [{value: "atlas", display: "Atlas"}, {value: "smooth", display: "Smooth"}, {value: "elastic", display: "Elastic"}]
             currentValue: Motion.motionStyle
             onSelected: value => AppLaunch.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", value])

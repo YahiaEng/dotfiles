@@ -452,15 +452,6 @@ Item {
         + root.calendarCardHeight + root.bandGap
         + Math.max(root.compactMediaHeight, root.resourcesStripHeight)
 
-    // ── D-05 slack arithmetic (also recorded verbatim in the SUMMARY) ───
-    // Four band heights (heroHeight + calendarCardHeight + compactMediaHeight
-    // + resourcesStripHeight) + three internal gaps + one gap above the
-    // footer (four × bandGap total) + twice panelPadding + the footer's own
-    // measured implicitHeight (QuickToggles: chipsRow.height 72 +
-    // spacingSm 8 + presetRow.height 48 = 128), against D-02's original
-    // 860px anchor less the tab bar height (796) — see SUMMARY for the
-    // full numeric readout and the resulting slack percentage.
-
     implicitWidth: root.contentWidth + root.panelPadding * 2
     implicitHeight: root.panelPadding * 2 + root.bodyHeight + root.bandGap + toggles.implicitHeight
 

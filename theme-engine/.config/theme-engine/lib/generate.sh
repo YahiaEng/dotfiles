@@ -283,6 +283,9 @@ theme_engine_generate() {
     motion_style=$(jq -er '.motion_style' "$tmp$STATE_DIR/motion.json") || return 1
     cat "$LIB_DIR/../niri-motion/$motion_style.kdl" >> "$tmp$STATE_DIR/niri.kdl" || return 1
 
+    cp "$LIB_DIR/../mango-motion/$motion_style.conf" "$tmp$STATE_DIR/mango-motion.conf" || return 1
+    cp "$LIB_DIR/../umbriel-motion/$motion_style.toml" "$tmp$STATE_DIR/umbriel-motion.toml" || return 1
+
     # TOKEN-03/D-01/D-34: sass precompile of GTK3-consumed stylesheets — a
     # fourth sibling writer, same shape and same propagated-never-swallowed
     # discipline as motion_files right above it. Runs INSIDE

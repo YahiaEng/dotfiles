@@ -25,7 +25,6 @@
 // second one straight from `shell.qml`, so neither `Dashboard.qml` nor
 // `DashboardTab.qml` needed an edit for this plan.
 //
-// The animation selector reads the active preset from Motion.
 //
 // ── Design constants — NOT read off `dashboardWindow` ───────────────────
 // Dashboard.qml's header comment states plans 14-03..14-08 should read its
@@ -88,7 +87,6 @@ Item {
 
     readonly property int chipHeight: 72
     readonly property int chipRadius: 16
-    readonly property int presetHeight: 48
     // 15-07 — tile-geometry constants for the chevron split affordance and
     // the six-across label wrap. Fixed component dimensions (15-UI-SPEC.md's
     // sense of the term), not gap tokens, so named here rather than forced
@@ -103,7 +101,6 @@ Item {
     // than invented afresh.
     readonly property real disabledOpacity: 0.38
 
-    property string homeDir: Quickshell.env("HOME")
 
     // ── Backend seams — still threaded in from DashboardTab on the same
     //    path 15-07 built, and relayed into ToggleState once below. This
@@ -142,7 +139,7 @@ Item {
     readonly property var widgetStateVocabulary: ["populated", "pending", "empty"]
     readonly property string widgetState: ToggleState.pendingChip !== "" ? "pending" : "populated"
 
-    implicitHeight: chipsRow.height + spacingSm + presetRow.height
+    implicitHeight: Math.max(chipsRow.height, editButton.height)
     implicitWidth: 0 // no meaningful own width — the mounting parent (14-08) sizes this via anchors
 
     // ── 15-07 chevron relay origin — the drawer-side half of the split
@@ -479,9 +476,12 @@ Item {
     Grid {
         id: chipsRow
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: editButton.left
+        anchors.rightMargin: root.spacingSm
         anchors.top: parent.top
-        columns: Math.max(1, Math.min(root.chipModel.length, Math.floor((width + spacing) / (68 + spacing))))
+        readonly property int capacity: Math.max(1, Math.floor((width + spacing) / (68 + spacing)))
+        readonly property int rowCount: Math.max(1, Math.ceil(root.chipModel.length / capacity))
+        columns: Math.max(1, Math.ceil(root.chipModel.length / rowCount))
         height: implicitHeight
         spacing: root.spacingSm
 
@@ -500,214 +500,49 @@ Item {
         }
     }
 
-    // Use rendered motion state so migrated styles and failed renders are
-    // reflected consistently in the dashboard and Settings.
-    readonly property string motionStyleState: Motion.motionStyle
-    property var presetModel: []
-
-    Process {
-        command: [root.homeDir + "/.config/hypr/scripts/motion-switch.sh", "--list-details"]
-        stdout: StdioCollector { id: presetListCollector }
-        onExited: (exitCode) => {
-            if (exitCode === 0)
-                root.presetModel = JSON.parse(presetListCollector.text);
-        }
-        Component.onCompleted: running = true
-    }
-
-    property bool presetPending: false
-    readonly property int presetTimeoutMs: 8000
-
-    Timer {
-        id: presetWatchdogTimer
-        interval: root.presetTimeoutMs
-        repeat: false
-        onTriggered: root.presetPending = false
-    }
-    onMotionStyleStateChanged: if (root.presetPending) { root.presetPending = false; presetWatchdogTimer.stop(); }
-
-    Process {
-        id: presetProcess
-        running: false
-        command: []
-        onExited: (exitCode) => {
-            if (exitCode !== 0) {
-                root.presetPending = false;
-                presetWatchdogTimer.stop();
-            }
-        }
-    }
-    function pressPreset(value) {
-        if (root.presetPending || presetProcess.running || value === root.motionStyleState)
-            return;
-        root.presetPending = true;
-        presetWatchdogTimer.restart();
-        presetProcess.command = [root.homeDir + "/.config/hypr/scripts/motion-switch.sh", value];
-        presetProcess.running = true;
-    }
-
-    // One inline component — an MD3 segmented-button segment.
-    component PresetSegment: Item {
-        id: segItem
-
-        property int segIndex: 0
-        property int segCount: 0
-        property string segValue: ""
-        property string segLabel: ""
-        property string segTooltip: ""
-        readonly property bool selected: root.motionStyleState === segValue
-
-        Rectangle {
-            id: segFill
-            anchors.fill: parent
-            color: segItem.selected ? Colours.primary : Qt.alpha(Colours.primary, 0)
-            topLeftRadius: segItem.segIndex === 0 ? height / 2 : 0
-            bottomLeftRadius: segItem.segIndex === 0 ? height / 2 : 0
-            topRightRadius: segItem.segIndex === segItem.segCount - 1 ? height / 2 : 0
-            bottomRightRadius: segItem.segIndex === segItem.segCount - 1 ? height / 2 : 0
-            Behavior on color {
-                enabled: Motion.motionEnabled
-                ColorAnimation {
-                    duration: Motion.colourDuration
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Motion.colourEasing
-                }
-            }
-
-            Row {
-                anchors.centerIn: parent
-                spacing: root.spacingXs
-
-                // The row divides its width by the model length, so moving
-                // from three values to five made each segment ~40% narrower.
-                // Rather than assume the tick still fits beside the label,
-                // it is shown only when the segment can actually hold both —
-                // measured off the label's own implicitWidth, not a guessed
-                // pixel budget. The filled background remains the primary
-                // selection cue either way.
-                Text {
-                    id: segCheck
-                    visible: segItem.selected
-                        && segItem.width >= segLabelText.implicitWidth + implicitWidth + root.spacingXs + root.spacingSm
-                    text: "check"
-                    font.family: root.symbolFontFamily
-                    font.pixelSize: root.fontLabel + 2
-                    color: Colours.onPrimary
-                }
-                Text {
-                    id: segLabelText
-                    text: segItem.segLabel
-                    font.pixelSize: root.fontLabel
-                    elide: Text.ElideRight
-                    width: Math.min(implicitWidth, Math.max(0, segItem.width - root.spacingSm))
-                    horizontalAlignment: Text.AlignHCenter
-                    color: segItem.selected ? Colours.onPrimary : Colours.onSurfaceVariant
-                    Behavior on color {
-                        enabled: Motion.motionEnabled
-                        ColorAnimation {
-                            duration: Motion.colourDuration
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Motion.colourEasing
-                        }
-                    }
-                }
-            }
-
-            MouseArea {
-                id: presetMouseArea
-                anchors.fill: parent
-                enabled: !root.presetPending
-                hoverEnabled: true
-                onClicked: root.pressPreset(segItem.segValue)
-            }
-            // ThemedToolTip (quick-260821-6z1 fix wave) — replaces the
-            // bare attached ToolTip shorthand; see ThemedToolTip.qml.
-            ThemedToolTip {
-                visible: presetMouseArea.containsMouse && segItem.segTooltip !== ""
-                text: segItem.segTooltip
-                delay: root.tooltipDelayMs
-            }
-        }
-    }
-
-    Item {
-        id: presetContainer
-        anchors.left: parent.left
+    AtlasButton {
+        id: editButton
         anchors.right: parent.right
-        anchors.top: chipsRow.bottom
-        anchors.topMargin: root.spacingSm
-        height: root.presetHeight
-
-        Rectangle {
-            id: presetOutline
-            anchors.fill: presetRow
-            radius: height / 2
-            color: "transparent"
-            border.width: 1
-            border.color: Colours.outline
-        }
-
-        Row {
-            id: presetRow
-            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: editButton.left; rightMargin: 6 }
-
-            Repeater {
-                model: root.presetModel
-                delegate: PresetSegment {
-                    width: presetRow.width / root.presetModel.length
-                    height: presetRow.height
-                    segIndex: index
-                    segCount: root.presetModel.length
-                    segValue: modelData.value
-                    segLabel: modelData.display
-                    segTooltip: modelData.description
-                }
-            }
-        }
-        AtlasButton {
-            id: editButton
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            width: 42; height: 38
-            text: "tune"
-            font.family: Design.symbolFontFamily
-            Accessible.name: "Edit Quick Controls"
-            onClicked: controlsEditor.open()
-            Popup {
-                id: controlsEditor
-                popupType: Popup.Window
-                palette: AtlasPalette {}
-                padding: 12
-                x: editButton.width - width
-                y: -height - 4
-                width: 290
-                background: Rectangle { color: Colours.surfaceContainerHigh; border.color: Colours.outline; radius: 12 }
-                contentItem: Column {
-                    spacing: 3
-                    ShellText { text: "Quick Controls"; font.bold: true; font.pixelSize: 17; color: Colours.onSurface }
-                    Repeater {
-                        model: root.chipModel.concat(root.catalog.filter(c => !root.order.includes(c.name)))
-                        Row {
-                            id: editorRow
-                            required property var modelData
-                            readonly property int slot: root.order.indexOf(modelData.name)
-                            width: parent.width
-                            AtlasButton {
-                                width: 180; height: 32
-                                text: (editorRow.slot >= 0 ? "✓  " : "+  ") + editorRow.modelData.label
-                                onClicked: {
-                                    const id = editorRow.modelData.name;
-                                    Prefs.setValue("quick.controls", editorRow.slot >= 0 ? root.order.filter(n => n !== id) : root.order.concat(id));
-                                }
-                            }
-                            AtlasButton { width: 40; height: 32; text: "↑"; Accessible.name: "Move earlier"; enabled: editorRow.slot > 0; onClicked: root.moveChip(editorRow.modelData.name, -1) }
-                            AtlasButton { width: 40; height: 32; text: "↓"; Accessible.name: "Move later"; enabled: editorRow.slot >= 0 && editorRow.slot < root.order.length - 1; onClicked: root.moveChip(editorRow.modelData.name, 1) }
-                        }
-                    }
+        anchors.top: parent.top
+        width: 36; height: 36
+        text: "tune"
+        font.family: Design.symbolFontFamily
+        Accessible.name: "Edit Quick Controls"
+        onClicked: controlsEditor.open()
+        Popup {
+            id: controlsEditor
+            popupType: Popup.Window
+            palette: AtlasPalette {}
+            padding: 12
+            x: editButton.width - width
+            y: -height - 4
+            width: 290
+            background: Rectangle { color: Colours.surfaceContainerHigh; border.color: Colours.outline; radius: 12 }
+            contentItem: Column {
+                spacing: 3
+                ShellText { text: "Quick Controls"; font.bold: true; font.pixelSize: 17; color: Colours.onSurface }
+                Repeater {
+                    model: root.chipModel.concat(root.catalog.filter(c => !root.order.includes(c.name)))
                     Row {
-                        AtlasButton { text: "Reset"; onClicked: Prefs.setValue("quick.controls", ["gaming","dnd","dark","volume","wifi","bluetooth"]) }
-                        AtlasButton { text: "Done"; onClicked: controlsEditor.close() }
+                        id: editorRow
+                        required property var modelData
+                        readonly property int slot: root.order.indexOf(modelData.name)
+                        width: parent.width
+                        AtlasButton {
+                            width: 180; height: 32
+                            text: (editorRow.slot >= 0 ? "✓  " : "+  ") + editorRow.modelData.label
+                            onClicked: {
+                                const id = editorRow.modelData.name;
+                                Prefs.setValue("quick.controls", editorRow.slot >= 0 ? root.order.filter(n => n !== id) : root.order.concat(id));
+                            }
+                        }
+                        AtlasButton { width: 40; height: 32; text: "↑"; Accessible.name: "Move earlier"; enabled: editorRow.slot > 0; onClicked: root.moveChip(editorRow.modelData.name, -1) }
+                        AtlasButton { width: 40; height: 32; text: "↓"; Accessible.name: "Move later"; enabled: editorRow.slot >= 0 && editorRow.slot < root.order.length - 1; onClicked: root.moveChip(editorRow.modelData.name, 1) }
                     }
+                }
+                Row {
+                    AtlasButton { text: "Reset"; onClicked: Prefs.setValue("quick.controls", ["gaming","dnd","dark","volume","wifi","bluetooth"]) }
+                    AtlasButton { text: "Done"; onClicked: controlsEditor.close() }
                 }
             }
         }

@@ -2,7 +2,7 @@
 files = ["atlas-layout.toml"]
 
 [include.optional]
-files = ["~/.local/state/atlas-shell/umbriel-layout.toml", "~/.config/umbriel-local.toml"]
+files = ["~/.local/state/theme/umbriel-motion.toml", "~/.local/state/atlas-shell/umbriel-layout.toml", "~/.config/umbriel-local.toml"]
 
 [general]
 autostart = ["~/.config/hypr/scripts/atlas-session-start"]
@@ -14,6 +14,40 @@ mode = "scrolling"
 [[window_rule]]
 match.app_id = "^org[.]quickshell$"
 default_floating = true
+
+[[workspace]]
+name = "atlas-1"
+
+[[workspace]]
+name = "atlas-2"
+
+[[workspace]]
+name = "atlas-3"
+
+[[workspace]]
+name = "atlas-4"
+
+[[workspace]]
+name = "atlas-5"
+
+[[workspace]]
+name = "atlas-6"
+
+[[workspace]]
+name = "atlas-7"
+
+[[workspace]]
+name = "atlas-8"
+
+[[workspace]]
+name = "atlas-9"
+
+[[workspace]]
+name = "ai"
+
+[[window_rule]]
+match.app_id = "^(ai-claude-code|ai-local-models)$"
+default_workspace = "ai"
 
 [keybinds]
 "Mod+Tab" = { action = "spawn qs ipc call overview toggle", repeat = false }
@@ -29,21 +63,24 @@ default_floating = true
 "Mod+l" = { action = "spawn qs ipc call lock lock", repeat = false }
 "Mod+t" = { action = "spawn qs ipc call launcher open theme", repeat = false }
 "Mod+a" = { action = "spawn qs ipc call panel toggle audio", repeat = false }
-"Mod+1" = "workspace-switch 1"
-"Mod+Shift+1" = "window-move-to-workspace 1"
-"Mod+2" = "workspace-switch 2"
-"Mod+Shift+2" = "window-move-to-workspace 2"
-"Mod+3" = "workspace-switch 3"
-"Mod+Shift+3" = "window-move-to-workspace 3"
-"Mod+4" = "workspace-switch 4"
-"Mod+Shift+4" = "window-move-to-workspace 4"
-"Mod+5" = "workspace-switch 5"
-"Mod+Shift+5" = "window-move-to-workspace 5"
-"Mod+6" = "workspace-switch 6"
-"Mod+Shift+6" = "window-move-to-workspace 6"
-"Mod+7" = "workspace-switch 7"
-"Mod+Shift+7" = "window-move-to-workspace 7"
-"Mod+8" = "workspace-switch 8"
-"Mod+Shift+8" = "window-move-to-workspace 8"
-"Mod+9" = "workspace-switch 9"
-"Mod+Shift+9" = "window-move-to-workspace 9"
+"Mod+1" = "workspace-switch atlas-1"
+"Mod+Shift+1" = "window-move-to-workspace atlas-1"
+"Mod+2" = "workspace-switch atlas-2"
+"Mod+Shift+2" = "window-move-to-workspace atlas-2"
+"Mod+3" = "workspace-switch atlas-3"
+"Mod+Shift+3" = "window-move-to-workspace atlas-3"
+"Mod+4" = "workspace-switch atlas-4"
+"Mod+Shift+4" = "window-move-to-workspace atlas-4"
+"Mod+5" = "workspace-switch atlas-5"
+"Mod+Shift+5" = "window-move-to-workspace atlas-5"
+"Mod+6" = "workspace-switch atlas-6"
+"Mod+Shift+6" = "window-move-to-workspace atlas-6"
+"Mod+7" = "workspace-switch atlas-7"
+"Mod+Shift+7" = "window-move-to-workspace atlas-7"
+"Mod+8" = "workspace-switch atlas-8"
+"Mod+Shift+8" = "window-move-to-workspace atlas-8"
+"Mod+9" = "workspace-switch atlas-9"
+"Mod+Shift+9" = "window-move-to-workspace atlas-9"
+"Mod+0" = "workspace-switch ai"
+"Mod+Shift+0" = "window-move-to-workspace ai"
+"Mod+n" = { action = "spawn qs ipc call notifs toggleCentre", repeat = false }

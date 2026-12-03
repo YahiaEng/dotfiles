@@ -141,51 +141,17 @@ hl.window_rule({
 hl.window_rule({
     name = "ai-claude-code",
     match = { class = [[^(ai-claude-code)$]] },
-    workspace = "name:ai",
+    workspace = "10",
 })
 
 hl.window_rule({
     name = "ai-local-models",
     match = { class = [[^(ai-local-models)$]] },
-    workspace = "name:ai",
+    workspace = "10",
 })
 
--- ── AI Dashboard web-app windows (MENU-03, D-21) — NO windowrule needed ──
--- Zen assigns EVERY window the identical class "zen" regardless of the URL
--- loaded (confirmed live 2026-07-13, hyprctl clients -j: a plain --new-window
--- https://claude.ai launch reports class=zen, initialClass=zen). RESEARCH
--- Assumption A1 asked whether MOZ_APP_REMOTINGNAME=<name> (Firefox 124+'s
--- documented app_id override) changes that on THIS Zen build — tested live:
--- `MOZ_APP_REMOTINGNAME=zen-claude zen-browser --new-window https://claude.ai`
--- produced a window with class/initialClass STILL "zen" (unchanged) and the
--- SAME pid as a plain pre-existing Zen window. Root cause: Zen is single-
--- instance — a second `zen-browser` invocation just asks the already-running
--- master process to open a new window; it never re-reads its own env. A1 is
--- CLOSED: the env var has no effect here, on this build, for this reason.
---
--- A title-regex windowrule (the plan's originally intended fallback) was
--- tried and PROVEN NOT TO WORK for placement, one level deeper than A1's own
--- caveat anticipated: `hyprctl clients -j` shows `initialTitle` is the
--- generic "Zen Browser" for EVERY new window regardless of URL — the page
--- title ("Sign in - Claude — Zen Browser" etc.) only arrives after the page
--- loads, which is AFTER Hyprland's one-shot `workspace` rule dispatch has
--- already run against the window's map-time state. Confirmed live: a
--- `windowrule = workspace name:ai, match:class ^(zen)$, match:title .*Claude.*`
--- rule never moved the window even minutes after its title had fully updated
--- to match — workspace-assignment rules do not get re-evaluated on later
--- title-change events the way continuous properties like opacity/float do.
---
--- The mechanism that DOES work, verified live: Hyprland spawns a new window
--- on whichever workspace is currently ACTIVE at spawn time. Placement is
--- therefore done by the menu's own launch action switching to `name:ai`
--- FIRST (`hyprctl dispatch workspace name:ai`), THEN launching zen-browser —
--- no windowrule involved. This is also a cleaner Pitfall-4 regression fix
--- than title-matching: a normal Zen window opened without that workspace-
--- switch preamble is untouched by construction, not merely by regex
--- non-match. Live-verified: a Claude-URL launch after switching to name:ai
--- landed there; a plain non-AI-URL launch made from workspace 2 (no switch)
--- stayed on workspace 2. Implemented in ai-dashboard.toml's Zen entries via
--- ai-webapp-launch.sh (plan 07-06).
+-- Zen shares one app ID across all URLs. ai-webapp-launch.sh focuses
+-- workspace 10 before requesting the window.
 --
 -- Titles for all four services were verified live (2026-07-13), documented
 -- here for any future script that DOES need to identify these windows by

@@ -211,6 +211,57 @@ Singleton {
             .sort((a, b) => a.idx - b.idx);
     }
 
+    // Umbriel can append an evacuated workspace with the same name as a
+    // local one after unplugging a display. Only the native position owns
+    // the digit. Keep the evacuated windows reachable as an extra slot.
+    readonly property var workspaceNumbers: {
+        const numbers = {};
+        if (!isNiri && !isUmbriel) return numbers;
+        const reserved = new Set();
+        const nextExtra = new Map();
+        for (const ws of workspaces.slice().sort((a, b) => a.idx - b.idx)) {
+            const match = /^atlas-([1-9])$/.exec(ws.name ?? "");
+            const pin = ws.name === "ai" ? 10 : (match ? Number(match[1]) : 0);
+            const key = ws.output + "/" + pin;
+            if (pin && !reserved.has(key)) {
+                numbers[ws.id] = pin;
+                reserved.add(key);
+            } else {
+                const number = nextExtra.get(ws.output) ?? 11;
+                numbers[ws.id] = number;
+                nextExtra.set(ws.output, number + 1);
+            }
+        }
+        return numbers;
+    }
+
+    function workspaceNumber(ws) {
+        return isMango ? ws.idx : (workspaceNumbers[ws.id] ?? 0);
+    }
+
+    function workspaceLabel(ws) {
+        const number = workspaceNumber(ws);
+        if (number === 10) return "AI workspace";
+        if (number > 10 && ws.name === "ai") return "AI workspace · " + number;
+        if (number > 10 && ws.name && !/^atlas-[1-9]$/.test(ws.name)) return ws.name;
+        return "Workspace " + number;
+    }
+
+    function barWorkspaces(output) {
+        const local = workspacesFor(output);
+        // Niri names are global. A numbered button on another output follows
+        // the destination there, just like the corresponding Super shortcut.
+        const candidates = isNiri ? local.concat(workspaces.filter(ws =>
+            ws.output !== output && workspaceNumber(ws) <= 10)) : local;
+        return candidates.filter(ws => {
+            const number = workspaceNumber(ws);
+            if (number === 10 || (number > 0 && number <= 6)) return true;
+            if (ws.output !== output) return false;
+            return ws.is_active || ws.is_urgent || ws.occupied || (number > 10 && ws.name)
+                || (isNiri && windows.some(window => window.workspace_id === ws.id));
+        }).sort((a, b) => workspaceNumber(a) - workspaceNumber(b));
+    }
+
     function focusWindow(id) {
         if (isNiri) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(id)]);
         else if (isUmbriel) Quickshell.execDetached(["umbriel", "msg", "window-focus", String(id)]);

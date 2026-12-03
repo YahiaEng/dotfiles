@@ -51,7 +51,7 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        visible: root.shape === "orbit"
+        visible: root.number !== 10 && root.shape === "orbit"
         width: root.focused ? 18 : (root.occupied ? 9 : 12)
         height: width
         radius: width / 2
@@ -71,7 +71,7 @@ Item {
 
     Grid {
         anchors.centerIn: parent
-        visible: root.shape === "split"
+        visible: root.number !== 10 && root.shape === "split"
         columns: root.vertical ? 1 : 2
         spacing: 3
 
@@ -111,15 +111,16 @@ Item {
     }
 
     ShellText {
-        visible: root.numbered
+        visible: root.numbered || root.number === 10
         anchors.centerIn: parent
         anchors.horizontalCenterOffset: root.vertical && (root.shape === "spine" || root.shape === "notch") ? 2 : 0
         anchors.verticalCenterOffset: !root.vertical && root.shape === "spine" ? -3
             : (!root.vertical && root.shape === "notch" ? -2 : 0)
-        text: root.shape === "bevel" ? String(root.number).padStart(2, "0") : String(root.number)
-        font.pixelSize: Design.barBodySize
+        text: root.number === 10 ? "auto_awesome" : root.shape === "bevel" ? String(root.number).padStart(2, "0") : String(root.number)
+        font.family: root.number === 10 ? Design.symbolFontFamily : Qt.application.font.family
+        font.pixelSize: root.number === 10 ? Design.barGlyphSize : Design.barBodySize
         font.weight: Design.weightBody
-        color: root.focused && root.shape !== "spine" ? BarRoles.onShapeAccent
+        color: root.focused && (root.shape === "bevel" || root.shape === "notch") ? BarRoles.onShapeAccent
             : (root.urgent || root.focused ? root.ink : BarRoles.capsuleFg)
     }
 }

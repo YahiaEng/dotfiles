@@ -70,6 +70,9 @@ theme_engine_reload() {
     if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
         hyprctl reload >/dev/null 2>&1 || true
     fi
+    if [[ -n "${MANGO_INSTANCE_SIGNATURE:-}" ]]; then
+        mmsg dispatch reload_config >/dev/null || return 1
+    fi
     # RE-ASSERT THE FROST PREFERENCE AFTER THE RELOAD ABOVE.
     # Measured 2026-08-25 on Hyprland 0.56.2, by screenshot: `hyprctl
     # reload` does NOT drop layer rules — a blurred dashboard stayed

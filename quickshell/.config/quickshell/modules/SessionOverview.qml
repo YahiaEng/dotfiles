@@ -63,7 +63,9 @@ PanelWindow {
             case Qt.Key_Down: panel.select(panel.selection + panel.columns); break;
             default:
                 if (event.key < Qt.Key_0 || event.key > Qt.Key_9) return;
-                panel.activate(panel.spaces.find(ws => ws.idx === (event.key === Qt.Key_0 ? 10 : event.key - Qt.Key_0)));
+                const number = event.key === Qt.Key_0 ? 10 : event.key - Qt.Key_0;
+                const destinations = Compositor.isNiri ? Compositor.workspaces : panel.spaces;
+                panel.activate(destinations.find(ws => Compositor.workspaceNumber(ws) === number));
             }
             event.accepted = true;
         }
@@ -134,7 +136,7 @@ PanelWindow {
                             }
                             ShellText {
                                 width: parent.width - 16; elide: Text.ElideRight
-                                text: tile.modelData.name || ("Workspace " + tile.modelData.idx)
+                                text: Compositor.workspaceLabel(tile.modelData)
                                 font.pixelSize: 16; font.weight: Font.DemiBold; color: Colours.onSurface
                             }
                         }

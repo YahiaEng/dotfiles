@@ -95,6 +95,8 @@
   "presence_only_files": [
     "kitty-font.conf",
     "niri.kdl",
+    "mango-motion.conf",
+    "umbriel-motion.toml",
     "starship.toml",
     "starship-prompt.toml"
   ],
