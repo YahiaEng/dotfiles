@@ -6,6 +6,10 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## Atlas performance handoff
+
+The user closed performance work for now after `1de24d95`. In `quickshell/.config/quickshell/modules/dashboard/GradientBorder.qml`, hidden windows now stop rotating their borders. In matched one-minute 165 Hz nested Mango runs the idle Windows taskbar submitted 9,348 frames before the change and one afterward. Physical verification covered the animated inbox rim, dismissal and taskbar switching. The five-hour same-PID profile and follow-up samples are in `~/.local/state/atlas-memory/`. A full-day post-fix sample was not taken and further profiling is deferred.
+
 ## Atlas shortcuts, inbox undo and output recovery
 
 The user approved the refinements in `92f6eb8b`. The shortcut picker reads the active session bindings through `hypr/.config/hypr/scripts/session-shortcuts.py`. The player and mixer expose output routing, and the inbox supports undo after dismissal. `quickshell/.config/quickshell/shell.qml` restores open shell surfaces when their output disappears. Physical Mango review captures are under `~/.cache/atlas-live-review/refinements/`. The full-day memory check remains open.
