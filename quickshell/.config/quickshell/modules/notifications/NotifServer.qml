@@ -363,6 +363,11 @@ Singleton {
         for (var i = 0; i < root.history.length; i++) {
             if (root.history[i].key === key) {
                 root._trackedByKey[key] = notif;
+                if (root.history[i].image !== notif.image) {
+                    var refreshed = root.history.slice();
+                    refreshed[i] = Object.assign({}, refreshed[i], {image: notif.image});
+                    root.history = refreshed;
+                }
                 return;
             }
         }
@@ -656,10 +661,10 @@ Singleton {
             if (Array.isArray(obj)) {
                 // A bare array is also a valid history-only shape —
                 // tolerated rather than rejected.
-                root.history = obj;
+                root.history = root._restoredEntries(obj);
             } else if (obj && typeof obj === "object") {
                 if (Array.isArray(obj.history))
-                    root.history = obj.history;
+                    root.history = root._restoredEntries(obj.history);
                 if (typeof obj.dnd === "boolean")
                     root.dnd = obj.dnd;
             }
@@ -713,6 +718,22 @@ Singleton {
         root._writeState();
     }
 
+    // Quickshell's image provider owns these handles for one process only.
+    // Icon names and file URLs remain usable across restarts.
+    function _portableEntry(entry) {
+        if (entry && String(entry.image).startsWith("image://qsimage/"))
+            return Object.assign({}, entry, {image: ""});
+        return entry;
+    }
+
+    function _restoredEntries(entries) {
+        return entries.map(entry => {
+            var portable = root._portableEntry(entry);
+            var live = entry && root._trackedByKey[entry.key];
+            return live ? Object.assign({}, portable, {image: live.image}) : portable;
+        });
+    }
+
     function _writeState() {
         if (!root._stateLoaded)
             return;
@@ -728,6 +749,6 @@ Singleton {
         // failed write to incorrectly revert `dnd` — accepted rather than
         // engineered around, since Quickshell's `FileView` exposes no
         // per-write completion token to key a precise revert on.
-        stateFile.setText(JSON.stringify({ history: root.history, dnd: root.dnd }));
+        stateFile.setText(JSON.stringify({ history: root.history.map(root._portableEntry), dnd: root.dnd }));
     }
 }

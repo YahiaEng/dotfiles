@@ -30,6 +30,8 @@ The latest Atlas Shell is on `main`. The `v2` branch archives the previous deskt
 
 Install optional sessions after the shared desktop and Stow packages. Add `--plan` to see their dependencies. Umbriel uses the AUR packages `umbriel-git` and `xdg-desktop-portal-umbriel-git`. Select the corresponding Atlas session in SDDM. **Super+Shift+Space** opens the menu, **Super+Space** opens Apps, and **Super+Tab** opens the compositor’s overview. Workspace and display controls use each compositor’s own facilities. WSL continues to use Hyprland.
 
+On Mango, release either **Super** key on its own to open the Atlas menu. **Super+N** opens notification history, **Super+A** opens the audio panel, and **Super+E** opens Files. Use **Super+arrow** to focus a tiled neighbor and **Super+Shift+arrow** to move the window. **Super+1–9** selects a tag and **Super+Shift+1–9** moves the focused window to it. Mango draws windows without a colored border and removes a closed window immediately. Its workspace and opening animations remain enabled.
+
 The Atlas SDDM theme is opt-in. **Settings → Session → Use this appearance at login** installs a system-readable still and accent from the current theme. To use the bundled landscape, run `system/install-atlas-greeter --install`. To return to the preceding system theme, run `system/install-atlas-greeter --restore`. Both take effect the next time the greeter starts. An Arch VM exercised password failure and retry, authenticated sign-in and restoration of the stock greeter.
 
 ### Performance checks
