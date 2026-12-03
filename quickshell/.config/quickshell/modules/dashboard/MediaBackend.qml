@@ -272,6 +272,7 @@ Scope {
     // every read, so a selection whose player has vanished stops matching
     // and the resolution falls through automatically.
     property var _explicitSelection: null
+    property var _lastPlayingPlayer: null
 
     readonly property var activePlayer: {
         const list = root._canonicalPlayers;
@@ -287,6 +288,8 @@ Scope {
             if (list[j] && list[j].isPlaying === true)
                 return list[j];
         }
+        if (root._lastPlayingPlayer && list.includes(root._lastPlayingPlayer))
+            return root._lastPlayingPlayer;
         return list.length > 0 ? list[0] : null;
     }
 
@@ -369,23 +372,23 @@ Scope {
 
     // ── Derived display fields — the surface both media views read.
     //    Neither view re-derives presentation logic. ───────────────────
-    readonly property bool hasPlayer: root.activePlayer !== null
+    readonly property bool hasPlayer: !!root.activePlayer
 
-    readonly property bool playing: root.hasPlayer && root.activePlayer.isPlaying === true
+    readonly property bool playing: root.activePlayer?.isPlaying === true
 
     // Title falls back to the player's own identity, then to nothing —
     // never a raw empty string reaching a text element. Preserves the
     // previous fallback-to-label behaviour precisely.
     readonly property string displayTitle: {
-        if (!root.hasPlayer)
+        if (!root.activePlayer)
             return "";
         const t = (root.activePlayer.trackTitle || "").trim();
         if (t !== "")
             return t;
         return (root.activePlayer.identity || "").trim();
     }
-    readonly property string displayArtist: root.hasPlayer ? (root.activePlayer.trackArtist || "").trim() : ""
-    readonly property string displayAlbum: root.hasPlayer ? (root.activePlayer.trackAlbum || "").trim() : ""
+    readonly property string displayArtist: (root.activePlayer?.trackArtist || "").trim()
+    readonly property string displayAlbum: (root.activePlayer?.trackAlbum || "").trim()
 
     // ── Seekability latch (GATE-01 Parity Checklist gap C-11, closed here) ─
     // MPRIS does not obligate a source to keep reporting a positive
@@ -414,7 +417,7 @@ Scope {
     property int _seekLatchLength: 0
 
     function _updateSeekLatch() {
-        if (!root.hasPlayer) {
+        if (!root.activePlayer) {
             root._seekLatchTrackKey = "";
             root._seekLatchSeekable = false;
             root._seekLatchLength = 0;
@@ -442,7 +445,7 @@ Scope {
     // Falls through to the latched length for THIS exact track when the
     // current read is transiently zero/unsupported (C-11 above).
     readonly property int lengthSeconds: {
-        if (!root.hasPlayer)
+        if (!root.activePlayer)
             return 0;
         if (root.activePlayer.lengthSupported === true) {
             const l = root.activePlayer.length;
@@ -455,7 +458,7 @@ Scope {
     // The native flag is a direct capability test, never a zero test — a
     // real player at zero volume must still show the band, exactly as the
     // previous script-sentinel implementation guaranteed.
-    readonly property bool hasVolume: root.hasPlayer && root.activePlayer.volumeSupported === true
+    readonly property bool hasVolume: root.activePlayer?.volumeSupported === true
 
     // ── Transport capability, surfaced so the buttons can reflect it ─────
     // MPRIS players advertise CanGoNext/CanGoPrevious and plenty of them
@@ -470,16 +473,17 @@ Scope {
     // Exposed as present-but-disabled state rather than hiding the buttons,
     // matching the seek band's own treatment of an unseekable track — the
     // controls keep their geometry and drop to disabledOpacity.
-    readonly property bool canGoNext: root.hasPlayer && root.activePlayer.canGoNext === true
-    readonly property bool canGoPrevious: root.hasPlayer && root.activePlayer.canGoPrevious === true
-    readonly property real volumeLevel: root.hasVolume ? root.activePlayer.volume : 0
+    readonly property bool canGoNext: root.activePlayer?.canGoNext === true
+    readonly property bool canTogglePlaying: root.activePlayer?.canTogglePlaying === true
+    readonly property bool canGoPrevious: root.activePlayer?.canGoPrevious === true
+    readonly property real volumeLevel: root.activePlayer?.volumeSupported ? root.activePlayer.volume : 0
 
     // Belt-and-suspenders guard kept from the previous implementation: the
     // player's own seek capability AND a positive length — OR, per the
     // latch above, this exact track was already confirmed seekable
     // earlier and has not changed identity since (C-11).
     readonly property bool canSeek: {
-        if (!root.hasPlayer)
+        if (!root.activePlayer)
             return false;
         if (root.activePlayer.canSeek === true && root.lengthSeconds > 0)
             return true;
@@ -491,7 +495,7 @@ Scope {
     // from this file; the native singleton has no asynchronous first-line
     // window to be pending in.
     readonly property string widgetState: {
-        if (!root.hasPlayer)
+        if (!root.activePlayer)
             return "empty";
         return "populated";
     }
@@ -519,7 +523,7 @@ Scope {
 
     readonly property int positionSeconds: {
         const _tick = root._positionTick; // dependency: forces re-evaluation every heartbeat
-        return root.hasPlayer ? Math.max(0, Math.floor(root.activePlayer.position)) : 0;
+        return Math.max(0, Math.floor(root.activePlayer?.position || 0));
     }
 
     // ── Album art — the breakable link. `artPath` MUST remain a bare
@@ -545,11 +549,12 @@ Scope {
     // resolve that returns for a track the user has already skipped past
     // is discarded here, not upstream — the process itself is not killed,
     // its result is simply never read into `_resolvedArtPath` consumption.
+    readonly property string artworkUrl: root.activePlayer?.trackArtUrl || ""
     property string _artResolveRequestUrl: ""
     property string _resolvedArtPath: ""
 
     readonly property string artPath: {
-        const url = root.hasPlayer ? (root.activePlayer.trackArtUrl || "") : "";
+        const url = root.artworkUrl;
         if (url === "")
             return "";
         if (url.indexOf("file://") === 0)
@@ -563,11 +568,12 @@ Scope {
     function _triggerArtResolve() {
         if (artResolveProcess.running)
             return;
-        const url = root.hasPlayer ? (root.activePlayer.trackArtUrl || "") : "";
+        const url = root.artworkUrl;
         if (url === "" || url.indexOf("file://") === 0)
             return;
         if (url === root._artResolveRequestUrl && root._resolvedArtPath !== "")
             return;
+        root._resolvedArtPath = "";
         root._artResolveRequestUrl = url;
         artResolveProcess.command = [root.artResolverPath, url];
         artResolveProcess.running = true;
@@ -590,24 +596,21 @@ Scope {
             // Chase a track that moved on while this resolve was in
             // flight — single-flighted (this process just cleared
             // `running`), never queued, never a second concurrent child.
-            if (root.hasPlayer) {
-                const currentUrl = root.activePlayer.trackArtUrl || "";
-                if (currentUrl !== "" && currentUrl.indexOf("file://") !== 0 && currentUrl !== root._artResolveRequestUrl)
-                    root._triggerArtResolve();
-            }
+            if (root.artworkUrl !== root._artResolveRequestUrl)
+                root._triggerArtResolve();
         }
     }
 
+    onArtworkUrlChanged: root._triggerArtResolve()
+
+    onPlayingChanged: if (root.activePlayer?.isPlaying) root._lastPlayingPlayer = root.activePlayer
     onActivePlayerChanged: {
-        root._triggerArtResolve();
+        if (root.activePlayer?.isPlaying) root._lastPlayingPlayer = root.activePlayer;
         root._updateSeekLatch();
     }
 
     Connections {
         target: root.activePlayer
-        function onTrackArtUrlChanged() {
-            root._triggerArtResolve();
-        }
         // Seekability-latch inputs (C-11) — any of these can carry the
         // transient zero-length/false-canSeek report the latch exists to
         // survive, and a genuine track change also arrives on this same
@@ -642,17 +645,17 @@ Scope {
     //    passthrough — the reason the old header gave still applies: a
     //    passthrough is how an allowlist stops being an allowlist. ───────
     function playPause() {
-        if (!root.hasPlayer || root.activePlayer.canTogglePlaying !== true)
+        if (root.activePlayer?.canTogglePlaying !== true)
             return;
         root.activePlayer.togglePlaying();
     }
     function nextTrack() {
-        if (!root.hasPlayer || root.activePlayer.canGoNext !== true)
+        if (root.activePlayer?.canGoNext !== true)
             return;
         root.activePlayer.next();
     }
     function previousTrack() {
-        if (!root.hasPlayer || root.activePlayer.canGoPrevious !== true)
+        if (root.activePlayer?.canGoPrevious !== true)
             return;
         root.activePlayer.previous();
     }
@@ -660,13 +663,13 @@ Scope {
     // calls the native setPosition), never the relative `seek(offset)`
     // method — MediaTab's slider hands this an absolute second count.
     function seekTo(seconds) {
-        if (!root.hasPlayer || root.activePlayer.canSeek !== true)
+        if (root.activePlayer?.canSeek !== true)
             return;
         const clamped = Math.max(0, Math.min(root.lengthSeconds, Number(seconds) || 0));
         root.activePlayer.position = clamped;
     }
     function setVolume(fraction) {
-        if (!root.hasPlayer || root.activePlayer.volumeSupported !== true)
+        if (root.activePlayer?.volumeSupported !== true)
             return;
         const clamped = Math.max(0, Math.min(1, Number(fraction) || 0));
         root.activePlayer.volume = clamped;

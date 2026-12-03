@@ -131,6 +131,7 @@ Singleton {
     // genuine user-driven toggle (from the tile OR a future keyboard
     // shortcut, per D-19-36's own "especially when driven from Super+N"
     // framing).
+    signal inboxRequested(var output)
     signal dndToggled(bool newValue, string heading, string body)
 
     // ── dismiss(id) — removes the matching wrapper from `popups` (never

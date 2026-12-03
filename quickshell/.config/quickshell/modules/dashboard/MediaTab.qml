@@ -676,6 +676,12 @@ Item {
     readonly property bool backendPlaying: root.mediaBackend ? root.mediaBackend.playing : false
     readonly property bool effectivePlaying: root._pendingPlaying ? root._pendingPlayingValue : root.backendPlaying
 
+    readonly property var selectedPlayer: root.mediaBackend?.activePlayer ?? null
+    onSelectedPlayerChanged: {
+        root._pendingPlaying = false;
+        pendingPlayingTimer.stop();
+    }
+
     onBackendPlayingChanged: {
         if (root._pendingPlaying && root.backendPlaying === root._pendingPlayingValue) {
             root._pendingPlaying = false;
@@ -742,6 +748,7 @@ Item {
             AtlasSpectrum {
                 width: Math.max(0, parent.width - x); height: 29
                 visible: !Prefs.getValue("media.radial"); playing: root.backendPlaying
+                player: root.selectedPlayer
             }
         }
         Loader {
@@ -1961,7 +1968,7 @@ Item {
                         glyph: root.effectivePlaying ? "pause" : "play_arrow"
                         emphasized: true
                         pillShape: true
-                        controlEnabled: root.hasPlayer
+                        controlEnabled: root.mediaBackend?.canTogglePlaying === true
                         onActivated: root.requestPlayPause()
                     }
                     TransportButton {

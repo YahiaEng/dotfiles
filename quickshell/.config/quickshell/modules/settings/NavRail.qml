@@ -35,7 +35,32 @@ Item {
         next[category] = !next[category];
         folded = next;
     }
+    property var searchOrigin: null
+    function chooseResult(index) {
+        const result = sState.searchResults[index];
+        if (!result) return;
+        searchOrigin = {query: sState.searchText, index, page: sState.currentPageIdx, scroll: flick.contentY};
+        sState.selectSearchResult(result);
+        destinationChosen();
+    }
+    function returnToResults() {
+        const origin = searchOrigin;
+        if (!origin) return;
+        searchOrigin = null;
+        sState.goToPage(origin.page);
+        sState.searchText = origin.query;
+        selectedResult = Math.min(origin.index, sState.searchResults.length - 1);
+        focusSearch();
+        Qt.callLater(() => flick.contentY = origin.scroll);
+    }
     property int selectedResult: 0
+    onSelectedResultChanged: {
+        const item = resultRows.itemAt(selectedResult);
+        if (!item || !searchField.activeFocus) return;
+        if (item.y < flick.contentY) flick.contentY = item.y;
+        else if (item.y + item.height > flick.contentY + flick.height)
+            flick.contentY = item.y + item.height - flick.height;
+    }
     function focusSearch() { searchField.forceActiveFocus(); searchField.selectAll(); }
     required property SettingsState sState
 
@@ -79,10 +104,7 @@ Item {
                 event.accepted = !!text && root.sState.searchResults.length > 0;
                 if (event.accepted) root.selectedResult = Math.max(0, root.selectedResult - 1);
             }
-            onAccepted: {
-                const result = root.sState.searchResults[root.selectedResult];
-                if (result) { root.sState.selectSearchResult(result); root.destinationChosen(); }
-            }
+            onAccepted: root.chooseResult(root.selectedResult)
             font.pixelSize: 16
             color: Colours.onSurface
             placeholderTextColor: Colours.onSurfaceVariant
@@ -396,6 +418,7 @@ Item {
                 spacing: 1
 
                 Repeater {
+                    id: resultRows
                     model: root.sState.searchResults
 
                     delegate: Rectangle {
@@ -448,7 +471,7 @@ Item {
                             id: resultHover
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: { root.destinationChosen(); root.sState.selectSearchResult(resultItem.modelData); }
+                            onClicked: root.chooseResult(resultItem.index)
                         }
                     }
                 }

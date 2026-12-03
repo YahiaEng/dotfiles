@@ -211,7 +211,10 @@ FloatingWindow {
             height: parent.height
             visible: !win.compactNavigation || win.browsingPages
             sState: win.sState
-            onDestinationChosen: win.browsingPages = false
+            onDestinationChosen: {
+                win.browsingPages = false;
+                escCatcher.forceActiveFocus();
+            }
         }
         Pages {
             id: pagesHost
@@ -219,6 +222,14 @@ FloatingWindow {
             width: win.compactNavigation ? parent.width : parent.width - navRail.width
             height: parent.height
             sState: win.sState
+        }
+    }
+    Shortcut {
+        sequence: "Alt+Left"
+        enabled: navRail.searchOrigin !== null
+        onActivated: {
+            if (win.compactNavigation) win.browsingPages = true;
+            navRail.returnToResults();
         }
     }
     Shortcut {

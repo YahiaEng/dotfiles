@@ -63,9 +63,8 @@ ShellRoot {
     property var launcherScreen: focusedMenuScreen()
 
     function focusedMenuScreen() {
-        if (BarStyle.bottomBar && !Compositor.externalWorkspaces)
-            return Quickshell.screens.find(output => output.name === Hyprland.focusedMonitor?.name) ?? mainScreen;
-        return mainScreen;
+        if (Compositor.isWeaselway) return mainScreen;
+        return Quickshell.screens.find(output => output.name === Compositor.keyboardOutputName) ?? mainScreen;
     }
 
     function hoverDashboard(screen): void {
@@ -255,6 +254,11 @@ ShellRoot {
         onPanelRequested: name => root.openPanel(name, notifCentreInstance.screen)
     }
 
+    Connections {
+        target: NotifServer
+        function onInboxRequested(output) { notifCentreInstance.toggle(output ?? root.focusedMenuScreen()); }
+    }
+
     // ── Notification suppression fullscreen input (Phase 19 Plan 05,
     //    QNOTIF-10) — a `Binding`, never an imperative write, mirroring
     //    this file's own `PopoutController.barSettled` binding below.
@@ -432,7 +436,7 @@ ShellRoot {
         //    directly — the same two calls toggle()'s own body makes,
         //    just inlined at that one cross-file call site. ──────────────
         function toggleCentre(): string {
-            notifCentreInstance.toggle();
+            notifCentreInstance.toggle(root.focusedMenuScreen());
             return NotifServer.centreOpen ? "open" : "closed";
         }
     }
@@ -568,7 +572,10 @@ ShellRoot {
         // hover that set it and the moment that drawer goes away; any
         // later summon that does not set it therefore starts false by
         // construction. There is no list of callers to keep in sync.
-        onActiveChanged: if (!dashboardLoader.active) {
+        onActiveChanged: if (dashboardLoader.active) {
+            // Keep the chosen output until this surface closes.
+            root.dashboardScreen = root.dashboardScreen;
+        } else {
             root.dashboardHoverSummoned = false;
             root.dashboardScreen = Qt.binding(() => root.focusedMenuScreen());
         }
@@ -756,7 +763,7 @@ ShellRoot {
         // reveal work. See BarReveal.qml's own header for the full
         // ownership statement.
         revealOverride: root.desktopLayout === "rails" && BarReveal.revealActive
-        onPanelRequested: (name) => root.openPanel(name)
+        onPanelRequested: (name) => root.openPanel(name, outputBar.screen)
         onDashboardRequested: (tabIndex) => {
             root.dashboardScreen = outputBar.screen;
             root.dashboardTabIndex = tabIndex;
@@ -1312,7 +1319,10 @@ ShellRoot {
         active: false
 
         // Round 12 — see dashboardLoader's twin comment.
-        onActiveChanged: if (!launcherLoader.active) {
+        onActiveChanged: if (launcherLoader.active) {
+            // Keep the chosen output until this surface closes.
+            root.launcherScreen = root.launcherScreen;
+        } else {
             root.launcherHoverSummoned = false;
             root.launcherScreen = Qt.binding(() => root.focusedMenuScreen());
         }
@@ -1705,7 +1715,7 @@ ShellRoot {
             // summon function every other panel entry point uses
             // (audioPanelShortcut, the drawer's own chevrons); never a
             // direct loader-active write from here.
-            onPanelRequested: (name) => root.openPanel(name)
+            onPanelRequested: name => root.openPanel(name, settingsLoader.item?.screen)
         }
     }
 
@@ -1877,12 +1887,13 @@ ShellRoot {
         // Otherwise, refuse entirely over a fullscreen/maximized client —
         // no notification, no sound, no visible acknowledgement (DASH-08's
         // whole point).
-        if (root.fullscreenBlocking)
+        const targetScreen = output ?? root.focusedMenuScreen();
+        if (Compositor.fullscreenOn(targetScreen))
             return;
 
         // Instant: another panel is replacing this one — see closeAllPanels.
         root.closeAllPanels(false);
-        panelScreen = output ?? root.focusedMenuScreen();
+        panelScreen = targetScreen;
         targetLoader.active = true;
     }
 
@@ -2263,7 +2274,7 @@ ShellRoot {
         id: notifCentreShortcut
         appid: "quickshell"
         name: "notif-centre"
-        onPressed: notifCentreInstance.toggle()
+        onPressed: notifCentreInstance.toggle(root.focusedMenuScreen())
     }
 
     // ── Power menu (Phase 20 Plan 06, QPOWER-01/D-20-22) — repoints the

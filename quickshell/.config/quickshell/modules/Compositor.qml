@@ -23,6 +23,10 @@ Singleton {
     readonly property bool niriFullscreen: isNiri
         && ToplevelManager.toplevels.values.some(window => window.activated && window.fullscreen)
 
+    property string focusedOutputName: ""
+    readonly property string keyboardOutputName: isNiri ? (workspaces.find(ws => ws.is_focused)?.output ?? "")
+        : externalWorkspaces ? focusedOutputName : (Hyprland.focusedMonitor?.name ?? "")
+
     property var workspaces: []
     property var windows: []
     property var requestedWorkspace: 0
@@ -126,7 +130,11 @@ Singleton {
     }
 
     function applySnapshot(msg) {
-        if (isMango && msg.all_tags) {
+        if (isMango && msg.monitors) {
+            focusedOutputName = msg.monitors.find(output => output.active)?.name ?? "";
+        } else if (isUmbriel && msg.event === "outputs") {
+            focusedOutputName = msg.data.find(output => output.focused)?.name ?? "";
+        } else if (isMango && msg.all_tags) {
             const tags = [];
             for (const monitor of msg.all_tags)
                 for (const t of monitor.tags)
@@ -147,7 +155,7 @@ Singleton {
 
     Instantiator {
         model: root.isMango ? [["mmsg","watch","all-tags"],["mmsg","watch","all-clients"]]
-            : root.isUmbriel ? [["umbriel","subscribe","workspaces,windows"]] : []
+            : root.isUmbriel ? [["umbriel","subscribe","workspaces,windows,outputs"]] : []
         delegate: Process {
             id: feed
             required property var modelData
@@ -162,6 +170,20 @@ Singleton {
                 retry.restart();
             }
             property Timer retryTimer: Timer { id: retry; interval: 1000; onTriggered: feed.running = true }
+        }
+    }
+
+    Instantiator {
+        model: root.isMango && Quickshell.screens.length > 1 ? 1 : 0
+        delegate: Process {
+            id: monitorFeed
+            running: true
+            command: ["mmsg", "watch", "all-monitors"]
+            stdout: SplitParser { onRead: line => {
+                try { root.applySnapshot(JSON.parse(line)); } catch (error) { console.warn("Mango outputs:", error); }
+            } }
+            onExited: monitorRetry.restart()
+            property Timer retryTimer: Timer { id: monitorRetry; interval: 1000; onTriggered: monitorFeed.running = true }
         }
     }
 

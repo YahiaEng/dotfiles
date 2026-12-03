@@ -591,10 +591,7 @@ BarCapsule {
         readonly property bool available: true
 
         function openCentre() {
-            if (NotifServer.centreOpen)
-                NotifServer.centreOpen = false;
-            else
-                NotifServer.openCentre();
+            NotifServer.inboxRequested(clockActionsCapsule.QsWindow.window?.screen);
         }
         function toggleDnd() {
             NotifServer.toggleDnd();

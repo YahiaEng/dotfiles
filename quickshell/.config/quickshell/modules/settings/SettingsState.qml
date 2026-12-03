@@ -160,15 +160,15 @@ QtObject {
         var rows = RowIndex.rows;
         for (var i = 0; i < rows.length; i++) {
             var row = rows[i];
-            if (row.label === "Switch compositor" && (Compositor.isWeaselway || !(Compositor.isNiri || Compositor.niriInstalled)))
+            if (row.label === "Switch compositor" && (Compositor.isWeaselway || !(Compositor.externalWorkspaces || Compositor.alternateSessionInstalled)))
                 continue;
-            if (row.label === "Idle lock" && !Compositor.isNiri)
+            if (row.label === "Idle lock" && !Compositor.externalWorkspaces)
                 continue;
             const slug = PageRegistry.pages[row.pageIdx]?.slug;
-            if (Compositor.isNiri && (["display", "input", "window-manager"].includes(slug)
-                || (slug === "bar" && (row.section === "Idle behaviour" || row.label === "Gaming mode"))
-                || (slug === "session" && row.label === "Bar watchdog")
-                || (slug === "session" && row.label !== "Idle lock" && ["Idle & lock", "Gaming", "Screen recording"].includes(row.section))))
+            if (Compositor.externalWorkspaces && ["display", "input", "window-manager"].includes(slug)) continue;
+            if ((Compositor.isNiri && slug === "bar" && (row.section === "Idle behaviour" || row.label === "Gaming mode"))
+                || (Compositor.externalWorkspaces && slug === "session" && row.label === "Bar watchdog")
+                || (Compositor.externalWorkspaces && slug === "session" && row.label !== "Idle lock" && ["Idle & lock", "Gaming", "Screen recording"].includes(row.section)))
                 continue;
             var haystack = (row.label + " " + row.section + " " + (row.keywords || "")).toLowerCase();
             if (haystack.indexOf(q) !== -1) {
@@ -180,9 +180,15 @@ QtObject {
                     break;
             }
         }
-        if (Compositor.isNiri && "edit niri settings config display input window manager output gaps".includes(q)) {
-            const pageIdx = PageRegistry.pages.findIndex(page => page.slug === "window-manager");
-            out.unshift({ pageIdx, section: "Niri configuration", label: "Edit Niri settings" });
+        if (Compositor.externalWorkspaces) {
+            const label = "Edit " + Compositor.sessionName + " settings";
+            const destinations = {"display": "display output monitor scaling resolution refresh",
+                "input": "input keyboard mouse touchpad", "window-manager": "window manager gaps layout"};
+            for (const [slug, keywords] of Object.entries(destinations)) {
+                if (!(keywords + " " + label.toLowerCase() + " config").includes(q)) continue;
+                const pageIdx = PageRegistry.pages.findIndex(page => page.slug === slug);
+                out.unshift({pageIdx, section: Compositor.sessionName + " configuration", label});
+            }
         }
         return out;
     }

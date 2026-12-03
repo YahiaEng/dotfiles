@@ -4,6 +4,10 @@ import "../"
 Item {
     id: chart
     required property bool playing
+    property var player: null
+    onPlayerChanged: levels = []
+    onPlayingChanged: if (!playing) levels = []
+    onVisibleChanged: if (!visible) levels = []
     property var levels: []
     property real envelope: playing && visible ? 1 : 0
     Behavior on envelope {

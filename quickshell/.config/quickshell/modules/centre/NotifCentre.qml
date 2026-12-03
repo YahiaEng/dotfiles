@@ -109,11 +109,13 @@ PanelWindow {
     function close() {
         NotifServer.centreOpen = false;
     }
-    function toggle() {
+    function toggle(output) {
         if (NotifServer.centreOpen && !recent)
             centreWindow.close();
-        else
+        else {
+            if (!recent && output) screen = output;
             centreWindow.open();
+        }
     }
 
     property real offsetScale: NotifServer.centreOpen ? 0 : 1
