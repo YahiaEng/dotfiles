@@ -195,6 +195,27 @@ Item {
                     maximumLineCount: 1
                 }
             }
+            Basic.ToolButton {
+                id: clearGroup
+                implicitWidth: 34
+                implicitHeight: 34
+                Accessible.name: "Dismiss all notifications from " + (groupItem.groupAppName || "Unknown")
+                Basic.ToolTip.visible: hovered
+                Basic.ToolTip.text: "Dismiss group"
+                contentItem: Text {
+                    text: "delete_sweep"
+                    font.family: Design.symbolFontFamily
+                    font.pixelSize: 21
+                    color: clearGroup.hovered ? BarRoles.danger : BarRoles.capsuleFg
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                background: Rectangle {
+                    radius: width / 2
+                    color: clearGroup.hovered || clearGroup.visualFocus ? BarRoles.capsuleHover : BarRoles.surfaceColour
+                }
+                onClicked: groupItem.clearGroupRequested(groupItem.groupAppName)
+            }
         }
     }
     Column {
@@ -294,10 +315,6 @@ Item {
                     }
                 }
             }
-        }
-        InboxButton {
-            label: "Clear group"
-            onClicked: groupItem.clearGroupRequested(groupItem.groupAppName)
         }
     }
 }

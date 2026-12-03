@@ -91,14 +91,26 @@ PanelWindow {
     // ── Summon verbs — see header. `open()` reuses NotifServer's own
     //    existing D-19-37 popup-clear verb rather than duplicating it;
     //    `close()` is the one new write path this file introduces. ───────
-    function open() {
+    property bool recent: false
+    property real bellInset: 0
+
+    function showRecent(output, inset) {
+        screen = output;
+        bellInset = inset;
+        recent = true;
         NotifServer.openCentre();
+    }
+
+    function open() {
+        recent = false;
+        NotifServer.openCentre();
+        content.forceActiveFocus();
     }
     function close() {
         NotifServer.centreOpen = false;
     }
     function toggle() {
-        if (NotifServer.centreOpen)
+        if (NotifServer.centreOpen && !recent)
             centreWindow.close();
         else
             centreWindow.open();
@@ -180,21 +192,43 @@ PanelWindow {
     }
 
     anchors {
-        top: true
+        top: !centreWindow.recent
         bottom: true
         right: true
     }
-    implicitWidth: Math.min(Design.notifSurfaceWidth, Math.max(1,
+    implicitWidth: Math.min(recent ? 352 : Design.notifSurfaceWidth, Math.max(1,
         (screen?.width ?? Design.notifSurfaceWidth) - WindowInset.gapLeft - WindowInset.gapRight))
-    margins.top: WindowInset.gapTop
-    margins.right: WindowInset.gapRight
-    margins.bottom: WindowInset.gapBottom + (BarStyle.bottomBar ? BarStyle.bottomGap : 0)
+    implicitHeight: recent ? Math.min(recentContent.implicitHeight + 32, Math.max(1, (screen?.height ?? 600) - margins.bottom - WindowInset.gapTop)) : 1
+    margins.top: recent ? 0 : WindowInset.gapTop
+    margins.right: recent ? Math.max(0, Math.min(bellInset, (screen?.width ?? implicitWidth) - implicitWidth)) : WindowInset.gapRight
+    margins.bottom: (recent ? 8 : WindowInset.gapBottom) + (BarStyle.bottomBar ? BarStyle.bottomGap : 0)
     exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-notif-centre"
     // GATE-02 supersession of D-19-18 — see this file's own header.
     WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     color: "transparent"
+
+    // The external compositors lack HyprlandFocusGrab. The top layer
+    // receives outside presses below the overlay drawer and above clients.
+    Variants {
+        model: Compositor.externalWorkspaces && NotifServer.centreOpen ? Quickshell.screens : []
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            anchors { left: true; top: true; bottom: true; right: true }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "atlas-inbox-dismiss"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            color: "transparent"
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onPressed: centreWindow.close()
+            }
+        }
+    }
 
     // ── Click-outside dismissal (GATE-02 supersession of D-19-18) ───────
     // The SAME `HyprlandFocusGrab` shape `PanelDialog.qml`/`Dashboard.qml`
@@ -217,7 +251,8 @@ PanelWindow {
             id: drawer
             width: viewport.width
             height: viewport.height
-            x: width * Math.min(1, Math.max(0, centreWindow.offsetScale))
+            y: centreWindow.recent ? height * Math.min(1, Math.max(0, centreWindow.offsetScale)) : 0
+            x: centreWindow.recent ? 0 : width * Math.min(1, Math.max(0, centreWindow.offsetScale))
         }
     }
     mask: Region { item: drawer }
@@ -254,8 +289,92 @@ PanelWindow {
         }
     }
 
+    Flickable {
+        id: recentViewport
+        parent: drawer
+        anchors.fill: parent
+        z: 1
+        visible: centreWindow.recent
+        clip: true
+        contentHeight: recentContent.implicitHeight + 32
+        boundsBehavior: Flickable.StopAtBounds
+        Column {
+            id: recentContent
+            x: 16
+            y: 16
+            width: recentViewport.width - 32
+            spacing: 8
+            Text {
+                text: "Recent notifications"
+                font.pixelSize: 21
+                font.weight: Font.DemiBold
+                color: BarRoles.notifSurfaceFg
+            }
+            Repeater {
+                model: centreWindow.recent && centreWindow.visible ? NotifServer.history.slice(0, 3) : []
+                Rectangle {
+                    required property var modelData
+                    width: recentContent.width
+                    height: 52
+                    radius: 8
+                    color: BarRoles.capsule
+                    Column {
+                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 10 }
+                        Item {
+                            width: parent.width
+                            height: appLabel.implicitHeight
+                            Text {
+                                id: appLabel
+                                anchors { left: parent.left; right: stamp.left; rightMargin: 8 }
+                                text: modelData.appName || "Unknown"
+                                font.pixelSize: 13
+                                color: BarRoles.accent
+                                textFormat: Text.PlainText
+                                elide: Text.ElideRight
+                            }
+                            Text {
+                                id: stamp
+                                anchors.right: parent.right
+                                readonly property date received: new Date(modelData.timestamp)
+                                text: received.toDateString() === new Date(centreWindow._sharedClockNow).toDateString()
+                                    ? Qt.formatTime(received, "HH:mm") : Qt.formatDate(received, "d MMM")
+                                font.pixelSize: 12
+                                color: BarRoles.capsuleFg
+                            }
+                        }
+                        Text {
+                            width: parent.width
+                            text: modelData.summary || modelData.body || ""
+                            font.pixelSize: 15
+                            color: BarRoles.notifSurfaceFg
+                            maximumLineCount: 1
+                            textFormat: Text.PlainText
+                            elide: Text.ElideRight
+                        }
+                    }
+                }
+            }
+            Text {
+                visible: NotifServer.history.length === 0
+                text: "No recent notifications"
+                color: BarRoles.capsuleFg
+            }
+            Row {
+                spacing: 6
+                InboxButton { label: "Open full history"; glyph: "inbox"; onClicked: centreWindow.open() }
+                InboxButton {
+                    label: NotifServer.dnd ? "DND on" : "DND off"
+                    selected: NotifServer.dnd
+                    onClicked: NotifServer.toggleDnd()
+                }
+            }
+            Keys.onEscapePressed: centreWindow.close()
+        }
+    }
+
     Item {
         id: content
+        visible: !centreWindow.recent
         z: 1
         parent: drawer
         anchors.fill: parent
@@ -269,7 +388,8 @@ PanelWindow {
                 if (NotifServer.centreOpen) {
                     pager.setCurrentIndex(0);
                     centreWindow._sharedClockNow = Date.now();
-                    content.forceActiveFocus();
+                    if (centreWindow.recent) recentContent.forceActiveFocus();
+                    else content.forceActiveFocus();
                 }
             }
         }
@@ -523,7 +643,7 @@ PanelWindow {
                         if (i >= 0) positionViewAtIndex(i, ListView.Beginning);
                     }
                     anchors.fill: parent
-                    model: centreWindow.visible ? centreWindow.groupedHistory : []
+                    model: centreWindow.visible && !centreWindow.recent ? centreWindow.groupedHistory : []
                     spacing: Design.spacingSm
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds

@@ -239,7 +239,10 @@ ShellRoot {
     NotifCentre {
         screen: root.mainScreen
         id: notifCentreInstance
-        onVisibleChanged: if (!visible) screen = Qt.binding(() => root.mainScreen)
+        onVisibleChanged: if (!visible) {
+            recent = false;
+            screen = Qt.binding(() => root.mainScreen);
+        }
         audioBackend: audioBackendInstance
         wifiBackend: wifiBackendInstance
         bluetoothBackend: bluetoothBackendInstance
@@ -955,6 +958,7 @@ ShellRoot {
                 screen: outputDock.modelData
                 taskbar: root.desktopLayout === "taskbar"
                 onLauncherRequested: { root.launcherScreen = outputDock.modelData; launcherMenuShortcut._toggleMenu(LauncherState.modeApps); }
+                onRecentRequested: inset => notifCentreInstance.showRecent(outputDock.modelData, inset)
                 onNotificationsRequested: { notifCentreInstance.screen = outputDock.modelData; notifCentreInstance.open(); }
                 onOverviewRequested: root.toggleOverview(outputDock.modelData)
                 onAudioRequested: root.openPanel("audio", outputDock.modelData)

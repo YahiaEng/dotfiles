@@ -11,6 +11,7 @@ PanelWindow {
     id: dock
     signal launcherRequested
     signal notificationsRequested
+    signal recentRequested(real inset)
     signal overviewRequested
     signal audioRequested
     signal settingsRequested
@@ -103,7 +104,7 @@ PanelWindow {
         right: taskbar
     }
     margins.bottom: taskbar || autoHide ? 0 : 8
-    implicitWidth: Math.min((screen?.width || 800) - 20, 126 + groups.length * cell)
+    implicitWidth: Math.min((screen?.width || 800) - 20, 166 + groups.length * cell)
     implicitHeight: collapsed ? 5 : taskbar ? 50 : 64
     exclusiveZone: autoHide ? 0 : implicitHeight
     HoverHandler {
@@ -376,6 +377,23 @@ PanelWindow {
             onHoveredChanged: dock.updateHint(this)
             contentItem: ShellText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: dock.taskbar ? "volume_up" : "tune"; font.family: Design.symbolFontFamily; font.pixelSize: 23; color: Colours.onSurface }
             background: Rectangle { radius: 10; color: control.hovered || !dock.taskbar ? Colours.surfaceContainerHigh : "transparent" }
+        }
+        AtlasButton {
+            id: bell
+            anchors.verticalCenter: parent.verticalCenter
+            width: 38; height: 40
+            Accessible.name: "Recent notifications"
+            onHoveredChanged: dock.updateHint(this)
+            onClicked: {
+                dock.hintTarget = null;
+                const rightEdge = (dock.taskbar ? 0 : (dock.screen.width - dock.width) / 2) + status.x + bell.x + bell.width;
+                dock.recentRequested(Math.max(8, dock.screen.width - rightEdge));
+            }
+            contentItem: ShellText {
+                horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                text: "notifications"; font.family: Design.symbolFontFamily; font.pixelSize: 22; color: Colours.onSurface
+            }
+            background: Rectangle { radius: 9; color: bell.hovered ? Colours.surfaceContainerHigh : "transparent" }
         }
         AtlasButton {
             id: dateButton
