@@ -135,3 +135,6 @@ BarTooltipHost 1.0 BarTooltipHost.qml
 # SectionPopout like every other popout in this directory.
 UpdatesPopout 1.0 UpdatesPopout.qml
 AtlasDock 1.0 AtlasDock.qml
+
+singleton DockApps 1.0 DockApps.qml
+TaskbarCalendar 1.0 TaskbarCalendar.qml

@@ -39,9 +39,13 @@ Item {
     function focusSearch() { searchField.forceActiveFocus(); searchField.selectAll(); }
     required property SettingsState sState
 
+    readonly property bool glass: Prefs.getValue("appearance.windowMaterial") === "liquid-glass"
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha(Colours.surface, Prefs.getValue("appearance.windowMaterial") === "liquid-glass" ? 0.66 : 1)
+        anchors.margins: root.glass ? 5 : 0
+        radius: root.glass ? 18 : 0
+        color: Qt.alpha(Colours.surface, root.glass ? 0.45 : 1)
+        GlassRim { anchors.fill: parent; visible: root.glass; cornerRadius: parent.radius }
     }
 
     Column {
@@ -251,13 +255,19 @@ Item {
                         // invisible since it was written: a radius needs a fill
                         // to be seen. The tonal ladder that makes a real filled
                         // pill possible only arrived in quick task 260828-u0r.
-                        color: isCurrentPage ? Colours.secondaryContainer
+                        color: isCurrentPage ? Qt.alpha(Colours.secondaryContainer, root.glass ? 0.78 : 1)
                              : navMouseArea.containsMouse ? Colours.surfaceContainerHighest
                              : "transparent"
 
-                        topLeftRadius: 7
+                        GlassRim {
+                            anchors.fill: parent
+                            visible: root.glass && navItem.isCurrentPage
+                            cornerRadius: parent.topLeftRadius
+                            intensity: 0.72
+                        }
+                        topLeftRadius: root.glass ? height / 2 : 7
                         topRightRadius: navItem.topLeftRadius
-                        bottomLeftRadius: 7
+                        bottomLeftRadius: navItem.topLeftRadius
                         bottomRightRadius: navItem.bottomLeftRadius
 
                         // quick-260821-swp (R-2): corner radius is spatial

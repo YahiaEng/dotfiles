@@ -380,6 +380,7 @@ hl.layer_rule({ match = { namespace = "quickshell-overview" }, animation = "fade
 -- namespaces too; both render opaque (D-04, deliberately unstyled), so
 -- blur/ignore_alpha are no-ops on them — confirmed visually unchanged in
 -- the same A/B session.
+hl.layer_rule({ match = { namespace = "^atlas-app-dock$" }, blur = true, ignore_alpha = 0.15 })
 hl.layer_rule({ match = { namespace = "^quickshell-.*" }, blur = true })
 hl.layer_rule({ match = { namespace = "quickshell-dashboard" }, blur = true })
 -- The solid right rail overlaps the bar's corner flare. Blurring behind
@@ -509,6 +510,9 @@ hl.layer_rule({ match = { namespace = "quickshell-launcher" }, ignore_alpha = 0.
 -- lower threshold instead of the old one — see that file's own comment.
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, blur = true })
 hl.layer_rule({ match = { namespace = "quickshell-overview" }, ignore_alpha = 0.2 })
+-- Keep the switcher's dimming scrim below the blur cutoff. The lens belongs
+-- to the workspace shelf, not to the outline of the monitor.
+hl.layer_rule({ match = { namespace = "quickshell-desktop-switcher" }, animation = "fade", blur = true, ignore_alpha = 0.72 })
 
 -- ── Notification surfaces (Phase 19 Plan 01 tracer, QNOTIF-01/02) ────────
 -- Three exact-match namespace rows, all three added by this one plan even

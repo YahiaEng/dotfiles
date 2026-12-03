@@ -10,24 +10,26 @@ import "../dashboard"
 PanelWindow {
     id: dock
     signal launcherRequested
-    signal dashboardRequested
+    signal notificationsRequested
     signal overviewRequested
     signal audioRequested
     signal settingsRequested
     property bool taskbar: false
-    readonly property var favorites: Prefs.getValue("launcher.favouriteApps")
-    readonly property var hiddenApps: Prefs.getValue("bar.hiddenDockApps")
-    readonly property var suggestions: {
-        const entries = DesktopEntries.applications.values;
-        return [["thunar", "org.kde.dolphin"], ["zen", "firefox", "chromium"], ["kitty", "Alacritty"],
-                ["codium", "code"], ["spotify", "vlc"]].map(options => options.find(id => entries.some(e => e.id === id))).filter(Boolean);
+    property var lastActiveWindow: ({})
+    Connections {
+        target: ToplevelManager
+        function onActiveToplevelChanged() {
+            const win = ToplevelManager.activeToplevel;
+            if (win && !dock.taskbar)
+                dock.lastActiveWindow[win.appId] = win;
+        }
     }
-    readonly property var pins: Array.from(new Set(favorites.concat(suggestions.filter(id => !hiddenApps.includes(id)))))
-    function pin(key) {
-        if (pins.includes(key)) {
-            if (suggestions.includes(key)) Prefs.setValue("bar.hiddenDockApps", hiddenApps.concat(key));
-            if (favorites.includes(key)) Prefs.setValue("launcher.favouriteApps", favorites.filter(id => id !== key));
-        } else Prefs.setValue("launcher.favouriteApps", favorites.concat(key));
+    onGroupsChanged: {
+        const keep = {};
+        for (const group of groups)
+            for (const win of group.windows)
+                if (lastActiveWindow[win.appId] === win) keep[win.appId] = win;
+        lastActiveWindow = keep;
     }
     readonly property var groups: {
         const apps = new Map();
@@ -44,17 +46,56 @@ PanelWindow {
             if (win)
                 apps.get(key).windows.push(win);
         }
-        for (const id of pins)
+        for (const id of DockApps.pins)
             add(id, null);
         for (const w of ToplevelManager.toplevels.values)
             if (!w.screens.length || w.screens.includes(screen))
                 add(w.appId || w.title, w);
         return Array.from(apps.values());
     }
+    readonly property bool glass: Prefs.getValue("appearance.windowMaterial") === "liquid-glass"
     readonly property bool autoHide: Prefs.getValue("bar.autohideDock")
     property bool revealed: false
     property int hoveredIndex: -2
     readonly property bool collapsed: autoHide && !revealed && Compositor.overlapsBottom(screen, width, 52)
+    property Item hintTarget: null
+    function updateHint(button) {
+        if (button.hovered) hintTarget = button;
+        else if (hintTarget === button) hintTarget = null;
+    }
+    onHintTargetChanged: {
+        hint.visible = false;
+        if (hintTarget) hintDelay.restart();
+        else hintDelay.stop();
+    }
+    Timer {
+        id: hintDelay
+        interval: 450
+        onTriggered: if (dock.hintTarget?.hovered && !dock.collapsed) hint.visible = true
+    }
+    PopupWindow {
+        id: hint
+        visible: false
+        anchor.item: dock.hintTarget
+        anchor.edges: Edges.Top
+        anchor.gravity: Edges.Top
+        anchor.margins.top: 6
+        grabFocus: false
+        mask: Region {}
+        color: "transparent"
+        implicitWidth: hintLabel.implicitWidth + 20
+        implicitHeight: hintLabel.implicitHeight + 10
+        Rectangle {
+            anchors.fill: parent; radius: 7
+            color: Colours.surfaceContainerHigh
+            border.color: Qt.alpha(Colours.onSurface, 0.2)
+            ShellText {
+                id: hintLabel; anchors.centerIn: parent
+                text: dock.hintTarget?.Accessible.name ?? ""
+                font.pixelSize: 13; color: Colours.onSurface
+            }
+        }
+    }
     readonly property int cell: taskbar ? 44 : 52
     anchors {
         bottom: true
@@ -89,42 +130,40 @@ PanelWindow {
     color: "transparent"
     Rectangle {
         anchors.fill: parent
-        radius: dock.taskbar ? 0 : 19
-        color: Qt.alpha(Colours.surface, dock.taskbar ? 0.97 : 0.90)
+        radius: dock.taskbar ? 0 : dock.glass ? 25 : 19
+        color: Qt.alpha(Colours.surface, dock.glass ? (dock.taskbar ? 0.66 : 0.42) : dock.taskbar ? 0.97 : 0.90)
         border.color: Qt.alpha(Colours.onSurface, 0.32)
-        border.width: dock.taskbar ? 0 : 1
+        border.width: dock.taskbar || dock.glass ? 0 : 1
+        GlassRim { anchors.fill: parent; visible: dock.glass && !dock.taskbar; cornerRadius: parent.radius }
         Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Qt.alpha(Colours.onSurface, 0.22); visible: dock.taskbar }
     }
-    readonly property var workspaceNumber: Compositor.externalWorkspaces
-        ? Compositor.workspacesFor(screen?.name).find(w => w.is_active)?.idx
-        : Hyprland.monitorFor(screen)?.activeWorkspace?.id
-    function groupCell(group) { return taskbar && width >= 800 && group.windows.length ? 128 : cell; }
-    readonly property real groupWidth: Math.min(groups.reduce((total, group) => total + groupCell(group), 0),
-        Math.max(cell, width - (taskbar ? 2 * Math.max(status.width + 10, workspaceButton.visible ? workspaceButton.width + 10 : 0) + 50 : status.width + 72)))
+    readonly property int navigationWidth: launcher.width + (workspaceButton.visible ? workspaceButton.width : 0)
+    readonly property real groupWidth: Math.max(0, Math.min(groups.length * cell,
+        width - navigationWidth - (taskbar ? 2 * (status.width + 12) : status.width + 28)))
     AtlasButton {
         id: workspaceButton
-        x: 8; anchors.verticalCenter: parent.verticalCenter
+        x: launcher.x + launcher.width; anchors.verticalCenter: parent.verticalCenter
         visible: !dock.collapsed && dock.taskbar && dock.width >= 600
-        width: 125; height: 38
-        Accessible.name: "Workspace overview"
+        width: 42; height: 38
+        Accessible.name: "Task View"
+        onHoveredChanged: dock.updateHint(this)
         onClicked: dock.overviewRequested()
-        contentItem: Row {
-            spacing: 8
-            ShellText { anchors.verticalCenter: parent.verticalCenter; text: "view_carousel"; font.family: Design.symbolFontFamily; font.pixelSize: 22; color: Colours.primary }
-            ShellText { anchors.verticalCenter: parent.verticalCenter; text: dock.workspaceNumber ? "Desktop " + dock.workspaceNumber : "Task view"; font.pixelSize: 13; color: Colours.onSurface }
+        contentItem: ShellText {
+            horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+            text: "filter_none"; font.family: Design.symbolFontFamily; font.pixelSize: 21; color: Colours.onSurface
         }
         background: Rectangle { radius: 8; color: workspaceButton.hovered ? Colours.surfaceContainerHighest : "transparent" }
     }
     AtlasButton {
         id: launcher
         visible: !dock.collapsed
-        x: dock.taskbar ? Math.max(5, (dock.width - dock.groupWidth - width) / 2) : 8
+        x: dock.taskbar ? Math.max(5, (dock.width - dock.groupWidth - dock.navigationWidth) / 2) : 8
         anchors.verticalCenter: parent.verticalCenter
         width: dock.taskbar ? 44 : 46; height: width
-        Accessible.name: "Open Atlas launcher"
+        Accessible.name: dock.taskbar ? "Start" : "Applications"
         onClicked: dock.launcherRequested()
-        ToolTip.visible: hovered; ToolTip.text: "Applications"
-        background: Rectangle { radius: 12; color: launcher.hovered || !dock.taskbar ? Colours.primaryContainer : "transparent" }
+        onHoveredChanged: dock.updateHint(this)
+        background: Rectangle { radius: 12; color: launcher.hovered ? Colours.primaryContainer : !dock.taskbar ? Qt.alpha(Colours.primaryContainer, dock.glass ? 0.52 : 1) : "transparent" }
         contentItem: Item {
             Grid {
                 anchors.centerIn: parent; columns: 2; spacing: dock.taskbar ? 2 : 3
@@ -137,11 +176,11 @@ PanelWindow {
     }
     Rectangle {
         visible: !dock.taskbar && !dock.collapsed
-        x: launcher.x + launcher.width + 4; anchors.verticalCenter: parent.verticalCenter
+        x: status.x - 6; anchors.verticalCenter: parent.verticalCenter
         width: 1; height: 27; color: Qt.alpha(Colours.onSurface, 0.22)
     }
     ListView {
-        x: launcher.x + launcher.width + (dock.taskbar ? 2 : 9)
+        x: launcher.x + dock.navigationWidth + (dock.taskbar ? 2 : 9)
         width: dock.groupWidth
         anchors.verticalCenter: parent.verticalCenter
         palette: AtlasPalette {}
@@ -158,34 +197,49 @@ PanelWindow {
             id: app
             required property int index
             onHoveredChanged: {
+                dock.updateHint(app);
                 if (hovered)
                     dock.hoveredIndex = index;
                 else if (dock.hoveredIndex === index)
                     dock.hoveredIndex = -2;
             }
             required property var modelData
-            width: dock.groupCell(modelData)
+            width: dock.cell
             height: 50
+            Rectangle {
+                visible: !dock.taskbar && app.index > 0 && app.index === DockApps.pins.length
+                anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
+                width: 1; height: 26; color: Qt.alpha(Colours.onSurface, 0.24)
+            }
             Accessible.name: modelData.name
-            ToolTip.visible: hovered && !actions.visible
-            ToolTip.text: modelData.name
             function launch() {
                 if (modelData.entry)
                     AppLaunch.launchDesktop(modelData.entry.id + ".desktop");
             }
             onClicked: {
-                if (modelData.windows.length === 1)
-                    modelData.windows[0].activate();
-                else if (modelData.windows.length)
-                    actions.popup();
-                else
+                const windows = modelData.windows;
+                if (!windows.length) {
                     launch();
+                } else if (dock.taskbar && windows.length > 1) {
+                    actions.open();
+                } else {
+                    const last = dock.lastActiveWindow[windows[0].appId];
+                    const win = windows.find(w => w.activated) ?? (windows.includes(last) ? last : null)
+                        ?? windows.find(w => !w.minimized) ?? windows[0];
+                    if (dock.taskbar && win.activated)
+                        win.minimized = true;
+                    else {
+                        if (win.minimized) win.minimized = false;
+                        win.activate();
+                    }
+                }
             }
-            onPressAndHold: actions.popup()
-            Keys.onMenuPressed: actions.popup()
+            TapHandler { acceptedButtons: Qt.MiddleButton; onTapped: app.launch() }
+            onPressAndHold: actions.open()
+            Keys.onMenuPressed: actions.open()
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: actions.popup()
+                onTapped: actions.open()
             }
             readonly property bool focused: modelData.windows.some(w => w.activated)
             background: Rectangle {
@@ -196,19 +250,13 @@ PanelWindow {
                 Image {
                     id: appIcon
                     anchors.verticalCenter: parent.verticalCenter
-                    x: app.width > dock.cell ? 4 : (parent.width - width) / 2
+                    x: (parent.width - width) / 2
                     anchors.verticalCenterOffset: -2
                     width: dock.taskbar ? 27 : app.hovered ? 44 : Math.abs(dock.hoveredIndex - app.index) === 1 ? 39 : 35
                     height: width
                     Behavior on width { NumberAnimation { duration: Motion.standardDuration; easing.type: Easing.OutCubic } }
                     source: app.modelData.entry?.icon ? Quickshell.iconPath(app.modelData.entry.icon, "") : ""
                     fillMode: Image.PreserveAspectFit
-                }
-                ShellText {
-                    visible: app.width > dock.cell
-                    x: appIcon.x + appIcon.width + 6; width: Math.max(0, parent.width - x)
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: app.modelData.name; elide: Text.ElideRight; color: Colours.onSurface; font.pixelSize: 12
                 }
                 ShellText {
                     anchors.centerIn: appIcon
@@ -225,6 +273,7 @@ PanelWindow {
             }
             Menu {
                 id: actions
+                onAboutToShow: dock.hintTarget = null
                 popupType: Popup.Window
                 y: -implicitHeight
                 Instantiator {
@@ -244,8 +293,8 @@ PanelWindow {
                 }
                 MenuItem {
                     enabled: !!app.modelData.entry
-                    text: dock.pins.includes(app.modelData.key) ? "Unpin" : "Pin to bar"
-                    onTriggered: dock.pin(app.modelData.key)
+                    text: DockApps.pins.includes(app.modelData.key) ? "Unpin" : "Pin to bar"
+                    onTriggered: DockApps.pin(app.modelData.key)
                 }
             }
         }
@@ -292,7 +341,7 @@ PanelWindow {
             width: 28
             text: "⋯"
             Accessible.name: "More tray icons"
-            onClicked: overflow.popup()
+            onClicked: overflow.open()
             Menu {
                 id: overflow
                 popupType: Popup.Window
@@ -324,15 +373,25 @@ PanelWindow {
             width: 42; height: 40
             Accessible.name: dock.taskbar ? "Audio mixer" : "Settings"
             onClicked: dock.taskbar ? dock.audioRequested() : dock.settingsRequested()
-            ToolTip.visible: hovered; ToolTip.text: Accessible.name
+            onHoveredChanged: dock.updateHint(this)
             contentItem: ShellText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: dock.taskbar ? "volume_up" : "tune"; font.family: Design.symbolFontFamily; font.pixelSize: 23; color: Colours.onSurface }
             background: Rectangle { radius: 10; color: control.hovered || !dock.taskbar ? Colours.surfaceContainerHigh : "transparent" }
         }
         AtlasButton {
             id: dateButton
             visible: dock.taskbar; width: 79; height: 42
-            Accessible.name: "Clock and dashboard"
-            onClicked: dock.dashboardRequested()
+            Accessible.name: "Clock and calendar"
+            onClicked: calendarLoader.active = !calendarLoader.active
+            LazyLoader {
+                id: calendarLoader
+                active: false
+                TaskbarCalendar {
+                    screen: dock.screen
+                    today: clock.date
+                    onDismissRequested: calendarLoader.active = false
+                    onNotificationsRequested: dock.notificationsRequested()
+                }
+            }
             contentItem: Column {
                 ShellText { width: parent.width; horizontalAlignment: Text.AlignRight; text: Qt.formatTime(clock.date, "HH:mm"); font.pixelSize: 14; font.weight: Font.DemiBold; color: Colours.onSurface }
                 ShellText { width: parent.width; horizontalAlignment: Text.AlignRight; text: Qt.formatDate(clock.date, "ddd, d MMM"); font.pixelSize: 11; color: Colours.onSurfaceVariant }

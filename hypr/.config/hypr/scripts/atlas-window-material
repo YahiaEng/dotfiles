@@ -7,4 +7,8 @@ case "${1:-}" in
 esac
 # Older compositors still have the wallpaper-backed shell material.
 current=$(hyprctl -j getoption decoration:blur:variant | jq -er '.int') || exit 0
-[[ $current == "$index" ]] || hyprctl eval "hl.config({decoration={blur={variant=\"$variant\"}}})"
+if [[ $current != "$index" ]]; then
+    hyprctl eval "hl.config({decoration={blur={variant=\"$variant\"}}})" >/dev/null
+    [[ $(hyprctl -j getoption decoration:blur:variant | jq -er '.int') == "$index" ]] || exit 0
+fi
+printf '%s\n' "$variant"

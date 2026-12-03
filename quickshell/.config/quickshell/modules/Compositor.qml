@@ -16,6 +16,7 @@ Singleton {
     readonly property var desktops: Quickshell.env("XDG_CURRENT_DESKTOP").toLowerCase().split(":")
     readonly property bool isMango: !isWeaselway && desktops.includes("mango")
     readonly property bool isUmbriel: !isWeaselway && desktops.includes("umbriel")
+    property bool nativeWindowLens: false
     readonly property bool externalWorkspaces: isNiri || isMango || isUmbriel
     readonly property string sessionName: isMango ? "Mango" : isUmbriel ? "Umbriel" : isNiri ? "Niri" : "Hyprland"
     readonly property bool niriInstalled: niriSessionFile.loaded

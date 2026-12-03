@@ -156,8 +156,12 @@ PanelWindow {
     readonly property int pacmanTopRadius: pacmanAttached ? 0 : Design.popoutCornerRadius
     readonly property int flareRadius: pacmanAttached ? Design.attachedCornerRadius : 0
 
-    anchors.top: true
-    margins.top: BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined)
+    anchors.top: !BarStyle.bottomBar
+    anchors.bottom: BarStyle.bottomBar
+    anchors.right: BarStyle.windows
+    margins.bottom: BarStyle.bottomBar ? BarStyle.bottomGap : 0
+    margins.right: BarStyle.windows ? 10 : 0
+    margins.top: BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined)
         : (pacmanAttached ? 0 : WindowInset.insetFor("top"))
     implicitWidth: panelWindow.panelWidth + 2 * panelWindow.flareRadius
     implicitHeight: panelWindow.panelHeight
@@ -165,7 +169,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-" + panelWindow.namespaceSuffix
-    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: (Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     color: "transparent"
 
     // ── Design-derived constants, re-declared exactly as Dashboard.qml's
@@ -209,7 +213,7 @@ PanelWindow {
         width: panelWindow.panelWidth
         height: panelWindow.panelHeight
         x: panelWindow.flareRadius
-        y: panelWindow.opened ? 0 : -panelWindow.panelHeight
+        y: panelWindow.opened ? 0 : (BarStyle.bottomBar ? panelWindow.panelHeight : -panelWindow.panelHeight)
         opacity: panelWindow.opened ? 1 : 0
 
         // Dashboard.qml's two lines, in shape and in tokens: slide on the
@@ -249,6 +253,8 @@ PanelWindow {
         radius: Design.popoutCornerRadius
         topLeftRadius: panelWindow.pacmanTopRadius
         topRightRadius: panelWindow.pacmanTopRadius
+        border.width: BarStyle.bottomBar ? 1 : 0
+        border.color: Qt.alpha(Colours.onSurface, 0.22)
         color: BarRoles.popoutFill
 
         Behavior on color {
@@ -264,7 +270,7 @@ PanelWindow {
     Item {
         anchors.fill: panel
         anchors.topMargin: panelWindow.flareRadius
-        visible: !BarStyle.styled
+        visible: !BarStyle.styled && !BarStyle.bottomBar
         clip: true
 
         GradientBorder {

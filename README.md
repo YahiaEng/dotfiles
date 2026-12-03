@@ -10,11 +10,12 @@ The latest Atlas Shell is on `main`. The `v2` branch archives the previous deskt
 
 | Open | What to try |
 | --- | --- |
-| **Super+, → Bar → Desktop layout** | Choose Linux rails, a full-width taskbar, or a centered floating dock. The preview shows the occupied edges. Click an app to focus it, or open its menu for individual windows, a new window and pinning. Auto-hide is optional. Switching back to rails restores the saved shape and orientation. |
+| **Super+, → Bar → Desktop layout** | Choose Linux rails, the macOS dock or the Windows taskbar. Windows places Start and Task View together and opens the mixer and month calendar above the tray. The calendar links to Notifications. Start shares its pinned apps with the taskbar. The dock opens an application grid and raises an app’s last active window. Right-click an app for its windows and pinning, or middle-click to launch the application again. |
+| **Super+Tab on Hyprland** | Windows opens Task View with desktops along the bottom. macOS places Spaces along the top and labels each window underneath. Use the arrows and Enter to select, or **+** to create a desktop. Linux uses the full workspace grid. Other compositors use their native overview. [Watch both layouts](docs/desktop-v3/dist/captures/desktop-layouts.mp4) |
 | **Super+W** | The gallery opens on the active wallpaper. Browse with arrows, scroll or drag, or use **All themes** to select a collection. Each grid tile shows its theme. The swatches filter by image color. Switch to Grid, type to filter, and star a wallpaper to keep it in Favorites. A settled selection previews on the current output. Enter applies it and Escape cancels. The gallery plays the selected movie muted. Grid, static artwork mode and the Windows viewer use posters. |
 | **Super+D → Weather** | Choose a day, then tap, swipe or use the arrows to bring an hour forward. Rotate starts the orbit. Pin adds a forecast to each desktop. Position brings the current output’s card forward so you can change its corner. Expand it for the next four hours and cache age. |
 | **Super+M → Equalizer** | Select a playback stream and its output, then choose **Apply to stream** to enable the ten bands. Warm, Vocal and Bright apply curves to the selected stream. Flat resets its gains. Bypass returns the stream to its original device when available. Transport and seek stay in the same player. The Spectrum button switches between the strip and radial display. Software-rendered sessions sample 16 bands at 20 Hz while playing. |
-| **Super+, → Appearance** | Window material selects regular or acrylic refraction behind translucent windows on supported Hyprland builds. Settings, Appearance Atelier and Package Workbench also render a wallpaper-backed glass surface. Static artwork pauses ambient weather movement and uses still wallpaper previews. [Liquid Glass in Settings](docs/desktop-v3/atlas-window-material.webp) |
+| **Super+, → Appearance** | Liquid Glass shows the live backdrop through translucent shell windows on acrylic-capable Hyprland. The floating dock and Settings sidebar have curved, pointer-lit edges. The sidebar, Appearance Atelier and Package Workbench use the wallpaper for refraction when the compositor cannot supply a live lens. Static artwork pauses ambient weather movement and uses still wallpaper previews. [Compare Blur and Liquid Glass](docs/desktop-v3/atlas-window-material.webp) |
 | **Super+, → Window manager** | Atlas, Smooth and Elastic control motion. Atlas matches the nine upstream Hyprland overrides, including full workspace slides and 80% window scale-ins. On Niri it uses the compositor defaults as the reference does. Saved Snap and Serpantinum selections resolve to Atlas. |
 | **Super+, then Ctrl+F** | Search Settings by feature or shortcut. Use the arrow keys and Enter to open a result. At narrow widths the destination button switches between the page and its navigation while retaining the current page. |
 
@@ -229,7 +230,7 @@ The virtual displays default to 1× scale. The idle lock stays enabled while Win
 | Binding              | Action                    |
 |:---------------------|:--------------------------|
 | `Super + Return`     | Open Kitty terminal       |
-| `Super` (tap)        | Open the menu (native QML launcher) |
+| `Super` (tap)        | Open Start in the Windows layout or the shell menu in Linux and macOS layouts |
 | `Super + Q`          | Close window              |
 | `Super + F`          | Toggle fullscreen         |
 | `Super + V`          | Toggle floating           |

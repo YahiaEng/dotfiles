@@ -116,7 +116,7 @@ QtObject {
     property var bands: []
     property bool armed: false
     property int tabIndex: -1
-    readonly property int riseDistance: 16
+    property int riseDistance: 16
     property int runCount: 0
 
     // ── Exit support (third revision) — see the header note above. ──────

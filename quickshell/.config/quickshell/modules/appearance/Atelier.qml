@@ -193,7 +193,7 @@ LazyLoader {
         Rectangle {
             id: background
             anchors.fill: parent
-            color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? 0.32 : win.panelSurfaceOpacity)
+            color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
 
             AtlasWindowGlass { id: glass; anchors.fill: parent }
 

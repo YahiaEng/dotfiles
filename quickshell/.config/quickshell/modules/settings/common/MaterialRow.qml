@@ -43,6 +43,11 @@ Item {
                         anchors.centerIn: parent; width: parent.width * 0.52; height: parent.height * 0.73; radius: 7
                         color: Qt.alpha(Colours.surface, card.modelData.value === "blur" ? 0.83 : 0.34)
                         border.color: Qt.alpha(Colours.onSurface, card.modelData.value === "blur" ? 0.22 : 0.86)
+                        GlassRim {
+                            anchors.fill: parent
+                            visible: card.modelData.value === "liquid-glass"
+                            cornerRadius: parent.radius
+                        }
                         Column {
                             anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
                             spacing: 5

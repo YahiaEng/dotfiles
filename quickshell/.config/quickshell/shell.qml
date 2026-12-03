@@ -59,8 +59,14 @@ ShellRoot {
     readonly property var primaryBarScreen: mainScreen || Quickshell.screens[0] || null
     readonly property var additionalScreens: primaryBarScreen
         ? Quickshell.screens.filter(screen => screen !== primaryBarScreen && (!Compositor.isWeaselway || /^Virtual-[2-4]$/.test(screen.name))) : []
-    property var dashboardScreen: mainScreen
-    property var launcherScreen: mainScreen
+    property var dashboardScreen: focusedMenuScreen()
+    property var launcherScreen: focusedMenuScreen()
+
+    function focusedMenuScreen() {
+        if (BarStyle.bottomBar && !Compositor.externalWorkspaces)
+            return Quickshell.screens.find(output => output.name === Hyprland.focusedMonitor?.name) ?? mainScreen;
+        return mainScreen;
+    }
 
     function hoverDashboard(screen): void {
         if (!dashboardLoader.active)
@@ -105,7 +111,13 @@ ShellRoot {
     }
     Process {
         id: materialProcess
-        onExited: if (command[1] !== root.windowMaterial) root.applyWindowMaterial()
+        stdout: StdioCollector {
+            onStreamFinished: Compositor.nativeWindowLens = text.trim() === "acrylic"
+        }
+        onExited: (code, status) => {
+            if (code !== 0) Compositor.nativeWindowLens = false;
+            if (command[1] !== root.windowMaterial) root.applyWindowMaterial();
+        }
     }
     readonly property string desktopLayout: Prefs.getValue("bar.layout")
     readonly property string edgeBarStyle: desktopLayout !== "rails" ? "off" : root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
@@ -227,6 +239,7 @@ ShellRoot {
     NotifCentre {
         screen: root.mainScreen
         id: notifCentreInstance
+        onVisibleChanged: if (!visible) screen = Qt.binding(() => root.mainScreen)
         audioBackend: audioBackendInstance
         wifiBackend: wifiBackendInstance
         bluetoothBackend: bluetoothBackendInstance
@@ -236,7 +249,7 @@ ShellRoot {
         // same `openPanel(name)` the dashboard's own identical grid
         // already terminates on (line ~270). openPanel owns the guard and
         // the loader lookup exactly once; nothing is duplicated here.
-        onPanelRequested: name => root.openPanel(name)
+        onPanelRequested: name => root.openPanel(name, notifCentreInstance.screen)
     }
 
     // ── Notification suppression fullscreen input (Phase 19 Plan 05,
@@ -554,7 +567,7 @@ ShellRoot {
         // construction. There is no list of callers to keep in sync.
         onActiveChanged: if (!dashboardLoader.active) {
             root.dashboardHoverSummoned = false;
-            root.dashboardScreen = root.mainScreen;
+            root.dashboardScreen = Qt.binding(() => root.focusedMenuScreen());
         }
 
         Dashboard {
@@ -577,7 +590,7 @@ ShellRoot {
             // 15-07 — the ONLY place panelRequested becomes a summon. No
             // guard, no loader lookup here: openPanel() below owns both,
             // exactly once (Flagged Assumption 2's resolution).
-            onPanelRequested: (name) => root.openPanel(name)
+            onPanelRequested: (name) => root.openPanel(name, root.dashboardScreen)
         }
     }
 
@@ -948,10 +961,10 @@ ShellRoot {
             AtlasDock {
                 screen: outputDock.modelData
                 taskbar: root.desktopLayout === "taskbar"
-                onLauncherRequested: { root.launcherScreen = outputDock.modelData; launcherMenuShortcut._toggleMenu(); }
-                onDashboardRequested: { root.dashboardScreen = outputDock.modelData; dashboardShortcut.toggle(); }
-                onOverviewRequested: root.toggleOverview()
-                onAudioRequested: root.openPanel("audio")
+                onLauncherRequested: { root.launcherScreen = outputDock.modelData; launcherMenuShortcut._toggleMenu(LauncherState.modeApps); }
+                onNotificationsRequested: { notifCentreInstance.screen = outputDock.modelData; notifCentreInstance.open(); }
+                onOverviewRequested: root.toggleOverview(outputDock.modelData)
+                onAudioRequested: root.openPanel("audio", outputDock.modelData)
                 onSettingsRequested: root.openSettings()
             }
         }
@@ -1056,7 +1069,7 @@ ShellRoot {
         active: false
 
         AudioPanel {
-            screen: root.mainScreen
+            screen: root.panelScreen
             hostBar: barInstance
             backend: audioBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
@@ -1142,7 +1155,7 @@ ShellRoot {
         active: false
 
         WifiPanel {
-            screen: root.mainScreen
+            screen: root.panelScreen
             hostBar: barInstance
             backend: wifiBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
@@ -1211,7 +1224,7 @@ ShellRoot {
         active: false
 
         BluetoothPanel {
-            screen: root.mainScreen
+            screen: root.panelScreen
             hostBar: barInstance
             backend: bluetoothBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
@@ -1271,7 +1284,7 @@ ShellRoot {
     // already documents for the launcher and drawer: pressing the bind
     // again DURING the exit is a no-op rather than an instant reopen,
     // because `_beginDismiss()` guards re-entry.
-    function toggleOverview() {
+    function toggleOverview(output) {
         if (Compositor.isMango || Compositor.isUmbriel) {
             Quickshell.execDetached(Compositor.isMango ? ["mmsg","dispatch","toggleoverview"] : ["umbriel","msg","overview-toggle"]);
             return;
@@ -1283,7 +1296,7 @@ ShellRoot {
         if (overviewLoader.active)
             root._dismissLoader(overviewLoader);
         else {
-            root.overviewScreen = Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
+            root.overviewScreen = output ?? Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name)
                 ?? root.mainScreen;
             overviewLoader.active = true;
         }
@@ -1304,7 +1317,7 @@ ShellRoot {
         // Round 12 — see dashboardLoader's twin comment.
         onActiveChanged: if (!launcherLoader.active) {
             root.launcherHoverSummoned = false;
-            root.launcherScreen = root.mainScreen;
+            root.launcherScreen = Qt.binding(() => root.focusedMenuScreen());
         }
 
         Launcher {
@@ -1391,6 +1404,11 @@ ShellRoot {
             }
             return launcherIpc.open(LauncherState.modeMenu);
         }
+
+        function toggleHome(): void {
+            if (!lockInstance.lock.locked)
+                launcherMenuShortcut._toggleMenu();
+        }
     }
 
     // ── Launcher menu-mode shortcut (quick task 260822-sht, Task 3) ───────
@@ -1437,7 +1455,7 @@ ShellRoot {
         readonly property int _tapDebounceMs: 250
         property real _lastToggleMs: 0
 
-        function _toggleMenu() {
+        function _toggleMenu(mode) {
             const now = Date.now();
             if (now - launcherMenuShortcut._lastToggleMs < launcherMenuShortcut._tapDebounceMs)
                 return;
@@ -1446,7 +1464,7 @@ ShellRoot {
             if (launcherLoader.active) {
                 root._dismissLoader(launcherLoader);
             } else if (!root.fullscreenBlocking) {
-                LauncherState.pendingMode = LauncherState.modeMenu;
+                LauncherState.pendingMode = mode ?? (BarStyle.windows ? LauncherState.modeApps : LauncherState.modeMenu);
                 launcherLoader.active = true;
             }
         }
@@ -1845,7 +1863,8 @@ ShellRoot {
         return null;
     }
 
-    function openPanel(name) {
+    property var panelScreen: mainScreen
+    function openPanel(name, output) {
         var targetLoader = root.panelLoaderFor(name);
         // An unrecognised name resolves to null and does nothing at all.
         if (!targetLoader)
@@ -1866,6 +1885,7 @@ ShellRoot {
 
         // Instant: another panel is replacing this one — see closeAllPanels.
         root.closeAllPanels(false);
+        panelScreen = output ?? root.focusedMenuScreen();
         targetLoader.active = true;
     }
 

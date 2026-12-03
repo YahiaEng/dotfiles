@@ -309,7 +309,9 @@ PanelWindow {
     readonly property bool pacmanAttached: !BarStyle.styled && edgeBarPanelsAttach
     readonly property bool spineJoined: BarStyle.joinsTop(hostBar, drawerWidth)
 
-    margins.top: BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : (pacmanAttached ? 0 : 10)
+    margins.bottom: BarStyle.bottomBar ? BarStyle.bottomGap : 0
+    margins.right: BarStyle.windows ? 10 : 0
+    margins.top: BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : (pacmanAttached ? 0 : 10)
 
     // ── Dynamic per-tab geometry (D-02/D-04 SUPERSEDED, render-gate
     //    checkpoint feedback 2026-07-29) ───────────────────────────────────
@@ -421,7 +423,7 @@ PanelWindow {
     //    inherit by naming their own surfaces `quickshell-<surface>`. ─────
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-dashboard"
-    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: (Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     // Leave the desktop visible around the drawer.
     color: "transparent"
@@ -631,8 +633,11 @@ PanelWindow {
     Item {
         id: panel
         width: dashboardWindow.drawerWidth
-        height: dashboardWindow.drawerHeight
-        anchors.horizontalCenter: parent.horizontalCenter
+        height: BarStyle.bottomBar && dashboardWindow.height > 0
+            ? Math.min(dashboardWindow.drawerHeight, dashboardWindow.height - 8) : dashboardWindow.drawerHeight
+        anchors.horizontalCenter: BarStyle.windows ? undefined : parent.horizontalCenter
+        anchors.right: BarStyle.windows ? parent.right : undefined
+        anchors.bottom: BarStyle.bottomBar ? parent.bottom : undefined
 
         // ── Drop-down entrance, in QML (reported: Super+D slid up from the
         //    bottom) ────────────────────────────────────────────────────────
@@ -662,7 +667,17 @@ PanelWindow {
         }
 
         property bool opened: false
-        y: opened ? 0 : -height
+        property real slideOffset: opened ? 0 : (BarStyle.bottomBar ? height : -height)
+        anchors.bottomMargin: BarStyle.bottomBar ? -slideOffset : 0
+        y: BarStyle.bottomBar ? 0 : slideOffset
+        Behavior on slideOffset {
+            enabled: Motion.motionEnabled
+            NumberAnimation {
+                duration: Motion.spatialInDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: dashboardWindow._dismissing ? Motion.spatialInReverseEasing : Motion.spatialInEasing
+            }
+        }
         opacity: opened ? 1 : 0
         Component.onCompleted: {
             dashboardWindow._commitResizeOrigin();
@@ -685,14 +700,7 @@ PanelWindow {
         // the in-token rather than authored. The entrance overshoot
         // consequently surfaces as a brief inward recoil at the START of
         // the dismiss — that is the reversal, not a defect.
-        Behavior on y {
-            enabled: Motion.motionEnabled
-            NumberAnimation {
-                duration: Motion.spatialInDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: dashboardWindow._dismissing ? Motion.spatialInReverseEasing : Motion.spatialInEasing
-            }
-        }
+
         Behavior on opacity {
             enabled: Motion.motionEnabled
             NumberAnimation {
@@ -743,6 +751,8 @@ PanelWindow {
         radius: Design.popoutCornerRadius
         topLeftRadius: dashboardWindow.pacmanTopRadius
         topRightRadius: dashboardWindow.pacmanTopRadius
+        border.width: BarStyle.bottomBar ? 1 : 0
+        border.color: Qt.alpha(Colours.onSurface, 0.22)
         color: BarRoles.popoutFill
 
         Behavior on color {
@@ -760,7 +770,7 @@ PanelWindow {
         id: dashboardBorderClip
         anchors.fill: parent
         anchors.topMargin: dashboardWindow.pacmanAttached ? Design.attachedCornerRadius : 0
-        visible: !BarStyle.styled
+        visible: !BarStyle.styled && !BarStyle.bottomBar
         clip: true
 
         GradientBorder {
@@ -1103,18 +1113,30 @@ PanelWindow {
         Connections {
             target: pager
             function onCurrentIndexChanged() {
+                pageViewport.contentY = 0;
                 tabBar.setCurrentIndex(pager.currentIndex);
                 dashboardWindow.tabSelected(pager.currentIndex);
             }
         }
 
         // ── The pager (D-17/D-18, RESEARCH Pattern 3/4) ─────────────────
+        Flickable {
+            id: pageViewport
+            anchors { top: header.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
+            contentWidth: width
+            contentHeight: pager.height
+            flickableDirection: Flickable.VerticalFlick
+            interactive: contentHeight > height && !mediaTabLoader.item?.controlDragActive
+            boundsBehavior: Flickable.StopAtBounds
+            clip: true
+            ScrollBar.vertical: ScrollBar { policy: pageViewport.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+        }
+
         SwipeView {
             id: pager
-            anchors.top: header.bottom
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
+            parent: pageViewport.contentItem
+            width: pageViewport.width
+            height: BarStyle.bottomBar ? Math.max(pageViewport.height, dashboardWindow.settledPaneHeight) : pageViewport.height
             // Zero spacing so the contentItem's scroll offset maps to the
             // tab index with no correction term (swipeProgress relies on
             // this).

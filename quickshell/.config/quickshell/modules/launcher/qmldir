@@ -89,3 +89,5 @@ FontMode 1.0 FontMode.qml
 CommandMode 1.0 CommandMode.qml
 WallpaperTile 1.0 WallpaperTile.qml
 WallpaperToolButton 1.0 WallpaperToolButton.qml
+
+AppGrid 1.0 AppGrid.qml

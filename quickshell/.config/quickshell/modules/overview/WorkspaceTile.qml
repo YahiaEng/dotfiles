@@ -48,7 +48,7 @@ Item {
     // slots.
     property string slotLabel: ""
     property bool softwareRendering: false
-    readonly property bool animateSelection: Motion.motionEnabled && !softwareRendering
+    readonly property bool animateSelection: !BarStyle.bottomBar && Motion.motionEnabled && !softwareRendering
     property bool isFocusedWorkspace: false
     // D-16-05, wired by plan 16-03 Task 2 — see header note above.
     property bool isScratchpad: false
@@ -227,6 +227,17 @@ Item {
         }
     }
 
+    Image {
+        anchors.fill: parent
+        anchors.margins: 4
+        visible: BarStyle.bottomBar && !root.isScratchpad && !root.dropTargetActive
+        source: visible ? "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg" : ""
+        sourceSize.width: 240
+        asynchronous: true
+        fillMode: Image.PreserveAspectCrop
+        opacity: root.occupied || root.keyboardSelected ? 0.9 : 0.50
+    }
+
     Loader {
         anchors.fill: parent
         active: BarStyle.styled
@@ -281,12 +292,12 @@ Item {
     Repeater {
         id: windowRepeater
         parent: captureViewport
-        model: root.workspace ? root.workspace.toplevels : null
+        model: root.visible && root.workspace ? root.workspace.toplevels : null
 
         delegate: WindowThumbnail {
             id: thumbnailDelegate
             toplevel: modelData
-            captureEnabled: !root.softwareRendering
+            captureEnabled: !root.softwareRendering && (!BarStyle.bottomBar || root.monitor?.activeWorkspace === root.workspace)
             captureScale: root.captureScale
             monitor: root.monitor
             keyboardSelected: index === root.selectedWindowIndex
@@ -303,7 +314,7 @@ Item {
     // new chrome the copywriting contract explicitly rules out.
     Item {
         anchors.centerIn: parent
-        visible: !root.occupied
+        visible: !root.occupied && (!BarStyle.bottomBar || root.isScratchpad)
         width: emptyGlyph.implicitWidth
         height: emptyGlyph.implicitHeight
 
@@ -347,9 +358,10 @@ Item {
     Rectangle {
         id: identityPill
         anchors {
-            top: parent.top
+            top: BarStyle.bottomBar ? undefined : parent.top
+            bottom: BarStyle.bottomBar ? parent.bottom : undefined
             left: parent.left
-            margins: Design.spacingSm
+            margins: BarStyle.bottomBar ? 4 : Design.spacingSm
         }
         width: identityLabel.implicitWidth + Design.spacingXs * 2
         height: identityLabel.implicitHeight + Design.spacingXs * 2
@@ -364,9 +376,9 @@ Item {
         Text {
             id: identityLabel
             anchors.centerIn: parent
-            text: root.isScratchpad ? "inventory_2" : root.slotLabel
-            font.family: root.isScratchpad ? Design.symbolFontFamily : Qt.application.font.family
-            font.pixelSize: Design.fontHeading
+            text: BarStyle.bottomBar ? (root.isScratchpad ? "Scratchpad" : (BarStyle.mac ? "Space " : "Desktop ") + root.slotLabel) : (root.isScratchpad ? "inventory_2" : root.slotLabel)
+            font.family: root.isScratchpad && !BarStyle.bottomBar ? Design.symbolFontFamily : Qt.application.font.family
+            font.pixelSize: BarStyle.bottomBar ? 11 : Design.fontHeading
             font.weight: Design.weightEmphasis
             color: Colours.onSurface
         }
@@ -501,10 +513,10 @@ Item {
     // `Motion.motionEnabled: false` still leaves the selection unmistakable.
     Rectangle {
         anchors.fill: parent
-        anchors.margins: Design.borderWidth
-        radius: root.tileRadius - Design.borderWidth
+        anchors.margins: BarStyle.bottomBar ? 0 : Design.borderWidth
+        radius: root.tileRadius - (BarStyle.bottomBar ? 0 : Design.borderWidth)
         color: "transparent"
-        border.width: Design.borderWidth * 2
+        border.width: BarStyle.bottomBar ? 2 : Design.borderWidth * 2
         border.color: Colours.secondary
         visible: !BarStyle.styled && root.keyboardSelected && !root.animateSelection
     }
@@ -520,7 +532,7 @@ Item {
             right: parent.right
             margins: Design.spacingSm
         }
-        visible: Quickshell.screens.length > 1
+        visible: !BarStyle.bottomBar && Quickshell.screens.length > 1
         width: Math.min(badgeLabel.implicitWidth, root.width / 3) + Design.spacingXs * 2
         height: badgeLabel.implicitHeight + Design.spacingXs * 2
         radius: height / 2

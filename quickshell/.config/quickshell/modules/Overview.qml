@@ -19,6 +19,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "overview"
+import "bar"
 import "dashboard"
 
 PanelWindow {
@@ -97,8 +98,8 @@ PanelWindow {
     // handlers with zero prior pointer click under this exact posture, so
     // no Exclusive escalation is taken here.
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "quickshell-overview"
-    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+    WlrLayershell.namespace: BarStyle.bottomBar ? "quickshell-desktop-switcher" : "quickshell-overview"
+    WlrLayershell.keyboardFocus: BarStyle.bottomBar ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     exclusiveZone: 0
     color: "transparent"
 
@@ -111,7 +112,9 @@ PanelWindow {
     // 380ms, clearing D-21's 700ms fence with margin — cascading all eleven
     // tiles individually would land between ~630ms and ~850ms and straddle
     // it, which is exactly why this is row-level, not tile-level.
-    readonly property Cascade entranceCascade: Cascade {}
+    readonly property Cascade entranceCascade: Cascade {
+        riseDistance: BarStyle.windows ? 68 : BarStyle.mac ? -36 : 16
+    }
 
     // ── Render-gate defect, round 2 root cause (2026-08-03) ──────────────
     // Real root cause of "only shows the current window", confirmed with a
@@ -141,7 +144,7 @@ PanelWindow {
     Component.onCompleted: {
         Hyprland.refreshToplevels();
         if (!overviewWindow.softwareRendering) {
-            overviewWindow.entranceCascade.bands = [rowOne, rowTwo, scratchpadTile];
+            overviewWindow.entranceCascade.bands = BarStyle.bottomBar ? [shelf, previews] : [rowOne, rowTwo, scratchpadTile];
             overviewWindow.entranceCascade.armed = true;
             overviewWindow.entranceCascade.run();
         }
@@ -197,6 +200,11 @@ PanelWindow {
     // spell it out. Declared here, before the grid, so it sits UNDERNEATH
     // every tile — tiles keep their own click handling untouched and only
     // genuinely empty space reaches this.
+    Rectangle {
+        anchors.fill: parent
+        visible: BarStyle.bottomBar
+        color: Qt.rgba(0.055, 0.063, 0.075, BarStyle.windows ? 0.64 : 0.52)
+    }
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
@@ -209,7 +217,23 @@ PanelWindow {
     readonly property bool softwareRendering: Quickshell.env("QUICKSHELL_SOFTWARE_RENDERING") === "1"
     readonly property int columns: 5
     readonly property real scratchpadRatio: 0.625
+    readonly property var desktopSlots: Hyprland.workspaces.values
+        .filter(ws => ws.id >= 1 && ws.id <= 10 && ws.monitor?.name === outputMonitor?.name)
+        .map(ws => ws.id - 1).sort((a, b) => a - b)
+    readonly property int nextDesktop: {
+        const used = Hyprland.workspaces.values.map(ws => ws.id);
+        for (let id = 1; id <= 10; ++id)
+            if (!used.includes(id)) return id;
+        return 0;
+    }
+    readonly property bool singleRow: BarStyle.bottomBar && width >= (desktopSlots.length + 1) * 112 + 90
+    readonly property int tileGap: BarStyle.bottomBar ? 8 : Design.spacingLg
     readonly property real tileWidth: {
+        if (BarStyle.bottomBar) {
+            const count = singleRow ? Math.max(1, desktopSlots.length + 1) : 6;
+            return Math.max(1, Math.min(168, Math.floor((width - 76 - (count - 1) * tileGap) / count),
+                Math.floor(height * (singleRow ? 0.23 : 0.15) * 16 / 9)));
+        }
         const aspectRatio = 16 / 9;
         const availableWidth = width - 2 * Design.spacingLg;
         const availableHeight = height - 4 * Design.spacingLg - Design.spacingSm - modeIndicator.height;
@@ -236,7 +260,7 @@ PanelWindow {
     }
 
     function isFocusedSlot(slotId) {
-        return !!(Hyprland.focusedWorkspace && Hyprland.focusedWorkspace.id === slotId);
+        return (BarStyle.bottomBar ? outputMonitor?.activeWorkspace : Hyprland.focusedWorkspace)?.id === slotId;
     }
 
     // D-16-05: resolves the scratchpad workspace by the exact token
@@ -380,6 +404,12 @@ PanelWindow {
     // unreachable. The mid-grid 5->6 row jump was judged fine at the gate
     // and is unchanged.
     function moveLinear(delta) {
+        if (BarStyle.bottomBar) {
+            const slots = desktopSlots.concat(10);
+            const position = slots.indexOf(selectedTile);
+            selectedTile = slots[Math.max(0, Math.min(slots.length - 1, position + delta))];
+            return;
+        }
         overviewWindow.selectedTile = Math.max(0, Math.min(10, overviewWindow.selectedTile + delta));
     }
 
@@ -390,6 +420,13 @@ PanelWindow {
     // single columnless slot. Down from the scratchpad and Up from row 1
     // are no-ops (nothing further in that direction).
     function moveVertical(dy) {
+        if (BarStyle.bottomBar) {
+            if ((BarStyle.windows ? dy < 0 : dy > 0) && toplevelsForSlot(selectedTile).length)
+                selectedWindow = 0;
+            else
+                moveLinear(dy);
+            return;
+        }
         if (overviewWindow.selectedTile === 10) {
             if (dy < 0)
                 overviewWindow.selectedTile = 5 + overviewWindow.lastColumn;
@@ -407,7 +444,7 @@ PanelWindow {
     // workspace on summon, falling back to slot 0 — the selection starts
     // where the user already is rather than at an arbitrary corner.
     function seedSelectedTile() {
-        var focused = Hyprland.focusedWorkspace;
+        var focused = overviewWindow.outputMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace;
         if (focused) {
             if (focused.name === "special:magic") {
                 overviewWindow.selectedTile = 10;
@@ -615,134 +652,261 @@ PanelWindow {
 
     // Centre the grid together with the indicator and scratchpad.
     // Separate rows serve as separate entrance-cascade bands.
-    Column {
-        id: gridBlock
+    Item {
+        id: shelf
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.top: BarStyle.mac ? parent.top : undefined
+        anchors.bottom: BarStyle.windows ? parent.bottom : undefined
+        anchors.verticalCenter: BarStyle.bottomBar ? undefined : parent.verticalCenter
+        anchors.topMargin: 12
+        anchors.bottomMargin: BarStyle.windows ? BarStyle.bottomGap : 0
+        width: BarStyle.bottomBar ? gridBlock.width + scratchpadTile.width
+            + (addDesktop.visible ? addDesktop.width + overviewWindow.tileGap : 0) + 3 * overviewWindow.tileGap : parent.width
+        height: BarStyle.bottomBar ? gridBlock.height + 36 : parent.height
+        Rectangle {
+            anchors.fill: parent
+            visible: BarStyle.bottomBar
+            radius: BarStyle.mac ? 18 : 12
+            color: Qt.alpha(Colours.surface, 0.87)
+            border.color: Qt.alpha(Colours.onSurface, 0.20)
+        }
+        Grid {
+            id: gridBlock
+            columns: overviewWindow.singleRow ? 2 : 1
+            x: BarStyle.bottomBar ? overviewWindow.tileGap : (shelf.width - width) / 2
+            y: BarStyle.bottomBar ? 28 : (shelf.height - height + modeIndicator.height + Design.spacingSm
+                - overviewWindow.scratchpadHeight - Design.spacingLg) / 2
+            spacing: overviewWindow.tileGap
+
+            Row {
+                id: rowOne
+                visible: !BarStyle.bottomBar || overviewWindow.desktopSlots.some(slot => slot < 5)
+                spacing: overviewWindow.tileGap
+
+                Repeater {
+                    id: rowOneRepeater
+                    model: overviewWindow.columns
+
+                    delegate: WorkspaceTile {
+                        visible: !BarStyle.bottomBar || overviewWindow.desktopSlots.includes(index)
+                        width: overviewWindow.tileWidth
+                        height: overviewWindow.tileHeight
+                        slotLabel: String(index + 1)
+                        softwareRendering: overviewWindow.softwareRendering
+                        monitor: workspace?.monitor ?? overviewWindow.outputMonitor
+                        workspace: overviewWindow.workspaceForSlot(index + 1)
+                        isFocusedWorkspace: overviewWindow.isFocusedSlot(index + 1)
+                        dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === (index + 1)
+                        keyboardSelected: overviewWindow.selectedTile === index
+                        selectedWindowIndex: overviewWindow.selectedTile === index ? overviewWindow.selectedWindow : -1
+                        onActivated: overviewWindow.activateTile(workspace, index)
+                        onWindowActivated: (toplevel) => overviewWindow.activateWindow(toplevel)
+                        onDragStarted: (toplevel, globalPos, sourceSize) => overviewWindow.handleDragStarted(toplevel, globalPos, sourceSize)
+                        onDragMoved: (globalPos) => overviewWindow.handleDragMoved(globalPos)
+                        onDragEnded: (globalPos) => overviewWindow.handleDragEnded(globalPos)
+                    }
+                }
+            }
+
+            Row {
+                id: rowTwo
+                visible: !BarStyle.bottomBar || overviewWindow.desktopSlots.some(slot => slot >= 5)
+                spacing: overviewWindow.tileGap
+
+                Repeater {
+                    id: rowTwoRepeater
+                    model: overviewWindow.columns
+
+                    delegate: WorkspaceTile {
+                        visible: !BarStyle.bottomBar || overviewWindow.desktopSlots.includes(index + 5)
+                        width: overviewWindow.tileWidth
+                        height: overviewWindow.tileHeight
+                        slotLabel: String(index + 6)
+                        softwareRendering: overviewWindow.softwareRendering
+                        monitor: workspace?.monitor ?? overviewWindow.outputMonitor
+                        workspace: overviewWindow.workspaceForSlot(index + 6)
+                        isFocusedWorkspace: overviewWindow.isFocusedSlot(index + 6)
+                        dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === (index + 6)
+                        keyboardSelected: overviewWindow.selectedTile === (index + 5)
+                        selectedWindowIndex: overviewWindow.selectedTile === (index + 5) ? overviewWindow.selectedWindow : -1
+                        onActivated: overviewWindow.activateTile(workspace, index + 5)
+                        onWindowActivated: (toplevel) => overviewWindow.activateWindow(toplevel)
+                        onDragStarted: (toplevel, globalPos, sourceSize) => overviewWindow.handleDragStarted(toplevel, globalPos, sourceSize)
+                        onDragMoved: (globalPos) => overviewWindow.handleDragMoved(globalPos)
+                        onDragEnded: (globalPos) => overviewWindow.handleDragEnded(globalPos)
+                    }
+                }
+            }
+        }
+
+        // ── Mode indicator (D-16-16/D-16-17, PROVISIONAL) ────────────────────
+        // Reuses QuickToggles.qml's segmented-pill visual language (a rounded
+        // shape with a tonal fill background, not a new chrome idiom) rather
+        // than minting a second pill convention beyond the identity/monitor
+        // pills WorkspaceTile.qml already draws. Sized to its own content —
+        // the copy is bounded interpolation (modeIndicatorText above), never
+        // free text. Sits above the grid, centred over it.
+        //
+        // This whole element is the render gate's fallback surface: if Task 3
+        // finds it clutter, delete this Rectangle (and the selectedWindow
+        // state above / keyboardSelected on WindowThumbnail) to take D-16-17's
+        // pre-agreed fallback — no new decision needed.
+        Rectangle {
+            id: modeIndicator
+            anchors {
+                bottom: gridBlock.top
+                horizontalCenter: gridBlock.horizontalCenter
+                bottomMargin: BarStyle.bottomBar ? 2 : Design.spacingSm
+            }
+            width: Math.min(parent.width, modeIndicatorLabelText.implicitWidth + Design.spacingMd * 2)
+            height: modeIndicatorLabelText.implicitHeight + Design.spacingXs * 2
+            radius: height / 2
+            color: BarStyle.bottomBar ? "transparent" : Colours.surfaceVariant
+
+            Text {
+                id: modeIndicatorLabelText
+                anchors.centerIn: parent
+                width: Math.max(0, parent.width - Design.spacingMd * 2)
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                text: BarStyle.bottomBar ? (BarStyle.mac ? "Spaces" : "Desktops") : overviewWindow.modeIndicatorText
+                font.pixelSize: Design.fontLabel
+                color: Colours.onSurfaceVariant
+            }
+        }
+
+        // The eleventh tile (D-16-05): always rendered, whatever the scratchpad
+        // holds. Position permanently reserved beneath the 5x2 block, so the
+        // ten numbered tiles never move — D-16-01's constancy is untouched.
+        // Everything but border colour, empty-state glyph and identity content
+        // (isScratchpad, wired in WorkspaceTile.qml) is the numbered tiles'
+        // own code path.
+        WorkspaceTile {
+            id: scratchpadTile
+            anchors {
+                top: BarStyle.bottomBar ? gridBlock.top : gridBlock.bottom
+                horizontalCenter: BarStyle.bottomBar ? undefined : gridBlock.horizontalCenter
+                left: BarStyle.bottomBar ? gridBlock.right : undefined
+                leftMargin: overviewWindow.tileGap
+                topMargin: BarStyle.bottomBar ? 0 : Design.spacingLg
+            }
+            width: BarStyle.bottomBar ? Math.min(86, overviewWindow.tileWidth) : overviewWindow.scratchpadWidth
+            height: BarStyle.bottomBar ? overviewWindow.tileHeight : overviewWindow.scratchpadHeight
+            isScratchpad: true
+            softwareRendering: overviewWindow.softwareRendering
+            monitor: workspace?.monitor ?? overviewWindow.outputMonitor
+            workspace: overviewWindow.scratchpadWorkspace()
+            dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === "special:magic"
+            keyboardSelected: overviewWindow.selectedTile === 10
+            selectedWindowIndex: overviewWindow.selectedTile === 10 ? overviewWindow.selectedWindow : -1
+            onActivated: overviewWindow.activateTile(workspace, 10)
+            onWindowActivated: (toplevel) => overviewWindow.activateWindow(toplevel)
+            onDragStarted: (toplevel, globalPos, sourceSize) => overviewWindow.handleDragStarted(toplevel, globalPos, sourceSize)
+            onDragMoved: (globalPos) => overviewWindow.handleDragMoved(globalPos)
+            onDragEnded: (globalPos) => overviewWindow.handleDragEnded(globalPos)
+        }
+        AtlasButton {
+            id: addDesktop
+            visible: BarStyle.bottomBar && overviewWindow.nextDesktop !== 0
+            anchors { left: scratchpadTile.right; verticalCenter: scratchpadTile.verticalCenter; leftMargin: overviewWindow.tileGap }
+            width: 38
+            height: Math.min(42, scratchpadTile.height)
+            text: "+"
+            font.pixelSize: 23
+            Accessible.name: "New desktop"
+            onClicked: overviewWindow.activateTile(null, overviewWindow.nextDesktop - 1)
+        }
+    }
+
+    ShellText {
         anchors.centerIn: parent
-        anchors.verticalCenterOffset: (modeIndicator.height + Design.spacingSm
-            - overviewWindow.scratchpadHeight - Design.spacingLg) / 2
-        spacing: Design.spacingLg
+        visible: BarStyle.bottomBar && !previews.count
+        text: overviewWindow.selectedTile === 10 ? "Scratchpad is empty" : "No windows on desktop " + (overviewWindow.selectedTile + 1)
+        color: "white"
+        font.pixelSize: 18
+    }
 
-        Row {
-            id: rowOne
-            spacing: Design.spacingLg
-
-            Repeater {
-                id: rowOneRepeater
-                model: overviewWindow.columns
-
-                delegate: WorkspaceTile {
-                    width: overviewWindow.tileWidth
-                    height: overviewWindow.tileHeight
-                    slotLabel: String(index + 1)
-                    softwareRendering: overviewWindow.softwareRendering
-                    monitor: workspace?.monitor ?? overviewWindow.outputMonitor
-                    workspace: overviewWindow.workspaceForSlot(index + 1)
-                    isFocusedWorkspace: overviewWindow.isFocusedSlot(index + 1)
-                    dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === (index + 1)
-                    keyboardSelected: overviewWindow.selectedTile === index
-                    selectedWindowIndex: overviewWindow.selectedTile === index ? overviewWindow.selectedWindow : -1
-                    onActivated: overviewWindow.activateTile(workspace, index)
-                    onWindowActivated: (toplevel) => overviewWindow.activateWindow(toplevel)
-                    onDragStarted: (toplevel, globalPos, sourceSize) => overviewWindow.handleDragStarted(toplevel, globalPos, sourceSize)
-                    onDragMoved: (globalPos) => overviewWindow.handleDragMoved(globalPos)
-                    onDragEnded: (globalPos) => overviewWindow.handleDragEnded(globalPos)
+    // Browse the selected desktop's windows at a readable size. Each large
+    // preview takes a single frame; the small workspace map stays live.
+    ListView {
+        id: previews
+        visible: BarStyle.bottomBar && count > 0
+        model: BarStyle.bottomBar ? overviewWindow.toplevelsForSlot(overviewWindow.selectedTile) : []
+        orientation: ListView.Horizontal
+        spacing: 16
+        readonly property real imageHeight: Math.max(40, Math.min(480, overviewWindow.height * 0.44,
+            overviewWindow.height - shelf.height - 100))
+        function cardWidth(win) {
+            const size = win?.lastIpcObject?.size;
+            const aspect = size?.[1] ? size[0] / size[1] : 1.5;
+            return Math.min(overviewWindow.width * 0.8,
+                Math.round(imageHeight * Math.max(0.55, Math.min(2.1, aspect))) + 16);
+        }
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.verticalCenterOffset: (BarStyle.mac ? 1 : -1) * shelf.height / 2
+        width: Math.min(parent.width - 32, model.reduce((total, win) => total + cardWidth(win), 0) + Math.max(0, count - 1) * spacing)
+        height: imageHeight + 48
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        currentIndex: overviewWindow.selectedWindow
+        delegate: Rectangle {
+            id: preview
+            required property var modelData
+            required property int index
+            width: previews.cardWidth(modelData)
+            height: previews.height
+            radius: 12
+            readonly property bool highlighted: hover.hovered || overviewWindow.selectedWindow === index
+            readonly property var desktopEntry: DesktopEntries.heuristicLookup(modelData?.wayland?.appId ?? "")
+            color: BarStyle.mac ? "transparent" : Colours.surfaceContainerHigh
+            border.width: highlighted ? 2 : BarStyle.mac ? 0 : 1
+            border.color: highlighted ? Colours.primary : Qt.alpha(Colours.onSurface, 0.20)
+            HoverHandler { id: hover; blocking: false }
+            WindowThumbnail {
+                anchors { fill: parent; margins: BarStyle.mac ? 3 : 8; topMargin: BarStyle.mac ? 3 : 40; bottomMargin: BarStyle.mac ? 40 : 8 }
+                toplevel: preview.modelData
+                monitor: overviewWindow.outputMonitor
+                captureEnabled: !overviewWindow.softwareRendering && overviewWindow.isFocusedSlot(overviewWindow.selectedTile + 1)
+                liveCapture: false
+                onActivated: overviewWindow.activateWindow(toplevel)
+                onDragStarted: (win, pos, size) => overviewWindow.handleDragStarted(win, pos, size)
+                onDragMoved: pos => overviewWindow.handleDragMoved(pos)
+                onDragEnded: pos => overviewWindow.handleDragEnded(pos)
+            }
+            Rectangle {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: BarStyle.windows ? parent.top : undefined
+                anchors.bottom: BarStyle.mac ? parent.bottom : undefined
+                anchors.margins: 4
+                height: 30
+                width: BarStyle.mac ? Math.min(parent.width, nameLine.implicitWidth + 24) : parent.width - 16
+                radius: height / 2
+                color: BarStyle.mac ? Qt.alpha(Colours.surface, 0.94) : "transparent"
+                Row {
+                    id: nameLine
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: BarStyle.mac ? (parent.width - width) / 2 : 4
+                    spacing: 7
+                    Image {
+                        visible: status === Image.Ready
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        source: preview.desktopEntry?.icon ? Quickshell.iconPath(preview.desktopEntry.icon, "") : ""
+                        fillMode: Image.PreserveAspectFit
+                    }
+                    ShellText {
+                        width: Math.min(implicitWidth, Math.max(8, preview.width - 62))
+                        text: preview.modelData?.title ?? ""
+                        textFormat: Text.PlainText; elide: Text.ElideRight
+                        color: Colours.onSurface; font.pixelSize: 14
+                    }
                 }
+                TapHandler { onTapped: overviewWindow.activateWindow(preview.modelData) }
             }
         }
-
-        Row {
-            id: rowTwo
-            spacing: Design.spacingLg
-
-            Repeater {
-                id: rowTwoRepeater
-                model: overviewWindow.columns
-
-                delegate: WorkspaceTile {
-                    width: overviewWindow.tileWidth
-                    height: overviewWindow.tileHeight
-                    slotLabel: String(index + 6)
-                    softwareRendering: overviewWindow.softwareRendering
-                    monitor: workspace?.monitor ?? overviewWindow.outputMonitor
-                    workspace: overviewWindow.workspaceForSlot(index + 6)
-                    isFocusedWorkspace: overviewWindow.isFocusedSlot(index + 6)
-                    dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === (index + 6)
-                    keyboardSelected: overviewWindow.selectedTile === (index + 5)
-                    selectedWindowIndex: overviewWindow.selectedTile === (index + 5) ? overviewWindow.selectedWindow : -1
-                    onActivated: overviewWindow.activateTile(workspace, index + 5)
-                    onWindowActivated: (toplevel) => overviewWindow.activateWindow(toplevel)
-                    onDragStarted: (toplevel, globalPos, sourceSize) => overviewWindow.handleDragStarted(toplevel, globalPos, sourceSize)
-                    onDragMoved: (globalPos) => overviewWindow.handleDragMoved(globalPos)
-                    onDragEnded: (globalPos) => overviewWindow.handleDragEnded(globalPos)
-                }
-            }
-        }
     }
 
-    // ── Mode indicator (D-16-16/D-16-17, PROVISIONAL) ────────────────────
-    // Reuses QuickToggles.qml's segmented-pill visual language (a rounded
-    // shape with a tonal fill background, not a new chrome idiom) rather
-    // than minting a second pill convention beyond the identity/monitor
-    // pills WorkspaceTile.qml already draws. Sized to its own content —
-    // the copy is bounded interpolation (modeIndicatorText above), never
-    // free text. Sits above the grid, centred over it.
-    //
-    // This whole element is the render gate's fallback surface: if Task 3
-    // finds it clutter, delete this Rectangle (and the selectedWindow
-    // state above / keyboardSelected on WindowThumbnail) to take D-16-17's
-    // pre-agreed fallback — no new decision needed.
-    Rectangle {
-        id: modeIndicator
-        anchors {
-            bottom: gridBlock.top
-            horizontalCenter: gridBlock.horizontalCenter
-            bottomMargin: Design.spacingSm
-        }
-        width: Math.min(parent.width, modeIndicatorLabelText.implicitWidth + Design.spacingMd * 2)
-        height: modeIndicatorLabelText.implicitHeight + Design.spacingXs * 2
-        radius: height / 2
-        color: Colours.surfaceVariant
-
-        Text {
-            id: modeIndicatorLabelText
-            anchors.centerIn: parent
-            width: Math.max(0, parent.width - Design.spacingMd * 2)
-            horizontalAlignment: Text.AlignHCenter
-            elide: Text.ElideRight
-            text: overviewWindow.modeIndicatorText
-            font.pixelSize: Design.fontLabel
-            color: Colours.onSurfaceVariant
-        }
-    }
-
-    // The eleventh tile (D-16-05): always rendered, whatever the scratchpad
-    // holds. Position permanently reserved beneath the 5x2 block, so the
-    // ten numbered tiles never move — D-16-01's constancy is untouched.
-    // Everything but border colour, empty-state glyph and identity content
-    // (isScratchpad, wired in WorkspaceTile.qml) is the numbered tiles'
-    // own code path.
-    WorkspaceTile {
-        id: scratchpadTile
-        anchors {
-            top: gridBlock.bottom
-            horizontalCenter: gridBlock.horizontalCenter
-            topMargin: Design.spacingLg
-        }
-        width: overviewWindow.scratchpadWidth
-        height: overviewWindow.scratchpadHeight
-        isScratchpad: true
-        softwareRendering: overviewWindow.softwareRendering
-        monitor: workspace?.monitor ?? overviewWindow.outputMonitor
-        workspace: overviewWindow.scratchpadWorkspace()
-        dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === "special:magic"
-        keyboardSelected: overviewWindow.selectedTile === 10
-        selectedWindowIndex: overviewWindow.selectedTile === 10 ? overviewWindow.selectedWindow : -1
-        onActivated: overviewWindow.activateTile(workspace, 10)
-        onWindowActivated: (toplevel) => overviewWindow.activateWindow(toplevel)
-        onDragStarted: (toplevel, globalPos, sourceSize) => overviewWindow.handleDragStarted(toplevel, globalPos, sourceSize)
-        onDragMoved: (globalPos) => overviewWindow.handleDragMoved(globalPos)
-        onDragEnded: (globalPos) => overviewWindow.handleDragEnded(globalPos)
-    }
 
     // ── D-16-12/D-16-13/D-16-14 drag session (Phase 16 Plan 06) ──────────
     // Overview.qml owns this end-to-end — WorkspaceTile.qml and
@@ -939,7 +1103,7 @@ PanelWindow {
     // D-16-23 check 6's `overview` IPC status verb reads these off the
     // loaded Overview instance — summed across all eleven tiles so the verb
     // keeps reporting truthfully at eleven tiles as it did at one.
-    readonly property int tileCount: 11
+    readonly property int tileCount: BarStyle.bottomBar ? desktopSlots.length + 1 : 11
     readonly property int thumbnailCount: {
         var n = 0;
         for (var i = 0; i < rowOneRepeater.count; i++)
@@ -1102,6 +1266,11 @@ PanelWindow {
         // is handled here (THE BOUNDARY, above: no text field of any kind
         // exists on this surface for any key to feed).
         Keys.onPressed: event => {
+            if (BarStyle.bottomBar && overviewWindow.nextDesktop && (event.key === Qt.Key_Plus || event.key === Qt.Key_Equal)) {
+                overviewWindow.activateTile(null, overviewWindow.nextDesktop - 1);
+                event.accepted = true;
+                return;
+            }
             if (event.modifiers & Qt.ShiftModifier) {
                 var workspaceId = overviewWindow.shiftNumberToWorkspaceId(event.key);
                 if (workspaceId !== null) {

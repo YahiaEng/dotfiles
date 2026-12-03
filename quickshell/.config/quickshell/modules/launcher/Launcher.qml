@@ -157,9 +157,11 @@ PanelWindow {
     anchors.right: true
 
     readonly property int drawerTopMargin: 10
-    margins.top: edgeBarRailPresent ? 0
+    readonly property bool fromBottom: BarStyle.bottomBar || edgeBarRailPresent
+    margins.top: fromBottom ? 0
         : (BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : drawerTopMargin)
     margins.bottom: {
+        if (BarStyle.bottomBar) return wallpaperGallery ? 0 : BarStyle.bottomGap;
         if (!edgeBarRailPresent)
             return 0;
         if (BarStyle.styled)
@@ -175,11 +177,11 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
-    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: (Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     color: "transparent"
 
-    readonly property int pacmanTopRadius: edgeBarRailPresent ? Design.popoutCornerRadius : 0
+    readonly property int pacmanTopRadius: fromBottom ? Design.popoutCornerRadius : 0
     readonly property int pacmanBottomRadius: edgeBarPanelsAttach ? 0 : Design.popoutCornerRadius
 
     // ── Sort mode (quick task 260822-sht, Task 1 REWORK ROUND 3, operator
@@ -431,7 +433,10 @@ PanelWindow {
     function launchCurrent() {
         const item = resultsLoader.item;
         const idx = item ? item.currentIndex : 0;
-        const entry = launcherWindow.filteredApps[idx];
+        launcherWindow.launchEntry(launcherWindow.filteredApps[idx]);
+    }
+
+    function launchEntry(entry) {
         if (entry && entry.id && entry.id.length > 0) {
             AppLaunch.launchDesktop(entry.id + ".desktop");
             launcherWindow._bumpLaunchCount(entry);
@@ -541,7 +546,7 @@ PanelWindow {
 
         // Shared with the bottom strip's bulge so the two cannot drift
         // (operator round 7) — see Design.launcherPanelWidth.
-        width: Design.launcherPanelWidth
+        width: BarStyle.bottomBar && LauncherState.mode === LauncherState.modeApps ? Math.min(BarStyle.mac ? 760 : 620, launcherWindow.width - 24) : Design.launcherPanelWidth
         height: contentColumn.implicitHeight + 32
         anchors.horizontalCenter: parent.horizontalCenter
         // Anchored to the edge it hangs from; the entrance is a
@@ -549,8 +554,8 @@ PanelWindow {
         // `y` derived from the window height. `undefined` clears the
         // unused anchor — the standard QtQuick idiom for a branched
         // Item anchor.
-        anchors.top: launcherWindow.edgeBarRailPresent ? undefined : parent.top
-        anchors.bottom: launcherWindow.edgeBarRailPresent ? parent.bottom : undefined
+        anchors.top: launcherWindow.fromBottom ? undefined : parent.top
+        anchors.bottom: launcherWindow.fromBottom ? parent.bottom : undefined
 
         // ── Drop-down/rise entrance, in QML (quick task 260823-9ak,
         //    Task 6, D-5) ────────────────────────────────────────────
@@ -668,7 +673,7 @@ PanelWindow {
         // anchor without touching this animation.
         transform: Translate {
             id: panelSlide
-            y: panel.opened || launcherWindow.wallpaperGallery ? 0 : (launcherWindow.edgeBarRailPresent ? panel.height : -panel.height)
+            y: panel.opened || launcherWindow.wallpaperGallery ? 0 : (launcherWindow.fromBottom ? panel.height : -panel.height)
 
             // Spatial (position) motion — rides the spatial-in pair on the
             // way in and its REVERSAL on the way out, matching
@@ -729,6 +734,8 @@ PanelWindow {
             topRightRadius: launcherWindow.pacmanTopRadius
             bottomLeftRadius: launcherWindow.pacmanBottomRadius
             bottomRightRadius: launcherWindow.pacmanBottomRadius
+            border.width: BarStyle.bottomBar ? 1 : 0
+            border.color: Qt.alpha(Colours.onSurface, 0.22)
             color: BarRoles.popoutFill
         }
 
@@ -736,9 +743,9 @@ PanelWindow {
         Item {
             id: launcherBorderClip
             anchors.fill: parent
-            anchors.topMargin: launcherWindow.edgeBarRailPresent ? 0 : Design.attachedCornerRadius
+            anchors.topMargin: launcherWindow.fromBottom ? 0 : Design.attachedCornerRadius
             anchors.bottomMargin: launcherWindow.edgeBarPanelsAttach ? Design.attachedCornerRadius : 0
-            visible: !BarStyle.styled && !launcherWindow.wallpaperGallery
+            visible: !BarStyle.styled && !BarStyle.bottomBar && !launcherWindow.wallpaperGallery
             clip: true
 
             GradientBorder {
@@ -756,7 +763,7 @@ PanelWindow {
         }
 
         Repeater {
-            model: !launcherWindow.wallpaperGallery && !BarStyle.styled && (!launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach) ? 2 : 0
+            model: !BarStyle.bottomBar && !launcherWindow.wallpaperGallery && !BarStyle.styled && (!launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach) ? 2 : 0
 
             delegate: AttachedCorner {
                 required property int index
@@ -1125,12 +1132,22 @@ PanelWindow {
                     case "keybinds":
                         return keybindsComponent;
                     default:
-                        return appsComponent;
+                        return BarStyle.bottomBar && !LauncherState.query.trim() ? appGridComponent : appsComponent;
                     }
                 }
             }
 
             // ── Apps mode (Task 1's original view, now Loader-hosted) ────
+            Component {
+                id: appGridComponent
+                AppGrid {
+                    apps: launcherWindow.filteredApps
+                    maxHeight: Math.max(72, launcherWindow.height - 170)
+                    onLaunchRequested: entry => launcherWindow.launchEntry(entry)
+                    onMenuRequested: { LauncherState.mode = LauncherState.modeMenu; searchField.forceActiveFocus(); }
+                }
+            }
+
             Component {
                 id: appsComponent
 

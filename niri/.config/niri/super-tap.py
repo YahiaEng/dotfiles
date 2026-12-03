@@ -45,7 +45,7 @@ class SuperTap:
         elif self.armed is not None:
             if keysym == self.armed and GLib.get_monotonic_time() - self.pressed_at <= MAX_TAP_US:
                 Gio.Subprocess.new(
-                    ["qs", "ipc", "call", "launcher", "toggleMenu"],
+                    ["qs", "ipc", "call", "launcher", "toggleHome"],
                     Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE,
                 )
             self.armed = None

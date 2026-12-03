@@ -212,7 +212,7 @@ PanelWindow {
     }
     implicitWidth: Design.notifSurfaceWidth
     margins.top: centreWindow.centreTopBottomInset
-    margins.bottom: centreWindow.centreTopBottomInset
+    margins.bottom: centreWindow.centreTopBottomInset + (BarStyle.bottomBar ? BarStyle.barHeight + (BarStyle.mac ? 8 : 0) : 0)
     margins.right: centreWindow.centreRightGapInset + (-centreWindow.implicitWidth - 5) * centreWindow.offsetScale
     exclusiveZone: 0
     exclusionMode: ExclusionMode.Ignore

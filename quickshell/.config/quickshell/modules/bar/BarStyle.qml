@@ -16,8 +16,16 @@ Singleton {
         { value: "split", display: "Split" },
         { value: "spine", display: "Spine" }
     ]
+    readonly property string layout: Prefs.getValue("bar.layout")
+    readonly property bool windows: layout === "taskbar"
+    readonly property bool mac: layout === "dock"
+    readonly property bool bottomBar: windows || mac
+    readonly property int barHeight: windows ? 50 : 64
+    // Normal layer surfaces already exclude the bar except in auto-hide mode.
+    readonly property int bottomGap: 8 + (Prefs.getValue("bar.autohideDock") ? barHeight : 0)
+
     readonly property string stored: Prefs.getValue("bar.shape")
-    readonly property string shape: supports(root.stored) ? root.stored : "pacman"
+    readonly property string shape: !bottomBar && supports(root.stored) ? root.stored : "pacman"
     readonly property bool styled: root.shape !== "pacman"
     readonly property int spineJoinOverlap: 2
 

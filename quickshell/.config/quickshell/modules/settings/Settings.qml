@@ -178,7 +178,7 @@ FloatingWindow {
         // The colour ROLE stays Colours.surface (the operator asked
         // for frost, not a different colour) — only the alpha channel
         // changes, via win.panelSurfaceOpacity above.
-        color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? 0.32 : win.panelSurfaceOpacity)
+        color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
 
         AtlasWindowGlass { id: glass; anchors.fill: parent }
 
