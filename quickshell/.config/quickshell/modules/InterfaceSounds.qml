@@ -8,9 +8,37 @@ Singleton {
     readonly property var profiles: [
         {value: "atlas", display: "KDE Ocean"},
         {value: "felt", display: "Kenney · Tactile"},
+        {value: "oxygen", display: "KDE Oxygen"},
+        {value: "yaru", display: "Ubuntu Yaru"},
         {value: "prism", display: "Kenney · Glass"}
     ]
     readonly property var samples: ({
+        oxygen: {
+            click: "oxygen/window-pin.ogg",
+            tick: "oxygen/window-move-start.ogg",
+            on: "oxygen/power-plug.ogg",
+            off: "oxygen/power-unplug.ogg",
+            launch: "oxygen/window-unshaded.ogg",
+            place: "oxygen/window-move-end.ogg",
+            resize: "oxygen/window-maximized.ogg",
+            confirm: "oxygen/completion-success.ogg",
+            dismiss: "oxygen/window-close.ogg",
+            notification: "oxygen/message-new-instant.ogg",
+            undo: "oxygen/window-unpin.ogg"
+        },
+        yaru: {
+            click: "yaru/audio-volume-change.oga",
+            tick: "kenney/scroll_001.ogg",
+            on: "yaru/power-plug.oga",
+            off: "yaru/power-unplug.oga",
+            launch: "kenney/open_002.ogg",
+            place: "kenney/drop_002.ogg",
+            resize: "kenney/maximize_001.ogg",
+            confirm: "yaru/complete.oga",
+            dismiss: "yaru/device-removed.oga",
+            notification: "yaru/message-new-instant.oga",
+            undo: "yaru/device-added.oga"
+        },
         atlas: {
             click: "ocean/button-pressed.oga",
             tick: "kenney/scroll_001.ogg",
