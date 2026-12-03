@@ -6,6 +6,12 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## Atlas notification inbox
+
+The user approved the completed inbox on 2026-12-03. The implementation is on main through `c533bc29`. The drawer and group rows live in `quickshell/.config/quickshell/modules/centre/`, and the bottom-bar bell lives in `modules/bar/AtlasDock.qml` under the same Quickshell package. **Super+N** opens the inbox in all three layouts. The macOS and Windows bells open the three most recent messages. Group headers dismiss all messages from one app. The drawer animates within a fixed layer surface to keep its bounds stable on Mango.
+
+On the physical Mango desktop, inspected all three layouts, screenshot previews, group expansion, News, controls and both bottom-bar popovers. Verified action delivery to the sender, clearing one test group with other history preserved, opening full history, Escape and dismissal by clicking the desktop or an application. Motion lint and Quickshell doctor’s self-test passed. Other compositors and physical multi-output click-away await verification. The full-day memory baseline is saved at `~/.local/state/atlas-memory/20261203T141102+0200.json` for PID 97828. The greeter and inbox reviews kept that process running, including live QML reloads.
+
 ## Visual review and desktop audio
 
 For every UI change, use the normal desktop entry point, capture the running implementation, and inspect the pixels before submitting it for acceptance. Record motion when timing or travel matters. Compare the rendered composition directly with any reference image or video the user supplied. The [desktop review](docs/desktop-v3/dist/index.html#desktop-review) contains the revised Atlas captures.
