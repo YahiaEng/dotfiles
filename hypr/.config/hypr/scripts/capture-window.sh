@@ -32,5 +32,5 @@ hyprshot -m window -z --raw | satty --filename - --output-filename "$FILENAME" -
 if [ -f "$FILENAME" ]; then
     notify-send -a "Screenshot" "Screenshot Captured" \
         "Saved to $FILENAME\nCopied to clipboard" \
-        -i camera-photo -t 3000
+        -i camera-photo -h "string:image-path:$FILENAME" -t 3000
 fi

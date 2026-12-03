@@ -32,6 +32,8 @@ Install optional sessions after the shared desktop and Stow packages. Add `--pla
 
 On Mango, release either **Super** key on its own to open the Atlas menu. **Super+N** opens notification history, **Super+A** opens the audio panel, and **Super+E** opens Files. Use **Super+arrow** to focus a tiled neighbor and **Super+Shift+arrow** to move the window. **Super+1–9** selects a tag and **Super+Shift+1–9** moves the focused window to it. Mango draws windows without a colored border and removes a closed window immediately. Its workspace and opening animations remain enabled.
 
+**Super+N** opens the same Atlas Inbox in Linux, macOS and Windows layouts. Each group previews the latest message, age and count. Expand it to read individual messages, see screenshot thumbnails and use actions supplied by the sending app. The header contains Do Not Disturb and Clear all. The bottom navigation opens News and quick controls. Reopening the drawer returns to Inbox.
+
 The Atlas SDDM theme is opt-in. Its session picker shows Hyprland, Mango, Niri and Umbriel once each when their managed launchers are installed. Selecting any of these entries starts that compositor through UWSM. **Settings → Session → Use this appearance at login** installs a system-readable still and accent from the current theme. To use the bundled landscape, run `system/install-atlas-greeter --install`. To return to the preceding system theme, run `system/install-atlas-greeter --restore`. Both take effect the next time the greeter starts. An Arch VM exercised password failure and retry, authenticated sign-in and restoration of the stock greeter.
 
 ### Performance checks

@@ -81,6 +81,7 @@ PanelWindow {
     // (mounted in modules/dashboard/, gated on NotifServer.centreOpen at
     // its own mount site — no second gate here).
     property var newsBackend: null
+    readonly property bool newsOpen: NotifServer.centreOpen && pager.currentIndex === 1
 
     // ── 15-07 chevron relay, third hop (GATE-02 round 11) — mirrors
     //    Dashboard.qml's own `panelRequested` exactly, so shell.qml can
@@ -125,13 +126,13 @@ PanelWindow {
     //    ordering. Items within a group inherit `history`'s own
     //    newest-first order with no re-sort of their own. ─────────────────
     readonly property var groupedHistory: {
-        var byApp = {};
+        var byApp = Object.create(null);
         var order = [];
         var hist = NotifServer.history;
         for (var i = 0; i < hist.length; i++) {
             var item = hist[i];
             var key = item.appName || "";
-            if (!byApp.hasOwnProperty(key)) {
+            if (!byApp[key]) {
                 byApp[key] = { appName: key, items: [], latest: 0 };
                 order.push(key);
             }
@@ -225,7 +226,7 @@ PanelWindow {
         anchors.fill: parent
         visible: !BarStyle.styled
         radius: Design.popoutCornerRadius
-        color: BarRoles.notifSurface
+        color: Qt.alpha(BarRoles.surfaceColour, 0.94)
     }
 
     GradientBorder {
@@ -262,582 +263,56 @@ PanelWindow {
         Keys.onEscapePressed: centreWindow.close()
         Component.onCompleted: content.forceActiveFocus()
 
-        // ── Header band (D-19-17/28) — live count, left; clear-all icon
-        //    button, right, scaling and fading in only when count > 0. ────
+        Connections {
+            target: NotifServer
+            function onCentreOpenChanged() {
+                if (NotifServer.centreOpen) {
+                    pager.setCurrentIndex(0);
+                    centreWindow._sharedClockNow = Date.now();
+                    content.forceActiveFocus();
+                }
+            }
+        }
+
         Item {
             id: header
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: Design.popoutHeaderHeight
-
-            // ── Tab bar (quick task 260819-6oy) — REPLACES the count
-            //    capsule that used to live here. Two tabs inside the
-            //    EXISTING header band: no vertical space added,
-            //    historyRegion keeps its exact height (it moves into the
-            //    pager below with its geometry carried, not changed). The
-            //    notification count folds into tab 0's own label instead
-            //    of a separate capsule — see the removal note beside the
-            //    deleted pluralisation binding, further down, for the one
-            //    thing this move deliberately does NOT preserve. ─────────
-            ListModel {
-                id: tabModel
-                ListElement {
-                    label: "Notifications"
-                    glyph: "notifications"
-                }
-                ListElement {
-                    label: "News"
-                    glyph: "newspaper"
-                }
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 18 }
+            height: 78
+            Text {
+                anchors { left: parent.left; right: dnd.left; rightMargin: 8 }
+                text: ["Inbox", "News", "Quick controls"][pager.currentIndex] || "Inbox"
+                font.pixelSize: 27
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                color: BarRoles.notifSurfaceFg
             }
-
-            TabBar {
-                id: tabBar
-                anchors.left: parent.left
-                anchors.leftMargin: Design.spacingMd
-                anchors.right: actionSlot.left
-                anchors.rightMargin: Design.spacingSm
-                anchors.verticalCenter: parent.verticalCenter
-                // Deliberately no height/implicitHeight override: every
-                // TabButton delegate below is content-hugging (no
-                // cross-reference to tabBar's/header's own width the way
-                // Dashboard.qml's per-tab `header.width / tabCount`
-                // division needed one), so there is no comparable binding-
-                // loop risk to work around — Control's own default
-                // (contentItem's natural implicit height) is genuinely
-                // content-derived, never the 48px band height, and the
-                // band itself never grows.
-
-                // One-way sync target (D-16's own precedent, copied
-                // verbatim from Dashboard.qml): this binding holds until a
-                // TabButton click imperatively re-assigns currentIndex
-                // (Container's own internal click handling) — the
-                // Connections block on `pager` (declared below, beside the
-                // pager itself) re-asserts it on every pager change so the
-                // flow stays one-way for the surface's whole lifetime, not
-                // just until the first tap.
-                currentIndex: pager.currentIndex
-
-                background: Item {}
-
-                // Dashboard.qml:790-800's mandated override — a plain
-                // non-flickable Row over contentModel, NOT the stock
-                // ListView-based contentItem. A flickable header inside a
-                // horizontal pager is a second horizontal drag surface
-                // competing with the pager for the same gesture, and the
-                // stock contentItem also produced a genuine binding-loop
-                // warning there.
-                contentItem: Row {
-                    anchors.fill: parent
-                    // The two pills were flush against each other — this
-                    // Row carried NO spacing at all, so "Notifications"
-                    // and "News" touched and read as one run of chrome
-                    // rather than two targets (operator report,
-                    // 2026-08-19). Design token, never a literal.
-                    //
-                    // Raised spacingSm -> spacingMd on a second report
-                    // that the count numeral still sat too close to the
-                    // neighbouring pill. The numeral is the LAST thing in
-                    // tab 0 and the News pill starts immediately after it,
-                    // so the inter-tab gap is what separates a number from
-                    // a capsule edge — the two crowded elements belong to
-                    // different tabs, which is why widening the pill's own
-                    // padding alone did not resolve it.
-                    spacing: Design.spacingMd
-                    Repeater {
-                        model: tabBar.contentModel
-                    }
-                }
-
-                Repeater {
-                    model: tabModel
-
-                    delegate: TabButton {
-                        id: tabButtonDelegate
-
-                        required property int index
-                        required property string label
-                        required property string glyph
-
-                        readonly property bool _current: tabButtonDelegate.index === pager.currentIndex
-
-                        // Content-hugging, never a fixed width — the exact
-                        // promise the deleted count capsule's own comment
-                        // carried ("stays correct at 0, 9 or 100+
-                        // entries"), which must survive this move in
-                        // spirit: the numeral below shares this same box.
-                        // Content-hugging, never a fixed width — the exact
-                        // promise the deleted count capsule's own comment
-                        // carried, unchanged by the padding increase
-                        // below: the pill still grows and shrinks with
-                        // its own label and numeral.
-                        //
-                        // Padding widened spacingMd -> spacingLg per side
-                        // (operator report 2026-08-19: "dimensions are
-                        // too tight").
-                        //
-                        // NO implicitHeight override — an earlier attempt
-                        // at this report added one and the operator
-                        // reported the pill then "cuts through the
-                        // notification number". Measurement cleared the
-                        // two obvious mechanisms (the row totals 338px
-                        // against 366px available, so it does not
-                        // overflow; and the clamp resolved to 40px around
-                        // 30px of content, so it does not clip
-                        // vertically) — but the override contradicted
-                        // this tab bar's own documented decision, quoted
-                        // directly above: the delegates are content-
-                        // hugging and Control's content-derived default
-                        // height is the intended behaviour. Overriding a
-                        // documented invariant on a hunch is what
-                        // introduced the regression, so the override is
-                        // gone rather than tuned. Horizontal padding and
-                        // the inter-tab gap are unaffected; they are what
-                        // the "too tight" report was actually about.
-                        // ROOT CAUSE of the "pill cuts through the number
-                        // vertically" report (2026-08-19), found by
-                        // comparing against Dashboard.qml — the SAME
-                        // TabBar/TabButton idiom, which does NOT have the
-                        // bug. The difference is one line: this delegate's
-                        // contentItem carried `anchors.centerIn: parent`,
-                        // Dashboard's does not.
-                        //
-                        // A Control positions AND sizes its own contentItem
-                        // inside its padding. Anchoring the contentItem
-                        // fights that and disturbs `implicitContentHeight`,
-                        // so the button's implicit height stopped
-                        // accounting for its own content — the pill
-                        // rendered SHORTER than the label row, and its
-                        // top/bottom edges crossed the 24px glyph and the
-                        // numeral. Widening the pill (padding, then an
-                        // explicit implicitHeight) could never fix that,
-                        // because neither addressed why the height was
-                        // wrong; the second attempt is why an override
-                        // briefly existed here at all.
-                        //
-                        // Padding is now expressed through the Control's
-                        // OWN properties, which is what makes both
-                        // implicit dimensions correct by construction:
-                        // implicitWidth = implicitContentWidth + left +
-                        // right, implicitHeight = implicitContentHeight +
-                        // top + bottom. Still content-hugging, still no
-                        // implicitHeight override, still never the 48px
-                        // band — exactly what this tab bar's own comment
-                        // above requires. The hand-rolled implicitWidth
-                        // this replaces was computing what the Control
-                        // already computes.
-                        // Vertical padding is spacingXs, not spacingSm:
-                        // the content row is 30px tall (the 24px glyph
-                        // dominates, not the 16px text), so spacingSm
-                        // would make a 46px pill inside a 48px band —
-                        // 1px of air, which reads as the pill bursting
-                        // the header rather than sitting in it.
-                        // spacingXs gives 38px, a 5px inset top and
-                        // bottom. Horizontal padding stays spacingLg;
-                        // that is what the "too tight" report was about
-                        // and the band constrains nothing horizontally.
-                        leftPadding: Design.spacingLg
-                        rightPadding: Design.spacingLg
-                        topPadding: Design.spacingXs
-                        bottomPadding: Design.spacingXs
-
-                        // ── THE overlap fix, measured from a screenshot
-                        //    of the real surface rather than reasoned
-                        //    about (2026-08-19) ─────────────────────────
-                        // TabBar DIVIDES ITS WIDTH EQUALLY among its tabs
-                        // and ignores each button's implicitWidth. Pixel
-                        // measurement of the live header: available
-                        // TabBar width 366, and BOTH pills rendered 183
-                        // wide — 366 / 2 — while tab 0 needs 201 for
-                        // "Notifications" plus its glyph and numeral. The
-                        // 18px overflow is what pushed the count under
-                        // tab 1's capsule, which paints over it: the
-                        // reported "pill cuts through the number".
-                        //
-                        // This also explains the report history. At the
-                        // original spacingMd padding the overflow was
-                        // ~5px ("slightly touching"); every padding
-                        // increase widened the overlap, so each attempt
-                        // made it worse. No amount of padding or height
-                        // work could fix it — the button was being
-                        // RESIZED by its container, and nothing in the
-                        // delegate was contesting that.
-                        //
-                        // Binding width to implicitWidth is what makes
-                        // "content-hugging" — which this tab bar's own
-                        // comment above claims as its premise — actually
-                        // true, instead of merely intended. Dashboard.qml
-                        // needs no equivalent because it WANTS the equal
-                        // division and computes header.width / tabCount
-                        // deliberately; this bar wants the opposite.
-                        width: implicitWidth
-                        focusPolicy: Qt.NoFocus
-
-                        background: Rectangle {
-                            // The selected tab keeps the SAME capsule fill
-                            // the count capsule used, so the band still
-                            // reads as this shell's established pill
-                            // language rather than new chrome.
-                            color: tabButtonDelegate._current ? BarRoles.capsule : Qt.alpha(BarRoles.capsule, 0)
-                            radius: height / 2
-
-                            Behavior on color {
-                                enabled: Motion.motionEnabled
-                                ColorAnimation {
-                                    duration: Motion.colourDuration
-                                    easing.type: Easing.BezierSpline
-                                    easing.bezierCurve: Motion.colourEasing
-                                }
-                            }
-                        }
-
-                        contentItem: Row {
-                            id: labelRow
-                            // NO anchors here — see the padding block
-                            // above. This single line was the defect: the
-                            // Control lays its contentItem out itself, and
-                            // Dashboard.qml's equivalent Column carries no
-                            // anchors either. Children still anchor their
-                            // own verticalCenter to THIS Row, which is
-                            // fine — a positioner's children may anchor on
-                            // the cross axis.
-                            //
-                            // spacingXs (4px) set the gap for BOTH the
-                            // glyph->word and word->numeral joins. 4px
-                            // reads as joined at fontBody, which is the
-                            // other half of the 2026-08-19 crowding
-                            // report: "Notifications" and its count ran
-                            // together. spacingSm separates the three
-                            // parts as three parts while keeping the pill
-                            // content-hugging.
-                            spacing: Design.spacingSm
-
-                            // ── Leading tab glyph (this quick task) —
-                            //    reuses the label's own existing
-                            //    selected/unselected colour binding
-                            //    verbatim, no third colour state minted.
-                            //    No restructure: this Row and its
-                            //    Design.spacingXs spacing already existed;
-                            //    implicitWidth below is content-hugging
-                            //    and absorbs this glyph automatically. ────
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: tabButtonDelegate.glyph
-                                font.family: Design.symbolFontFamily
-                                font.pixelSize: Design.iconSizeMd
-                                textFormat: Text.PlainText
-                                color: tabButtonDelegate._current ? BarRoles.notifSurfaceFg : BarRoles.capsuleFg
-                            }
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                text: tabButtonDelegate.label
-                                textFormat: Text.PlainText
-                                elide: Text.ElideRight
-                                font.pixelSize: Design.fontBody
-                                color: tabButtonDelegate._current ? BarRoles.notifSurfaceFg : BarRoles.capsuleFg
-                            }
-                            // ── Tab 0's own numeral (quick task 260819-6oy)
-                            //    — carries forward the deleted count
-                            //    capsule's numeral verbatim: same
-                            //    BarRoles.accent colour, same fontBody
-                            //    size, same weightEmphasis weight, same
-                            //    DIRECT NotifServer.history.length read
-                            //    (never the gated ListView.model/.count,
-                            //    per the empty state's own "HARD
-                            //    correctness gate" comment further down —
-                            //    ListView.model is intentionally [] while
-                            //    the centre is closed). No elide, ever: if
-                            //    the row overflows, the WORD gives way,
-                            //    the count never does. ────────────────────
-                            Text {
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: tabButtonDelegate.index === 0
-                                text: String(NotifServer.history.length)
-                                textFormat: Text.PlainText
-                                font.pixelSize: Design.fontBody
-                                font.weight: Design.weightEmphasis
-                                color: BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
-                            }
-                        }
-
-                        // D-16's direct tap-to-jump, copied from
-                        // Dashboard.qml — animates over
-                        // Motion.standardDuration via pagerList's own
-                        // highlightMoveDuration binding (see the pager
-                        // below), because it moves the same contentX that
-                        // token animates.
-                        onClicked: pager.setCurrentIndex(tabButtonDelegate.index)
-                    }
-                }
-            }
-
-            // ── DELIBERATELY REMOVED (quick task 260819-6oy): the
-            //    singular/plural binding
-            //    (`NotifServer.history.length === 1 ? "notification" :
-            //    "notifications"`) the deleted count capsule used to
-            //    carry. The tab's own noun ("Notifications") carries the
-            //    word now, so the pluralisation has no surface left to
-            //    render on — a consequence of the locked two-tab design,
-            //    not silent drift. Rendering "Notifications 0" rather than
-            //    hiding the numeral at zero is the behaviour-preserving
-            //    choice (the capsule showed "0 notifications" today);
-            //    hiding it at zero would be a NEW behaviour change and is
-            //    out of this task's scope.
-
-            // ── Action slot (quick task 260819-6oy) — clear-all and news-
-            //    refresh share the EXACT slot clearAllButton held alone
-            //    today: same anchors.right/rightMargin/verticalCenter,
-            //    same Design.iconSizeMd box. The band's own geometry is
-            //    therefore untouched — only which glyph paints inside this
-            //    one fixed box changes, cross-faded by tab. ──────────────
-            Item {
-                id: actionSlot
+            InboxButton {
+                id: dnd
                 anchors.right: parent.right
-                anchors.rightMargin: Design.spacingMd
-                anchors.verticalCenter: parent.verticalCenter
-                width: Design.iconSizeMd
-                height: Design.iconSizeMd
-
-                Item {
-                    id: clearAllButton
-                    anchors.fill: parent
-                    readonly property bool _hasHistory: NotifServer.history.length > 0
-                    // Quick task 260819-6oy — the one new factor this
-                    // button gains: it participates only while tab 0
-                    // (Notifications) is current, since it shares
-                    // `actionSlot`'s one box with `newsRefreshButton` now.
-                    readonly property bool _shouldShow: pager.currentIndex === 0 && clearAllButton._hasHistory
-                    opacity: 0
-                    scale: 0.5
-
-                    // GATE-02 gap-closure fix (round 4, item 5) — root-caused
-                    // live with a temporary console.log probe (removed):
-                    // `content` (and this button) mount unconditionally at
-                    // shell startup (this file's own header comment), BEFORE
-                    // NotifServer's FileView finishes its async disk read. So
-                    // `_hasHistory` is created `false` (matching the literal
-                    // opacity:0/scale:0.5 above) and flips `true` a moment
-                    // later once the file load lands — that transition WAS
-                    // observed firing correctly. The actual defect: the
-                    // `NumberAnimation on <property>` value-source form used
-                    // previously reads its own `to` expression at the exact
-                    // instant the change-notify signal is delivered, and in
-                    // this Quickshell/Qt build that read raced ahead of the
-                    // dependent property's own binding re-evaluation — the
-                    // probe caught `to` still reporting the STALE value (0)
-                    // inside the very handler reacting to the change that
-                    // made it 1, so the animator restarted toward the value
-                    // it was already sitting at (a no-op) instead of the new
-                    // target. `Qt.callLater()` below defers the restart by
-                    // one event-loop tick, past whatever internal ordering
-                    // caused the stale read — confirmed live (opacity ranged
-                    // smoothly 0 -> 1 across ~45 frames once deferred, vs.
-                    // never moving at all before). Two plain (non-"on")
-                    // `NumberAnimation` objects, imperatively (re)started —
-                    // a different QML construct than the frame's own single
-                    // reserved element, so this file's own literal
-                    // element-count acceptance criterion is untouched.
-                    //
-                    // Quick task 260819-6oy widens the SAME race to a
-                    // second trigger: `pager.currentIndex` changing (a tab
-                    // switch) hits the identical stale-`to`-read class as
-                    // `_hasHistory` changing did — the handler below now
-                    // reacts to `_shouldShow` (which folds both triggers
-                    // into one), still deferred by the same
-                    // `Qt.callLater()` tick.
-                    NumberAnimation {
-                        id: clearAllOpacityAnim
-                        target: clearAllButton
-                        property: "opacity"
-                        to: clearAllButton._shouldShow ? 1 : 0
-                        duration: Motion.motionEnabled ? Motion.standardDuration : 0
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Motion.standardEasing
-                    }
-                    NumberAnimation {
-                        id: clearAllScaleAnim
-                        target: clearAllButton
-                        property: "scale"
-                        to: clearAllButton._shouldShow ? 1 : 0.5
-                        duration: Motion.motionEnabled ? Motion.spatialMoveDuration : 0
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Motion.spatialMoveEasing
-                    }
-                    on_ShouldShowChanged: Qt.callLater(function() {
-                        clearAllOpacityAnim.restart();
-                        clearAllScaleAnim.restart();
-                    })
-                    Component.onCompleted: {
-                        // Snap (no animation) to whatever is already true at
-                        // mount — covers the async-load race directly rather
-                        // than depending on a transition event that may have
-                        // already happened before this handler could listen,
-                        // and avoids a spurious fade-in flash on every shell
-                        // restart when history is (almost always) non-empty.
-                        clearAllButton.opacity = clearAllButton._shouldShow ? 1 : 0;
-                        clearAllButton.scale = clearAllButton._shouldShow ? 1 : 0.5;
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "clear_all"
-                        font.family: Design.symbolFontFamily
-                        font.pixelSize: Design.iconSizeMd
-                        textFormat: Text.PlainText
-                        // GATE-02 gap-closure fix (round 6, item 2) — destructive
-                        // controls hover to BarRoles.danger, not BarRoles.accent,
-                        // so hovering a "clear everything" action reads as the
-                        // warning it is rather than the same neutral highlight
-                        // any non-destructive hover (e.g. the group-expand
-                        // header) already uses. Same containsMouse-swap idiom
-                        // this file already uses everywhere else — no new
-                        // mechanism, just the correct colour role for this
-                        // control's actual consequence.
-                        color: clearAllMouseArea.containsMouse ? BarRoles.danger : BarRoles.capsuleFg
-                    }
-                    MouseArea {
-                        id: clearAllMouseArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        // Gated on `_shouldShow`, not just `_hasHistory` —
-                        // an invisible-but-present clear-all button must
-                        // never intercept a click meant for the News tab
-                        // sharing this same box.
-                        enabled: clearAllButton._shouldShow
-                        onClicked: NotifServer.clearAll()
-                    }
-                }
-
-                // ── News refresh button (quick task 260819-6oy) — the
-                //    action slot's other occupant, visible only while tab
-                //    1 (News) is current. Same cross-fade shape as
-                //    clearAllButton above, same Qt.callLater deferral for
-                //    the identical stale-`to`-read race, keyed here on
-                //    `pager.currentIndex` directly since this button has
-                //    no history-style second gating condition. ───────────
-                Item {
-                    id: newsRefreshButton
-                    anchors.fill: parent
-                    readonly property bool _shouldShow: pager.currentIndex === 1
-                    opacity: 0
-                    scale: 0.5
-
-                    NumberAnimation {
-                        id: newsRefreshOpacityAnim
-                        target: newsRefreshButton
-                        property: "opacity"
-                        to: newsRefreshButton._shouldShow ? 1 : 0
-                        duration: Motion.motionEnabled ? Motion.standardDuration : 0
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Motion.standardEasing
-                    }
-                    NumberAnimation {
-                        id: newsRefreshScaleAnim
-                        target: newsRefreshButton
-                        property: "scale"
-                        to: newsRefreshButton._shouldShow ? 1 : 0.5
-                        duration: Motion.motionEnabled ? Motion.spatialMoveDuration : 0
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Motion.spatialMoveEasing
-                    }
-                    on_ShouldShowChanged: Qt.callLater(function() {
-                        newsRefreshOpacityAnim.restart();
-                        newsRefreshScaleAnim.restart();
-                    })
-                    Component.onCompleted: {
-                        newsRefreshButton.opacity = newsRefreshButton._shouldShow ? 1 : 0;
-                        newsRefreshButton.scale = newsRefreshButton._shouldShow ? 1 : 0.5;
-                    }
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "refresh"
-                        font.family: Design.symbolFontFamily
-                        font.pixelSize: Design.iconSizeMd
-                        textFormat: Text.PlainText
-                        // Non-destructive, so hover -> BarRoles.accent, not
-                        // BarRoles.danger — the same role-choice logic
-                        // clearAllButton's own comment above records for
-                        // picking danger over accent, applied the other
-                        // way for a non-destructive action.
-                        color: newsRefreshMouseArea.containsMouse ? BarRoles.accent : BarRoles.capsuleFg
-
-                        // The in-flight busy spin — the SAME ambient-loop
-                        // token/shape WifiPanel.qml's own rescan spinner
-                        // uses (Motion.ambientDuration is a LOOP-PERIOD
-                        // token, not a one-shot duration).
-                        RotationAnimation on rotation {
-                            running: (centreWindow.newsBackend !== null && centreWindow.newsBackend.requestsInFlight > 0) && Motion.motionEnabled
-                            loops: Animation.Infinite
-                            from: 0
-                            to: 360
-                            duration: Motion.ambientDuration
-                        }
-                    }
-                    MouseArea {
-                        id: newsRefreshMouseArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        enabled: newsRefreshButton._shouldShow && centreWindow.newsBackend !== null && centreWindow.newsBackend.requestsInFlight === 0
-                        onClicked: centreWindow.newsBackend.refresh(true)
-                    }
+                label: NotifServer.dnd ? "DND on" : "DND off"
+                glyph: "do_not_disturb_on"
+                selected: NotifServer.dnd
+                Accessible.name: "Do Not Disturb " + (selected ? "on" : "off")
+                onClicked: NotifServer.toggleDnd()
+            }
+            Text {
+                anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 6 }
+                visible: pager.currentIndex === 0
+                text: NotifServer.history.length + (NotifServer.history.length === 1 ? " notification" : " notifications")
+                font.pixelSize: 14
+                color: BarRoles.capsuleFg
+            }
+            InboxButton {
+                anchors { right: parent.right; bottom: parent.bottom }
+                visible: pager.currentIndex === 0 ? NotifServer.history.length > 0 : pager.currentIndex === 1
+                label: pager.currentIndex === 0 ? "Clear all" : "Refresh"
+                enabled: pager.currentIndex === 0 || (!!centreWindow.newsBackend && !centreWindow.newsBackend.requestsInFlight)
+                onClicked: {
+                    if (pager.currentIndex === 0) NotifServer.clearAll();
+                    else centreWindow.newsBackend.refresh(true);
                 }
             }
         }
-
-        // ── One-way sync target (quick task 260819-6oy) — re-asserts
-        //    the header's currentIndex on every pager change. TabBar
-        //    writes its own currentIndex imperatively when a button is
-        //    clicked (Container's internal click handling), which
-        //    breaks a plain binding after the first tap; this
-        //    Connections block is what makes the one-way flow (pager
-        //    holds selection, header reports it) hold for the
-        //    surface's whole lifetime rather than until the first tap.
-        //    Dashboard.qml:936-942 verbatim. ─────────────────────────
-        Connections {
-            target: pager
-            function onCurrentIndexChanged() {
-                tabBar.setCurrentIndex(pager.currentIndex);
-            }
-        }
-
-        // ── Re-assert the SHOWN PAGE on every re-show (bug fix
-        //    2026-08-19) — the counterpart to the header sync above,
-        //    for the other half of the same one-way flow.
-        //
-        //    ROOT CAUSE: this surface is never destroyed on close. It
-        //    stays alive and only toggles `visible` (see the window's
-        //    own `visible: centreWindow.offsetScale < 1`). `pagerList`
-        //    sets `highlightRangeMode: ListView.StrictlyEnforceRange`,
-        //    and under that mode a ListView WRITES ITS OWN
-        //    `currentIndex` whenever `contentX` moves. On re-show the
-        //    hidden ListView's `contentX` has been reset to 0, so it
-        //    self-writes `currentIndex = 0` — and that imperative write
-        //    DESTROYS the `currentIndex: pager.currentIndex` binding,
-        //    exactly the way a TabButton tap destroys the header's
-        //    binding above. `pager.currentIndex` itself is untouched,
-        //    so the header (which reads it) kept saying "News" while
-        //    the pager rendered page 0: the tab and its content
-        //    disagreed.
-        //
-        //    Dashboard.qml does NOT need this only because it is
-        //    RECREATED per open (its `Component.onCompleted:
-        //    pager.setCurrentIndex(initialTabIndex)`, Dashboard.qml:524)
-        //    — it works by lifecycle accident, not by a guard, so
-        //    there was no prior art here to copy.
-        //
-        //    Re-establishing the BINDING (not just assigning the value)
-        //    is what makes this hold for every subsequent re-show
-        //    rather than only the first. `positionViewAtIndex` then
-        //    snaps `contentX` in the same pass, so the page does not
-        //    animate in from the wrong side.
-        //
-        //    Qt.callLater defers past binding settlement — inside
-        //    onVisibleChanged the ListView has not necessarily
-        //    re-laid-out yet, and positioning against a stale width
-        //    lands on the wrong page (the same deferral WeatherBackend's
-        //    own geocode call needed for the same class of reason).
         Connections {
             target: centreWindow
             function onVisibleChanged() {
@@ -862,6 +337,7 @@ PanelWindow {
         SwipeView {
             id: pager
             anchors.top: header.bottom
+            anchors.topMargin: Design.spacingSm
             anchors.left: parent.left
             anchors.right: parent.right
             // Moved up from historyRegion's own former anchors — the
@@ -869,7 +345,7 @@ PanelWindow {
             // which element carries the anchor changed.
             anchors.leftMargin: Design.spacingMd
             anchors.rightMargin: Design.spacingMd
-            anchors.bottom: footerHost.top
+            anchors.bottom: navigation.top
             anchors.bottomMargin: Design.spacingLg
             clip: true
             // Zero spacing so the contentItem's scroll offset maps to
@@ -944,125 +420,8 @@ PanelWindow {
                     anchors.centerIn: parent
                     spacing: Design.spacingMd
 
-                    // GATE-02 gap-closure fix (ISSUES 1/2, round 3) — this
-                    // `visible` binding is the HARD correctness gate: reading
-                    // `NotifServer.history.length` directly and unconditionally,
-                    // never the gated `ListView.model`/`.count` (which is
-                    // intentionally `[]` while the centre is closed, per the
-                    // earlier crash gap-closure fix — a stale/gated signal for
-                    // "is history empty" would be exactly the class of bug the
-                    // coordinator's own diagnosis hint named). Previously this
-                    // Column had NO `visible` binding at all — only the
-                    // opacity animation below controlled its appearance, which
-                    // meant a stuck, delayed, or mid-flight opacity value
-                    // could leave "All up to date!" rendering (however faintly)
-                    // OVER real list content, worst during a group expand
-                    // (the one case tall enough to actually reach where this
-                    // centred block sits). `visible` now makes that
-                    // structurally impossible regardless of the opacity
-                    // animation's own state — it disappears from the scene
-                    // graph entirely, not just fades, the instant real history
-                    // exists. The opacity animation is kept purely as a
-                    // fade-IN polish when transitioning INTO the empty state
-                    // (D-19-22's own "cross-fades in") — the fade-OUT
-                    // direction is now instant by construction, which is an
-                    // acceptable, deliberate asymmetry given the correctness
-                    // requirement is one-directional (never show over content,
-                    // no promise about how it leaves).
                     visible: NotifServer.history.length === 0
 
-                    // Cross-fade via the same animated-property-source idiom —
-                    // see the clear-all button's own identical note above for
-                    // why this is not a second transition-on-change element.
-                    NumberAnimation on opacity {
-                        to: NotifServer.history.length === 0 ? 1 : 0
-                        duration: Motion.motionEnabled ? Motion.standardDuration : 0
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Motion.standardEasing
-                    }
-
-                    // GATE-02 gap-closure fix (round 6, item 1 — "decorative
-                    // picture", restored per direct user correction). RESEARCH:
-                    // read `.planning/research/FEATURES.md` again (still no
-                    // sidebar-picture detail beyond the icon+ring-progress
-                    // treatment already covered) and, per the round-6
-                    // instruction's own "inspect vendored Caelestia sources"
-                    // fallback, read the actual `caelestia-dots/shell` source —
-                    // a dated clone already present at
-                    // `~/.claude/jobs/4517c040/tmp/caelestia-shell` (commit
-                    // 06b4fe0, 2026-07-30), cross-checked live against the
-                    // current `raw.githubusercontent.com` HEAD of
-                    // `modules/sidebar/Content.qml` (byte-identical). Checked
-                    // EVERY file in Caelestia's real `modules/sidebar/` tree
-                    // (`Content.qml`, `Wrapper.qml`, `NotifDock.qml`,
-                    // `NotifGroupList.qml`, `NotifGroup.qml`) for any
-                    // Image/AnimatedImage element — found exactly ONE, in
-                    // `NotifDock.qml` lines 96-107:
-                    //   Image {
-                    //       source: Paths.absolutePath(Config.paths.noNotifsPic)
-                    //       fillMode: Image.PreserveAspectFit
-                    //       layer.enabled: true
-                    //       layer.effect: Colouriser { colorizationColor: ... }
-                    //   }
-                    // — shown ONLY inside the empty-state Loader (opacity bound
-                    // to `notifCount > 0 ? 0 : 1`), immediately above the "All
-                    // up to date!"-equivalent text, tinted via the exact same
-                    // colourisation mechanism this file already uses. Its
-                    // default path resolves to `root:/assets/dino.png` (a
-                    // bundled mascot illustration, confirmed in
-                    // `plugin/src/Caelestia/Config/userpaths.hpp`:
-                    // `CONFIG_PROPERTY(QString, noNotifsPic,
-                    // u"root:/assets/dino.png"_s)`), user-overridable through
-                    // Caelestia's own C++ config system. There is NO separate
-                    // always-visible header banner anywhere in Caelestia's real
-                    // notification sidebar — `Content.qml` itself is just a
-                    // `NotifDock` inside one `StyledRect`, nothing else. This
-                    // project's own empty-state illustration (below) is
-                    // therefore ALREADY the faithful equivalent of Caelestia's
-                    // real decorative picture — same placement (centred in the
-                    // empty-state region), same behaviour (empty-only), same
-                    // tint mechanism (this file's own header note on
-                    // `MultiEffect`/`colorization` already records the
-                    // Colouriser-parity finding from Task 1). The one genuine,
-                    // concrete gap versus Caelestia's actual pattern: THIS
-                    // project's picture was a hardcoded bundled path with no
-                    // user-override mechanism, unlike `Config.paths.noNotifsPic`
-                    // — closed below. ───────────────────────────────────────
-                    // ── The decorative picture (GATE-02, rounds 6/7/8) ────────
-                    //
-                    // PLACEMENT IS SETTLED — do not move this again without a
-                    // new explicit instruction. Round 7 promoted this out of
-                    // the empty state into an always-visible band under the
-                    // header; round 8 moved it back here by direct correction
-                    // ("Why did you move the picture location? Return it to
-                    // the center"). The always-visible-and-centred combination
-                    // the two rounds jointly imply is not reachable: the
-                    // vertical centre of this panel is where the history list
-                    // itself lives, so the only way to be both is to render
-                    // behind the cards, which was offered in round 8 and
-                    // explicitly rejected as looking buggy. Centred therefore
-                    // means HERE — the empty state — exactly as round 6 and
-                    // Caelestia's own `NotifDock.qml` both have it.
-                    //
-                    // What round 7 changed and round 8 KEEPS, because neither
-                    // was about position and both were real reasons this read
-                    // as "there is no picture" at all:
-                    //   1. Size — 96x96 (icon scale) became
-                    //      Design.notifCentrePictureHeight (132), so real
-                    //      artwork has room to be artwork.
-                    //   2. Colourisation — round 6 pushed BOTH the bundled
-                    //      fallback AND any user override through
-                    //      `colorization: 1.0`, which flattens every pixel to
-                    //      one accent-coloured silhouette. Correct for the
-                    //      bundled monochrome glyph (and what Caelestia does
-                    //      to its own mascot), but it meant a user who dropped
-                    //      their own PNG at the documented override path got a
-                    //      flat blob, never their picture. The override now
-                    //      renders untinted at its natural aspect; only the
-                    //      bundled glyph is still colourised.
-                    //
-                    // Override path, unchanged since round 6:
-                    //   ~/.local/state/quickshell/notif-centre-picture.png
                     Item {
                         id: emptyIllustrationHost
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -1172,6 +531,8 @@ PanelWindow {
                     delegate: NotifGroup {
                         width: historyList.width
                         groupData: modelData
+                        viewportTop: historyList.contentY - y
+                        viewportBottom: viewportTop + (pager.currentIndex === 0 ? historyList.height : 0)
                         expanded: !!centreWindow.expandedApps[modelData.appName]
                         nowMs: centreWindow._sharedClockNow
                         onToggleExpandRequested: centreWindow.toggleGroupExpanded(modelData.appName)
@@ -1208,26 +569,38 @@ PanelWindow {
             NewsPane {
                 newsBackend: centreWindow.newsBackend
             }
+            Flickable {
+                clip: true
+                contentHeight: controlsLoader.height
+                boundsBehavior: Flickable.StopAtBounds
+                Loader {
+                    id: controlsLoader
+                    width: parent.width
+                    active: centreWindow.visible && pager.currentIndex === 2
+                    sourceComponent: CentreFooter {
+                        audioBackend: centreWindow.audioBackend
+                        wifiBackend: centreWindow.wifiBackend
+                        bluetoothBackend: centreWindow.bluetoothBackend
+                        onPanelRequested: name => centreWindow.panelRequested(name)
+                    }
+                }
+            }
         }
-
-        // ── Pinned footer — fixed height, never scrolls (D-19-17). The
-        //    shared toggle grid plus three live sliders (Task 3); backend
-        //    seams relayed straight through from this window's own
-        //    Task-1-declared properties, threaded in by shell.qml exactly
-        //    as Dashboard's own instantiation is. ────────────────────────
-        CentreFooter {
-            id: footerHost
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.bottom: parent.bottom
-            audioBackend: centreWindow.audioBackend
-            wifiBackend: centreWindow.wifiBackend
-            bluetoothBackend: centreWindow.bluetoothBackend
-            // GATE-02 round 11 — second hop of the chevron relay; see
-            // CentreFooter.qml's own note. Re-emitted, never actioned
-            // here: this window does not summon panels itself, exactly as
-            // Dashboard.qml:723 re-emits rather than opening.
-            onPanelRequested: name => centreWindow.panelRequested(name)
+        Row {
+            id: navigation
+            anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 14 }
+            spacing: 6
+            Repeater {
+                model: ["Inbox", "News", "Controls"]
+                InboxButton {
+                    required property int index
+                    required property string modelData
+                    label: modelData
+                    glyph: ["inbox", "newspaper", "tune"][index]
+                    selected: pager.currentIndex === index
+                    onClicked: pager.setCurrentIndex(index)
+                }
+            }
         }
     }
 }

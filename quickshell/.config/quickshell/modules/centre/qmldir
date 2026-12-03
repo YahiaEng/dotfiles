@@ -21,3 +21,4 @@ NotifCentre 1.0 NotifCentre.qml
 NotifGroup 1.0 NotifGroup.qml
 CentreFooter 1.0 CentreFooter.qml
 NewsPane 1.0 NewsPane.qml
+InboxButton 1.0 InboxButton.qml
