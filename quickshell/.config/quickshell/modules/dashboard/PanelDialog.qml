@@ -313,6 +313,7 @@ PanelWindow {
     //    grab too if it happens to be open — a verified per-compositor
     //    platform constraint (11-QUICKSHELL-EVIDENCE Finding 2). ─────────
     SurfaceFocusGrab {
+        requested: !BarStyle.windows
         surface: panelWindow
         onDismissed: panelWindow.requestDismiss()
     }

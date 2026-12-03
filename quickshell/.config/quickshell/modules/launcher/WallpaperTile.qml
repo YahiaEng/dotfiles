@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Window
 import Quickshell.Io
 import ".."
 import "../dashboard"
@@ -16,13 +17,15 @@ Item {
     readonly property bool liveEntry: modelData.includes("/live/")
     readonly property string themeName: pickerView.themeLabel(pickerView.themeOf(modelData)) || "Unsorted"
     readonly property string filename: modelData.split("/").pop()
+    readonly property bool largePoster: galleryTile && liveEntry
+    readonly property string cacheKey: largePoster ? "1920/" + modelData : modelData
     property url thumb: ""
     function loadThumbnail() {
         if (!pickerView || !modelData) return;
-        thumb = pickerView.cachedThumbs[modelData] || "";
+        thumb = pickerView.cachedThumbs[cacheKey] || "";
         if (thumb.toString() || thumbnail.running) return;
-        thumbnail.entry = modelData;
-        thumbnail.command = [pickerView.home + "/.config/hypr/scripts/atlas-wallpaper-thumb", pickerView.pathFor(modelData)];
+        thumbnail.entry = cacheKey;
+        thumbnail.command = [pickerView.home + "/.config/hypr/scripts/atlas-wallpaper-thumb", "--size", largePoster ? "1920" : "640", pickerView.pathFor(modelData)];
         thumbnail.running = true;
     }
     Component.onCompleted: loadThumbnail()
@@ -38,9 +41,9 @@ Item {
             const uri = poster.text.trim();
             if (code === 0 && uri && tile.pickerView) {
                 tile.pickerView.cachedThumbs[entry] = uri;
-                if (entry === tile.modelData) tile.thumb = uri;
+                if (entry === tile.cacheKey) tile.thumb = uri;
             }
-            if (entry !== tile.modelData) Qt.callLater(tile.loadThumbnail);
+            if (entry !== tile.cacheKey) Qt.callLater(tile.loadThumbnail);
         }
     }
     Rectangle {
@@ -60,20 +63,24 @@ Item {
             anchors.leftMargin: tile.galleryTile ? -frame.height * 0.17 : 0
             anchors.rightMargin: anchors.leftMargin
             source: tile.thumb.toString() || (tile.liveEntry ? "" : tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)))
-            sourceSize.width: tile.galleryTile ? 640 : 360
+            sourceSize.width: tile.largePoster ? 1920 : tile.galleryTile ? 640 : 360
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             transform: Matrix4x4 {
+                id: unskew
                 matrix: Qt.matrix4x4(1, tile.galleryTile ? 0.33 : 0, 0, tile.galleryTile ? -frame.height * 0.165 : 0,
                                      0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
             }
         }
         Image {
             anchors.fill: still
-            transform: Matrix4x4 { matrix: still.transform[0].matrix }
-            source: tile.galleryTile && tile.chosen && !tile.liveEntry
+            transform: Matrix4x4 { matrix: unskew.matrix }
+            source: tile.galleryTile && !tile.liveEntry
                 ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : ""
-            sourceSize.width: Math.min(1920, Math.ceil(tile.pickerView.width * 0.52))
+            // Decode for the largest settled card. Moving between slots only changes the crop.
+            sourceSize.width: Math.ceil((tile.pickerView.posterWidth
+                + tile.pickerView.posterHeight * 0.34) * Screen.devicePixelRatio)
+            sourceSize.height: Math.ceil(tile.pickerView.posterHeight * Screen.devicePixelRatio)
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
         }

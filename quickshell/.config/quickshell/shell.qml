@@ -102,6 +102,7 @@ ShellRoot {
 
     function recoverOutputs() {
         const screens = Quickshell.screens;
+        if (calendarScreen && !screens.includes(calendarScreen)) calendarScreen = null;
         if (!screens.length) return;
         const fallback = focusedMenuScreen() ?? screens[0];
         const missing = name => name && !screens.some(screen => screen.name === name);
@@ -341,6 +342,7 @@ ShellRoot {
 
     Connections {
         target: NotifServer
+        function onCentreOpenChanged() { if (NotifServer.centreOpen) root.dismissTaskbarPopouts("notifications"); }
         function onInboxRequested(output) { notifCentreInstance.toggle(output ?? root.focusedMenuScreen()); }
     }
 
@@ -1046,24 +1048,57 @@ ShellRoot {
     readonly property bool edgeBarRightRail: root.edgeBarMergedTop || root.edgeBarDetachedContinuous
     readonly property bool outerBarRailCovered: BarStyle.styled && root.barVisibilityState !== "hidden-hard"
 
+    property var calendarScreen: null
+    onDesktopLayoutChanged: if (desktopLayout !== "taskbar") calendarScreen = null
+    readonly property bool taskbarPopoutOpen: calendarScreen !== null || launcherLoader.active
+        || audioPanelLoader.active || wifiPanelLoader.active || bluetoothPanelLoader.active || NotifServer.centreOpen
+
+    function dismissTaskbarPopouts(keep) {
+        if (!BarStyle.windows) return;
+        if (keep !== "calendar") calendarScreen = null;
+        if (keep !== "launcher") launcherLoader.active = false;
+        if (keep !== "panel") closeAllPanels(false);
+        if (keep !== "notifications" && NotifServer.centreOpen) notifCentreInstance.close();
+        if (keep !== "overview") overviewLoader.active = false;
+    }
+
     Variants {
-        model: Quickshell.screens
-        LazyLoader {
-            id: outputDock
+        model: BarStyle.bottomBar ? Quickshell.screens : []
+        AtlasDock {
             required property var modelData
-            active: root.desktopLayout !== "rails" && !lockInstance.lock.locked
-                && !Compositor.fullscreenOn(modelData)
+            screen: modelData
+            // The compositor masks desktop surfaces throughout a secure lock.
+            // Keeping the surface mapped avoids a Mango remap during unlock.
+            visible: !Compositor.fullscreenOn(modelData)
                 && (root.barVisibilityState !== "hidden-hard" || root.fullscreenBlocking)
-            AtlasDock {
-                screen: outputDock.modelData
-                taskbar: root.desktopLayout === "taskbar"
-                onLauncherRequested: { root.launcherScreen = outputDock.modelData; launcherMenuShortcut._toggleMenu(LauncherState.modeApps); }
-                onRecentRequested: inset => notifCentreInstance.showRecent(outputDock.modelData, inset)
-                onNotificationsRequested: { notifCentreInstance.screen = outputDock.modelData; notifCentreInstance.open(); }
-                onOverviewRequested: root.toggleOverview(outputDock.modelData)
-                onAudioRequested: root.openPanel("audio", outputDock.modelData)
-                onSettingsRequested: root.openSettings()
+            taskbar: BarStyle.windows
+            idleHidden: root.barVisibilityState === "hidden-idle"
+            popoutOpen: taskbar && root.taskbarPopoutOpen
+            calendarOpen: taskbar && root.calendarScreen === modelData
+            onDismissRequested: root.dismissTaskbarPopouts()
+            onCalendarRequested: {
+                root.dismissTaskbarPopouts("calendar");
+                root.calendarScreen = calendarOpen ? null : modelData;
             }
+            onLauncherRequested: {
+                root.dismissTaskbarPopouts("launcher");
+                root.launcherScreen = modelData;
+                launcherMenuShortcut._toggleMenu(LauncherState.modeApps);
+            }
+            onRecentRequested: inset => {
+                root.dismissTaskbarPopouts("notifications");
+                if (taskbar && NotifServer.centreOpen && notifCentreInstance.recent && notifCentreInstance.screen === modelData)
+                    notifCentreInstance.close();
+                else notifCentreInstance.showRecent(modelData, inset);
+            }
+            onNotificationsRequested: {
+                root.dismissTaskbarPopouts("notifications");
+                notifCentreInstance.screen = modelData;
+                notifCentreInstance.open();
+            }
+            onOverviewRequested: { root.dismissTaskbarPopouts("overview"); root.toggleOverview(modelData); }
+            onAudioRequested: root.openPanel("audio", modelData)
+            onSettingsRequested: root.openSettings()
         }
     }
 
@@ -1141,7 +1176,7 @@ ShellRoot {
         }
 
         LazyLoader {
-            active: root.barVisibilityState !== "visible"
+            active: root.desktopLayout === "rails" && root.barVisibilityState !== "visible"
             HotZone { screen: outputEdges.outputScreen }
         }
     }
@@ -1413,6 +1448,7 @@ ShellRoot {
 
         // Round 12 — see dashboardLoader's twin comment.
         onActiveChanged: if (launcherLoader.active) {
+            root.dismissTaskbarPopouts("launcher");
             // Keep the chosen output until this surface closes.
             root.launcherScreen = root.launcherScreen;
             root.launcherOutputName = root.launcherScreen?.name ?? "";
@@ -1990,6 +2026,8 @@ ShellRoot {
         // An unrecognised name resolves to null and does nothing at all.
         if (!targetLoader)
             return;
+
+        root.dismissTaskbarPopouts("panel");
 
         // An already-open panel always closes, whatever is fullscreen
         // behind it — the refusal guard must never trap a summoned panel,

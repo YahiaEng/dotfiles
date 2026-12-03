@@ -11,7 +11,11 @@ PanelWindow {
     property date monthStart: new Date(today.getFullYear(), today.getMonth(), 1)
     signal notificationsRequested()
     signal dismissRequested()
-    anchors { top: true; bottom: true; left: true; right: true }
+    anchors { bottom: true; right: true }
+    margins.right: 8
+    margins.bottom: BarStyle.bottomGap
+    implicitWidth: Math.min(340, (screen?.width || 356) - 16)
+    implicitHeight: body.implicitHeight + 32
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: 0
     WlrLayershell.namespace: "quickshell-taskbar-calendar"
@@ -22,12 +26,9 @@ PanelWindow {
         monthStart = new Date(monthStart.getFullYear(), monthStart.getMonth() + delta, 1);
     }
 
-    MouseArea { anchors.fill: parent; onClicked: calendar.dismissRequested() }
     Rectangle {
         id: plate
-        anchors { right: parent.right; bottom: parent.bottom; rightMargin: 8; bottomMargin: BarStyle.bottomGap }
-        width: Math.min(340, parent.width - 16)
-        height: body.implicitHeight + 32
+        anchors.fill: parent
         radius: 12
         color: Colours.surfaceContainerHigh
         border.color: Qt.alpha(Colours.onSurface, 0.24)
@@ -86,7 +87,7 @@ PanelWindow {
         AtlasButton {
             width: parent.width
             text: "Open notifications"
-            onClicked: { calendar.notificationsRequested(); calendar.dismissRequested(); }
+            onClicked: calendar.notificationsRequested()
         }
     }
 }

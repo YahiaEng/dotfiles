@@ -15,6 +15,11 @@ PanelWindow {
     signal overviewRequested
     signal audioRequested
     signal settingsRequested
+    signal dismissRequested()
+    signal calendarRequested()
+    property bool calendarOpen: false
+    property bool popoutOpen: false
+    property bool idleHidden: false
     property bool taskbar: false
     property var lastActiveWindow: ({})
     Connections {
@@ -58,7 +63,36 @@ PanelWindow {
     readonly property bool autoHide: Prefs.getValue("bar.autohideDock")
     property bool revealed: false
     property int hoveredIndex: -2
-    readonly property bool collapsed: autoHide && !revealed && Compositor.overlapsBottom(screen, width, 52)
+    readonly property bool shouldHide: idleHidden || (autoHide && Compositor.overlapsBottom(screen, width, 52))
+    readonly property bool collapsed: shouldHide && !revealed && !popoutOpen
+    // Mango can send leave when the dock resizes under a stationary pointer.
+    // Keep the edge target stationary until the pointer moves onto the dock.
+    LazyLoader {
+        id: wakeStrip
+        active: dock.visible && dock.shouldHide && !dock.popoutOpen
+        PanelWindow {
+            screen: dock.screen
+            anchors { bottom: true; left: dock.taskbar; right: dock.taskbar }
+            implicitWidth: dock.implicitWidth
+            readonly property bool edgeOccupied: edgeHover.hovered
+            implicitHeight: 4
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "atlas-dock-reveal"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            color: "transparent"
+            TapHandler { onTapped: { dock.revealed = true; conceal.restart(); } }
+            HoverHandler {
+                id: edgeHover
+                onHoveredChanged: {
+                    if (hovered) {
+                        conceal.stop();
+                        dock.revealed = true;
+                    } else conceal.restart();
+                }
+            }
+        }
+    }
     property Item hintTarget: null
     function updateHint(button) {
         if (button.hovered) hintTarget = button;
@@ -103,11 +137,30 @@ PanelWindow {
         left: taskbar
         right: taskbar
     }
-    margins.bottom: taskbar || autoHide ? 0 : 8
+    margins.bottom: taskbar || autoHide || idleHidden ? 0 : 8
     implicitWidth: Math.min((screen?.width || 800) - 20, 166 + groups.length * cell)
     implicitHeight: collapsed ? 5 : taskbar ? 50 : 64
-    exclusiveZone: autoHide ? 0 : implicitHeight
+    exclusiveZone: autoHide ? 0 : taskbar ? 50 : 64
+    LazyLoader {
+        active: dock.popoutOpen
+        PanelWindow {
+            screen: dock.screen
+            anchors { top: true; bottom: true; left: true; right: true }
+            margins.bottom: dock.visible ? dock.implicitHeight : 0
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.namespace: "atlas-taskbar-dismiss"
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            color: "transparent"
+            MouseArea {
+                anchors.fill: parent
+                acceptedButtons: Qt.AllButtons
+                onPressed: dock.dismissRequested()
+            }
+        }
+    }
     HoverHandler {
+        id: dockHover
         onHoveredChanged: {
             if (hovered) {
                 conceal.stop();
@@ -119,7 +172,7 @@ PanelWindow {
     Timer {
         id: conceal
         interval: Motion.standardDuration
-        onTriggered: dock.revealed = false
+        onTriggered: dock.revealed = dockHover.hovered || !!wakeStrip.item?.edgeOccupied
     }
     TapHandler {
         enabled: dock.collapsed
@@ -137,6 +190,12 @@ PanelWindow {
         border.width: dock.taskbar || dock.glass ? 0 : 1
         GlassRim { anchors.fill: parent; visible: dock.glass && !dock.taskbar; cornerRadius: parent.radius }
         Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Qt.alpha(Colours.onSurface, 0.22); visible: dock.taskbar }
+    }
+    MouseArea {
+        anchors.fill: parent
+        enabled: dock.popoutOpen
+        acceptedButtons: Qt.AllButtons
+        onPressed: dock.dismissRequested()
     }
     readonly property int navigationWidth: launcher.width + (workspaceButton.visible ? workspaceButton.width : 0)
     readonly property real groupWidth: Math.max(0, Math.min(groups.length * cell,
@@ -218,6 +277,7 @@ PanelWindow {
                     AppLaunch.launchDesktop(modelData.entry.id + ".desktop");
             }
             onClicked: {
+                dock.dismissRequested();
                 const windows = modelData.windows;
                 if (!windows.length) {
                     launch();
@@ -274,7 +334,7 @@ PanelWindow {
             }
             Menu {
                 id: actions
-                onAboutToShow: dock.hintTarget = null
+                onAboutToShow: { dock.hintTarget = null; dock.dismissRequested(); }
                 popupType: Popup.Window
                 y: -implicitHeight
                 Instantiator {
@@ -321,6 +381,7 @@ PanelWindow {
                 }
                 Accessible.name: modelData.title
                 onClicked: {
+                    dock.dismissRequested();
                     if (!modelData.onlyMenu)
                         modelData.activate();
                     else {
@@ -331,6 +392,7 @@ PanelWindow {
                 TapHandler {
                     acceptedButtons: Qt.RightButton
                     onTapped: {
+                        dock.dismissRequested();
                         const p = parent.mapToItem(null, 0, 0);
                         parent.modelData.display(dock, p.x, p.y);
                     }
@@ -342,7 +404,7 @@ PanelWindow {
             width: 28
             text: "⋯"
             Accessible.name: "More tray icons"
-            onClicked: overflow.open()
+            onClicked: { dock.dismissRequested(); overflow.open(); }
             Menu {
                 id: overflow
                 popupType: Popup.Window
@@ -399,14 +461,14 @@ PanelWindow {
             id: dateButton
             visible: dock.taskbar; width: 79; height: 42
             Accessible.name: "Clock and calendar"
-            onClicked: calendarLoader.active = !calendarLoader.active
+            onClicked: dock.calendarRequested()
             LazyLoader {
                 id: calendarLoader
-                active: false
+                active: dock.visible && dock.calendarOpen
                 TaskbarCalendar {
                     screen: dock.screen
                     today: clock.date
-                    onDismissRequested: calendarLoader.active = false
+                    onDismissRequested: dock.dismissRequested()
                     onNotificationsRequested: dock.notificationsRequested()
                 }
             }

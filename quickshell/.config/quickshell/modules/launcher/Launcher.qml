@@ -1520,6 +1520,7 @@ PanelWindow {
     // ── Click-outside dismiss — Overview.qml's proven grab shape,
     //    reused verbatim (this task's own plan text names this line). ────
     SurfaceFocusGrab {
+        requested: !BarStyle.windows
         surface: launcherWindow
         onDismissed: launcherWindow._beginDismiss()
     }

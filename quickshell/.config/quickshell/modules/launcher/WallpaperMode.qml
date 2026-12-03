@@ -78,6 +78,7 @@ Item {
     property bool committed: false
     readonly property bool posterOnly: AppLaunch.softwareRendering || Prefs.getValue("appearance.staticArtwork")
     readonly property real posterHeight: Math.min(stageHeight * 0.41, width * 0.42)
+    readonly property real posterWidth: Math.min(width * 0.37, posterHeight * 1.56)
     implicitHeight: themeRow.height + 8 + tools.height + 14 + (gridMode ? grid.height : posterHeight)
     function pathFor(entry) { return home + "/Pictures/Wallpapers/" + entry; }
     function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
@@ -146,7 +147,7 @@ Item {
         height: root.posterHeight
         visible: root.ready && !root.gridMode
         clip: true
-        readonly property real face: Math.min(width * 0.37, height * 1.56)
+        readonly property real face: root.posterWidth
         readonly property real pitch: Math.max(38, Math.min(width * 0.098, height * 0.48))
         readonly property int flank: Math.ceil(width / (2 * pitch)) + 1
         readonly property int pool: 2 * flank + 1

@@ -218,7 +218,7 @@ PanelWindow {
     // The external compositors lack HyprlandFocusGrab. The top layer
     // receives outside presses below the overlay drawer and above clients.
     Variants {
-        model: Compositor.externalWorkspaces && NotifServer.centreOpen ? Quickshell.screens : []
+        model: !BarStyle.windows && Compositor.externalWorkspaces && NotifServer.centreOpen ? Quickshell.screens : []
         PanelWindow {
             required property var modelData
             screen: modelData
@@ -244,7 +244,7 @@ PanelWindow {
     // itself must toggle instead.
     SurfaceFocusGrab {
         surface: centreWindow
-        requested: NotifServer.centreOpen
+        requested: !BarStyle.windows && NotifServer.centreOpen
         onDismissed: centreWindow.close()
     }
 
