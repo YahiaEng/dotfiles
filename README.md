@@ -32,7 +32,7 @@ Install optional sessions after the shared desktop and Stow packages. Add `--pla
 
 On Mango, release either **Super** key on its own to open the Atlas menu. **Super+N** opens notification history, **Super+A** opens the audio panel, and **Super+E** opens Files. Use **Super+arrow** to focus a tiled neighbor and **Super+Shift+arrow** to move the window. **Super+1–9** selects a tag and **Super+Shift+1–9** moves the focused window to it. Mango draws windows without a colored border and removes a closed window immediately. Its workspace and opening animations remain enabled.
 
-The Atlas SDDM theme is opt-in. **Settings → Session → Use this appearance at login** installs a system-readable still and accent from the current theme. To use the bundled landscape, run `system/install-atlas-greeter --install`. To return to the preceding system theme, run `system/install-atlas-greeter --restore`. Both take effect the next time the greeter starts. An Arch VM exercised password failure and retry, authenticated sign-in and restoration of the stock greeter.
+The Atlas SDDM theme is opt-in. Its session picker shows Hyprland, Mango, Niri and Umbriel once each when their managed launchers are installed. Selecting any of these entries starts that compositor through UWSM. **Settings → Session → Use this appearance at login** installs a system-readable still and accent from the current theme. To use the bundled landscape, run `system/install-atlas-greeter --install`. To return to the preceding system theme, run `system/install-atlas-greeter --restore`. Both take effect the next time the greeter starts. An Arch VM exercised password failure and retry, authenticated sign-in and restoration of the stock greeter.
 
 ### Performance checks
 
@@ -172,7 +172,7 @@ For WSL2, stop the broken distro and attach its VHDX with `wsl.exe --mount "<pat
 
 Keep your existing Arch bootloader and display manager. The installer selects Vulkan drivers from the detected PCI graphics devices, selects CPU microcode by vendor, and adds an LTS fallback kernel. It adds Limine integration for an existing Limine installation using its initramfs generator. The bundled single-GPU passthrough hooks target the original NVIDIA desktop's PCI layout and SDDM. The native shell uses NetworkManager, BlueZ and UPower for connectivity and battery status.
 
-Reboot after installing or changing kernel drivers. Log into **Hyprland (uwsm-managed)** in your display manager or run this from a TTY.
+Reboot after installing or changing kernel drivers. Select **Hyprland** in the Atlas greeter (**Hyprland (uwsm-managed)** in the stock greeter) or run this from a TTY.
 
 ```bash
 uwsm start hyprland-uwsm.desktop
@@ -188,7 +188,7 @@ After the shared desktop is set up on native Arch, run:
 ./install.sh --niri
 ```
 
-Log out and select **Niri (dotfiles, UWSM)** in SDDM. For a TTY login, run `uwsm start -e -D niri -- niri --session`. To switch back, open **Settings → Session → Switch compositor**, choose **Log Out** in the power menu, then select **Hyprland (uwsm-managed)** at login. Save your work before logging out. Arch WSL2 continues to use Hyprland.
+Log out and select **Niri** in the Atlas greeter (**Niri (dotfiles, UWSM)** in the stock greeter). For a TTY login, run `uwsm start -e -D niri -- niri --session`. To switch back, open **Settings → Session → Switch compositor**, choose **Log Out** in the power menu, then select the managed Hyprland entry at login. Save your work before logging out. Arch WSL2 continues to use Hyprland.
 
 Niri shares the Quickshell bar, launcher, theme, wallpaper, panels and lock screen. Tap **Super** or press **Super+Shift+Space** for the main menu. **Super+Space** opens Apps, **Super+Tab** opens Niri's overview, and **Super+F1** shows its hotkeys. The bar follows each display's dynamic workspaces. **Super+1–0** addresses workspace positions on the focused display. A lone tiled window fills the usable workspace with the usual gaps. **Super+Shift+F** widens the focused column, and **Super+F** enters fullscreen.
 

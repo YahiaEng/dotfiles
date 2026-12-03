@@ -4,23 +4,23 @@ import QtQuick.Layouts
 
 Rectangle {
     id: desktop
-    color: "#18242b"
+    color: "#141a1d"
     property date now: new Date()
     property bool busy: false
     property bool failed: false
-    readonly property color ink: "#f4f4ef"
+    readonly property color ink: "#f1f2ed"
+    readonly property color muted: "#bac4c1"
     readonly property color accent: config.Accent
+    readonly property bool wide: width >= 840
     function login() {
-        if (busy || !account.editText.trim() || sessions.currentIndex < 0)
-            return;
+        const session = available.choices[sessions.currentIndex];
+        if (busy || !account.editText.trim() || !session) return;
         busy = true;
         failed = false;
-        sddm.login(account.editText, password.text, sessions.currentIndex);
+        sddm.login(account.editText, password.text, session.sessionIndex);
     }
     Timer {
-        interval: 1000
-        repeat: true
-        running: true
+        interval: 1000; running: desktop.wide; repeat: true
         onTriggered: desktop.now = new Date()
     }
     Connections {
@@ -32,112 +32,79 @@ Rectangle {
             password.forceActiveFocus();
         }
     }
+    AtlasSessions { id: available }
     Image {
-        anchors.fill: parent
+        id: landscape
+        anchors { left: panel.right; right: parent.right; top: parent.top; bottom: parent.bottom }
+        visible: desktop.wide
         source: config.Background
         fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        opacity: status === Image.Ready ? 1 : 0
-        Behavior on opacity {
-            NumberAnimation {
-                duration: 180
+        clip: true
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop { position: 0.55; color: "transparent" }
+                GradientStop { position: 1; color: "#bc10181c" }
+            }
+        }
+        Column {
+            anchors { right: parent.right; bottom: parent.bottom; margins: Math.min(64, desktop.height * 0.055) }
+            Text {
+                anchors.right: parent.right
+                text: Qt.formatTime(desktop.now, "hh:mm")
+                color: desktop.ink; font.family: "Noto Sans"; font.weight: Font.Light
+                font.pixelSize: Math.min(104, desktop.height * 0.13)
+            }
+            Text {
+                anchors.right: parent.right
+                text: Qt.formatDate(desktop.now, "dddd, d MMMM")
+                color: desktop.ink; font.pixelSize: 20
             }
         }
     }
     Rectangle {
-        anchors.fill: parent
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop {
-                position: 0
-                color: "#c3142026"
-            }
-            GradientStop {
-                position: 1
-                color: "#40142026"
-            }
-        }
-    }
-    Column {
-        visible: desktop.width >= 830
-        anchors.left: parent.left
-        anchors.leftMargin: desktop.width * 0.08
-        anchors.verticalCenter: parent.verticalCenter
-        Text {
-            text: Qt.formatTime(desktop.now, "hh:mm")
-            font.pixelSize: Math.max(58, desktop.height / 8)
-            color: desktop.ink
-        }
-        Text {
-            text: Qt.formatDate(desktop.now, "dddd, d MMMM")
-            font.pixelSize: 22
-            color: desktop.ink
-        }
-    }
-    Rectangle {
-        width: Math.min(416, parent.width - 28)
-        height: Math.min(parent.height - 16, form.implicitHeight + 48)
-        anchors.right: parent.right
-        anchors.rightMargin: desktop.width >= 830 ? desktop.width * 0.08 : (desktop.width - width) / 2
-        anchors.verticalCenter: parent.verticalCenter
-        radius: 22
-        color: "#e318292f"
-        border.color: "#52686c"
+        id: panel
+        width: desktop.wide ? Math.max(360, Math.min(540, desktop.width * 0.35)) : desktop.width
+        height: desktop.height
+        color: "#151c1f"
         Flickable {
             anchors.fill: parent
-            anchors.margins: 23
             clip: true
-            contentHeight: form.implicitHeight
+            contentHeight: Math.max(height, body.implicitHeight + 54)
             boundsBehavior: Flickable.StopAtBounds
             ColumnLayout {
-                id: form
-                width: parent.width
-                spacing: 9
+                id: body
+                width: Math.min(360, panel.width - 56)
+                x: (panel.width - width) / 2
+                y: Math.max(24, (parent.height - implicitHeight) / 2)
+                spacing: 0
                 RowLayout {
-                    spacing: 16
-                    Image {
-                        source: "avatar.png"
-                        Layout.preferredWidth: 62
-                        Layout.preferredHeight: 62
-                        sourceSize: Qt.size(124, 124)
-                        fillMode: Image.PreserveAspectFit
-                    }
-                    Column {
-                        spacing: 2
-                        Text { text: "Atlas Shell"; color: desktop.accent; font.pixelSize: 15; font.weight: Font.DemiBold }
-                        Text { text: "Sign in"; color: desktop.ink; font.pixelSize: 30 }
-                    }
+                    spacing: 10
+                    Image { source: "avatar.png"; Layout.preferredWidth: 38; Layout.preferredHeight: 38; fillMode: Image.PreserveAspectFit }
+                    Text { text: "Atlas Shell"; font.family: "Noto Sans"; font.pixelSize: 17; font.weight: Font.Medium; color: desktop.ink }
                 }
-                Label {
-                    text: "Account"
-                    color: desktop.ink
+                Text {
+                    text: "Sign in"; color: desktop.ink
+                    font.family: "Noto Serif"; font.pixelSize: 48
+                    Layout.topMargin: 24; Layout.bottomMargin: 20
                 }
+                Label { font.family: "Noto Sans"; text: "Account"; color: desktop.muted; Layout.bottomMargin: 6 }
                 AtlasChoice {
-                    accent: desktop.accent
                     id: account
-                    editable: true
-                    Layout.fillWidth: true
-                    model: userModel
-                    textRole: "name"
-                    currentIndex: userModel.lastIndex
+                    Layout.fillWidth: true; editable: true; accent: desktop.accent
+                    model: userModel; textRole: "name"; currentIndex: userModel.lastIndex
                     Accessible.name: "Account"
                     Component.onCompleted: editText = userModel.lastUser || currentText
                 }
-                Label {
-                    text: "Password"
-                    color: desktop.ink
-                }
+                Label { font.family: "Noto Sans"; text: "Password"; color: desktop.muted; Layout.topMargin: 14; Layout.bottomMargin: 6 }
                 TextField {
                     id: password
-                    Layout.fillWidth: true
-                    implicitHeight: 42
-                    color: desktop.ink
-                    selectionColor: desktop.accent
-                    leftPadding: 12
+                    Layout.fillWidth: true; implicitHeight: 44
+                    leftPadding: 14; font.family: "Noto Sans"; font.pixelSize: 16
+                    color: desktop.ink; selectionColor: desktop.accent
                     background: Rectangle {
-                        radius: 9
-                        color: "#263a41"
-                        border.color: password.activeFocus ? desktop.accent : "#667b81"
+                        radius: 7; color: "#20282b"
+                        border.color: password.activeFocus ? desktop.accent : "#475358"
                     }
                     echoMode: TextInput.Password
                     inputMethodHints: Qt.ImhSensitiveData
@@ -146,68 +113,40 @@ Rectangle {
                     Component.onCompleted: forceActiveFocus()
                 }
                 Label {
-                    color: desktop.failed ? "#ffc1bb" : desktop.ink
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: implicitHeight
-                    text: desktop.failed ? "Sign-in failed. Try your password again." : keyboard.capsLock ? "Caps Lock is on" : " "
+                    visible: desktop.failed || keyboard.capsLock
+                    Layout.fillWidth: true; Layout.topMargin: 5
+                    wrapMode: Text.Wrap
+                    text: desktop.failed ? "Sign-in failed. Try your password again." : "Caps Lock is on"
+                    color: desktop.failed ? "#ffbbb4" : desktop.muted
                     Accessible.role: Accessible.AlertMessage
                 }
-                Label {
-                    text: "Desktop session"
-                    color: desktop.ink
-                }
+                Label { font.family: "Noto Sans"; text: "Desktop session"; color: desktop.muted; Layout.topMargin: 14; Layout.bottomMargin: 6 }
                 AtlasChoice {
-                    accent: desktop.accent
                     id: sessions
-                    model: sessionModel
-                    textRole: "name"
-                    currentIndex: sessionModel.lastIndex
-                    Layout.fillWidth: true
+                    accent: desktop.accent; Layout.fillWidth: true
+                    model: available.choices; textRole: "label"
+                    currentIndex: available.preferredIndex
+                    onActivated: index => available.selectedFile = available.choices[index].file
                     Accessible.name: "Desktop session"
                 }
                 AtlasChoice {
-                    accent: desktop.accent
                     visible: keyboard.layouts.length > 1
-                    Layout.fillWidth: true
-                    model: keyboard.layouts
-                    textRole: "longName"
-                    currentIndex: keyboard.currentLayout
+                    accent: desktop.accent; Layout.fillWidth: true; Layout.topMargin: 10
+                    model: keyboard.layouts; textRole: "longName"; currentIndex: keyboard.currentLayout
                     onActivated: index => keyboard.currentLayout = index
                     Accessible.name: "Keyboard layout"
                 }
-                Button {
-                    id: submit
-                    implicitHeight: 43
-                    contentItem: Text {
-                        text: submit.text
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                        font.pixelSize: 16
-                        font.weight: Font.DemiBold
-                        color: desktop.accent.hslLightness > 0.55 ? "#18242b" : "#ffffff"
-                    }
-                    background: Rectangle {
-                        radius: 9
-                        color: submit.down ? Qt.darker(desktop.accent, 1.18) : desktop.accent
-                        border.width: submit.visualFocus ? 2 : 0
-                        border.color: desktop.ink
-                    }
+                AtlasButton {
+                    Layout.fillWidth: true; Layout.topMargin: 20
+                    accent: desktop.accent; primary: true
                     text: desktop.busy ? "Signing in…" : "Sign in"
-                    Layout.fillWidth: true
-                    enabled: !desktop.busy
+                    enabled: !desktop.busy && sessions.currentIndex >= 0
                     onClicked: desktop.login()
                 }
                 RowLayout {
-                    Button {
-                        visible: sddm.canReboot
-                        text: "Restart"
-                        onClicked: sddm.reboot()
-                    }
-                    Button {
-                        visible: sddm.canPowerOff
-                        text: "Shut down"
-                        onClicked: sddm.powerOff()
-                    }
+                    Layout.topMargin: 26; spacing: 8
+                    AtlasButton { accent: desktop.accent; visible: sddm.canReboot; text: "Restart"; onClicked: sddm.reboot() }
+                    AtlasButton { accent: desktop.accent; visible: sddm.canPowerOff; text: "Shut down"; onClicked: sddm.powerOff() }
                 }
             }
         }
