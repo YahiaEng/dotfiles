@@ -39,6 +39,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import ".."
 
 Singleton {
     id: root
@@ -121,9 +122,13 @@ Singleton {
         { pageIdx: 2, section: "Capsules", label: "Power", keywords: "bar entry power menu glyph" },
 
         // ── pageIdx 3 — Audio ─────────────────────────────────────────────
+        { pageIdx: 3, section: "Interface sounds", label: "Control sounds", keywords: "audio feedback click chime sound" },
+        { pageIdx: 3, section: "Interface sounds", label: "Notification sounds", keywords: "audio feedback click chime sound" },
+        { pageIdx: 3, section: "Interface sounds", label: "Interface volume", keywords: "audio feedback click chime sound" },
+        { pageIdx: 3, section: "Interface sounds", label: "Preview sound", keywords: "audio feedback click chime sound" },
         { pageIdx: 3, section: "Output", label: "Master volume", keywords: "audio volume sound output speaker" },
         { pageIdx: 3, section: "Output", label: "Mute", keywords: "audio mute output speaker sound" },
-        { pageIdx: 3, section: "Output", label: "Output device", keywords: "audio output device speaker headphone" },
+        { pageIdx: 3, section: "Output", label: "Output device", keywords: "line out audio output device speaker headphone" },
         { pageIdx: 3, section: "Output", label: "Output device switch failed", keywords: "audio output device error failed" },
         { pageIdx: 3, section: "Input", label: "Input device", keywords: "audio input mic microphone device" },
         { pageIdx: 3, section: "Input", label: "Input level", keywords: "audio input mic microphone volume level" },
@@ -334,4 +339,45 @@ Singleton {
         { pageIdx: 18, section: "Shell", label: "Shell", keywords: "about shell quickshell config surfaces" },
         { pageIdx: 18, section: "Shell", label: "Credits", keywords: "about credits caelestia end-4 dots-hyprland reference" }
     ]
+    function search(query) {
+        var q = query.trim().toLowerCase();
+        if (q.length === 0)
+            return [];
+        var out = [];
+        var rows = root.rows;
+        for (var i = 0; i < rows.length; i++) {
+            var row = rows[i];
+            if (row.label === "Switch compositor" && (Compositor.isWeaselway || !(Compositor.externalWorkspaces || Compositor.alternateSessionInstalled)))
+                continue;
+            if (row.label === "Idle lock" && !Compositor.externalWorkspaces)
+                continue;
+            const slug = PageRegistry.pages[row.pageIdx]?.slug;
+            if (Compositor.externalWorkspaces && ["display", "input", "window-manager"].includes(slug)) continue;
+            if ((Compositor.isNiri && slug === "bar" && (row.section === "Idle behaviour" || row.label === "Gaming mode"))
+                || (Compositor.externalWorkspaces && slug === "session" && row.label === "Bar watchdog")
+                || (Compositor.externalWorkspaces && slug === "session" && row.label !== "Idle lock" && ["Idle & lock", "Gaming", "Screen recording"].includes(row.section)))
+                continue;
+            var haystack = (row.label + " " + row.section + " " + (row.keywords || "")).toLowerCase();
+            if (haystack.indexOf(q) !== -1) {
+                out.push(row);
+                // Capped at a sane result count — a runaway match list is
+                // no more useful than the unfiltered page list it
+                // replaces.
+                if (out.length >= 20)
+                    break;
+            }
+        }
+        if (Compositor.externalWorkspaces) {
+            const label = "Edit " + Compositor.sessionName + " settings";
+            const destinations = {"display": "display output monitor scaling resolution refresh",
+                "input": "input keyboard mouse touchpad", "window-manager": "window manager gaps layout"};
+            for (const [slug, keywords] of Object.entries(destinations)) {
+                if (!(keywords + " " + label.toLowerCase() + " config").includes(q)) continue;
+                const pageIdx = PageRegistry.pages.findIndex(page => page.slug === slug);
+                out.unshift({pageIdx, section: Compositor.sessionName + " configuration", label});
+            }
+        }
+        return out;
+    }
+
 }

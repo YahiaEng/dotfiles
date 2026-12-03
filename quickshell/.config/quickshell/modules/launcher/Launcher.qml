@@ -59,6 +59,7 @@ PanelWindow {
     // which destroys the wl_surface (D-14's zero-idle doctrine) rather
     // than merely hiding it — same contract as Dashboard.qml/Overview.qml.
     signal dismissRequested()
+    signal settingsRowRequested(var row)
 
     // Threaded in from shell.qml's single resolution point (quick task
     // 260823-9ak Task 6 D-5, split into two predicates by quick task
@@ -229,7 +230,8 @@ PanelWindow {
     // Menu, wallpaper and utility searches have their own models. Build and
     // sort the application catalog only while a view actually consumes it.
     readonly property var sortedApps: {
-        if (resultsLoader.sourceComponent !== appsComponent && resultsLoader.sourceComponent !== appGridComponent)
+        if (resultsLoader.sourceComponent !== appsComponent && resultsLoader.sourceComponent !== appGridComponent
+                && !(resultsLoader.sourceComponent === commandComponent && LauncherState.mode !== LauncherState.modeCommands))
             return [];
         const hidden = new Set(Prefs.getValue("launcher.hiddenApps"));
         const favourites = {};
@@ -1012,6 +1014,9 @@ PanelWindow {
                 id: resultsLoader
                 width: parent.width
                 sourceComponent: {
+                    if (LauncherState.query.trim() && (LauncherState.mode === LauncherState.modeApps
+                        || (LauncherState.mode === LauncherState.modeMenu && !LauncherState.navStack.length)))
+                        return commandComponent;
                     switch (LauncherState.mode) {
                     case LauncherState.modeCalc:
                         return calcComponent;
@@ -1284,6 +1289,10 @@ PanelWindow {
                 id: commandComponent
 
                 CommandMode {
+                    unified: LauncherState.mode !== LauncherState.modeCommands
+                    apps: unified ? launcherWindow.sortedApps : []
+                    onAppRequested: entry => launcherWindow.launchEntry(entry)
+                    onSettingsRequested: row => launcherWindow.settingsRowRequested(row)
                     dismissCallback: launcherWindow._beginDismiss
                 }
             }

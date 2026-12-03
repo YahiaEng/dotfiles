@@ -152,46 +152,7 @@ QtObject {
     property string searchText: ""
     property string pendingRowLabel: ""
 
-    readonly property var searchResults: {
-        var q = root.searchText.trim().toLowerCase();
-        if (q.length === 0)
-            return [];
-        var out = [];
-        var rows = RowIndex.rows;
-        for (var i = 0; i < rows.length; i++) {
-            var row = rows[i];
-            if (row.label === "Switch compositor" && (Compositor.isWeaselway || !(Compositor.externalWorkspaces || Compositor.alternateSessionInstalled)))
-                continue;
-            if (row.label === "Idle lock" && !Compositor.externalWorkspaces)
-                continue;
-            const slug = PageRegistry.pages[row.pageIdx]?.slug;
-            if (Compositor.externalWorkspaces && ["display", "input", "window-manager"].includes(slug)) continue;
-            if ((Compositor.isNiri && slug === "bar" && (row.section === "Idle behaviour" || row.label === "Gaming mode"))
-                || (Compositor.externalWorkspaces && slug === "session" && row.label === "Bar watchdog")
-                || (Compositor.externalWorkspaces && slug === "session" && row.label !== "Idle lock" && ["Idle & lock", "Gaming", "Screen recording"].includes(row.section)))
-                continue;
-            var haystack = (row.label + " " + row.section + " " + (row.keywords || "")).toLowerCase();
-            if (haystack.indexOf(q) !== -1) {
-                out.push(row);
-                // Capped at a sane result count — a runaway match list is
-                // no more useful than the unfiltered page list it
-                // replaces.
-                if (out.length >= 20)
-                    break;
-            }
-        }
-        if (Compositor.externalWorkspaces) {
-            const label = "Edit " + Compositor.sessionName + " settings";
-            const destinations = {"display": "display output monitor scaling resolution refresh",
-                "input": "input keyboard mouse touchpad", "window-manager": "window manager gaps layout"};
-            for (const [slug, keywords] of Object.entries(destinations)) {
-                if (!(keywords + " " + label.toLowerCase() + " config").includes(q)) continue;
-                const pageIdx = PageRegistry.pages.findIndex(page => page.slug === slug);
-                out.unshift({pageIdx, section: Compositor.sessionName + " configuration", label});
-            }
-        }
-        return out;
-    }
+    readonly property var searchResults: RowIndex.search(searchText)
 
     // Task 2 (ConnectivityPage) — the shared relay every page uses to
     // reach the guarded `openPanel()` summon path, since a dynamically

@@ -89,11 +89,13 @@ Item {
     function activate() {
         if (!selection || committed) return;
         committed = true;
+        InterfaceSounds.play("confirm");
         dwell.stop();
         previewPath = "";
         AppLaunch.execDetached([picker, "--set", selection]);
         if (dismissCallback) dismissCallback();
     }
+    onCurrentIndexChanged: if (ready && count) InterfaceSounds.play("tick")
     onFilteredChanged: currentIndex = Math.max(0, Math.min(currentIndex, filtered.length - 1))
     onSelectionChanged: {
         settledSelection = "";

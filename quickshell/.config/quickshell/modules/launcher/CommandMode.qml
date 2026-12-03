@@ -49,6 +49,7 @@ import "."
 import "../dashboard"
 import "../packages"
 import "../appearance"
+import "../settings"
 import "fuzzy.js" as Fuzzy
 
 Item {
@@ -58,6 +59,10 @@ Item {
     height: Math.min(360, Math.max(root.count, 1) * 40)
 
     property var dismissCallback: null
+    property bool unified: false
+    property var apps: []
+    signal appRequested(var entry)
+    signal settingsRequested(var row)
 
     // Flat leaf list, built once off the singleton's own data. A node is a
     // SUBMENU when it has `children` and a LEAF otherwise — MenuTree.qml's
@@ -87,7 +92,7 @@ Item {
     // Empty query keeps the tree's own declaration order, which is the
     // useful default — it is the same order the Super-tap menu presents.
     readonly property var _rows: {
-        const q = LauncherState.queryArg.trim();
+        const q = (unified ? LauncherState.query : LauncherState.queryArg).trim().toLowerCase();
         if (q.length === 0)
             return root._leaves;
         const scored = [];
@@ -99,6 +104,24 @@ Item {
                     _score: s
                 });
         }
+        if (unified) {
+            for (const entry of apps) {
+                const score = Fuzzy.score(q, entry.name || "");
+                if (score >= 0)
+                    scored.push({row: {node: {text: entry.name, app: entry}, trail: "Application"}, _score: score});
+            }
+            for (const setting of RowIndex.search(q)) {
+                const direct = Fuzzy.score(q, setting.label);
+                scored.push({row: {node: {text: setting.label, setting}, trail: "Settings · " + PageRegistry.pages[setting.pageIdx].label},
+                    _score: Math.max(q.length + 2, direct)});
+            }
+            for (const hit of scored) {
+                const name = hit.row.node.text.toLowerCase().replace(/^[^a-z0-9]+/, "");
+                if (name === q) hit._score += 1000;
+                else if (name.startsWith(q)) hit._score += 100;
+                if (hit.row.node.mode === q) hit._score += 1000;
+            }
+        }
         scored.sort(function (a, b) {
             return b._score - a._score;
         });
@@ -109,13 +132,15 @@ Item {
 
     property int currentIndex: 0
     readonly property int count: root._rows.length
-    onCountChanged: root.currentIndex = 0
+    on_RowsChanged: root.currentIndex = 0
 
     function activate() {
         const row = root._rows[root.currentIndex];
         if (!row)
             return;
         const node = row.node;
+        if (node.app) { appRequested(node.app); return; }
+        if (node.setting) { settingsRequested(node.setting); return; }
 
         if (node.workbench) {
             PackagesBackend.openWorkbench("", node.workbench);
@@ -156,7 +181,7 @@ Item {
         id: commandListView
         anchors.fill: parent
         clip: true
-        interactive: false
+        interactive: contentHeight > height
         model: root._rows
         currentIndex: root.currentIndex
 

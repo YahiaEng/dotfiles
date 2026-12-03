@@ -8,6 +8,7 @@ FocusScope {
     palette: AtlasPalette {}
 
     required property var backend
+    readonly property var hostScreen: orbit.QsWindow.window?.screen
     property string day: ""
     readonly property var hours: backend ? backend.hoursForDay(day) : []
     property int selected: 0
@@ -154,14 +155,14 @@ FocusScope {
             onClicked: Prefs.setValue("weather.rotate", !orbit.rotate)
         }
         SurfaceAction {
-            visible: Prefs.getValue("weather.pin")
+            visible: DesktopLayout.enabled(orbit.hostScreen, "weather")
             glyph: "open_with"; hint: "Position floating forecast"
-            onClicked: orbit.backend.editCompanion(orbit.QsWindow.window?.screen?.name || "")
+            onClicked: DesktopLayout.editingOutput = orbit.hostScreen?.name || ""
         }
         SurfaceAction {
-            glyph: "push_pin"; emphasized: Prefs.getValue("weather.pin")
+            glyph: "push_pin"; emphasized: DesktopLayout.enabled(orbit.hostScreen, "weather")
             hint: emphasized ? "Unpin forecast" : "Pin forecast"
-            onClicked: Prefs.setValue("weather.pin", !emphasized)
+            onClicked: DesktopLayout.update(orbit.hostScreen, "weather", {enabled: !emphasized})
         }
     }
 }

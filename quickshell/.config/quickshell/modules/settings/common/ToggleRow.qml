@@ -21,6 +21,7 @@ Control {
     property string subtext: ""
     property bool checked: false
     signal toggled(value: bool)
+    onToggled: value => Qt.callLater(() => InterfaceSounds.play(value ? "on" : "off"))
 
     // Bug 2 re-check (operator: "still flashes... shows one state for a
     // split second before switching to the correct one"). The prior

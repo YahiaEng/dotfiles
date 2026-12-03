@@ -63,6 +63,7 @@
 // that rejection stands. One label was overridden, not the principle.
 import QtQml
 import QtQuick
+import QtQuick.Window
 import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
@@ -158,7 +159,9 @@ Item {
     // ── Chips (D-25) — the retired daemon's own order: Gaming, DND, Dark. Glyph picks
     //    are discretion (all Material Symbols Rounded ligature names,
     //    live-confirmed to render as real glyphs, not tofu). ─────────────
-    readonly property var chipModel: [
+    readonly property var order: Prefs.getValue("quick.controls")
+    readonly property var catalog: [
+        { name: "output", label: "Audio output", glyph: "speaker", tooltip: "Choose a playback device", panel: "audio", chevronTooltip: "" },
         { name: "gaming", label: "Gaming", glyph: "sports_esports", tooltip: "Toggle gaming mode — disables idle timeout and notification popups while you play", panel: "", chevronTooltip: "" },
         { name: "dnd", label: "DND", glyph: "do_not_disturb_on", tooltip: "Toggle Do Not Disturb — silences notifications", panel: "", chevronTooltip: "" },
         { name: "dark", label: "Dark", glyph: "dark_mode", tooltip: "Open the theme picker to switch the desktop's colour palette", panel: "", chevronTooltip: "" },
@@ -166,6 +169,38 @@ Item {
         { name: "wifi", label: "Wi-Fi", glyph: "wifi", tooltip: "Turn the Wi-Fi radio on or off — open the arrow for networks and saved connections", panel: "wifi", chevronTooltip: "Open the Wi-Fi panel" },
         { name: "bluetooth", label: "Bluetooth", glyph: "bluetooth", tooltip: "Turn the Bluetooth adapter on or off — open the arrow for devices", panel: "bluetooth", chevronTooltip: "Open the Bluetooth panel" }
     ].filter(chip => !Compositor.isNiri || chip.name !== "gaming")
+
+    readonly property var chipModel: order.map(id => catalog.find(c => c.name === id)).filter(Boolean)
+    readonly property string sinkName: audioBackend?.defaultSink?.name ?? ""
+    property string portLabel: ""
+    readonly property string outputLabel: portLabel || audioBackend?.deviceLabel(audioBackend.defaultSink) || "Audio output"
+    readonly property bool needsPort: !!root.Window.window?.visible && visible && order.includes("output") && !!sinkName
+    function refreshPort() {
+        portLabel = "";
+        if (needsPort && !portProbe.running) portProbe.running = true;
+    }
+    onNeedsPortChanged: Qt.callLater(refreshPort)
+    onSinkNameChanged: Qt.callLater(refreshPort)
+    Process {
+        id: portProbe
+        command: ["pactl", "-f", "json", "list", "sinks"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const sink = JSON.parse(text).find(s => s.name === root.sinkName);
+                    root.portLabel = sink?.ports?.find(p => p.name === sink.active_port)?.description || "";
+                } catch (_) { root.portLabel = ""; }
+            }
+        }
+    }
+    function moveChip(name, step) {
+        const next = order.slice();
+        const i = next.indexOf(name);
+        if (i < 0 || i + step < 0 || i + step >= next.length) return;
+        next.splice(i, 1);
+        next.splice(i + step, 0, name);
+        Prefs.setValue("quick.controls", next);
+    }
 
     // One inline component definition — all six chips are the same
     // object with different data (name/label/glyph), per the original
@@ -185,7 +220,7 @@ Item {
         // plan's new behaviour): a tile whose backend seam is still null
         // renders disabled with an explanatory tooltip rather than a
         // default value that reads as real truth.
-        readonly property bool reachable: ToggleState.chipReachable(chipName)
+        readonly property bool reachable: chipName === "output" ? !!root.audioBackend : ToggleState.chipReachable(chipName)
         readonly property string unavailableReason: ToggleState.chipUnavailableReason(chipName)
 
         // Smoothly interpolated 0..1 lit progress — drives both the
@@ -366,7 +401,11 @@ Item {
                     rippleGrowAnim.to = d;
                     rippleGrowAnim.start();
                 }
-                onClicked: ToggleState.pressChipByName(chipItem.chipName)
+                onClicked: {
+                    InterfaceSounds.play("click");
+                    if (chipItem.chipName === "output") root.openPanel("audio");
+                    else ToggleState.pressChipByName(chipItem.chipName);
+                }
 
                 NumberAnimation {
                     id: rippleGrowAnim
@@ -437,24 +476,25 @@ Item {
         }
     }
 
-    Row {
+    Grid {
         id: chipsRow
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: root.chipHeight
+        columns: Math.max(1, Math.min(root.chipModel.length, Math.floor((width + spacing) / (68 + spacing))))
+        height: implicitHeight
         spacing: root.spacingSm
 
         Repeater {
             model: root.chipModel
             delegate: ToggleChip {
-                width: (chipsRow.width - root.spacingSm * (root.chipModel.length - 1)) / root.chipModel.length
-                height: chipsRow.height
+                width: Math.max(1, (chipsRow.width - root.spacingSm * (chipsRow.columns - 1)) / chipsRow.columns)
+                height: root.chipHeight
                 chipName: modelData.name
-                chipLabel: modelData.label
+                chipLabel: modelData.name === "output" ? root.outputLabel : modelData.label
                 chipGlyph: modelData.glyph
                 chipTooltip: modelData.tooltip
-                chipPanel: modelData.panel
+                chipPanel: modelData.name === "output" ? "" : modelData.panel
                 chipChevronTooltip: modelData.chevronTooltip
             }
         }
@@ -600,7 +640,7 @@ Item {
 
         Rectangle {
             id: presetOutline
-            anchors.fill: parent
+            anchors.fill: presetRow
             radius: height / 2
             color: "transparent"
             border.width: 1
@@ -609,7 +649,7 @@ Item {
 
         Row {
             id: presetRow
-            anchors.fill: parent
+            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; right: editButton.left; rightMargin: 6 }
 
             Repeater {
                 model: root.presetModel
@@ -621,6 +661,53 @@ Item {
                     segValue: modelData.value
                     segLabel: modelData.display
                     segTooltip: modelData.description
+                }
+            }
+        }
+        AtlasButton {
+            id: editButton
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            width: 42; height: 38
+            text: "tune"
+            font.family: Design.symbolFontFamily
+            Accessible.name: "Edit Quick Controls"
+            onClicked: controlsEditor.open()
+            Popup {
+                id: controlsEditor
+                popupType: Popup.Window
+                palette: AtlasPalette {}
+                padding: 12
+                x: editButton.width - width
+                y: -height - 4
+                width: 290
+                background: Rectangle { color: Colours.surfaceContainerHigh; border.color: Colours.outline; radius: 12 }
+                contentItem: Column {
+                    spacing: 3
+                    ShellText { text: "Quick Controls"; font.bold: true; font.pixelSize: 17; color: Colours.onSurface }
+                    Repeater {
+                        model: root.chipModel.concat(root.catalog.filter(c => !root.order.includes(c.name)))
+                        Row {
+                            id: editorRow
+                            required property var modelData
+                            readonly property int slot: root.order.indexOf(modelData.name)
+                            width: parent.width
+                            AtlasButton {
+                                width: 180; height: 32
+                                text: (editorRow.slot >= 0 ? "✓  " : "+  ") + editorRow.modelData.label
+                                onClicked: {
+                                    const id = editorRow.modelData.name;
+                                    Prefs.setValue("quick.controls", editorRow.slot >= 0 ? root.order.filter(n => n !== id) : root.order.concat(id));
+                                }
+                            }
+                            AtlasButton { width: 40; height: 32; text: "↑"; Accessible.name: "Move earlier"; enabled: editorRow.slot > 0; onClicked: root.moveChip(editorRow.modelData.name, -1) }
+                            AtlasButton { width: 40; height: 32; text: "↓"; Accessible.name: "Move later"; enabled: editorRow.slot >= 0 && editorRow.slot < root.order.length - 1; onClicked: root.moveChip(editorRow.modelData.name, 1) }
+                        }
+                    }
+                    Row {
+                        AtlasButton { text: "Reset"; onClicked: Prefs.setValue("quick.controls", ["gaming","dnd","dark","volume","wifi","bluetooth"]) }
+                        AtlasButton { text: "Done"; onClicked: controlsEditor.close() }
+                    }
                 }
             }
         }

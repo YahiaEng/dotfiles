@@ -3,6 +3,8 @@ import QtQuick.Controls
 
 ToolButton {
     id: button
+    property string activationSound: "click"
+    onClicked: if (activationSound) InterfaceSounds.play(activationSound)
     palette: AtlasPalette {}
     horizontalPadding: 8
     verticalPadding: 4

@@ -144,6 +144,10 @@ Singleton {
                     mode: "wallpaper"
                 },
                 {
+                    text: "Edit desktop widgets",
+                    command: "qs ipc call desktopWidgets edit"
+                },
+                {
                     text: "  Icon theme",
                     // Superseded by the Atelier (quick task
                     // 260828-ah9, D-01) — `appearance` wins over

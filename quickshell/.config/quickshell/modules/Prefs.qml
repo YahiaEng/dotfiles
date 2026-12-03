@@ -285,6 +285,11 @@ Singleton {
         // `Atelier.qml`'s own `setTab()` every time the tab changes, so
         // the tab you left on is the tab you return to.
         "weather.rotate",
+        "sound.controls",
+        "sound.notifications",
+        "sound.volume",
+        "quick.controls",
+        "desktop.widgets",
         "weather.pin",
         "weather.corners",
         "appearance.staticArtwork",
@@ -444,6 +449,11 @@ Singleton {
         // Quick task 260828-ah9 — the Atelier opens on Icons by default,
         // the D-01 "Ctrl-A browse" precedent's own primary surface.
         "weather.rotate": false,
+        "sound.controls": false,
+        "sound.notifications": false,
+        "sound.volume": 0.5,
+        "quick.controls": ["gaming", "dnd", "dark", "volume", "wifi", "bluetooth"],
+        "desktop.widgets": {},
         "weather.pin": false,
         "weather.corners": {},
         "appearance.staticArtwork": false,
@@ -531,6 +541,16 @@ Singleton {
     }
 
     function validDesktopPreference(path, value) {
+        if (path === "desktop.widgets") {
+            const record = obj => obj && typeof obj === "object" && !Array.isArray(obj);
+            return record(value) && Object.values(value).every(display => record(display) && Object.entries(display).every(([id, card]) =>
+                ["weather", "clock", "media"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
+                    key === "enabled" || key === "large" ? typeof v === "boolean" :
+                    (key === "x" || key === "y") && Number.isFinite(v) && v >= 0 && v <= 1)));
+        }
+        if (path === "quick.controls") return Array.isArray(value) && value.length <= 7
+            && new Set(value).size === value.length && value.every(id => ["gaming","dnd","dark","volume","wifi","bluetooth","output"].includes(id));
+        if (path === "sound.volume") return Number.isFinite(value) && value >= 0 && value <= 1;
         if (path === "bar.layout") return ["rails", "taskbar", "dock"].includes(value);
         if (path === "wallpaper.favorites" || path === "bar.hiddenDockApps") return Array.isArray(value) && value.every(entry => typeof entry === "string");
         if (path === "weather.corners")

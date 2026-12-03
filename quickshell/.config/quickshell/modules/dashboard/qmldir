@@ -110,7 +110,8 @@ PlayerEqualizer 1.0 PlayerEqualizer.qml
 AtlasSpectrum 1.0 AtlasSpectrum.qml
 MediaTab 1.0 MediaTab.qml
 PerformanceTab 1.0 PerformanceTab.qml
-ForecastCompanion 1.0 ForecastCompanion.qml
+DesktopWidgets 1.0 DesktopWidgets.qml
+singleton DesktopLayout 1.0 DesktopLayout.qml
 ForecastOrbit 1.0 ForecastOrbit.qml
 WeatherTab 1.0 WeatherTab.qml
 MediaBackend 1.0 MediaBackend.qml

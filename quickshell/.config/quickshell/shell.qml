@@ -765,16 +765,45 @@ ShellRoot {
 
     WeatherBackend {
         id: weatherBackendInstance
-        drawerOpen: !lockInstance.lock.locked && (dashboardLoader.active || forecastCards.instances.some(item => item.active))
+        drawerOpen: !lockInstance.lock.locked && (dashboardLoader.active || widgetEditor.item?.weatherEnabled || forecastCards.instances.some(item => item.visible && item.weatherEnabled))
     }
 
     Variants {
         id: forecastCards
         model: Quickshell.screens
-        LazyLoader {
+        DesktopWidgets {
             required property var modelData
-            active: Prefs.getValue("weather.pin") && !lockInstance.lock.locked && !Compositor.fullscreenOn(modelData)
-            ForecastCompanion { screen: modelData; backend: weatherBackendInstance }
+            screen: modelData
+            visible: !lockInstance.lock.locked && !Compositor.fullscreenOn(modelData) && DesktopLayout.editingOutput !== modelData.name
+            weather: weatherBackendInstance
+            media: mediaBackendInstance
+        }
+    }
+
+    LazyLoader {
+        id: widgetEditor
+        readonly property var output: Quickshell.screens.find(s => s.name === DesktopLayout.editingOutput) ?? null
+        active: !!output && !lockInstance.lock.locked && !Compositor.fullscreenOn(output)
+        onActiveChanged: if (!active && DesktopLayout.editingOutput) DesktopLayout.editingOutput = ""
+        DesktopWidgets {
+            screen: widgetEditor.output
+            editing: true
+            weather: weatherBackendInstance
+            media: mediaBackendInstance
+        }
+    }
+
+    Connections {
+        target: DesktopLayout
+        function onEditingOutputChanged() {
+            if (DesktopLayout.editingOutput) dashboardLoader.active = false;
+        }
+    }
+
+    IpcHandler {
+        target: "desktopWidgets"
+        function edit(): void {
+            if (!lockInstance.lock.locked) DesktopLayout.editingOutput = root.focusedMenuScreen()?.name ?? "";
         }
     }
 
@@ -1467,6 +1496,16 @@ ShellRoot {
             edgeBarRailPresent: root.edgeBarRailPresent
             edgeBarPanelsAttach: root.edgeBarPanelsAttach
             hoverSummoned: root.launcherHoverSummoned
+            onSettingsRowRequested: row => {
+                launcherLoader.active = false;
+                if (settingsLoader.active && settingsLoader.item) {
+                    settingsLoader.item.sState.selectSearchResult(row);
+                } else {
+                    root.settingsInitialPageIdx = row.pageIdx;
+                    root.pendingSettingsRow = row;
+                    settingsLoader.active = true;
+                }
+            }
             onDismissRequested: launcherLoader.active = false
         }
     }
@@ -1720,6 +1759,7 @@ ShellRoot {
     // once at construction via `initialPageIdx` (Settings.qml), never
     // pushed imperatively into an item that may not exist yet the instant
     // the loader activates.
+    property var pendingSettingsRow: null
     property int settingsInitialPageIdx: 0
 
     // ── The package workbench (quick task 260828-75k, D4) ─────────────
@@ -1828,6 +1868,11 @@ ShellRoot {
                     root.settingsOutputName = screen.name;
             })
             initialPageIdx: root.settingsInitialPageIdx
+            Component.onCompleted: if (root.pendingSettingsRow) {
+                const row = root.pendingSettingsRow;
+                root.pendingSettingsRow = null;
+                Qt.callLater(() => sState.selectSearchResult(row));
+            }
             // Task 13 (D-01 bundle 4) — threads the shell's SINGLE
             // AudioBackend instance into the settings window the same way
             // every other consumer below (dashboardLoader, audioPanelLoader,

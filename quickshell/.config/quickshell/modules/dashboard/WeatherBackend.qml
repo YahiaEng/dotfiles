@@ -95,13 +95,6 @@ import "../"
 Scope {
     id: root
 
-    property string editingOutput: ""
-    function editCompanion(name) {
-        editingOutput = name;
-        editTimeout.restart();
-    }
-    Timer { id: editTimeout; interval: 30000; onTriggered: root.editingOutput = "" }
-
     // D-41: "populated" | "pending" | "empty"
     property string widgetState: "empty"
 

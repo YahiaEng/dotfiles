@@ -183,6 +183,7 @@ Singleton {
     function dismissHistory(appName) {
         const removed = history.filter(item => appName === null || item.appName === appName);
         if (!removed.length) return;
+        InterfaceSounds.play("dismiss");
         previousOrder = history.map(item => item.key);
         dismissedEntries = removed.map(item => root._portableEntry(item));
         root._releaseTrackedForEntries(removed);
@@ -192,6 +193,7 @@ Singleton {
     }
     function undoDismissal() {
         if (!dismissedEntries.length) return;
+        InterfaceSounds.play("on");
         const entries = new Map(dismissedEntries.map(item => [item.key, item]));
         const oldKeys = new Set(previousOrder);
         // A sender can arrive again with the same id and text during Undo.
@@ -466,6 +468,7 @@ Singleton {
                 return;
             }
 
+            if (!notif.hints["suppress-sound"]) InterfaceSounds.play("notification");
             var wrapper = notifDataComponent.createObject(root, { notification: notif });
             root.popups = [wrapper].concat(root.popups);
         }

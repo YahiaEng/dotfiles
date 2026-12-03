@@ -92,6 +92,34 @@ PageBase {
     }
 
     SettingsSection {
+        title: "Interface sounds"
+        icon: "graphic_eq"
+        ToggleRow {
+            label: "Control sounds"
+            subtext: "Feedback for buttons, switches and wallpaper browsing"
+            checked: Prefs.getValue("sound.controls")
+            onToggled: value => Prefs.setValue("sound.controls", value)
+        }
+        ToggleRow {
+            label: "Notification sounds"
+            subtext: "Play a chime when a notification popup appears"
+            checked: Prefs.getValue("sound.notifications")
+            onToggled: value => Prefs.setValue("sound.notifications", value)
+        }
+        SliderRow {
+            label: "Interface volume"
+            from: 0; to: 1; stepSize: 0.05
+            value: Prefs.getValue("sound.volume")
+            onMoved: value => Prefs.setValue("sound.volume", value)
+        }
+        NavRow {
+            label: "Preview sound"
+            icon: "play_arrow"
+            onActivated: InterfaceSounds.play("confirm", true)
+        }
+    }
+
+    SettingsSection {
         title: "Input"
         icon: "mic"
 
