@@ -348,6 +348,12 @@ _active_relpath() {
 CURRENT_THEME=$(cat "$STATE_FILE" 2>/dev/null || echo "")
 
 case "${1:-}" in
+    --gallery)
+        active=$(_active_relpath)
+        printf '%s\n' "$active"
+        _list_wallpapers
+        exit 0
+        ;;
     --list)
         _list_wallpapers
         exit 0

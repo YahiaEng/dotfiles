@@ -54,6 +54,7 @@ import "security"
 
 PanelWindow {
     id: dashboardWindow
+    property bool transferringOutput: false
 
     // Emitted on every dismissal path (Super+D toggle, Esc, click-outside,
     // focus-loss). shell.qml's dashboardLoader listens for this to
@@ -600,11 +601,9 @@ PanelWindow {
             hoverIdleTimer.start();
     }
 
-    HyprlandFocusGrab {
-        id: grab
-        windows: [ dashboardWindow ]
-        active: !Compositor.externalWorkspaces
-        onCleared: dashboardWindow._beginDismiss()
+    SurfaceFocusGrab {
+        surface: dashboardWindow
+        onDismissed: dashboardWindow._beginDismiss()
     }
 
     // ── Dismiss scrim (quick task 260818-nwo) ───────────────────────────

@@ -53,6 +53,7 @@ import "fuzzy.js" as Fuzzy
 
 PanelWindow {
     id: launcherWindow
+    property bool transferringOutput: false
 
     // shell.qml's launcherLoader listens for this to deactivate itself,
     // which destroys the wl_surface (D-14's zero-idle doctrine) rather
@@ -1518,11 +1519,9 @@ PanelWindow {
 
     // ── Click-outside dismiss — Overview.qml's proven grab shape,
     //    reused verbatim (this task's own plan text names this line). ────
-    HyprlandFocusGrab {
-        id: grab
-        windows: [launcherWindow]
-        active: !Compositor.externalWorkspaces
-        onCleared: launcherWindow._beginDismiss()
+    SurfaceFocusGrab {
+        surface: launcherWindow
+        onDismissed: launcherWindow._beginDismiss()
     }
 
     // forceActiveFocus() is required for the field above to actually

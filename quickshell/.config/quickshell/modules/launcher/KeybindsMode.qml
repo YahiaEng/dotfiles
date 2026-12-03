@@ -9,9 +9,8 @@
 // retired `cheat-sheet.sh` and `cheat-sheet-view-all.sh` both already
 // honoured by SOURCING the shared parser rather than caching its output.
 //
-// Row format locked by UI-SPEC, reused verbatim from the retired surface:
-// "{Chord} — {Description}", description text reused VERBATIM from
-// keybinds.lua (never paraphrased).
+// Hyprland supplies its configured descriptions. Other Atlas profiles label
+// shortcuts with the compositor or shell action that handles them.
 //
 // ── T-07-26 (hard requirement) — this is a reference, not a launcher ────
 // Selecting an ordinary keybind row copies its chord to the clipboard and
@@ -74,7 +73,7 @@ Item {
                 if (parts.length !== 3)
                     continue;
                 const chord = parts[1];
-                const desc = parts[2];
+                const desc = ["Atlas", "Mango", "Niri", "Umbriel"].includes(parts[0]) ? parts[0] + " · " + parts[2] : parts[2];
                 // Structurally no command/exec field — T-07-26.
                 rows.push({
                     _kind: "bind",
@@ -98,6 +97,8 @@ Item {
         const q = LauncherState.query.trim();
         if (q.length === 0)
             return all;
+        const exact = root._parsedRows.filter(row => row.chord.toLowerCase() === q.toLowerCase());
+        if (exact.length) return exact;
         const scored = [];
         for (let i = 0; i < all.length; i++) {
             const s = Fuzzy.score(q, all[i]._text);
@@ -249,6 +250,12 @@ Item {
                 }
             }
         }
+    }
+    ShellText {
+        anchors.centerIn: parent
+        visible: !root.count && LauncherState.query.trim().length > 0
+        text: "No matching shortcut in " + Compositor.sessionName
+        color: Colours.onSurfaceVariant
     }
     // Scroll indicator (quick task 260828-pol). Sibling of the view,
     // never a child: a Flickable/ListView appends Item children to its

@@ -31,8 +31,7 @@ def catalog():
     if not library.is_dir():
         return {"entries": [], "active": "", "thumbs": {}}
     picker = Path.home() / ".config/hypr/scripts/wallpaper-picker.sh"
-    entries = command_entries(picker)
-    active = subprocess.check_output([picker, "--active"], text=True).strip()
+    active, *entries = subprocess.check_output([picker, "--gallery"], text=True).splitlines()
     thumbs = {}
     for entry in entries:
         try:

@@ -68,6 +68,7 @@ import "../notifications"
 
 PanelWindow {
     id: centreWindow
+    property bool transferringOutput: false
 
     // ── Backend seams (Task 3, D-19-20/21) — threaded down to CentreFooter
     //    -> QuickToggles exactly as shell.qml threads them into Dashboard.
@@ -91,17 +92,20 @@ PanelWindow {
     // ── Summon verbs — see header. `open()` reuses NotifServer's own
     //    existing D-19-37 popup-clear verb rather than duplicating it;
     //    `close()` is the one new write path this file introduces. ───────
+    property string hostOutputName: ""
     property bool recent: false
     property real bellInset: 0
 
     function showRecent(output, inset) {
         screen = output;
+        hostOutputName = output?.name ?? "";
         bellInset = inset;
         recent = true;
         NotifServer.openCentre();
     }
 
     function open() {
+        hostOutputName = screen?.name ?? "";
         recent = false;
         NotifServer.openCentre();
         content.forceActiveFocus();
@@ -238,11 +242,10 @@ PanelWindow {
     // than `active: true` — those two are destroyed on dismiss (a fresh
     // grab every time), this window is permanent (D-19-14), so the grab
     // itself must toggle instead.
-    HyprlandFocusGrab {
-        id: centreFocusGrab
-        windows: [centreWindow]
-        active: !Compositor.externalWorkspaces && NotifServer.centreOpen
-        onCleared: centreWindow.close()
+    SurfaceFocusGrab {
+        surface: centreWindow
+        requested: NotifServer.centreOpen
+        onDismissed: centreWindow.close()
     }
 
     Item {
@@ -426,11 +429,14 @@ PanelWindow {
             }
             InboxButton {
                 anchors { right: parent.right; bottom: parent.bottom }
-                visible: pager.currentIndex === 0 ? NotifServer.history.length > 0 : pager.currentIndex === 1
-                label: pager.currentIndex === 0 ? "Clear all" : "Refresh"
+                readonly property bool canUndo: pager.currentIndex === 0 && NotifServer.dismissedEntries.length > 0
+                visible: canUndo || (pager.currentIndex === 0 ? NotifServer.history.length > 0 : pager.currentIndex === 1)
+                label: canUndo ? "Undo" : pager.currentIndex === 0 ? "Clear all" : "Refresh"
+                glyph: canUndo ? "undo" : ""
                 enabled: pager.currentIndex === 0 || (!!centreWindow.newsBackend && !centreWindow.newsBackend.requestsInFlight)
                 onClicked: {
-                    if (pager.currentIndex === 0) NotifServer.clearAll();
+                    if (canUndo) NotifServer.undoDismissal();
+                    else if (pager.currentIndex === 0) NotifServer.clearAll();
                     else centreWindow.newsBackend.refresh(true);
                 }
             }

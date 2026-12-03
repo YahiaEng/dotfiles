@@ -277,15 +277,8 @@ Singleton {
             text: "  Learn",
             children: [
                 {
-                    // Superseded by KeybindsMode.qml (quick task
-                    // 260822-sht, Task 9) — `mode` wins over `command` in
-                    // MenuMode.qml's activate(); `command` is kept
-                    // byte-identical to the retired TOML action for the
-                    // record, same precedent as every other superseded
-                    // leaf above.
                     text: "  Keybinds",
-                    command: Compositor.isNiri ? "niri msg action show-hotkey-overlay" : `~/.config/hypr/scripts/cheat-sheet.sh`,
-                    mode: Compositor.isNiri ? null : "keybinds"
+                    mode: "keybinds"
                 },
             ]
         },

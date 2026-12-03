@@ -248,6 +248,14 @@ PYEOF
 # UI-SPEC's defensive fallback "(no description)" — never blank, never a
 # crash.
 cheat_sheet_parse_binds() {
+    if [[ $# == 0 ]]; then
+        local desktop current_desktop="${XDG_CURRENT_DESKTOP:-}"
+        for desktop in mango umbriel niri; do
+            case ":${current_desktop,,}:" in
+                *:"$desktop":*) python3 "$(dirname "${BASH_SOURCE[0]}")/session-shortcuts.py" "$desktop"; return $? ;;
+            esac
+        done
+    fi
     local conf="${1:-$CHEAT_SHEET_DEFAULT_CONF}"
     [[ -f "$conf" ]] || return 1
 

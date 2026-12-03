@@ -162,7 +162,7 @@ Item {
         }
         Connections { target: root; function onCurrentIndexChanged() { gallery.align(); } function onFilteredChanged() { Qt.callLater(gallery.align); } }
         Repeater {
-            model: root.gridMode || !root.count ? 0 : gallery.pool
+            model: !root.ready || root.gridMode || !root.count ? 0 : gallery.pool
             delegate: Loader {
                 id: slot
                 required property int index

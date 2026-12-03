@@ -14,7 +14,21 @@ Column {
             gains: []
         })
     property string message: ""
+    property string queryError: ""
+    property var player: null
+    property bool followPlayer: true
+    onPlayerChanged: { followPlayer = true; selectStream(); }
+    function selectStream() {
+        const streams = routing.streams;
+        const identity = (player?.identity || "").toLowerCase();
+        const match = identity ? streams.find(s => s.name.toLowerCase() === identity) : null;
+        if (followPlayer && match) selectedStream = match.id;
+        else if (!streams.some(s => s.id === selectedStream))
+            selectedStream = routing.route || streams[0]?.id || "";
+    }
     property var selectedStream: ""
+    readonly property var currentStream: routing.streams.find(s => s.id === selectedStream)
+    readonly property bool controlsSelectedRoute: currentStream?.equalized === true && routing.route === selectedStream
     property string selectedOutput: ""
     readonly property var frequencies: ["31", "63", "125", "250", "500", "1k", "2k", "4k", "8k", "16k"]
     function refresh() {
@@ -36,18 +50,19 @@ Column {
         }
         onExited: code => {
             if (code !== 0) {
-                panel.message = "PipeWire playback is unavailable";
+                panel.routing = { streams: [], devices: [], gains: [] };
+                panel.queryError = "PipeWire playback is unavailable";
                 return;
             }
             try {
                 const state = JSON.parse(result.text);
                 panel.routing = state;
-                if (!state.streams.some(s => s.id === panel.selectedStream))
-                    panel.selectedStream = state.route || state.streams[0]?.id || "";
+                panel.queryError = "";
+                panel.selectStream();
                 if (!state.devices.some(s => s.name === panel.selectedOutput))
                     panel.selectedOutput = state.output;
             } catch (error) {
-                panel.message = "Could not read audio routing";
+                panel.queryError = "Could not read audio routing";
             }
         }
     }
@@ -102,7 +117,7 @@ Column {
                         id: gain
                         width: parent.width; height: 82; orientation: Qt.Vertical
                         from: -12; to: 12; stepSize: 1; topPadding: 6; bottomPadding: 6
-                        enabled: !!panel.routing.route && !request.running
+                        enabled: panel.controlsSelectedRoute && !request.running
                         Accessible.name: band.modelData + " Hz gain"
                         value: panel.routing.gains[band.index] || 0
                         function commit() {
@@ -146,7 +161,7 @@ Column {
             model: panel.routing.streams; textRole: "name"; valueRole: "id"
             displayText: currentIndex < 0 ? "No playback stream" : currentText
             currentIndex: panel.routing.streams.findIndex(s => s.id === panel.selectedStream)
-            onActivated: panel.selectedStream = currentValue
+            onActivated: { panel.followPlayer = false; panel.selectedStream = currentValue; }
         }
         AudioRoutePicker {
             fieldLabel: "Output device"; width: (parent.width - 5) / 2
@@ -155,6 +170,16 @@ Column {
             currentIndex: panel.routing.devices.findIndex(s => s.name === panel.selectedOutput)
             onActivated: panel.selectedOutput = currentValue
         }
+    }
+    ShellText {
+        width: parent.width
+        visible: !!panel.currentStream
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.pixelSize: 13
+        color: Colours.onSurface
+        text: panel.currentStream ? panel.currentStream.name + " → " + (panel.currentStream.destination || "Output unavailable")
+            + (panel.currentStream.equalized ? " · EQ active" : "") : ""
     }
     Flow {
         width: parent.width
@@ -168,10 +193,10 @@ Column {
             model: ["Flat", "Warm", "Vocal", "Bright"]
             SurfaceAction {
                 required property string modelData
-                text: modelData; enabled: !!panel.routing.route && !request.running
+                text: modelData; enabled: panel.controlsSelectedRoute && !request.running
                 onClicked: panel.apply(modelData === "Flat" ? ["flat"] : ["preset", modelData.toLowerCase()])
             }
         }
     }
-    ShellText { width: parent.width; visible: !!text; wrapMode: Text.Wrap; color: Colours.error; text: panel.message }
+    ShellText { width: parent.width; visible: !!text; wrapMode: Text.Wrap; color: Colours.error; text: panel.queryError || panel.message }
 }

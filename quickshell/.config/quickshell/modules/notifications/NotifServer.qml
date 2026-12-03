@@ -166,56 +166,47 @@ Singleton {
         retirePopup(wrapper);
     }
 
-    // ── clearAll() — D-19-28/29's batched clear, implemented for real.
-    //    Removes Design.notifHistoryBatchSize items per timer tick rather
-    //    than one synchronous splice, so a full history clear never blocks
-    //    the UI thread — Caelestia's own per-app-group batching shape,
-    //    applied here to the whole-history clear path (per-app-group
-    //    clearing is Plan 19-06's own centre-UI concern).
-    //
-    //    GATE-02 gap-closure fix (round 5 — ROOT CAUSE of "clear-all does
-    //    nothing"). `interval: 0` never actually fired `onTriggered` on
-    //    this Quickshell/Qt build — live-confirmed with a temporary
-    //    probe (since removed): `Timer.start()` correctly flipped
-    //    `running` to `true` (proven via the probe's own before/after
-    //    log), yet `onTriggered` never logged a single tick across
-    //    repeated real invocations, driven directly through a temporary
-    //    IPC verb (no click needed) with up to several seconds' wait —
-    //    `historyLen` stayed pinned at 100 the entire time. The click/UI
-    //    layer (MouseArea -> signal -> clearAll()) was already proven
-    //    working in round 5's own click-chain probes; this Timer was the
-    //    actual dead end, silently swallowing every batch tick.
-    //    `interval: 1` is still imperceptible (the whole history drains
-    //    in a handful of 1ms ticks) and is the minimal change that makes
-    //    the timer's own repeating trigger fire at all on this build —
-    //    confirmed live: `historyCount` IPC verb went 100 -> 0 after
-    //    `clearAll()`, and stayed 0 after a full `systemctl --user
-    //    restart quickshell.service` (both in-memory and in the
-    //    persisted `notifications.json`). ─────────────────────────────
+    // Save plain history for one undo. Release live notification objects as
+    // soon as they are dismissed so reload cannot replay dismissed items.
+    property var dismissedEntries: []
+    property var previousOrder: []
     Timer {
-        id: _clearAllBatchTimer
-        interval: 1
-        repeat: true
-        onTriggered: {
-            if (root.history.length === 0) {
-                _clearAllBatchTimer.stop();
-                root._writeState();
-                return;
-            }
-            var keep = Math.max(0, root.history.length - Design.notifHistoryBatchSize);
-            // Untrack this batch before dropping it (quick task 260818-nwo).
-            // Without this the rows vanished but the server kept every
-            // notification tracked and replayed the lot back into history —
-            // the exact "clear all does nothing that sticks" symptom.
-            root._releaseTrackedForEntries(root.history.slice(keep));
-            root.history = root.history.slice(0, keep);
-        }
+        id: undoTimeout
+        interval: 6500
+        onTriggered: root.forgetDismissal()
     }
-    function clearAll() {
-        if (root.history.length === 0)
-            return;
-        _clearAllBatchTimer.start();
+    function forgetDismissal() {
+        undoTimeout.stop();
+        dismissedEntries = [];
+        previousOrder = [];
     }
+    function dismissHistory(appName) {
+        const removed = history.filter(item => appName === null || item.appName === appName);
+        if (!removed.length) return;
+        previousOrder = history.map(item => item.key);
+        dismissedEntries = removed.map(item => root._portableEntry(item));
+        root._releaseTrackedForEntries(removed);
+        history = appName === null ? [] : history.filter(item => item.appName !== appName);
+        root._writeState();
+        undoTimeout.restart();
+    }
+    function undoDismissal() {
+        if (!dismissedEntries.length) return;
+        const entries = new Map(dismissedEntries.map(item => [item.key, item]));
+        const oldKeys = new Set(previousOrder);
+        // A sender can arrive again with the same id and text during Undo.
+        // Its live entry belongs with the new arrivals, ahead of the snapshot.
+        const merged = history.filter(item => !oldKeys.has(item.key) || entries.has(item.key));
+        for (const item of history) entries.set(item.key, item);
+        for (const item of merged) entries.delete(item.key);
+        for (const key of previousOrder)
+            if (entries.has(key)) merged.push(entries.get(key));
+        root._releaseTrackedForEntries(merged.slice(Design.notifHistoryCap));
+        history = merged.slice(0, Design.notifHistoryCap);
+        forgetDismissal();
+        root._writeState();
+    }
+    function clearAll() { dismissHistory(null); }
 
     // The ListView may still paint its removal animation. Once it finishes,
     // release the wrapper and its signal connections to the live notification.
@@ -421,17 +412,6 @@ Singleton {
         }
     }
 
-    // ── Per-notification and per-app-group history clears (Phase 19 Plan
-    //    06 addition, D-19-29/QNOTIF-06) — `clearAll()` above already
-    //    covers the third level. Rule 2 deviation: the centre cannot
-    //    implement two of D-19-29's three required clear levels without
-    //    either these two verbs or writing `root.history` directly from
-    //    outside this file (which would skip `_writeState()` and silently
-    //    break D-19-24's persistence guarantee for exactly those two
-    //    paths). Per-notification clearing needs no batching (the plan's
-    //    own text — one item, one filter); per-app-group clearing DOES
-    //    batch, mirroring `clearAll()`'s own Timer shape, so a single
-    //    app's very large history cannot stall the UI thread either. ─────
     // Takes the entry's stable `key`, NOT its `id` (quick task 260818-nwo).
     // Keyed on `id` this removed EVERY entry sharing that id, and D-Bus ids
     // are recycled — the live history measured 53 distinct ids across 100
@@ -452,60 +432,7 @@ Singleton {
         root._writeState();
     }
 
-    property string _clearGroupTarget: ""
-    // GATE-02 gap-closure fix (round 5) — same root cause and same fix
-    // as `_clearAllBatchTimer` above: `interval: 0` never fired on this
-    // build, which left `_clearGroupTarget` permanently set after the
-    // first call (the timer that resets it back to "" on completion
-    // never ran), silently no-opping every subsequent clearGroup() call
-    // for ANY app via the early-return guard below. Live-confirmed with
-    // the same seed-two-groups/clear-one-verify-the-other test as
-    // `clearAll()`'s own note above, including surviving a real
-    // `systemctl --user restart` afterward.
-    Timer {
-        id: _clearGroupBatchTimer
-        interval: 1
-        repeat: true
-        onTriggered: {
-            var stillPresent = root.history.some(function (item) {
-                return item.appName === root._clearGroupTarget;
-            });
-            if (!stillPresent) {
-                _clearGroupBatchTimer.stop();
-                root._clearGroupTarget = "";
-                root._writeState();
-                return;
-            }
-            var toRemove = Design.notifHistoryBatchSize;
-            var next = [];
-            var dropped = [];
-            for (var i = 0; i < root.history.length; i++) {
-                var item = root.history[i];
-                if (item.appName === root._clearGroupTarget && toRemove > 0) {
-                    toRemove--;
-                    dropped.push(item);
-                    continue;
-                }
-                next.push(item);
-            }
-            // Same release-before-drop rule as clearAll/clearOne (quick task
-            // 260818-nwo) — pruning this array alone left the notification
-            // tracked, and the server replayed the whole group back.
-            root._releaseTrackedForEntries(dropped);
-            root.history = next;
-        }
-    }
-    function clearGroup(appName) {
-        if (root._clearGroupTarget !== "")
-            return;
-        var hasAny = root.history.some(function (item) {
-            return item.appName === appName;
-        });
-        if (!hasAny)
-            return;
-        root._clearGroupTarget = appName;
-        _clearGroupBatchTimer.start();
-    }
+    function clearGroup(appName) { dismissHistory(appName); }
 
     NotificationServer {
         id: server

@@ -536,7 +536,7 @@ PanelDialog {
                 spacing: root.spacingSm
                 visible: root.backend ? root.backend.inputsPresent : false
 
-                AudioChannelTitle { title: "Microphone"; level: inputLevelSlider.value }
+                AudioChannelTitle { title: "Input · Microphone"; level: inputLevelSlider.value }
                 DevicePickerRow {
                     id: inputPicker
                     glyph: "mic"

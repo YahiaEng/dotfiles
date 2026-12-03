@@ -50,6 +50,7 @@ import "../bar"
 
 PanelWindow {
     id: panelWindow
+    property bool transferringOutput: false
 
     // ── Public contract surface (15-02-PLAN.md <artifacts_produced>) ────
     // Renamed or removed only with an explicit decision — 15-03..15-09 and
@@ -311,11 +312,9 @@ PanelWindow {
     // ── Dismissal (D-15-20): HyprlandFocusGrab clears the drawer's own
     //    grab too if it happens to be open — a verified per-compositor
     //    platform constraint (11-QUICKSHELL-EVIDENCE Finding 2). ─────────
-    HyprlandFocusGrab {
-        id: grab
-        windows: [ panelWindow ]
-        active: !Compositor.externalWorkspaces
-        onCleared: panelWindow.requestDismiss()
+    SurfaceFocusGrab {
+        surface: panelWindow
+        onDismissed: panelWindow.requestDismiss()
     }
 
     // ── D-15-08's entrance cascade — reuses D-21's existing stagger token,

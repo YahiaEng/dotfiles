@@ -295,6 +295,14 @@ def run(args):
             presets[current] = gains
             save(state)
         if args.action == "status":
+            for stream in streams:
+                via_eq = stream["sink"] == SINK
+                destination = current if via_eq else stream["sink"]
+                sink = next((item for item in sinks if item["name"] == destination), {})
+                port = next((p["description"] for p in sink.get("ports", [])
+                             if p["name"] == sink.get("active_port")), "")
+                stream["destination"] = " · ".join(filter(None, [port, sink.get("description")]))
+                stream["equalized"] = via_eq and bool(sink)
             print(
                 json.dumps(
                     {

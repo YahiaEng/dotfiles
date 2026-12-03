@@ -753,7 +753,7 @@ Item {
         }
         Loader {
             width: parent.width; active: eqToggle.checked; visible: active
-            sourceComponent: PlayerEqualizer {}
+            sourceComponent: PlayerEqualizer { player: root.selectedPlayer }
         }
     }
     Item {

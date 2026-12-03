@@ -145,6 +145,7 @@ Singleton {
             windows = msg.clients.map(w => ({id:w.id, app_id:w.appid, output:w.monitor, tags:w.tags,
                 x:w.x, y:w.y, width:w.width, height:w.height, fullscreen:w.is_fullscreen, visible:w.is_visible}));
         } else if (isUmbriel && msg.event === "workspaces") {
+            focusedOutputName = msg.data.find(workspace => workspace.focused)?.output ?? focusedOutputName;
             workspaces = msg.data.map(w => ({id:w.id, idx:w.index, output:w.output, is_active:w.active,
                 is_urgent:w.urgent, occupied:w.occupied}));
         } else if (isUmbriel && msg.event === "windows") {

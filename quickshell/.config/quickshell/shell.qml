@@ -34,6 +34,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
+import Quickshell.Wayland
 import "modules"
 import "modules/dashboard"
 import "modules/bar"
@@ -64,7 +65,91 @@ ShellRoot {
 
     function focusedMenuScreen() {
         if (Compositor.isWeaselway) return mainScreen;
-        return Quickshell.screens.find(output => output.name === Compositor.keyboardOutputName) ?? mainScreen;
+        return Quickshell.screens.find(output => output.name === Compositor.keyboardOutputName) ?? primaryBarScreen;
+    }
+
+    // Umbriel's subscription can still describe the previous focus after
+    // reconnect. Confirm keyboard summons once, without polling while idle.
+    function confirmKeyboardOutput(loader, callback) {
+        if (!Compositor.isUmbriel || Quickshell.screens.length < 2) return;
+        const opened = loader?.item;
+        outputQuery.callbacks.push(output => {
+            if (!loader || (loader.active && loader.item === opened)) callback(output);
+        });
+        if (!outputQuery.running) outputQuery.running = true;
+    }
+    Process {
+        id: outputQuery
+        property var callbacks: []
+        command: ["umbriel", "outputs", "--json"]
+        stdout: StdioCollector { id: outputSnapshot }
+        onExited: code => {
+            const pending = callbacks;
+            callbacks = [];
+            if (code !== 0) return;
+            try {
+                const name = JSON.parse(outputSnapshot.text).find(o => o.focused)?.name;
+                const output = Quickshell.screens.find(s => s.name === name);
+                if (output) for (const apply of pending) apply(output);
+            } catch (error) { console.warn("Could not read Umbriel output focus", error); }
+        }
+    }
+
+    property string dashboardOutputName: ""
+    property string launcherOutputName: ""
+    property string panelOutputName: ""
+    property string settingsOutputName: ""
+
+    function recoverOutputs() {
+        const screens = Quickshell.screens;
+        if (!screens.length) return;
+        const fallback = focusedMenuScreen() ?? screens[0];
+        const missing = name => name && !screens.some(screen => screen.name === name);
+        // A compositor can destroy a layer surface on unplug even after Qt
+        // has assigned its window a surviving screen. Remap the same window
+        // to retain the player, search text and expanded inbox groups.
+        function remap(window) {
+            if (!window) return;
+            window.transferringOutput = true;
+            window.visible = false;
+            window.screen = fallback;
+            window.visible = true;
+            Qt.callLater(() => { if (window) window.transferringOutput = false; });
+        }
+        if (dashboardLoader.active && missing(dashboardOutputName)) {
+            dashboardScreen = fallback;
+            dashboardOutputName = fallback.name;
+            remap(dashboardLoader.item);
+        }
+        if (launcherLoader.active && missing(launcherOutputName)) {
+            launcherScreen = fallback;
+            launcherOutputName = fallback.name;
+            remap(launcherLoader.item);
+        }
+        if (missing(panelOutputName)) {
+            panelScreen = fallback;
+            panelOutputName = fallback.name;
+            for (const loader of [audioPanelLoader, wifiPanelLoader, bluetoothPanelLoader])
+                if (loader.active) remap(loader.item);
+        }
+        if (NotifServer.centreOpen && missing(notifCentreInstance.hostOutputName)) {
+            notifCentreInstance.hostOutputName = fallback.name;
+            remap(notifCentreInstance);
+            notifCentreInstance.visible = Qt.binding(() => notifCentreInstance.offsetScale < 1);
+        }
+        const settings = settingsLoader.item;
+        if (settings && missing(settingsOutputName)) {
+            settingsOutputName = fallback.name;
+            settings.screen = fallback;
+            // Niri keeps the removed output’s workspace. Activate the
+            // existing toplevel so its search is reachable on that workspace.
+            const window = ToplevelManager.toplevels.values.find(w => w.appId === "org.quickshell" && w.title === settings.title);
+            window?.activate();
+        }
+    }
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { Qt.callLater(root.recoverOutputs); }
     }
 
     function hoverDashboard(screen): void {
@@ -238,7 +323,7 @@ ShellRoot {
     NotifCentre {
         screen: root.mainScreen
         id: notifCentreInstance
-        onVisibleChanged: if (!visible) {
+        onVisibleChanged: if (!visible && !NotifServer.centreOpen) {
             recent = false;
             screen = Qt.binding(() => root.mainScreen);
         }
@@ -436,7 +521,14 @@ ShellRoot {
         //    directly — the same two calls toggle()'s own body makes,
         //    just inlined at that one cross-file call site. ──────────────
         function toggleCentre(): string {
+            const expandingRecent = notifCentreInstance.recent;
             notifCentreInstance.toggle(root.focusedMenuScreen());
+            if (NotifServer.centreOpen && !expandingRecent) root.confirmKeyboardOutput(null, output => {
+                if (NotifServer.centreOpen && !notifCentreInstance.recent) {
+                    notifCentreInstance.screen = output;
+                    notifCentreInstance.hostOutputName = output.name;
+                }
+            });
             return NotifServer.centreOpen ? "open" : "closed";
         }
     }
@@ -575,6 +667,7 @@ ShellRoot {
         onActiveChanged: if (dashboardLoader.active) {
             // Keep the chosen output until this surface closes.
             root.dashboardScreen = root.dashboardScreen;
+            root.dashboardOutputName = root.dashboardScreen?.name ?? "";
         } else {
             root.dashboardHoverSummoned = false;
             root.dashboardScreen = Qt.binding(() => root.focusedMenuScreen());
@@ -1322,6 +1415,7 @@ ShellRoot {
         onActiveChanged: if (launcherLoader.active) {
             // Keep the chosen output until this surface closes.
             root.launcherScreen = root.launcherScreen;
+            root.launcherOutputName = root.launcherScreen?.name ?? "";
         } else {
             root.launcherHoverSummoned = false;
             root.launcherScreen = Qt.binding(() => root.focusedMenuScreen());
@@ -1384,6 +1478,10 @@ ShellRoot {
                     return "";
                 LauncherState.pendingMode = mode || "";
                 launcherLoader.active = true;
+                root.confirmKeyboardOutput(launcherLoader, output => {
+                    root.launcherScreen = output;
+                    root.launcherOutputName = output.name;
+                });
             } else if (mode && launcherLoader.item && !launcherLoader.item._dismissing) {
                 LauncherState.pendingMode = mode;
                 LauncherState.reset();
@@ -1532,8 +1630,18 @@ ShellRoot {
 
     IpcHandler {
         target: "dashboard"
-        function toggle(): void { dashboardShortcut.toggle(); }
-        function toggleMedia(): void { mediaShortcut.toggle(); }
+        function toggle(): void { root.toggleKeyboardDashboard(false); }
+        function toggleMedia(): void { root.toggleKeyboardDashboard(true); }
+    }
+
+    function toggleKeyboardDashboard(media) {
+        const opening = !dashboardLoader.active;
+        if (media) mediaShortcut.toggle();
+        else dashboardShortcut.toggle();
+        if (opening && dashboardLoader.active) confirmKeyboardOutput(dashboardLoader, output => {
+            dashboardScreen = output;
+            dashboardOutputName = output.name;
+        });
     }
 
     // D-16-23 check 6's capture-check verb — the same `IpcHandler` pattern
@@ -1674,9 +1782,15 @@ ShellRoot {
     LazyLoader {
         id: settingsLoader
         active: false
+        onActiveChanged: if (active) root.settingsOutputName = root.focusedMenuScreen()?.name ?? "";
 
         Settings {
             screen: root.mainScreen
+            onScreenChanged: Qt.callLater(() => {
+                const outputs = Quickshell.screens;
+                if (screen && outputs.includes(screen) && outputs.some(s => s.name === root.settingsOutputName))
+                    root.settingsOutputName = screen.name;
+            })
             initialPageIdx: root.settingsInitialPageIdx
             // Task 13 (D-01 bundle 4) — threads the shell's SINGLE
             // AudioBackend instance into the settings window the same way
@@ -1894,7 +2008,12 @@ ShellRoot {
         // Instant: another panel is replacing this one — see closeAllPanels.
         root.closeAllPanels(false);
         panelScreen = targetScreen;
+        panelOutputName = targetScreen?.name ?? "";
         targetLoader.active = true;
+        if (!output) confirmKeyboardOutput(targetLoader, confirmed => {
+            panelScreen = confirmed;
+            panelOutputName = confirmed.name;
+        });
     }
 
     // ── DASH-08 fullscreen refusal guard (D-11, Phase 14 Plan 01) ───────

@@ -63,8 +63,10 @@ capture() {
     timeout 2 parec --raw --latency-msec=50 --rate=48000 --channels=2 --format=s16le \
         --device=atlas_test.monitor > "$stage/$1" || [[ $? == 124 ]]
 }
+"$helper" status | jq -e --arg id "$stream" 'any(.streams[]; .id == $id and (.destination | length > 0) and .equalized == false)' >/dev/null
 capture original
 "$helper" route "$stream" atlas_test
+"$helper" status | jq -e --arg id "$stream" 'any(.streams[]; .id == $id and (.destination | length > 0) and .equalized)' >/dev/null
 "$helper" band 5 -12
 capture cut
 "$helper" flat

@@ -59,15 +59,23 @@ Item {
             anchors.fill: parent
             anchors.leftMargin: tile.galleryTile ? -frame.height * 0.17 : 0
             anchors.rightMargin: anchors.leftMargin
-            source: !tile.liveEntry && (!tile.thumb.toString() || (tile.galleryTile && tile.chosen))
-                ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : tile.thumb
-            sourceSize.width: tile.galleryTile && tile.chosen ? Math.min(1920, Math.ceil(tile.pickerView.width * 0.52)) : 360
+            source: tile.thumb.toString() || (tile.liveEntry ? "" : tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)))
+            sourceSize.width: tile.galleryTile ? 640 : 360
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
             transform: Matrix4x4 {
                 matrix: Qt.matrix4x4(1, tile.galleryTile ? 0.33 : 0, 0, tile.galleryTile ? -frame.height * 0.165 : 0,
                                      0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
             }
+        }
+        Image {
+            anchors.fill: still
+            transform: Matrix4x4 { matrix: still.transform[0].matrix }
+            source: tile.galleryTile && tile.chosen && !tile.liveEntry
+                ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : ""
+            sourceSize.width: Math.min(1920, Math.ceil(tile.pickerView.width * 0.52))
+            asynchronous: true
+            fillMode: Image.PreserveAspectCrop
         }
         Loader {
             active: tile.movingImage
