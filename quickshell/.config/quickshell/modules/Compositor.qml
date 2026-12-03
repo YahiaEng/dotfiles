@@ -27,6 +27,7 @@ Singleton {
     readonly property string keyboardOutputName: isNiri ? (workspaces.find(ws => ws.is_focused)?.output ?? "")
         : externalWorkspaces ? focusedOutputName : (Hyprland.focusedMonitor?.name ?? "")
 
+    property string umbrielOutputLayout: ""
     property var workspaces: []
     property var windows: []
     property var requestedWorkspace: 0
@@ -152,6 +153,12 @@ Singleton {
             focusedOutputName = msg.monitors.find(output => output.active)?.name ?? "";
         } else if (isUmbriel && msg.event === "outputs") {
             focusedOutputName = msg.data.find(output => output.focused)?.name ?? "";
+            const layout = JSON.stringify(msg.data.filter(o => o.enabled)
+                .map(o => [o.name, o.config_name]).sort((a, b) => a[0].localeCompare(b[0])));
+            if (layout !== umbrielOutputLayout) {
+                umbrielOutputLayout = layout;
+                Quickshell.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/umbriel-workspaces"]);
+            }
         } else if (isMango && msg.all_tags) {
             const tags = [];
             for (const monitor of msg.all_tags)

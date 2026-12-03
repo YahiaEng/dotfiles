@@ -57,7 +57,7 @@ def check_session(session, home, env):
     names = [f"atlas-{n}" for n in range(1, 10)] + ["ai"]
     if session == "umbriel":
         config_data = tomllib.loads(text)
-        assert [ws["name"] for ws in config_data["workspace"]] == names
+        assert [ws["name"] for ws in config_data["workspace"]] == names[:5] + ["ai"]
     if session == "mango":
         assert "tag_num=10" in text.splitlines()
     for i, name in enumerate(names, 1):
@@ -67,8 +67,13 @@ def check_session(session, home, env):
             assert f'Mod+{digit} {{ focus-workspace "{name}"; }}' in text
             assert f'Mod+Shift+{digit} {{ move-column-to-workspace "{name}"; }}' in text
         elif session == "umbriel":
-            assert config_data["keybinds"][f"Mod+{digit}"] == f"workspace-switch {name}"
-            assert config_data["keybinds"][f"Mod+Shift+{digit}"] == f"window-move-to-workspace {name}"
+            if digit in (7, 8, 9):
+                assert f"Mod+{digit}" not in config_data["keybinds"]
+                assert f"Mod+Shift+{digit}" not in config_data["keybinds"]
+                continue
+            destination = "ai" if digit in (0, 6) else name
+            assert config_data["keybinds"][f"Mod+{digit}"] == f"workspace-switch {destination}"
+            assert config_data["keybinds"][f"Mod+Shift+{digit}"] == f"window-move-to-workspace {destination}"
         else:
             assert f"bindn=SUPER,{digit},view,{i}" in text.splitlines()
             assert f"bindn=SUPER+SHIFT,{digit},tag,{i}" in text.splitlines()

@@ -1,0 +1,46 @@
+#!/usr/bin/env python3
+"""Apply the ordered Atlas workspace inventory when Umbriel discovers an output."""
+import json
+import subprocess
+import tomllib
+from pathlib import Path
+
+
+def query(*args):
+    return subprocess.check_output(["umbriel", *args], text=True)
+
+
+def main():
+    outputs = json.loads(query("outputs", "--json"))
+    config = Path.home() / ".config/umbriel/config.toml"
+    with config.open("rb") as source:
+        declarations = tomllib.load(source).get("workspace", [])
+    names = [rule["name"] for rule in declarations if "name" in rule and "output" not in rule]
+    if not names:
+        return
+    workspaces = json.loads(query("workspaces", "--json"))
+    # Umbriel accepts fixed inventories per connector or monitor identity.
+    # Match an existing identity rule first so its saved display mode still applies.
+    result = subprocess.run(["umbriel", "config", "get", "output", "--json"], capture_output=True, text=True)
+    if result.returncode and result.stderr.strip() != "error: unknown config key: output":
+        raise RuntimeError(result.stderr.strip())
+    rules = {} if result.returncode else json.loads(result.stdout)["value"]
+    keys = {name.casefold(): name for name in rules}
+    for output in outputs:
+        if not output["enabled"]:
+            continue
+        connector = output["name"]
+        descriptor = (output.get("config_name") or "").casefold()
+        key = keys.get(descriptor) or keys.get(connector.casefold(), connector)
+        rule = rules.get(key, {})
+        if "workspaces" in rule or "min_workspaces" in rule:
+            continue
+        # On a live upgrade, Umbriel would relocate every surplus window to
+        # the final slot. Leave occupied legacy groups intact until next login.
+        if any(ws["output"] == connector and ws["occupied"] and ws["name"] not in names for ws in workspaces):
+            continue
+        query("config", "set", f"output.{json.dumps(key, ensure_ascii=False)}.workspaces", json.dumps(names))
+
+
+if __name__ == "__main__":
+    main()

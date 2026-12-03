@@ -14,7 +14,8 @@ PanelWindow {
     WlrLayershell.namespace: BarStyle.bottomBar ? "quickshell-desktop-switcher" : "quickshell-overview"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     color: Qt.alpha(Colours.surface, 0.83)
-    readonly property var spaces: Compositor.workspacesFor(screen?.name ?? "")
+    readonly property var spaces: Compositor.isUmbriel ? Compositor.barWorkspaces(screen?.name ?? "")
+        : Compositor.workspacesFor(screen?.name ?? "")
     readonly property int tileCount: spaces.length
     readonly property int thumbnailCount: spaces.reduce((n, ws) => n + apps(ws).length, 0)
     readonly property int thumbnailsWithContent: thumbnailCount
@@ -65,7 +66,9 @@ PanelWindow {
                 if (event.key < Qt.Key_0 || event.key > Qt.Key_9) return;
                 const number = event.key === Qt.Key_0 ? 10 : event.key - Qt.Key_0;
                 const destinations = Compositor.isNiri ? Compositor.workspaces : panel.spaces;
-                panel.activate(destinations.find(ws => Compositor.workspaceNumber(ws) === number));
+                const target = destinations.find(ws => Compositor.workspaceNumber(ws) === number);
+                const sixth = Compositor.isUmbriel && number === 6 ? panel.spaces[5] : null;
+                panel.activate(target ?? (sixth?.name === "ai" ? sixth : null));
             }
             event.accepted = true;
         }

@@ -31,18 +31,6 @@ name = "atlas-4"
 name = "atlas-5"
 
 [[workspace]]
-name = "atlas-6"
-
-[[workspace]]
-name = "atlas-7"
-
-[[workspace]]
-name = "atlas-8"
-
-[[workspace]]
-name = "atlas-9"
-
-[[workspace]]
 name = "ai"
 
 [[window_rule]]
@@ -73,14 +61,8 @@ default_workspace = "ai"
 "Mod+Shift+4" = "window-move-to-workspace atlas-4"
 "Mod+5" = "workspace-switch atlas-5"
 "Mod+Shift+5" = "window-move-to-workspace atlas-5"
-"Mod+6" = "workspace-switch atlas-6"
-"Mod+Shift+6" = "window-move-to-workspace atlas-6"
-"Mod+7" = "workspace-switch atlas-7"
-"Mod+Shift+7" = "window-move-to-workspace atlas-7"
-"Mod+8" = "workspace-switch atlas-8"
-"Mod+Shift+8" = "window-move-to-workspace atlas-8"
-"Mod+9" = "workspace-switch atlas-9"
-"Mod+Shift+9" = "window-move-to-workspace atlas-9"
+"Mod+6" = "workspace-switch ai"
+"Mod+Shift+6" = "window-move-to-workspace ai"
 "Mod+0" = "workspace-switch ai"
 "Mod+Shift+0" = "window-move-to-workspace ai"
 "Mod+n" = { action = "spawn qs ipc call notifs toggleCentre", repeat = false }
