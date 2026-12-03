@@ -24,14 +24,8 @@
 // no new file and no new property — the suppression predicate it already
 // feeds is unaffected either way.
 //
-// ── D-19-23 one-property slide/fade (RESEARCH.md Pattern 4, verbatim) ────
-// `offsetScale` (0 = fully open, 1 = fully closed) drives BOTH the right
-// margin and the opacity in lockstep through exactly ONE `Behavior` —
-// never two behaviours on two properties, which is how position and fade
-// drift apart at the ends of the curve. `visible: offsetScale < 1` is what
-// stops this surface rendering once fully closed (the zero-idle-when-
-// closed discipline this shell already holds every other dismissible
-// surface to).
+// A fixed layer surface hosts the animated drawer. Sliding its contents keeps
+// interrupted transitions independent of compositor layer reconfiguration.
 //
 // ── GATE-02 gap-closure supersession of D-19-18 ──────────────────────────
 // D-19-18's ORIGINAL text (kept here for the record, no longer this file's
@@ -184,38 +178,17 @@ PanelWindow {
         onTriggered: centreWindow._sharedClockNow = Date.now()
     }
 
-    // ── Layer posture ─────────────────────────────────────────────────
-    // GATE-02 gap-closure fix (round 4, item 6) — previously top:true/
-    // bottom:true with ZERO top/bottom margin, spanning the full 1440px
-    // monitor height edge-to-edge. Measured live against a real tiled
-    // window on this monitor (`hyprctl clients -j`, DP-1 2560x1440,
-    // reserved [0,0,50,0] for the bar's right-edge exclusion): a tiled
-    // client sits at (13,13) size (2484,1414) — i.e. inset exactly 13px
-    // from every edge (gaps_out=10 + border_size=3, hyprland.lua, and
-    // Hyprland's own reported client geometry includes the border), and
-    // its right edge (13+2484=2497) sits 13px inside the reserved
-    // boundary (2560-50=2510) — the SAME 13px, not the reserved
-    // boundary itself. `centreTopBottomInset`/`centreRightGapInset`
-    // below are that measured 13, applied on all three non-slide edges
-    // so the centre's own edges land exactly where a real window's do,
-    // never a value re-derived from a different surface's own constant
-    // (PanelDialog.qml's unrelated panelTopMargin=10 was deliberately
-    // NOT reused here — it answers a different question, a floating
-    // dialog's own top gap, not this edge-to-edge sidebar's alignment
-    // against tiled windows).
-    readonly property int centreTopBottomInset: 13
-    readonly property int centreRightGapInset: 13
     anchors {
         top: true
         bottom: true
         right: true
     }
-    implicitWidth: Design.notifSurfaceWidth
-    margins.top: centreWindow.centreTopBottomInset
-    margins.bottom: centreWindow.centreTopBottomInset + (BarStyle.bottomBar ? BarStyle.barHeight + (BarStyle.mac ? 8 : 0) : 0)
-    margins.right: centreWindow.centreRightGapInset + (-centreWindow.implicitWidth - 5) * centreWindow.offsetScale
-    exclusiveZone: 0
-    exclusionMode: ExclusionMode.Ignore
+    implicitWidth: Math.min(Design.notifSurfaceWidth, Math.max(1,
+        (screen?.width ?? Design.notifSurfaceWidth) - WindowInset.gapLeft - WindowInset.gapRight))
+    margins.top: WindowInset.gapTop
+    margins.right: WindowInset.gapRight
+    margins.bottom: WindowInset.gapBottom + (BarStyle.bottomBar ? BarStyle.bottomGap : 0)
+    exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-notif-centre"
     // GATE-02 supersession of D-19-18 — see this file's own header.
@@ -235,19 +208,20 @@ PanelWindow {
         onCleared: centreWindow.close()
     }
 
-    // ── Chrome — same visual family as the popup card and toast
-    //    (BarRoles.notifSurface, GradientBorder rim, D-19-43's routing
-    //    rule: never a direct Colours.* reference). GATE-02 gap-closure
-    //    fix (round 4, item 6) — all four corners now round uniformly.
-    //    The previous left-only rounding assumed top/bottom/right were
-    //    screen-flush (true when this frame spanned the full monitor
-    //    height with zero right-edge gap); now that every edge carries
-    //    the same measured inset a real tiled window has, all four
-    //    corners sit away from the screen boundary exactly like a real
-    //    window's own rounded corners (hyprland.lua's own `rounding`),
-    //    so a flush corner would look like a mistake, not a design
-    //    choice. ─────────────────────────────────────────────────────
+    Item {
+        id: viewport
+        anchors.fill: parent
+        clip: true
+        Item {
+            id: drawer
+            width: viewport.width
+            height: viewport.height
+            x: width * Math.min(1, Math.max(0, centreWindow.offsetScale))
+        }
+    }
+    mask: Region { item: drawer }
     Rectangle {
+        parent: drawer
         anchors.fill: parent
         visible: !BarStyle.styled
         radius: Design.popoutCornerRadius
@@ -255,6 +229,7 @@ PanelWindow {
     }
 
     GradientBorder {
+        parent: drawer
         anchors.fill: parent
         visible: !BarStyle.styled
         active: visible
@@ -269,6 +244,7 @@ PanelWindow {
     }
 
     Loader {
+        parent: drawer
         anchors.fill: parent
         active: centreWindow.visible && BarStyle.styled
         sourceComponent: BarPlate {
@@ -279,6 +255,8 @@ PanelWindow {
 
     Item {
         id: content
+        z: 1
+        parent: drawer
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: centreWindow.close()
