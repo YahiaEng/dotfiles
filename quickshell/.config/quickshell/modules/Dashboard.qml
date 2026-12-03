@@ -520,6 +520,7 @@ PanelWindow {
     // summon, since the LazyLoader destroys this surface on dismiss.
     property int initialTabIndex: 0
     readonly property alias currentTabIndex: pager.currentIndex
+    readonly property bool showsResourceMetrics: currentTabIndex === tabIndexDashboard || currentTabIndex === tabIndexPerformance
     signal tabSelected(int index)
 
     // ── D-21's entrance cascade (Phase 14 Plan 09) ──────────────────────

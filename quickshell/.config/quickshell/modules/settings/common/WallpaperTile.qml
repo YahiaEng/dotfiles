@@ -55,12 +55,16 @@ Item {
 
     // Absolute path of the image or video to show.
     property string source: ""
+    property url thumbnail: ""
+    property bool thumbnailFailed: false
+    onThumbnailChanged: thumbnailFailed = false
     // Poster frame for a live entry; ignored when empty.
     property string poster: ""
     property string caption: ""
     // A live entry animates; a still one is a plain Image.
     property bool live: false
     // Owning page's viewport gate. A live tile decodes ONLY when true.
+    property bool inViewport: true
     property bool playing: false
     // Category tiles show a stacked-folder affordance and a count.
     property int stackCount: 0
@@ -125,12 +129,15 @@ Item {
                 sourceSize.height: 480
                 visible: !root._isAnimatedImage && (!root._isVideo || !(video.item?.position > 0))
                 source: {
+                    if (!root.inViewport) return "";
+                    if (root.thumbnail.toString() && !root._isAnimatedImage && !root.thumbnailFailed) return root.thumbnail;
                     if (root._isVideo)
                         return root.poster.length > 0 ? ("file://" + root.poster) : "";
                     if (root._isAnimatedImage)
                         return "";
                     return root.source.length > 0 ? ("file://" + root.source) : "";
                 }
+                onStatusChanged: if (status === Image.Error && source.toString() === root.thumbnail.toString()) root.thumbnailFailed = true
                 opacity: status === Image.Ready ? 1 : 0
 
                 Behavior on opacity {

@@ -86,13 +86,15 @@ PageBase {
 
                     width: grid.tileWidth
 
+                    thumbnail: tile.modelData.thumbnail
                     source: root.wallpaperDir + "/" + tile.modelData.relpath
                     poster: root.posterFor(tile.modelData.relpath)
                     caption: tile.modelData.displayName
                     live: tile.modelData.isLive
                     active: root.sState.wallpaperActiveRelpath === tile.modelData.relpath
 
-                    playing: {
+                    playing: inViewport
+                    inViewport: {
                         const f = root.flickable;
                         if (!f)
                             return false;

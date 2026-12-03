@@ -201,35 +201,8 @@ PanelWindow {
         Prefs.setValue("launcher.sortMode", next);
     }
 
-    // Named function, not inlined into `filteredApps` below — Task 2's
-    // vendored fuzzy matcher composes with this by calling it as ITS
-    // tiebreaker, per this task's own plan text, rather than rewriting the
-    // sort. In frecency mode, equal launch counts (including every
-    // zero-count app on first run) fall through to the SAME A→Z comparison
-    // alpha mode uses, so ties never come out in an unstable order.
-    //
-    // ── Hoisted-lookup fix (quick task 260822-sht, pre-Task-2 fix) ───────
-    // `counts` is read ONCE per sort by the caller (`filteredApps` below)
-    // and threaded through as a third argument, rather than this function
-    // calling `Prefs.getValue("launcher.launchCounts")` itself on every
-    // pairwise comparison — Array.sort's comparator runs O(n·log n) times
-    // per keystroke in frecency mode (~1,500 calls for 200 apps), so a
-    // per-comparison Prefs read was ~1,500 redundant map fetches per
-    // keystroke for one unchanging map. Chosen over a cached/invalidated
-    // property because Task 2's fuzzy matcher composes this function as
-    // ITS tiebreaker inside its own single sort/filter pass — passing the
-    // already-fetched map straight through composes naturally with that
-    // call shape and needs no separate cache-invalidation contract. `counts`
-    // is `undefined` in alpha mode (never read) and always defined in
-    // frecency mode (`filteredApps` only fetches it when needed).
-    // `favSet` (quick task 260825-wj2 Task 2) — a plain object keyed by
-    // desktop-entry id, the SAME hoisted-lookup-map shape `counts` already
-    // uses, for the identical reason: a per-comparison Prefs read would be
-    // ~1,500 redundant fetches per keystroke for one unchanging array.
-    // Ranks ahead of BOTH the existing alpha/frecency ordering (D-7's own
-    // instruction) — a favourited app always sorts before a non-favourited
-    // one, regardless of sort mode, and the existing tiebreaker only
-    // decides ties WITHIN each favourite/non-favourite half.
+    // Favourite apps lead each category. Ties in launch count use the
+    // same alphabetical order as the unweighted list.
     function _compareApps(a, b, counts, favSet) {
         if (favSet) {
             const favA = favSet[a.id] ? 1 : 0;
@@ -252,52 +225,23 @@ PanelWindow {
         return 0;
     }
 
-    // ── App enumeration + fuzzy filter (quick task 260822-sht, Task 2 —
-    //    replaces Task 1's plain substring filter with the vendored
-    //    `fuzzy.js` matcher). Score is computed ONCE per app per keystroke
-    //    (not per comparison) and cached on each match entry alongside the
-    //    app itself, so the sort below reads `_score` rather than
-    //    recomputing it — the exact same "hoist the expensive read out of
-    //    the comparator" discipline this task's own pre-Task-2 fix applied
-    //    to the frecency-counts lookup, applied here to fuzzy scoring.
-    //
-    //    Empty query: no fuzzy scoring at all (a `-1`/`0` split is
-    //    meaningless with nothing typed) — every app matches and
-    //    `_compareApps` alone (alpha/frecency) orders the list, exactly
-    //    Task 1's original empty-query behaviour. Non-empty query: fuzzy
-    //    score DESCENDING is the primary order (a better subsequence match
-    //    ranks first); `_compareApps` is the tiebreaker for equal scores,
-    //    per this task's own plan text ("Task 2's vendored fuzzy matcher
-    //    composes with this by calling it as ITS tiebreaker").
+    // Menu, wallpaper and utility searches have their own models. Build and
+    // sort the application catalog only while a view actually consumes it.
+    readonly property var sortedApps: {
+        if (resultsLoader.sourceComponent !== appsComponent && resultsLoader.sourceComponent !== appGridComponent)
+            return [];
+        const hidden = new Set(Prefs.getValue("launcher.hiddenApps"));
+        const favourites = {};
+        for (const id of Prefs.getValue("launcher.favouriteApps")) favourites[id] = true;
+        const counts = sortMode === sortModeFrecency ? Prefs.getValue("launcher.launchCounts") : undefined;
+        return DesktopEntries.applications.values.filter(e => !e.noDisplay && !hidden.has(e.id))
+            .sort((a, b) => launcherWindow._compareApps(a, b, counts, favourites));
+    }
+
     readonly property var filteredApps: {
+        const all = sortedApps;
         const q = LauncherState.query.trim();
-
-        // Hidden/favourite (quick task 260825-wj2 Task 2) — THIS is the
-        // single point Apps page's two toggles reach the launcher (D-6's
-        // own key_links instruction). Both arrays read ONCE per
-        // re-evaluation into a lookup map, the same hoist-out-of-the-loop
-        // discipline `counts` below already established, never per-app or
-        // per-comparison.
-        const hidden = Prefs.getValue("launcher.hiddenApps");
-        const hiddenSet = {};
-        for (let i = 0; i < hidden.length; i++)
-            hiddenSet[hidden[i]] = true;
-        const favourites = Prefs.getValue("launcher.favouriteApps");
-        const favSet = {};
-        for (let i = 0; i < favourites.length; i++)
-            favSet[favourites[i]] = true;
-
-        const all = DesktopEntries.applications.values.filter(function (e) {
-            return !e.noDisplay && !hiddenSet[e.id];
-        });
-        const counts = launcherWindow.sortMode === launcherWindow.sortModeFrecency ? Prefs.getValue("launcher.launchCounts") : undefined;
-
-        if (q === "") {
-            return all.slice().sort(function (a, b) {
-                return launcherWindow._compareApps(a, b, counts, favSet);
-            });
-        }
-
+        if (!q || !all.length) return all;
         const scored = [];
         for (let i = 0; i < all.length; i++) {
             const entry = all[i];
@@ -305,13 +249,14 @@ PanelWindow {
             if (s >= 0)
                 scored.push({
                     entry: entry,
-                    _score: s
+                    _score: s,
+                    rank: i
                 });
         }
         scored.sort(function (a, b) {
             if (a._score !== b._score)
                 return b._score - a._score;
-            return launcherWindow._compareApps(a.entry, b.entry, counts, favSet);
+            return a.rank - b.rank;
         });
         return scored.map(function (s) {
             return s.entry;
@@ -1206,6 +1151,7 @@ PanelWindow {
                                 id: iconImage
                                 anchors.fill: parent
                                 visible: iconSlot._iconSrc.length > 0 && status !== Image.Error
+                                sourceSize: Qt.size(iconSlot.width, iconSlot.height)
                                 source: iconSlot._iconSrc
                                 fillMode: Image.PreserveAspectFit
                                 asynchronous: true

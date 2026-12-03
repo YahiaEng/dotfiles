@@ -78,6 +78,13 @@ fi
 # tearing observed, but that is one session, not a soak.
 export QSG_RENDER_LOOP=threaded
 
+# Quickshell links jemalloc. Bound arena fragmentation and purge unused pages
+# between surface opens. Respect caller tuning, including an explicitly empty value.
+if [[ ! -v MALLOC_CONF ]]; then
+    export MALLOC_CONF=narenas:4,background_thread:true,dirty_decay_ms:1000,muzzy_decay_ms:1000
+    export QUICKSHELL_MANAGED_ALLOCATOR=1
+fi
+
 # Direct compositor launches can bypass the UWSM environment.
 export QT_QPA_PLATFORMTHEME="${QT_QPA_PLATFORMTHEME:-gtk3}"
 

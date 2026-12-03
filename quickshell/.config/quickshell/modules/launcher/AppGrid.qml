@@ -72,6 +72,7 @@ Column {
                     id: icon
                     anchors.horizontalCenter: parent.horizontalCenter
                     width: BarStyle.mac ? 46 : 34; height: width
+                    sourceSize: Qt.size(width, height)
                     source: tile.modelData.icon ? Quickshell.iconPath(tile.modelData.icon, "") : ""
                     fillMode: Image.PreserveAspectFit
                     ShellText {

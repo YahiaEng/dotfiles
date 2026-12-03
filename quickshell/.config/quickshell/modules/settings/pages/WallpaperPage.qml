@@ -108,6 +108,7 @@ PageBase {
                     name: c.name,
                     relpath: c.cover.relpath,
                     isLive: c.cover.isLive,
+                    thumbnail: c.cover.thumbnail,
                     count: c.count
                 });
             }
@@ -118,6 +119,7 @@ PageBase {
                     name: e.displayName,
                     relpath: e.relpath,
                     isLive: e.isLive,
+                    thumbnail: e.thumbnail,
                     count: 0
                 });
             }
@@ -194,26 +196,35 @@ PageBase {
             onTriggered: {
                 if (listProc.running) {
                     listProc.running = false;
-                    wallpaperSection.listError = "wallpaper-picker.sh --list did not respond within 8s";
+                    wallpaperSection.listError = "Wallpaper catalog did not respond within 8s";
                 }
             }
         }
         Process {
             id: listProc
             running: false
-            command: [Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper-picker.sh", "--list"]
+            command: [Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-wallpaper-thumb", "--catalog"]
             stdout: StdioCollector { id: listCollector }
             onExited: (code, status) => {
                 listWatchdog.stop();
                 if (code !== 0) {
-                    wallpaperSection.listError = "wallpaper-picker.sh --list failed (exit " + code + ")";
+                    wallpaperSection.listError = "Wallpaper catalog failed (exit " + code + ")";
                     return;
                 }
-                var lines = listCollector.text.split("\n").filter(function (l) { return l.trim().length > 0; });
-                wallpaperSection.entries = lines.map(function (relpath) {
+                let catalog;
+                try {
+                    catalog = JSON.parse(listCollector.text);
+                    if (!Array.isArray(catalog.entries)) throw new Error("Missing wallpaper entries");
+                } catch (error) {
+                    wallpaperSection.listError = String(error);
+                    return;
+                }
+                wallpaperSection.activeRelpath = catalog.active;
+                wallpaperSection.entries = catalog.entries.map(function (relpath) {
                     var parts = relpath.split("/");
                     return {
                         relpath: relpath,
+                        thumbnail: catalog.thumbs?.[relpath] || "",
                         displayName: parts[parts.length - 1],
                         // "live/" classification matches wallpaper-picker.sh's
                         // own theme_engine_wallpaper_is_live_ref shape — a
@@ -238,7 +249,6 @@ PageBase {
                 if (code === 0)
                     wallpaperSection.activeRelpath = activeCollector.text.trim();
             }
-            Component.onCompleted: running = true
         }
 
         Timer {
@@ -464,6 +474,7 @@ PageBase {
 
                     width: grid.tileWidth
 
+                    thumbnail: tile.modelData.thumbnail
                     source: wallpaperSection.absPathFor(tile.modelData.relpath)
                     poster: wallpaperSection.posterFor(tile.modelData.relpath)
                     caption: tile.modelData.kind === "category" ? (tile.modelData.name.charAt(0).toUpperCase() + tile.modelData.name.slice(1)) : tile.modelData.name
@@ -475,7 +486,8 @@ PageBase {
                     // viewport to test against: ask the page's own Flickable
                     // whether this tile is on screen. Same intent as before —
                     // only visible tiles decode video.
-                    playing: {
+                    playing: inViewport
+                    inViewport: {
                         const f = root.flickable;
                         if (!f)
                             return false;

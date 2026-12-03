@@ -1,15 +1,13 @@
 #!/usr/bin/env python3
 """Cache a still crop source for the wallpaper gallery, grid and desktop preview."""
 import argparse
-import colorsys
-import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
 import sys
-import tempfile
+from urllib.parse import quote_from_bytes
 
 
 VIDEO = {".mp4", ".webm", ".mkv", ".mov", ".avi", ".m4v"}
@@ -20,6 +18,12 @@ def cache_path(source, size):
     identity = f"{source.resolve()}:{stat.st_size}:{stat.st_mtime_ns}:{size}"
     cache = Path(os.getenv("XDG_CACHE_HOME", Path.home() / ".cache")) / "atlas-shell/wallpapers"
     return cache / (hashlib.sha256(os.fsencode(identity)).hexdigest() + ".webp")
+
+
+def file_uri(path):
+    # This Linux helper only needs local file URLs. Keep the HTTP client stack
+    # out of short-lived catalog and cache-hit processes.
+    return "file://" + quote_from_bytes(os.fsencode(path.absolute()))
 
 
 def catalog():
@@ -34,13 +38,14 @@ def catalog():
         try:
             cached = cache_path(library / entry, 640)
             if cached.is_file():
-                thumbs[entry] = cached.as_uri()
+                thumbs[entry] = file_uri(cached)
         except OSError:
             continue
     return {"entries": entries, "active": active, "thumbs": thumbs}
 
 
 def dominant_hues():
+    import colorsys
     """Classify the library on demand, caching by the same file identity as posters."""
     from PIL import Image
 
@@ -82,16 +87,20 @@ def thumbnail(source, size):
     cache = target.parent
     cache.mkdir(parents=True, exist_ok=True)
     if target.is_file():
-        return target.as_uri()
+        return file_uri(target)
+    import tempfile
+
     with tempfile.NamedTemporaryFile(dir=cache, suffix=".webp", delete=False) as out:
         staged = Path(out.name)
     try:
         if source.suffix.lower() in VIDEO:
+            import fcntl
+
             # Indexing a page of movies should need at most one software decoder.
             with (cache / "video.lock").open("a") as lock:
                 fcntl.flock(lock, fcntl.LOCK_EX)
                 if target.is_file():
-                    return target.as_uri()
+                    return file_uri(target)
                 subprocess.run(["ffmpeg", "-nostdin", "-v", "error", "-threads", "1",
                                 "-i", str(source.resolve()), "-an", "-frames:v", "1", "-vf",
                                 f"scale={size}:{size}:force_original_aspect_ratio=decrease",
@@ -105,7 +114,7 @@ def thumbnail(source, size):
                 image.thumbnail((size, size))
                 ImageOps.exif_transpose(image).convert("RGB").save(staged, "WEBP", quality=84)
             os.replace(staged, target)
-        return target.as_uri()
+        return file_uri(target)
     finally:
         staged.unlink(missing_ok=True)
 

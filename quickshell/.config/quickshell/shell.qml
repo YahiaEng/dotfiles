@@ -702,10 +702,11 @@ ShellRoot {
     // already do.
     SystemResources {
         id: systemResourcesInstance
-        // Widened by Phase 18 Plan 05's bar always-on charge — see the
-        // named comment block beside audioTruthNeeded below for the full
-        // reasoning; the same charge applies here.
-        drawerOpen: dashboardLoader.active || barInstance.requiresResources || secondaryBars.instances.some(bar => bar.requiresResources)
+        drawerOpen: (dashboardLoader.active && !!dashboardLoader.item?.showsResourceMetrics)
+            || PopoutController.openSection === "resources"
+            || (root.desktopLayout === "rails" && (barInstance.showsResourceMetrics
+                || secondaryBars.instances.some(bar => bar.showsResourceMetrics)))
+            || (lockInstance.lock.locked && barInstance.requiresResources)
     }
 
     // ── QML bar (Phase 18 Plan 01 tracer, QBAR-01; wired up in full by
@@ -729,6 +730,7 @@ ShellRoot {
     // existing summon shape (set the tab index, then activate the loader).
     component OutputBar: Bar {
         id: outputBar
+        readonly property bool showsResourceMetrics: barRendered && requiresResources
         visible: root.desktopLayout === "rails"
         // Quick task 260824-ns3, Task 3 (Q4b, REVERSES D-2) — threaded so
         // Bar.qml can weld its own slab to the edge bar's rails on
