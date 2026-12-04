@@ -44,6 +44,8 @@ default_workspace = "ai"
 "Mod+Return" = { action = "spawn uwsm app -- kitty.desktop", repeat = false }
 "Mod+space" = { action = "spawn qs ipc call launcher open apps", repeat = false }
 "Mod+Shift+space" = { action = "spawn qs ipc call launcher toggleMenu", repeat = false }
+"Mod+c" = { action = "spawn qs ipc call launcher open clipboard", repeat = false }
+"Mod+Shift+c" = { action = "spawn qs ipc call launcher open clipboardwipe", repeat = false }
 "Mod+w" = { action = "spawn qs ipc call launcher open wallpaper", repeat = false }
 "Mod+d" = { action = "spawn qs ipc call dashboard toggle", repeat = false }
 "Mod+m" = { action = "spawn qs ipc call dashboard toggleMedia", repeat = false }

@@ -6,6 +6,10 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## Umbriel workspace order
+
+The user accepted `8f939178`. Umbriel declares its six destinations in native display order in `umbriel/.config/umbriel/config.toml`. The bar and overview use `hypr/.config/hypr/scripts/umbriel-workspaces` to show **1, 2, 3, 4, 5, AI**. The session layout test checks the declarations and bindings. The planned shortcut regression will exercise the destinations with real key presses.
+
 ## Atlas performance handoff
 
 The user closed performance work for now after `1de24d95`. In `quickshell/.config/quickshell/modules/dashboard/GradientBorder.qml`, hidden windows now stop rotating their borders. In matched one-minute 165 Hz nested Mango runs the idle Windows taskbar submitted 9,348 frames before the change and one afterward. Physical verification covered the animated inbox rim, dismissal and taskbar switching. The five-hour same-PID profile and follow-up samples are in `~/.local/state/atlas-memory/`. A full-day post-fix sample was not taken and further profiling is deferred.

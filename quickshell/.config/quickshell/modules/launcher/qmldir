@@ -91,3 +91,5 @@ WallpaperTile 1.0 WallpaperTile.qml
 WallpaperToolButton 1.0 WallpaperToolButton.qml
 
 AppGrid 1.0 AppGrid.qml
+ClipboardPreview 1.0 ClipboardPreview.qml
+ClipboardAction 1.0 ClipboardAction.qml

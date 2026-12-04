@@ -1,0 +1,89 @@
+#!/usr/bin/env python3
+"""Read cliphist entries by ID. Only explicitly pinned originals persist here."""
+import base64
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import sqlite3
+import subprocess
+import sys
+
+from PIL import Image, ImageOps
+
+
+def history():
+    result = subprocess.run(["cliphist", "list"], capture_output=True)
+    if result.returncode and b"please store something first" not in result.stderr:
+        raise RuntimeError(result.stderr.decode(errors="replace"))
+    for line in result.stdout.decode(errors="replace").split("\n"):
+        key, _, label = line.partition("\t")
+        if key.isdecimal():
+            match = re.fullmatch(r"\[\[ binary data (.*?) (png|jpe?g|gif|webp|bmp|tiff) (\d+)x(\d+) \]\]", label, re.I)
+            if match:
+                size, fmt, width, height = match.groups()
+                label = f"{fmt.upper()} · {width} × {height} · {size}"
+            yield dict(key=key, label=label, image=bool(match))
+
+
+def original(db, key):
+    if key.startswith("pin-"):
+        row = db.execute("SELECT original FROM pins WHERE key=?", (key,)).fetchone()
+        if row is None:
+            raise ValueError("Pin has been removed")
+        return row[0]
+    if not key.isdecimal():
+        raise ValueError("Unknown clipboard entry")
+    return subprocess.check_output(["cliphist", "decode"], input=key.encode()+b"\t")
+
+
+def main():
+    os.umask(0o077)
+    directory = Path(os.environ.get("XDG_DATA_HOME") or Path.home()/".local/share")/"atlas-clipboard"
+    directory.mkdir(exist_ok=True, parents=True)
+    with sqlite3.connect(directory/"pins.sqlite") as db:
+        db.execute("CREATE TABLE IF NOT EXISTS pins (key TEXT PRIMARY KEY, label TEXT, image INTEGER, original BLOB)")
+        action, *args = sys.argv[1:]
+        if action == "list":
+            pins = [dict(key=k, label=l, image=bool(i)) for k,l,i in db.execute(
+                "SELECT key,label,image FROM pins ORDER BY rowid DESC")]
+            print(json.dumps(pins + list(history())))
+            return
+        if action in ("clear-history", "clear-all"):
+            subprocess.run(["cliphist", "wipe"], check=True)
+            if action == "clear-all":
+                db.execute("DELETE FROM pins")
+            return
+        key, = args
+        if action == "delete":
+            if key.startswith("pin-"):
+                db.execute("DELETE FROM pins WHERE key=?", (key,))
+            elif key.isdecimal():
+                subprocess.run(["cliphist", "delete"], input=key.encode()+b"\t", check=True)
+            return
+        data = original(db, key)
+        if action == "pin":
+            entry = next(row for row in history() if row["key"] == key)
+            digest = "pin-" + hashlib.sha256(data).hexdigest()
+            db.execute("INSERT OR IGNORE INTO pins VALUES (?,?,?,?)",
+                       (digest, entry["label"], entry["image"], data))
+        elif action == "copy":
+            subprocess.run(["wl-copy"], input=data, check=True)
+        elif action == "annotate":
+            subprocess.run(["satty", "--filename", "-"], input=data, check=True)
+        elif action == "text":
+            print(json.dumps(data[:16384].decode(errors="replace")))
+        elif action in ("thumbnail", "preview"):
+            with Image.open(io.BytesIO(data)) as image:
+                image.thumbnail((80, 64) if action == "thumbnail" else (700, 320))
+                out = io.BytesIO()
+                ImageOps.exif_transpose(image).convert("RGBA").save(out, "PNG")
+            print("data:image/png;base64," + base64.b64encode(out.getvalue()).decode())
+        else:
+            raise ValueError("Unknown clipboard action")
+
+
+if __name__ == "__main__":
+    main()

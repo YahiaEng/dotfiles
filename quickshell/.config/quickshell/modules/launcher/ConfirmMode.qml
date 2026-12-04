@@ -1,20 +1,3 @@
-// ConfirmMode.qml — reusable destructive-confirm rows view (quick task
-// 260822-sht, Task 6, Stage 2 dmenu-consumer migration). Two rows, always
-// in this order: the non-destructive option first and preselected — the
-// UI-SPEC Copywriting Contract `clipboard-wipe.sh` already honoured in
-// its own retired comment ("No" listed first so it is the default-
-// highlighted dmenu row, never pre-select the destructive option). This
-// file never opens with the destructive row under the cursor.
-//
-// Same D-1 inversion-of-control shape PickerMode.qml documents: the
-// launcher owns the confirm, and only invokes the consumer
-// non-interactively (`--yes`) on an explicit "Yes" pick. Selecting "No"
-// or dismissing with Escape both close the surface with no action taken
-// — the whole of the old exit-130 cancel contract, which disappears as a
-// concept because there is no second process left to signal.
-//
-// Duck-typed interface Launcher.qml's generic keyboard-nav glue reads:
-// `currentIndex`, `count`, `activate()`.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -26,7 +9,7 @@ Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: 40 * 2 + 32
+    height: 40 * count + 32
 
     property var dismissCallback: null
 
@@ -38,50 +21,17 @@ Item {
 
     readonly property bool _isClipboardWipe: root.confirmId === "clipboardwipe"
 
-    readonly property var _rows: ["No", "Yes"]
+    readonly property var _rows: ["Cancel", "Clear history", "Clear everything, including pins"]
     property int currentIndex: 0
     readonly property int count: root._rows.length
 
-    property string message: ""
-    property bool _countLoaded: false
+    readonly property string message: "Clearing history keeps your pins. Clearing everything removes both."
 
-    // Bug 1 fix (quick task 260822-sht): fire-and-forget, no stdin/stdout/
-    // exit-code needed here — `Quickshell.execDetached` (PickerMode.qml's
-    // own header has the full reasoning) spawns it independent of this
-    // Item's lifetime, surviving `dismissCallback()` tearing down this
-    // whole surface a couple of lines below.
     function activate() {
-        const picked = root._rows[root.currentIndex];
-        if (picked === "Yes") {
-            const home = Quickshell.env("HOME");
-            const command = root._isClipboardWipe ? [home + "/.config/hypr/scripts/clipboard-wipe.sh", "--yes"] : [];
-            if (command.length > 0)
-                Quickshell.execDetached(command);
-        }
-        if (typeof root.dismissCallback === "function")
-            root.dismissCallback();
-    }
-
-    // Same defensive shape `clipboard-wipe.sh` itself used before this
-    // task (D-5's list verb: `cliphist list` exits 1 — "please store
-    // something first" — on an empty/fresh db, which is not a failure
-    // here).
-    Process {
-        id: countProcess
-        command: ["bash", "-c", "cliphist list 2>/dev/null | wc -l | tr -d '[:space:]'"]
-        stdout: StdioCollector {
-            id: countCollector
-        }
-        onExited: exitCode => {
-            const n = (countCollector.text || "0").trim();
-            root.message = "This clears all " + (n.length > 0 ? n : "0") + " saved clipboard entries. This cannot be undone.";
-            root._countLoaded = true;
-        }
-    }
-
-    Component.onCompleted: {
-        if (root._isClipboardWipe)
-            countProcess.running = true;
+        if (_isClipboardWipe && currentIndex > 0)
+            Quickshell.execDetached([LauncherState.clipboardHelper, currentIndex === 1 ? "clear-history" : "clear-all"]);
+        if (typeof dismissCallback === "function")
+            dismissCallback();
     }
 
     Column {
@@ -126,7 +76,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.margins: 12
                     text: confirmDelegate.modelData
-                    color: confirmDelegate.modelData === "Yes" ? Colours.error : Colours.onSurface
+                    color: confirmDelegate.index > 0 ? Colours.error : Colours.onSurface
                     font.pixelSize: 15
                 }
 
