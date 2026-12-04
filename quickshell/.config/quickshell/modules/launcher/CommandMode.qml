@@ -105,6 +105,12 @@ Item {
                 });
         }
         if (unified) {
+            const focus = /^focus\s+(\d+)\s*([smh])$/.exec(q);
+            if (focus && !FocusSession.active) {
+                const ms = Number(focus[1]) * ({s: 1000, m: 60000, h: 3600000}[focus[2]]);
+                if (ms > 0 && ms <= 86400000)
+                    scored.push({row: {node: {text: "Start focus · " + focus[1] + focus[2], duration: ms}, trail: "Focus session"}, _score: 2000});
+            }
             for (const entry of apps) {
                 let score = Fuzzy.score(q, entry.name || "");
                 if (score < 0 && q.length >= 2) {
@@ -149,6 +155,11 @@ Item {
         if (!row)
             return;
         const node = row.node;
+        if (node.duration) {
+            FocusSession.start(node.duration);
+            if (typeof dismissCallback === "function") dismissCallback();
+            return;
+        }
         if (node.web) { searchWeb(); return; }
         if (node.app) { appRequested(node.app); return; }
         if (node.setting) { settingsRequested(node.setting); return; }

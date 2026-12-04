@@ -112,7 +112,7 @@ Singleton {
     //    read-only property OR-ing the four independent inputs above.
     //    Suppression means never shown as a popup, but always recorded in
     //    history (enforced in onNotification below, never here). ─────────
-    readonly property bool suppressed: root.dnd || root.gaming || root.centreOpen || root.fullscreenBlocking
+    readonly property bool suppressed: root.dnd || FocusSession.quiet || root.gaming || root.centreOpen || root.fullscreenBlocking
 
     // ── Do-not-disturb toast copy (D-19-36, 19-UI-SPEC.md's Copywriting
     //    Contract, verbatim) — declared here rather than inside the toast

@@ -825,6 +825,7 @@ BarCapsule {
     //    among these cells — see note (a) above; it now assembles inside
     //    IdleInhibitorCapsule.qml. ────────────────────────────────────────
 
+    FocusButton { compact: clockActionsCapsule.vertical }
     PrivacyButton {}
 
     ActionCell {
