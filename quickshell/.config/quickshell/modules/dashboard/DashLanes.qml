@@ -229,6 +229,7 @@ Item {
                         var dayOffset = i - calendarCard.leadingCount + 1;
                         var cellDate = new Date(calendarCard.viewYear, calendarCard.viewMonth, dayOffset);
                         arr.push({
+                            date: cellDate,
                             day: cellDate.getDate(),
                             inMonth: cellDate.getMonth() === calendarCard.viewMonth,
                             isToday: cellDate.getFullYear() === systemClock.date.getFullYear()
@@ -276,11 +277,13 @@ Item {
                         Text {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
+                            visible: !!Agenda.path
                             text: "scroll to change month"
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
                             color: Colours.outline
                         }
+                        AgendaSetup { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
                     }
 
                     Row {
@@ -314,6 +317,7 @@ Item {
                                 width: calendarCard.cellWidth
                                 height: root.calendarCellSize
 
+                                AgendaDate { date: dayCell.modelData.date; z: 2 }
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: Math.min(parent.width, parent.height)

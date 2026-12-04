@@ -71,6 +71,7 @@ PanelWindow {
             spacing: 2
             delegate: Item {
                 required property var model
+                AgendaDate { date: model.date; z: 2 }
                 Rectangle {
                     anchors.centerIn: parent
                     width: Math.min(parent.width, parent.height); height: width; radius: width / 2
@@ -84,6 +85,7 @@ PanelWindow {
                 }
             }
         }
+        AgendaSetup {}
         AtlasButton {
             width: parent.width
             text: "Open notifications"

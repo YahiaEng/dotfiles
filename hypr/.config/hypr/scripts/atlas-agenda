@@ -1,0 +1,68 @@
+#!/usr/bin/env python3
+"""Expand local iCalendar events for one visible calendar month."""
+from datetime import date, datetime, time, timedelta
+import json
+import os
+from pathlib import Path
+import re
+import sys
+from zoneinfo import ZoneInfo
+
+
+def month_events(source, month):
+    from icalendar import Calendar
+    import recurring_ical_events
+
+    path = Path(source).expanduser()
+    files = sorted(path.glob("*.ics")) if path.is_dir() else [path]
+    merged = Calendar()
+    for file in files:
+        calendar = Calendar.from_ical(file.read_bytes())
+        for component in calendar.subcomponents:
+            merged.add_component(component)
+
+    if os.environ.get("TZ"):
+        zone = ZoneInfo(os.environ["TZ"])
+    else:
+        with open("/etc/localtime", "rb") as localtime:
+            zone = ZoneInfo.from_file(localtime)
+    first = date.fromisoformat(month + "-01")
+    end = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    def local(value):
+        if isinstance(value, datetime):
+            return value.astimezone(zone) if value.tzinfo else value.replace(tzinfo=zone)
+        return datetime.combine(value, time.min, zone)
+
+    days = {}
+    for event in recurring_ical_events.of(merged).between(local(first), local(end)):
+        if str(event.get("STATUS", "")).upper() == "CANCELLED":
+            continue
+        raw = event.decoded("DTSTART")
+        start = local(raw)
+        all_day = not isinstance(raw, datetime)
+        finish = start
+        if "DTEND" in event:
+            finish = local(event.decoded("DTEND"))
+        elif "DURATION" in event:
+            finish = start + event.decoded("DURATION")
+        text = " ".join(str(event.get(k, "")) for k in ("CONFERENCE", "URL", "LOCATION", "DESCRIPTION"))
+        url = re.search(r"https?://[^\s<>\"\\]+", text, re.I)
+        row = dict(title=str(event.get("SUMMARY") or "Untitled event"), time="" if all_day else start.strftime("%H:%M"),
+                   link=url.group(0).rstrip(".,);") if url else "")
+        day = max(first, start.date())
+        last = min(end - timedelta(days=1), max(start, finish - timedelta(microseconds=1)).date())
+        while day <= last:
+            days.setdefault(day.isoformat(), []).append(row)
+            day += timedelta(days=1)
+    for rows in days.values():
+        rows.sort(key=lambda row: (row["time"], row["title"]))
+    return days
+
+
+if __name__ == "__main__":
+    try:
+        print(json.dumps({"days": month_events(*sys.argv[1:])}))
+    except ImportError:
+        print(json.dumps({"error": "Install python-recurring-ical-events to read calendars."}))
+    except Exception as error:
+        print(json.dumps({"error": str(error)}))

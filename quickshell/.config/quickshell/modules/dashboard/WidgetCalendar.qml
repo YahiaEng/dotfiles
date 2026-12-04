@@ -32,6 +32,7 @@ Column {
         month: calendar.month.getMonth(); year: calendar.month.getFullYear()
         delegate: Rectangle {
             required property var model
+            AgendaDate { date: model.date; z: 2 }
             color: model.today ? Colours.primary : "transparent"; radius: 9
             ShellText {
                 anchors.centerIn: parent; text: model.day; font.pixelSize: 12
@@ -40,4 +41,5 @@ Column {
             }
         }
     }
+    AgendaSetup { anchors.horizontalCenter: parent.horizontalCenter }
 }

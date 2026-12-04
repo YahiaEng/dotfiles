@@ -216,6 +216,7 @@ Singleton {
         { pageIdx: 9, section: "Popups", label: "Max visible popups", keywords: "notification popup visible count max" },
         { pageIdx: 9, section: "On-screen display", label: "OSD duration", keywords: "osd indicator volume brightness duration timeout" },
         { pageIdx: 9, section: "On-screen display", label: "OSD position", keywords: "osd indicator volume brightness position edge" },
+        { pageIdx: 9, section: "Calendar agenda", label: "Local calendar", keywords: "agenda meetings ics directory file" },
         { pageIdx: 9, section: "Dashboard panels", label: "Clock", keywords: "dashboard panel clock date hero" },
         { pageIdx: 9, section: "Dashboard panels", label: "Calendar", keywords: "dashboard panel calendar month grid" },
         { pageIdx: 9, section: "Dashboard panels", label: "Media", keywords: "dashboard panel media now playing" },

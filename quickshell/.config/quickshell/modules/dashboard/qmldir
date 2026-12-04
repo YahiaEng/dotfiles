@@ -146,3 +146,5 @@ WidgetUptime 1.0 WidgetUptime.qml
 WidgetCalendar 1.0 WidgetCalendar.qml
 WidgetArt 1.0 WidgetArt.qml
 TerminalScene 1.0 TerminalScene.qml
+AgendaDate 1.0 AgendaDate.qml
+AgendaSetup 1.0 AgendaSetup.qml

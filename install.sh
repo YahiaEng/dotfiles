@@ -274,6 +274,7 @@ PACMAN_PKGS=(
     # missing, per its own T-srl-01 validation — but the sprite feature
     # itself would never work).
     python-pillow
+    python-recurring-ical-events
     jq
     psmisc
     rsync

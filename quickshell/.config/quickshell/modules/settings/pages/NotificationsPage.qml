@@ -35,6 +35,18 @@ PageBase {
     title: "Notifications"
 
     SettingsSection {
+        title: "Calendar agenda"
+        icon: "calendar_month"
+        TextRow {
+            label: "Local calendar"
+            subtext: "Read-only .ics file or directory"
+            placeholder: "~/Calendars"
+            text: Agenda.path
+            onCommitted: value => Prefs.setValue("calendar.path", value)
+        }
+    }
+
+    SettingsSection {
         title: "Notifications"
         icon: "notifications"
 

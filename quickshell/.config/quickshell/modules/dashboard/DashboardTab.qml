@@ -724,6 +724,7 @@ Item {
                         var dayOffset = i - calendarCard.leadingCount + 1;
                         var cellDate = new Date(calendarCard.viewYear, calendarCard.viewMonth, dayOffset);
                         arr.push({
+                            date: cellDate,
                             day: cellDate.getDate(),
                             inMonth: cellDate.getMonth() === calendarCard.viewMonth,
                             // Matched against the clock's own live date, on
@@ -851,6 +852,7 @@ Item {
                             }
                         }
 
+                        AgendaSetup { anchors.verticalCenter: parent.verticalCenter }
                         CalendarChevron {
                             glyph: "chevron_left"
                             onActivated: calendarCard.stepMonth(-1)
@@ -979,6 +981,7 @@ Item {
                         Repeater {
                             model: calendarCard.calendarDays
                             delegate: DayCell {
+                                AgendaDate { date: modelData.date }
                                 dayNumber: modelData.day
                                 inMonth: modelData.inMonth
                                 isToday: modelData.isToday

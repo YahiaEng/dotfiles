@@ -88,3 +88,4 @@ AtlasButton 1.0 AtlasButton.qml
 
 SurfaceFocusGrab 1.0 SurfaceFocusGrab.qml
 singleton Privacy 1.0 Privacy.qml
+singleton Agenda 1.0 Agenda.qml
