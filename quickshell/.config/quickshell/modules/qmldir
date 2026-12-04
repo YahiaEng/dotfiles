@@ -90,3 +90,4 @@ SurfaceFocusGrab 1.0 SurfaceFocusGrab.qml
 singleton Privacy 1.0 Privacy.qml
 singleton Agenda 1.0 Agenda.qml
 singleton FocusSession 1.0 FocusSession.qml
+singleton RecorderState 1.0 RecorderState.qml

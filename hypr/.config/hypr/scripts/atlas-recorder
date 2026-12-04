@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Supervise one Atlas recording. The listening process owns the recorder child."""
+import atexit
 import hashlib
 import os
 from pathlib import Path
@@ -30,7 +31,10 @@ def main():
         filename, *command = args
         sock.bind(address)
         sock.listen()
+        marker = directory / ("atlas-recording-" + Path(os.environ.get("WAYLAND_DISPLAY") or "default").name)
         with subprocess.Popen(command) as recorder, selectors.DefaultSelector() as poll:
+            marker.write_text(str(recorder.pid))
+            atexit.register(marker.unlink, missing_ok=True)
             pidfd = os.pidfd_open(recorder.pid)
             poll.register(pidfd, selectors.EVENT_READ)
             poll.register(sock, selectors.EVENT_READ)
@@ -58,6 +62,8 @@ def main():
                                 pass
             finally:
                 os.close(pidfd)
+        marker.unlink(missing_ok=True)
+        atexit.unregister(marker.unlink)
         sock.close()
         if Path(filename).is_file() and Path(filename).stat().st_size:
             notice = subprocess.run(["notify-send", "-a", "Screen Recorder", "Recording saved", filename,

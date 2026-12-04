@@ -16,6 +16,9 @@ PanelWindow {
     color: Qt.alpha(Colours.surface, 0.83)
     readonly property var spaces: Compositor.isUmbriel ? Compositor.barWorkspaces(screen?.name ?? "")
         : Compositor.workspacesFor(screen?.name ?? "")
+    function renderedDestinations() {
+        return Array.from({length: cards.count}, (_, i) => cards.itemAtIndex(i)?.destination ?? "").join(",");
+    }
     readonly property int tileCount: spaces.length
     readonly property int thumbnailCount: spaces.reduce((n, ws) => n + apps(ws).length, 0)
     readonly property int thumbnailsWithContent: thumbnailCount
@@ -104,6 +107,7 @@ PanelWindow {
                 model: panel.spaces
                 delegate: Item {
                     id: tile
+                    readonly property alias destination: workspaceName.text
                     required property var modelData
                     required property int index
                     readonly property var apps: panel.apps(modelData)
@@ -139,6 +143,7 @@ PanelWindow {
                             }
                             ShellText {
                                 width: parent.width - 16; elide: Text.ElideRight
+                                id: workspaceName
                                 text: Compositor.workspaceLabel(tile.modelData)
                                 font.pixelSize: 16; font.weight: Font.DemiBold; color: Colours.onSurface
                             }

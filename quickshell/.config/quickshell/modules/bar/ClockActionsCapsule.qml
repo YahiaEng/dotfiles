@@ -826,6 +826,7 @@ BarCapsule {
     //    IdleInhibitorCapsule.qml. ────────────────────────────────────────
 
     FocusButton { compact: clockActionsCapsule.vertical }
+    RecordingButton {}
     PrivacyButton {}
 
     ActionCell {

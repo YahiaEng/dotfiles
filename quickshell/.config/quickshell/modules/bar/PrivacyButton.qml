@@ -23,11 +23,26 @@ AtlasButton {
     Menu {
         id: details
         popupType: Popup.Window
+        width: 280
+        x: button.width - width
         palette: AtlasPalette {}
+        background: Rectangle {
+            radius: 8
+            color: Colours.surfaceContainerHigh
+            border.color: Colours.outlineVariant
+        }
         Instantiator {
             model: Privacy.captures
             MenuItem {
+                id: entry
                 required property var modelData
+                contentItem: ShellText {
+                    text: entry.text
+                    textFormat: Text.PlainText
+                    wrapMode: Text.Wrap
+                    color: Colours.onSurface
+                    font.pixelSize: 13
+                }
                 text: modelData.kind + " · " + (modelData.app || "Unknown application") +
                     "\n" + (modelData.device || "Device unavailable")
             }

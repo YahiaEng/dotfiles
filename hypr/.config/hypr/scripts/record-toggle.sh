@@ -204,7 +204,7 @@ start_recording() {
     pick_audio
 
     local target
-    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -z ${NIRI_SOCKET:-} && -z ${UMBRIEL_SOCKET:-} && -z ${MANGO_INSTANCE_SIGNATURE:-} ]]; then
+    if [[ $("$HOME/.config/hypr/scripts/atlas-capture" recording-backend) == native ]]; then
         target=$(select_capture_target) || exit 0
     else
         target=portal

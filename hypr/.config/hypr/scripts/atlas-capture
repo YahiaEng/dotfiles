@@ -19,6 +19,16 @@ def query(*args):
     return json.loads(run(*args))
 
 
+def recording_backend():
+    if "hyprland" in os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":"):
+        options = run("gpu-screen-recorder", "--list-capture-options").splitlines()
+        outputs = {line.split("|")[0] for line in options if "|" in line}
+        monitors = query("hyprctl", "-j", "monitors")
+        if "region" in options and monitors and all(m["name"] in outputs for m in monitors):
+            return "native"
+    return "portal"
+
+
 def capture(target, path):
     desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
     if "niri" in desktop:
@@ -32,22 +42,24 @@ def capture(target, path):
                         return
             time.sleep(.1)
         raise ValueError("Screenshot cancelled or timed out")
-    if "hyprland" in desktop:
-        mode = {"region": ["region"], "window": ["window", "-m", "active"], "display": ["output", "-m", "active"]}[target]
-        with path.open("wb") as image:
-            subprocess.run(["hyprshot", "-m", *mode, "-z", "--raw"], stdout=image, check=True)
-        return
     if target == "region":
         args = ["-g", run("slurp")]
     elif target == "display":
-        if "mango" in desktop:
+        if "hyprland" in desktop:
+            name = next(m["name"] for m in query("hyprctl", "-j", "monitors") if m["focused"])
+        elif "mango" in desktop:
             monitors = query("mmsg", "get", "all-monitors")["monitors"]
             name = next(m["name"] for m in monitors if m["active"])
         else:
             name = next(m["name"] for m in query("umbriel", "outputs", "--json") if m["focused"])
         args = ["-o", name]
     else:
-        if "mango" in desktop:
+        if "hyprland" in desktop:
+            active = query("hyprctl", "-j", "activewindow")
+            x, y = active["at"]
+            width, height = active["size"]
+            w = {"x": x, "y": y}
+        elif "mango" in desktop:
             monitors = query("mmsg", "get", "all-monitors")["monitors"]
             active = next(m["active_client"]["id"] for m in monitors if m["active"])
             w = next(w for w in query("mmsg", "get", "all-clients")["clients"] if w["id"] == active)
@@ -78,8 +90,10 @@ def main():
         except BaseException:
             path.unlink(missing_ok=True)
             raise
+    elif action == "recording-backend":
+        print(recording_backend())
     elif action == "targets":
-        if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+        if recording_backend() == "native":
             print("Region or display")
         else:
             try:

@@ -131,6 +131,8 @@ PanelWindow {
     }
 
     property var afterDismissCommand: null
+    readonly property string renderedMode: resultsLoader.item?.recording === true && LauncherState.mode === "capture"
+        ? "capture-recording" : resultsLoader.item ? LauncherState.mode : ""
     property bool _dismissing: false
     function _beginDismiss() {
         hoverLeaveTimer.stop();

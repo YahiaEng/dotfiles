@@ -7,8 +7,19 @@ Item {
     id: root
     signal chosen(var command)
     readonly property string token: LauncherState.mode.startsWith("capture-result-") ? LauncherState.mode.slice(15) : ""
+    property string pendingFile: ""
+    function discard() {
+        if (pendingFile) Quickshell.execDetached([scripts + "atlas-capture", "discard", pendingFile]);
+        pendingFile = "";
+    }
+    onTokenChanged: {
+        if (pendingFile !== token) discard();
+        pendingFile = token;
+    }
+    Component.onCompleted: pendingFile = token
+    Component.onDestruction: discard()
     readonly property string scripts: Quickshell.env("HOME") + "/.config/hypr/scripts/"
-    property bool recording: false
+    readonly property bool recording: RecorderState.active
     property string targets: ""
     readonly property var actions: token ? ["Copy", "Save", "Annotate"] :
         ["Region", "Window", "Display", recording ? "Stop recording" : "Start recording" + (targets ? " · " + targets : "")]
@@ -18,17 +29,13 @@ Item {
     function activate() {
         const i = currentIndex;
         if (token) {
+            pendingFile = "";
             chosen([scripts + "atlas-capture", actions[i].toLowerCase(), token]);
         } else if (i === 3) {
             chosen(recording ? [scripts + "record-toggle.sh", "stop"] : [scripts + "record-toggle.sh"]);
         } else {
             chosen([scripts + "atlas-capture", actions[i].toLowerCase()]);
         }
-    }
-    Process {
-        running: !root.token
-        command: [root.scripts + "record-toggle.sh", "status"]
-        stdout: StdioCollector { onStreamFinished: root.recording = text.trim() === "recording" }
     }
     Process {
         running: !root.token

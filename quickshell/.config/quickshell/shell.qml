@@ -1554,6 +1554,10 @@ ShellRoot {
         id: launcherIpc
         target: "launcher"
 
+        function status(): string {
+            return launcherLoader.active ? launcherLoader.item?.renderedMode ?? "" : "";
+        }
+
         function open(mode: string): string {
             if (!launcherLoader.active) {
                 if (root.fullscreenBlocking && mode !== "capture" && !mode.startsWith("capture-result-") && mode !== "recordaudio")
@@ -1733,6 +1737,10 @@ ShellRoot {
     IpcHandler {
         id: overviewIpc
         target: "overview"
+
+        function destinations(): string {
+            return overviewLoader.item?.renderedDestinations?.() ?? "";
+        }
 
         // Mirrors panelIpc.open()'s before/after read shape: a plain
         // property read before and after the guarded toggle, never a
