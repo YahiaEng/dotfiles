@@ -8,6 +8,8 @@ import Quickshell.Hyprland
 
 Singleton {
     id: root
+    property var casts: []
+    property string shareTarget: ""
 
     readonly property string niriSocket: Quickshell.env("NIRI_SOCKET")
     readonly property bool isWeaselway: Quickshell.env("DONT_PROMPT_WSL_INSTALL") === "1"
@@ -149,7 +151,9 @@ Singleton {
     }
 
     function applySnapshot(msg) {
-        if (isMango && msg.monitors) {
+        if (isUmbriel && msg.event === "screencast") {
+            shareTarget = msg.data.output || (msg.data.kind === "follow_output" ? focusedOutputName : "");
+        } else if (isMango && msg.monitors) {
             focusedOutputName = msg.monitors.find(output => output.active)?.name ?? "";
         } else if (isUmbriel && msg.event === "outputs") {
             focusedOutputName = msg.data.find(output => output.focused)?.name ?? "";
@@ -181,7 +185,7 @@ Singleton {
 
     Instantiator {
         model: root.isMango ? [["mmsg","watch","all-tags"],["mmsg","watch","all-clients"]]
-            : root.isUmbriel ? [["umbriel","subscribe","workspaces,windows,outputs"]] : []
+            : root.isUmbriel ? [["umbriel","subscribe","workspaces,windows,outputs,screencast"]] : []
         delegate: Process {
             id: feed
             required property var modelData
@@ -289,7 +293,12 @@ Singleton {
     }
 
     function applyEvent(event) {
-        if (event.WorkspacesChanged) {
+        if (event.CastsChanged) casts = event.CastsChanged.casts;
+        else if (event.CastStartedOrChanged) {
+            const cast = event.CastStartedOrChanged.cast;
+            casts = casts.filter(c => c.stream_id !== cast.stream_id).concat(cast);
+        } else if (event.CastStopped) casts = casts.filter(c => c.stream_id !== event.CastStopped.stream_id);
+        else if (event.WorkspacesChanged) {
             workspaces = event.WorkspacesChanged.workspaces;
         } else if (event.WorkspaceActivated) {
             const { id, focused } = event.WorkspaceActivated;
@@ -333,6 +342,7 @@ Singleton {
         onExited: {
             root.workspaces = [];
             root.windows = [];
+            root.casts = [];
             if (root.isNiri)
                 reconnect.restart();
         }

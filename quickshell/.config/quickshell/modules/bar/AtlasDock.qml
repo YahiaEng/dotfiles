@@ -138,7 +138,7 @@ PanelWindow {
         right: taskbar
     }
     margins.bottom: taskbar || autoHide || idleHidden ? 0 : 8
-    implicitWidth: Math.min((screen?.width || 800) - 20, 166 + groups.length * cell)
+    implicitWidth: Math.min((screen?.width || 800) - 20, 166 + groups.length * cell + (privacy.visible ? privacy.width : 0))
     implicitHeight: collapsed ? 5 : taskbar ? 50 : 64
     exclusiveZone: autoHide ? 0 : taskbar ? 50 : 64
     LazyLoader {
@@ -430,6 +430,7 @@ PanelWindow {
             id: clock
             precision: SystemClock.Minutes
         }
+        PrivacyButton { id: privacy; anchors.verticalCenter: parent.verticalCenter }
         AtlasButton {
             id: control
             anchors.verticalCenter: parent.verticalCenter

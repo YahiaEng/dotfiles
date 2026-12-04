@@ -825,6 +825,8 @@ BarCapsule {
     //    among these cells — see note (a) above; it now assembles inside
     //    IdleInhibitorCapsule.qml. ────────────────────────────────────────
 
+    PrivacyButton {}
+
     ActionCell {
         id: gamingCell
         // Operator fix wave finding 3 — per-entry hiding, one resolution

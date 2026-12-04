@@ -138,3 +138,4 @@ AtlasDock 1.0 AtlasDock.qml
 
 singleton DockApps 1.0 DockApps.qml
 TaskbarCalendar 1.0 TaskbarCalendar.qml
+PrivacyButton 1.0 PrivacyButton.qml
