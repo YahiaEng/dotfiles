@@ -130,6 +130,7 @@ PanelWindow {
             hoverLeaveTimer.restart();
     }
 
+    property var afterDismissCommand: null
     property bool _dismissing: false
     function _beginDismiss() {
         hoverLeaveTimer.stop();
@@ -1024,6 +1025,8 @@ PanelWindow {
                     if (LauncherState.query.trim() && (LauncherState.mode === LauncherState.modeApps
                         || (LauncherState.mode === LauncherState.modeMenu && !LauncherState.navStack.length)))
                         return commandComponent;
+                    if (LauncherState.mode === "capture" || LauncherState.mode.startsWith("capture-result-"))
+                        return captureComponent;
                     switch (LauncherState.mode) {
                     case LauncherState.modeCalc:
                         return calcComponent;
@@ -1357,6 +1360,15 @@ PanelWindow {
             // ── Capture ▸ Record toggle audio / Tools ▸ Clipboard wipe
             //    (quick task 260822-sht, Task 6, consumers 4 and 5). Same
             //    dismiss-on-Enter shape as the two Components above. ────
+            Component {
+                id: captureComponent
+                CaptureMode {
+                    onChosen: command => {
+                        launcherWindow.afterDismissCommand = command;
+                        launcherWindow._beginDismiss();
+                    }
+                }
+            }
             Component {
                 id: recordAudioPickerComponent
 

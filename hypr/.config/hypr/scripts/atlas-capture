@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Capture to a private runtime file and open the Atlas result picker."""
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+
+def run(*args):
+    return subprocess.check_output(args, text=True).strip()
+
+
+def query(*args):
+    return json.loads(run(*args))
+
+
+def capture(target, path):
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "").lower().split(":")
+    if "niri" in desktop:
+        action = {"region": "screenshot", "display": "screenshot-screen", "window": "screenshot-window"}[target]
+        run("niri", "msg", "action", action, "--path", path)
+        for _ in range(1800):
+            if path.exists() and path.stat().st_size >= 12:
+                with path.open("rb") as stream:
+                    stream.seek(-12, 2)
+                    if b"IEND" in stream.read():
+                        return
+            time.sleep(.1)
+        raise ValueError("Screenshot cancelled or timed out")
+    if "hyprland" in desktop:
+        mode = {"region": ["region"], "window": ["window", "-m", "active"], "display": ["output", "-m", "active"]}[target]
+        with path.open("wb") as image:
+            subprocess.run(["hyprshot", "-m", *mode, "-z", "--raw"], stdout=image, check=True)
+        return
+    if target == "region":
+        args = ["-g", run("slurp")]
+    elif target == "display":
+        if "mango" in desktop:
+            monitors = query("mmsg", "get", "all-monitors")["monitors"]
+            name = next(m["name"] for m in monitors if m["active"])
+        else:
+            name = next(m["name"] for m in query("umbriel", "outputs", "--json") if m["focused"])
+        args = ["-o", name]
+    else:
+        if "mango" in desktop:
+            monitors = query("mmsg", "get", "all-monitors")["monitors"]
+            active = next(m["active_client"]["id"] for m in monitors if m["active"])
+            w = next(w for w in query("mmsg", "get", "all-clients")["clients"] if w["id"] == active)
+            width, height = w["width"], w["height"]
+        else:
+            w = next(w for w in query("umbriel", "windows", "--json") if w["focused"])
+            width, height = w["w"], w["h"]
+        args = ["-g", f"{w['x']},{w['y']} {width}x{height}"]
+    run("grim", *args, path)
+
+
+def main():
+    os.umask(0o077)
+    folder = Path(os.environ["XDG_RUNTIME_DIR"])/"atlas-captures"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    action, *args = sys.argv[1:]
+    if action in ("region", "window", "display"):
+        for old in folder.glob("*.png"):
+            if old.stat().st_mtime < time.time() - 86400:
+                old.unlink(missing_ok=True)
+        with tempfile.NamedTemporaryFile(dir=folder, suffix=".png", delete=False) as temp:
+            path = Path(temp.name)
+        try:
+            capture(action, path)
+            if not path.stat().st_size:
+                raise ValueError("No screenshot received")
+            run("qs", "ipc", "call", "launcher", "open", "capture-result-" + path.stem)
+        except BaseException:
+            path.unlink(missing_ok=True)
+            raise
+    elif action == "targets":
+        if os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            print("Region or display")
+        else:
+            try:
+                result = run("busctl", "--user", "get-property", "org.freedesktop.portal.Desktop",
+                         "/org/freedesktop/portal/desktop", "org.freedesktop.portal.ScreenCast", "AvailableSourceTypes")
+            except subprocess.CalledProcessError:
+                print("Portal unavailable")
+                return
+            mask = int(result.split()[-1])
+            print(", ".join(name for bit, name in [(1,"display"), (2,"window"), (4,"virtual display")] if bit & mask))
+    else:
+        token, = args
+        if not re.fullmatch(r"tmp\w+", token):
+            raise ValueError("Unknown capture")
+        path = folder/(token+".png")
+        if action == "copy":
+            with path.open("rb") as image:
+                subprocess.run(["wl-copy", "--type", "image/png"], stdin=image, check=True)
+        elif action in ("save", "annotate"):
+            dest = Path.home()/"Pictures/Screenshots"
+            dest.mkdir(parents=True, exist_ok=True)
+            output = dest/(time.strftime("screenshot_%Y%m%d_%H%M%S_")+token[3:]+".png")
+            if action == "save":
+                shutil.copyfile(path, output)
+            else:
+                subprocess.run(["satty", "--filename", path, "--output-filename", output, "--actions-on-enter", "save-to-file"], check=True)
+            if output.exists():
+                run("notify-send", "-a", "Screenshot", "Screenshot saved", output)
+        elif action != "discard":
+            raise ValueError("Unknown action")
+        path.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (ValueError, OSError, subprocess.CalledProcessError, StopIteration, KeyError) as exc:
+        subprocess.run(["notify-send", "-a", "Capture", "Capture unavailable", str(exc) or "No focused window"])
+        sys.exit(1)

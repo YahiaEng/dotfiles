@@ -38,6 +38,10 @@ match.app_id = "^(ai-claude-code|ai-local-models)$"
 default_workspace = "ai"
 
 [keybinds]
+"Print" = { action = "spawn qs ipc call launcher open capture", repeat = false }
+"Shift+Print" = { action = "spawn ~/.config/hypr/scripts/atlas-capture window", repeat = false }
+"Ctrl+Print" = { action = "spawn ~/.config/hypr/scripts/atlas-capture display", repeat = false }
+"Alt+Print" = { action = "spawn ~/.config/hypr/scripts/record-toggle.sh", repeat = false }
 "Mod+Tab" = { action = "spawn qs ipc call overview toggle", repeat = false }
 "Mod+Q" = "window-close"
 "Mod+F" = "window-toggle-fullscreen"

@@ -1509,7 +1509,11 @@ ShellRoot {
                     settingsLoader.active = true;
                 }
             }
-            onDismissRequested: launcherLoader.active = false
+            onDismissRequested: {
+                const command = launcherLoader.item.afterDismissCommand;
+                launcherLoader.active = false;
+                if (command) Qt.callLater(() => Quickshell.execDetached(command));
+            }
         }
     }
 
@@ -1552,7 +1556,7 @@ ShellRoot {
 
         function open(mode: string): string {
             if (!launcherLoader.active) {
-                if (root.fullscreenBlocking)
+                if (root.fullscreenBlocking && mode !== "capture" && !mode.startsWith("capture-result-") && mode !== "recordaudio")
                     return "";
                 LauncherState.pendingMode = mode || "";
                 launcherLoader.active = true;

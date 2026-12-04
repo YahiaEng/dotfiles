@@ -126,9 +126,10 @@ binds {
     Mod+Shift+9 { move-column-to-workspace "atlas-9"; }
     Mod+Shift+0 { move-column-to-workspace "ai"; }
 
-    Print { screenshot; }
-    Ctrl+Print { screenshot-screen; }
-    Alt+Print { screenshot-window; }
+    Print repeat=false { spawn "sh" "-c" "qs ipc call launcher open capture"; }
+    Shift+Print repeat=false { spawn "sh" "-c" "~/.config/hypr/scripts/atlas-capture window"; }
+    Ctrl+Print repeat=false { spawn "sh" "-c" "~/.config/hypr/scripts/atlas-capture display"; }
+    Alt+Print repeat=false { spawn "sh" "-c" "~/.config/hypr/scripts/record-toggle.sh"; }
     XF86AudioRaiseVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%+" "-l" "1.0"; }
     XF86AudioLowerVolume allow-when-locked=true { spawn "wpctl" "set-volume" "@DEFAULT_AUDIO_SINK@" "5%-"; }
     XF86AudioMute allow-when-locked=true { spawn "wpctl" "set-mute" "@DEFAULT_AUDIO_SINK@" "toggle"; }

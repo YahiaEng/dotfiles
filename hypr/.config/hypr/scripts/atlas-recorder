@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Supervise one Atlas recording. The listening process owns the recorder child."""
+import hashlib
+import os
+from pathlib import Path
+import selectors
+import signal
+import socket
+import subprocess
+import sys
+
+
+def main():
+    action, *args = sys.argv[1:]
+    directory = Path(os.environ["XDG_RUNTIME_DIR"])
+    # Linux removes abstract sockets automatically when the owner exits.
+    identity = f"{os.getuid()}:{directory}:{os.environ.get('WAYLAND_DISPLAY', '')}"
+    address = "\0atlas-recorder-" + hashlib.sha256(identity.encode()).hexdigest()
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as sock:
+        if action in ("status", "stop"):
+            try:
+                sock.connect(address)
+            except ConnectionRefusedError:
+                return 1
+            sock.send(action.encode())
+            return 0 if sock.recv(20) == b"ok" else 1
+
+        if action != "run":
+            return 2
+        filename, *command = args
+        sock.bind(address)
+        sock.listen()
+        with subprocess.Popen(command) as recorder, selectors.DefaultSelector() as poll:
+            pidfd = os.pidfd_open(recorder.pid)
+            poll.register(pidfd, selectors.EVENT_READ)
+            poll.register(sock, selectors.EVENT_READ)
+            try:
+                while recorder.poll() is None:
+                    for event, _ in poll.select():
+                        if event.fileobj != sock:
+                            continue
+                        with sock.accept()[0] as peer:
+                            # Check the UID before accepting a stop request.
+                            if int.from_bytes(peer.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12)[4:8], sys.byteorder) != os.getuid():
+                                continue
+                            peer.settimeout(1)
+                            try:
+                                request = peer.recv(20)
+                                if request == b"stop":
+                                    recorder.send_signal(signal.SIGINT)
+                                    try:
+                                        recorder.wait(8)
+                                    except subprocess.TimeoutExpired:
+                                        recorder.kill()
+                                        recorder.wait()
+                                peer.send(b"ok")
+                            except (TimeoutError, BrokenPipeError):
+                                pass
+            finally:
+                os.close(pidfd)
+        sock.close()
+        if Path(filename).is_file() and Path(filename).stat().st_size:
+            notice = subprocess.run(["notify-send", "-a", "Screen Recorder", "Recording saved", filename,
+                                     "-t", "3000", "-A", "open=Open", "-A", "gif=Export GIF"],
+                                    capture_output=True, text=True)
+            choice = notice.stdout.strip()
+            if choice == "open":
+                subprocess.Popen(["xdg-open", filename])
+            elif choice == "gif":
+                subprocess.Popen([Path(__file__).with_name("gif-export.sh"), filename])
+        else:
+            subprocess.run(["notify-send", "-a", "Screen Recorder", "Recording ended without a video",
+                            f"Details in {directory}/record-toggle.log"])
+        return recorder.returncode
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -232,9 +232,9 @@ hl.bind(mainMod .. " + P", hl.dsp.exec_cmd("qs ipc call packages-window open")) 
 -- whether the bind itself functions; compensating check: physically
 -- press all four Print-key variants at the end-of-phase human
 -- verification.
-hl.bind("code:107", hl.dsp.exec_cmd("~/.config/hypr/scripts/capture-region.sh")) -- Screenshot region
-hl.bind("SHIFT + code:107", hl.dsp.exec_cmd("~/.config/hypr/scripts/capture-window.sh")) -- Screenshot window
-hl.bind("CTRL + code:107", hl.dsp.exec_cmd("~/.config/hypr/scripts/capture-full.sh")) -- Screenshot full
+hl.bind("code:107", hl.dsp.exec_cmd("qs ipc call launcher open capture")) -- Screenshot region
+hl.bind("SHIFT + code:107", hl.dsp.exec_cmd("~/.config/hypr/scripts/atlas-capture window")) -- Screenshot window
+hl.bind("CTRL + code:107", hl.dsp.exec_cmd("~/.config/hypr/scripts/atlas-capture display")) -- Screenshot full
 hl.bind("ALT + code:107", hl.dsp.exec_cmd("~/.config/hypr/scripts/record-toggle.sh")) -- Toggle screen recording
 
 -- ── Utilities (D-32 — freed X/Z family, MENU-07 cheat-sheet source) ──

@@ -71,23 +71,7 @@ Singleton {
         {
             text: "  Capture",
             children: [
-                {
-                    text: "  Region",
-                    command: Compositor.isNiri ? "niri msg action screenshot" : `~/.config/hypr/scripts/capture-region.sh`
-                },
-                {
-                    text: "  Window",
-                    command: Compositor.isNiri ? "niri msg action screenshot-window" : `~/.config/hypr/scripts/capture-window.sh`
-                },
-                {
-                    text: "  Full screen",
-                    command: Compositor.isNiri ? "niri msg action screenshot-screen" : `~/.config/hypr/scripts/capture-full.sh`
-                },
-                {
-                    text: "  Record toggle",
-                    command: `~/.config/hypr/scripts/record-toggle.sh`,
-                    hyprlandOnly: true
-                },
+                { text: "Capture panel", mode: "capture" }
             ]
         },
         {

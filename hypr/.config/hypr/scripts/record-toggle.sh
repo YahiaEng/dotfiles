@@ -1,35 +1,11 @@
 #!/usr/bin/env bash
-# record-toggle.sh — toggle screen/region recording via gpu-screen-recorder
-# with an explicit audio picker and NVENC hardware encode + cpu fallback
-# (SHOT-03, D-03/D-04/D-06/D-07/D-08).
-#
-# Structure adapted from the Omarchy reference implementation
-# (raw.githubusercontent.com/basecamp/omarchy/master/bin/omarchy-capture-screenrecording,
-# fetched live this session since gpu-screen-recorder is not yet installed
-# on this dev machine): slurp monitor/region picker with a hyprpicker
-# freeze, the exact `-k auto -f 60 -fm cfr -fallback-cpu-encoding yes`
-# gpu-screen-recorder invocation, and the SIGINT-then-bounded-5s-poll-
-# then-SIGKILL stop idiom (mirrors this repo's existing reload.sh/gtk.sh
-# bounded-poll convention). Diverges from the Omarchy reference for:
-#   - D-06: an explicit dmenu-picker audio picker (silent/desktop/
-#     desktop+mic) originally ran BEFORE region/monitor select, reusing
-#     theme-switch.sh's exit-code-130 cancel pattern verbatim — Omarchy
-#     takes audio mode as CLI flags instead. Quick task 260822-sht Task 6
-#     replaced that picker with the launcher's own ConfirmMode-adjacent
-#     audio picker (see `--audio`/`pick_audio` below); this history is
-#     kept for why the flag exists in the first place.
-#   - D-04: GIF export is a notification action calling the separate
-#     gif-export.sh, not a synchronous ffmpeg finalize step.
-#   - No webcam overlay (out of scope this phase) and no bar-status
-#     indicator toggle (Phase 8) — see recording_active() below for the
-#     pgrep status probe a future bar module could read.
 set -euo pipefail
 
 VIDEOS_DIR="$HOME/Videos"
 mkdir -p "$VIDEOS_DIR"
 
 RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
-RECORDING_FILE="$RUNTIME_DIR/record-toggle-filename"
+SUPERVISOR="$(dirname "$0")/atlas-recorder"
 LOG_FILE="$RUNTIME_DIR/record-toggle.log"
 
 # ── Recording defaults (quick-260821-6z1 Task 10, R-6/PD-05) — bounded to
@@ -114,56 +90,12 @@ cmd_status() {
     fi
 }
 
-# Status probe for a future bar recording indicator: while a
-# recording is active, `pgrep -f "^gpu-screen-recorder "` (note the
-# trailing space, bounding the match to argv[0]) is truthy — no other
-# state file needed for a simple running/not-running check. WR-05: the
-# unbounded prefix `^gpu-screen-recorder` also matched sibling binaries
-# (gpu-screen-recorder-ui/-gtk/-notification); the trailing space is safe
-# because this script always invokes the recorder with arguments.
 recording_active() {
-    pgrep -f "^gpu-screen-recorder " >/dev/null 2>&1
-}
-
-# Security Domain T-06-09: truncate + strip control chars before any
-# subprocess error text reaches notify-send.
-sanitize() {
-    head -c 200 | tr -d '\000-\011\013\014\016-\037'
+    "$SUPERVISOR" status
 }
 
 stop_recording() {
-    pkill -SIGINT -f "^gpu-screen-recorder " 2>/dev/null || true
-
-    # Bounded 5s poll then SIGKILL — mirrors this repo's existing
-    # reload.sh/gtk.sh bounded-poll idiom.
-    local count=0
-    while pgrep -f "^gpu-screen-recorder " >/dev/null 2>&1 && ((count < 50)); do
-        sleep 0.1
-        count=$((count + 1))
-    done
-    if pgrep -f "^gpu-screen-recorder " >/dev/null 2>&1; then
-        pkill -9 -f "^gpu-screen-recorder " 2>/dev/null || true
-    fi
-
-    local filename
-    filename=$(cat "$RECORDING_FILE" 2>/dev/null || true)
-    rm -f "$RECORDING_FILE"
-
-    if [[ -n "$filename" && -f "$filename" ]]; then
-        # Backgrounded: notify-send -A blocks on the user's action choice
-        # until they click or the notification times out — must not hang
-        # this script (mirrors Omarchy's own backgrounded subshell here).
-        (
-            action=$(notify-send -a "Screen Recorder" "Recording Saved" "Saved to $filename" \
-                -i media-record -t 3000 \
-                -A "open=Open" -A "gif=Export GIF" 2>/dev/null) || true
-            case "$action" in
-                open) xdg-open "$filename" 2>/dev/null || true ;;
-                gif) ~/.config/hypr/scripts/gif-export.sh "$filename" & ;;
-            esac
-        ) &
-        disown
-    fi
+    "$SUPERVISOR" stop
 }
 
 # D-06: explicit audio picker BEFORE region/monitor select — never
@@ -272,10 +204,15 @@ start_recording() {
     pick_audio
 
     local target
-    target=$(select_capture_target) || exit 0 # user cancelled slurp
+    if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -z ${NIRI_SOCKET:-} && -z ${UMBRIEL_SOCKET:-} && -z ${MANGO_INSTANCE_SIGNATURE:-} ]]; then
+        target=$(select_capture_target) || exit 0
+    else
+        target=portal
+    fi
 
     local capture_args=()
     case "$target" in
+        portal) capture_args=(-w portal) ;;
         monitor:*) capture_args=(-w "${target#monitor:}") ;;
         region:*) capture_args=(-w region -region "${target#region:}") ;;
     esac
@@ -286,7 +223,7 @@ start_recording() {
     [[ -n "$AUDIO_DEVICES" ]] && audio_args=(-a "$AUDIO_DEVICES" -ac aac)
 
     local filename
-    filename="$VIDEOS_DIR/recording_$(date +%Y%m%d_%H%M%S).mp4"
+    filename="$VIDEOS_DIR/recording_$(date +%Y%m%d_%H%M%S_%N).mp4"
     : >"$LOG_FILE"
 
     # Task 10 (PD-05): fps/codec read from the same defaults `pick_audio`
@@ -296,31 +233,8 @@ start_recording() {
     fps=$(printf '%s' "$defaults" | jq -r '.fps // 60')
     codec=$(printf '%s' "$defaults" | jq -r '.codec // "auto"')
 
-    gpu-screen-recorder "${capture_args[@]}" -k "$codec" -f "$fps" -fm cfr \
-        -fallback-cpu-encoding yes -o "$filename" "${audio_args[@]}" \
-        >/dev/null 2>>"$LOG_FILE" &
-    local pid=$!
-
-    # Wait until either the output file appears (recorder is up) or the
-    # process dies (start failure) — unbounded, matching the Omarchy
-    # reference; GPU encoder init is near-instant so this never hangs in
-    # practice, and a genuine hang is a gpu-screen-recorder bug, not
-    # something to paper over with an arbitrary timeout here.
-    while kill -0 "$pid" 2>/dev/null && [[ ! -f "$filename" ]]; do
-        sleep 0.2
-    done
-
-    if kill -0 "$pid" 2>/dev/null; then
-        echo "$filename" >"$RECORDING_FILE"
-        notify-send -a "Screen Recorder" "Recording Started" "Press Alt+Print to stop" \
-            -i media-record -t 2500
-    else
-        local err
-        err=$(sanitize <"$LOG_FILE")
-        notify-send -a "Screen Recorder" "Error" "Recording failed to start: $err" \
-            -i dialog-error -t 6000 2>/dev/null || true
-        exit 1
-    fi
+    exec "$SUPERVISOR" run "$filename" gpu-screen-recorder "${capture_args[@]}" -k "$codec" -f "$fps" -fm cfr \
+        -fallback-cpu-encoding yes -o "$filename" "${audio_args[@]}" >>"$LOG_FILE" 2>&1
 }
 
 # ── Dispatcher (Task 10, R-6) — every existing caller and keybind is
@@ -330,6 +244,7 @@ start_recording() {
 main() {
     local sub="${1:-}"
     case "$sub" in
+        stop) stop_recording ;;
         status)
             cmd_status
             ;;
@@ -355,11 +270,7 @@ main() {
                     ;;
             esac
             AUDIO_OVERRIDE="$mode"
-            if recording_active; then
-                stop_recording
-            else
-                start_recording
-            fi
+            recording_active || start_recording
             ;;
         "")
             if recording_active; then
