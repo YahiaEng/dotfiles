@@ -1,0 +1,23 @@
+# Desktop regression suites
+
+## Purpose
+
+Check desktop shortcuts, geometry, configuration, and service behavior.
+
+## Ownership
+
+- `atlas-shortcuts.py` drives shortcut checks and `atlas-session-layout.py` checks companion compositor profiles. The geometry tests exercise both bar paths.
+
+## Local Contracts
+
+- Keep fixtures and services isolated. Capture output from the test session to distinguish it from the operator’s desktop.
+
+## Work Guidance
+
+- Add or adjust fixtures when an existing regression gate needs to exercise a changed contract.
+
+## Verification
+
+- Run the matching suite from the repository root. Self-test changed lint or diagnostic scripts if they provide that mode.
+
+## Child DOX Index

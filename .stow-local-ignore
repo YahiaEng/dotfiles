@@ -1,5 +1,22 @@
+# Shared by packages with DOX documents. Keep Stow's built-in exclusions.
+RCS
+.+,v
+CVS
+\.\#.+
+\.cvsignore
+\.svn
+_darcs
+\.hg
 \.git
 \.gitignore
+\.gitmodules
+.+~
+\#.*\#
+^/README.*
+^/LICENSE.*
+^/COPYING
+
+AGENTS\.md
 README\.md
 install\.sh
 stow\.sh

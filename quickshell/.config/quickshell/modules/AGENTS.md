@@ -1,0 +1,32 @@
+# Shared Quickshell modules
+
+## Purpose
+
+Keep cross-surface state, theming, and session behavior shared across the six desktop styles.
+
+## Ownership
+
+- `Colours.qml`, `AppearanceStyle.qml`, and `Motion.qml` own the common palette, style, and motion interface. `Prefs.qml` owns persistent shell preferences.
+- `Compositor.qml` exposes per-session state. `AppLaunch.qml` and the shared launch helpers own process handoff.
+
+## Local Contracts
+
+- Use shared theme tokens and native themed controls for overlays, tooltips, fonts, and motion. Scope output state to the monitor that owns the surface.
+- Preserve launch lifetime independently of the dismissible UI. Use `AppLaunch` or `Quickshell.execDetached` as appropriate for commands that must survive dismissal.
+
+## Work Guidance
+
+- Reuse common components and extend the applicable `qmldir` when adding registered components.
+
+## Verification
+
+- Run the color and motion checks for token changes and inspect the affected live themes.
+
+## Child DOX Index
+
+- [Bars and attached popouts](bar/AGENTS.md) covers `bar/`.
+- [Launcher and menus](launcher/AGENTS.md) covers `launcher/`.
+- [Atlas Settings](settings/AGENTS.md) covers `settings/`.
+- [Dashboard and live controls](dashboard/AGENTS.md) covers `dashboard/`.
+- [Notification inbox](centre/AGENTS.md) covers `centre/`.
+- [Session lock](lock/AGENTS.md) covers `lock/`.

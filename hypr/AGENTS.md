@@ -1,0 +1,25 @@
+# Hyprland package
+
+## Purpose
+
+Own the Hyprland configuration and shared desktop command entry points.
+
+## Ownership
+
+- `.config/hypr/hyprland.lua` loads the Lua profile. `.config/hypr/config/` owns bindings, window placement, and output settings.
+
+## Local Contracts
+
+- The native and Weaselway paths share the profile. Weaselway display geometry comes from its runtime handoff files.
+
+## Work Guidance
+
+- Use current Lua dispatchers through `hyprctl eval` for live checks. Edit the Stow source, then verify that the running compositor accepted it.
+
+## Verification
+
+- Run `hyprctl configerrors` and the relevant keybind or window rules test.
+
+## Child DOX Index
+
+- [Desktop commands and diagnostics](.config/hypr/scripts/AGENTS.md) covers `.config/hypr/scripts/`.

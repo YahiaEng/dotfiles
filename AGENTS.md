@@ -1,228 +1,116 @@
-# Dotfiles handoff
+# DOX framework
 
-Updated 2026-12-03. This checkout at `~/dotfiles` serves a physical Arch desktop and the `archlinux` WSL2 distro. The dynamic cursors repair was verified on the physical desktop. The live Weaselway checks below were run on WSL2. Hyprland 0.57.2, Quickshell 0.3.2, Fastfetch 2.71.0 and Kitty 0.51.1 were used for the checks below.
+- [DOX](https://github.com/agent0ai/dox) organizes this repository’s AGENTS.md hierarchy. [License](docs/licenses/dox.txt)
+- Agent must follow DOX instructions across any edits
 
-Inspect `git status --short` first and preserve existing edits. Treat the verified fixes below as completed. The user will provide the next tasks in a fresh context.
+## Core Contract
 
-After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
-
-## Umbriel workspace order
-
-The user accepted `8f939178`. Umbriel declares its six destinations in native display order in `umbriel/.config/umbriel/config.toml`. The bar and overview use `hypr/.config/hypr/scripts/umbriel-workspaces` to show **1, 2, 3, 4, 5, AI**. The session layout test checks the declarations and bindings. The planned shortcut regression will exercise the destinations with real key presses.
-
-## Atlas performance handoff
-
-The user closed performance work for now after `1de24d95`. In `quickshell/.config/quickshell/modules/dashboard/GradientBorder.qml`, hidden windows now stop rotating their borders. In matched one-minute 165 Hz nested Mango runs the idle Windows taskbar submitted 9,348 frames before the change and one afterward. Physical verification covered the animated inbox rim, dismissal and taskbar switching. The five-hour same-PID profile and follow-up samples are in `~/.local/state/atlas-memory/`. A full-day post-fix sample was not taken and further profiling is deferred.
-
-## Atlas shortcuts, inbox undo and output recovery
-
-The user approved the refinements in `92f6eb8b`. The shortcut picker reads the active session bindings through `hypr/.config/hypr/scripts/session-shortcuts.py`. The player and mixer expose output routing, and the inbox supports undo after dismissal. `quickshell/.config/quickshell/shell.qml` restores open shell surfaces when their output disappears. Physical Mango review captures are under `~/.cache/atlas-live-review/refinements/`. The full-day memory check remains open.
-
-## Atlas player handoff, Settings search and panel placement
-
-The user approved the improvements in `938e352c`. Under `quickshell/.config/quickshell/`, `modules/dashboard/MediaBackend.qml` keeps the last playing app selected on pause. On physical Mango, **Super+M** followed VLC through playing and paused states and returned to Zen when VLC closed. An isolated final-player exit cleared the artwork. VLC used dummy audio output.
-
-`modules/settings/NavRail.qml` and `Settings.qml` restore the search query and highlighted row with **Alt+Left**. Verified on Mango at 1,277 and 640 pixels wide. `shell.qml` and `modules/Compositor.qml` route keyboard-opened panels and bar clicks to their respective outputs. Inspected launcher, inbox, audio and calendar captures on two nested outputs in Mango, Umbriel and Hyprland and one output in Niri. Niri cross-monitor routing and the full-day physical Mango memory measurement remain open.
-
-## Atlas notification inbox
-
-The user approved the completed inbox on 2026-12-03. The implementation is on main through `c533bc29`. The drawer and group rows live in `quickshell/.config/quickshell/modules/centre/`, and the bottom-bar bell lives in `modules/bar/AtlasDock.qml` under the same Quickshell package. **Super+N** opens the inbox in all three layouts. The macOS and Windows bells open the three most recent messages. Group headers dismiss all messages from one app. The drawer animates within a fixed layer surface to keep its bounds stable on Mango.
-
-On the physical Mango desktop, inspected all three layouts, screenshot previews, group expansion, News, controls and both bottom-bar popovers. Verified action delivery to the sender, clearing one test group with other history preserved, opening full history, Escape and dismissal by clicking the desktop or an application. Motion lint and Quickshell doctor’s self-test passed. Other compositors and physical multi-output click-away await verification. The full-day memory baseline is saved at `~/.local/state/atlas-memory/20261203T141102+0200.json` for PID 97828. The greeter and inbox reviews kept that process running, including live QML reloads.
-
-## Visual review and desktop audio
-
-For every UI change, use the normal desktop entry point, capture the running implementation, and inspect the pixels before submitting it for acceptance. Record motion when timing or travel matters. Compare the rendered composition directly with any reference image or video the user supplied. The [desktop review](docs/desktop-v3/dist/index.html#desktop-review) contains the revised Atlas captures.
-
-On the physical desktop, an active Quickshell service kept showing its previous interface after a failed QML reload. Check the latest reload in `~/.cache/quickshell.log` for `Configuration Loaded` and open the changed surface in that same session. Moving the wallpaper toolbar button into `modules/launcher/WallpaperToolButton.qml` and registering it in the launcher’s `qmldir` resolved the `Tool is not a type` failure. Verified a service restart and a subsequent live reload, opened Settings and the wallpaper gallery with **Super+,** and **Super+W**, and inspected the player, mixer, dock and taskbar on DP-1 at 2560×1440.
-
-On 2026-12-03 the user confirmed playback through the motherboard analog **Line Out**. The USB Logitech device is used as a microphone. Keep the existing input selection unless the user requests an input change. The Atlas filter was stopped and WirePlumber rediscovered the physical sound cards. All Zen streams were verified on the motherboard sink. Run audio tests with private PipeWire and Pulse sockets and WirePlumber hardware monitors disabled. A private session bus alone still allows ALSA device discovery.
-
-## Atlas Shell on main
-
-The 2026-12-03 desktop refinements are deployed on the native machine. **Linux** is the rails layout, macOS mounts only the bottom dock, and **Atlas** is the motion preset formerly named Serpantinum. The wallpaper gallery starts on the saved image and filters by theme. The refreshed profile image is the repo's `quickshell/.config/quickshell/assets/logo.png`, linked from `~/.face`. Liquid Glass also selects Hyprland's native acrylic blur for translucent windows. Verified that switching back restores Kawase blur and that the selection survives a compositor reload.
-
-The physical installation now includes the Atlas SDDM theme, Mango, Umbriel, and their Atlas session entries alongside Hyprland and Niri. Inspected the installed greeter's session selector in SDDM test mode. Mango and Umbriel opened the shell in nested sessions. Fresh physical SDDM logins into those two sessions are still open for verification. A nested Atlas lock using the production lock components and `/etc/pam.d/passwd` accepted the user's real account password and released the lock. A separate test with disposable credentials verified rejection followed by successful retry. The native desktop stayed unlocked throughout.
-
-The user approved the initial Atlas Shell window-material work on 2026-12-02. `main` is the release branch. `v2` archives the former desktop at `2171258b`. Blur and Liquid Glass apply to Settings, Appearance Atelier and Package Workbench. [Atlas user guide and measured results](README.md#using-atlas-shell)
-
-- The remaining case-study implementation adds wallpaper gallery/grid favorites, single-player video previews, a forecast orbit and per-output companion placement, taskbar and dock layouts, adaptive Settings navigation, anchored popout motion and notification history navigation. Desktop entry points include **Super+W**, **Super+D → Weather**, **Super+M** and **Super+, → Bar**. Existing rails remain the default. `modules/Compositor.qml` tracks alternate compositor workspaces. `shell.qml` owns output placement.
-- Verified wallpaper cancellation and still application in nested Hyprland, and video application through a simulated software-rendered viewer profile. A 640-pixel Settings window reached Window manager through keyboard search. VLC playback exercised the actual player and EQ UI. The shared CAVA process appeared while playing and stopped after pause and its five-second grace period. Generated all three Niri motion profiles with the normal motion switch. The former Snap profile was replaced on 2026-12-03 by Serpantinum’s full workspace slide.
-- The audible EQ uses `hypr/.config/hypr/scripts/atlas-eq` and the on-demand `atlas-equalizer.service`. The private PipeWire regression in `hypr/.config/hypr/scripts/tests/atlas-equalizer.sh` measured −12.00 dB in both channels at 1 kHz and confirmed Flat, switching outputs, bypass and the default sink.
-- Native optional profiles live under `mango/` and `umbriel/`. Their installers are `./install.sh --mango` and `./install.sh --umbriel`. In two-output isolated sessions, tested launchers, Settings, per-output fullscreen suppression, notification delivery, workspace changes, capture through the desktop portal, and lock recovery after a forced shell restart. Native Arch and simulated WSL installer plans were checked. Physical SDDM logins into both experimental sessions, Windows-side presentation, and physical high-refresh and multi-display feel remain open.
-- The opt-in SDDM theme lives under `system/usr/share/sddm/themes/atlas`. A disposable Arch VM ran the real appearance installer, exercised failed-password retry and a successful PAM login, then ran the restore path and displayed the previous greeter. The release checks include motion-lint, theme-parity, settings-index-check, both bar geometry suites and quickshell-doctor's self-test.
-
-## Where changes belong
-
-- GNU Stow packages live under each app directory, usually at `<package>/.config/<app>/`. Edit the repo sources. On this machine Hyprland, Quickshell and Fastfetch resolve back to them. Fish's plugin directories contain individual symlinks and host-local plugin files, so a new Fish function needs its own link or a restow.
-- Hyprland uses `hypr/.config/hypr/hyprland.lua` and `config/*.lua`. Use the current Lua dispatchers via `hyprctl eval` for live tests. Some legacy dispatch commands used by older examples fail on this build.
-- Quickshell's root is `quickshell/.config/quickshell/shell.qml`. Its user service is `quickshell.service`. The launcher, bar, settings and lock each have their own components and IPC handlers. Use `systemctl --user restart quickshell.service` when a restart is needed.
-- Matugen templates live in `matugen/.config/matugen/templates/`. The theme engine generates and commits files under `~/.local/state/theme/`. Change the template or generator for durable fixes. To validate or deploy one template in isolation, stage a render with `theme_engine_generate` from `theme-engine/.config/theme-engine/lib/generate.sh` and inspect the staged file before installing it.
-- `install.sh` and `stow.sh` are the shared onboarding entry points. The [installation guide](README.md#installation) documents both launch paths.
-
-## Native Arch Niri session
-
-The user marked this task done on 2026-12-02. The desktop was back in Hyprland at handoff.
-
-- `./install.sh --niri` adds the optional Niri session to an existing native Arch setup. The installed SDDM entry **Niri (dotfiles, UWSM)** runs `uwsm start -e -D niri -- niri --session`, which also works from a TTY. **Settings → Session → Switch compositor** opens the logout confirmation so the user can select a session at the next login. Hyprland remains the default installation and the only Arch WSL2 session. [Niri installation and shortcuts](README.md#optional-niri-session)
-- `niri/.config/niri/session-start` imports the live compositor environment for systemd and D-Bus without a second UWSM readiness notification. The supervised `niri-wallpaper.service` keeps the shared wallpaper running, and the theme engine writes `~/.local/state/theme/niri.kdl`. Rebuilt the physical desktop's Quickshell 0.3.2-1.1 against Qt 6.12.1 and verified its ABI. A fresh SDDM login brought up the shell, wallpaper and Niri's accessibility and screencast interfaces. The Acer display's 165 Hz mode is set in the host-local `~/.config/niri-local.kdl`.
-- `niri/.config/niri/super-tap.py` uses Niri's accessibility keyboard monitor to open the main menu on a short **Super** tap. **Super+Shift+Space** also opens the main menu, **Super+Space** opens Apps, and **Super+Tab** opens Niri's overview. The user reported that **Super+Tab** worked. Tested the tap handler with either Super key, key chords and long holds.
-- `niri/.config/niri/config.kdl` and Quickshell's `modules/WindowInset.qml` match the physical desktop's 20-logical-pixel Hyprland spacing. `modules/Compositor.qml` tracks Niri workspaces and tiled windows, fills the usable width when a workspace has a single tiled window, and clears app maximize requests that would span to the edges. On the physical desktop, Kitty and Zen each filled the 2520×1342 usable area on the 2560×1440 display. Nested checks covered Spotify, multiple scrolling columns, expansion after closing a neighboring window, and preservation of floating dialogs and fullscreen.
-- Verified Niri 26.04 config validation, the SDDM entry, Quickshell's ABI and the WSL installer guard. Nested Niri checks covered the launcher, panels, notifications, theme reload and lock recovery after a shell restart. `theme-parity`, `motion-lint` and `quickshell-doctor --self-test` passed. `settings-index-check` still reports the pre-existing Network, Bluetooth and Display mismatches. Physical multi-display and fractional scaling, bare Super tap, password unlock and screencast capture remain open for verification.
-
-## Thunar selection and theme carousel
-
-The user marked both fixes done on 2026-12-02.
-
-- `matugen/.config/matugen/templates/thunar.css` applies paired selection colors to file views in Thunar. `theme-engine/.config/theme-engine/lib/generate.sh` derives readable text colors for focused and unfocused selections. The native desktop has the updated Dracula stylesheet installed. Verified selected file and folder names in Icon, Compact, and Detailed views in nested Hyprland. The 44 focus and backdrop color pairs across 22 themes measured at least 4.59:1 contrast.
-- **Super+T** and **Style → Theme** open the searchable carousel in `quickshell/.config/quickshell/modules/launcher/ThemeMode.qml`. It shares `PickerCarousel.qml` with the wallpaper picker. `theme-engine/.config/theme-engine/theme-preview` renders the catalog with the same palette derivation as `theme-apply`. Browsing previews colors across Quickshell through `modules/Colours.qml`. **Enter** applies the full desktop theme, and **Esc** restores the saved colors.
-- Verified the carousel on the native shell and opened it through **Style → Theme** in nested Hyprland with software OpenGL. Verified live recoloring, search, Escape restoration, wallpaper filtering, and that Catppuccin Latte and Material You Light commit the previewed palettes in an isolated home. Dracula remains active on the physical desktop. `theme-parity`, `motion-lint`, and `quickshell-doctor --self-test` passed. Live Windows viewer verification remains open.
-
-## Main bar shapes, dashboard, and menus
-
-The user approved the shape study and marked the implementation done on 2026-12-02.
-The user also marked the follow-up to match the Super menus done on 2026-12-02.
-
-- **Settings → Bar → Bar shape** selects Pacman, Bevel, Notch, Orbit, Split, or Spine. Pacman is the default. `quickshell/.config/quickshell/modules/bar/BarStyle.qml` owns the choices and module glyphs. `WorkspaceMark.qml` renders each shape's workspace states, and `BarRoles.qml` gets the colors from the active Quickshell palette.
-- `modules/Bar.qml` and `modules/EdgeBar.qml` keep Pacman's existing Continuous weld and give the other shapes a separate frame. `modules/bar/SectionPopout.qml` places and styles each design's cards. Split aligns to the owning shelf, and Spine joins the bar.
-- **Super+D** opens `modules/Dashboard.qml`. The dashboard shares the popout fill, rim, and corner profiles through `BarRoles.qml`, `BarPlate.qml`, and `barshape.js`. Pacman keeps its gradient rim and rail flares where attached. Spine joins a visible horizontal bar when the dashboard fits along it and uses a closed top card with a vertical or hidden bar.
-- Verified the bar and dashboard in all 60 shape, orientation, and rail combinations in nested Hyprland. Measured popout clearance and Continuous joins at 100% and 125%. Two simulated Weaselway outputs using software OpenGL mounted their own bars and popouts. Verified shape changes while the dashboard was open and recoloring of the open popouts and dashboard with generated Catppuccin Latte and Material You palettes.
-- Moving the bar's inline plate mask to `modules/bar/BarPlateRegion.qml` restored hot reload when the live shell was stuck on Pacman. Verified Bevel and Split through the live Settings picker. The running shell loaded the dashboard update with Split active. The bar shape and edge-path tests, `motion-lint`, and `quickshell-doctor --self-test` passed. Visual verification of the dashboard on the physical desktop and verification through the Windows viewer remain open.
-- `modules/launcher/Launcher.qml` styles the Super-tap menu, app launcher, and quick pickers. The shared frames also reach the audio, Wi-Fi, and Bluetooth panels through `modules/dashboard/PanelDialog.qml`, the notification center through `modules/centre/NotifCentre.qml`, the power actions through `modules/session/PowerMenu.qml`, and workspace tiles through `modules/overview/WorkspaceTile.qml`. `BarStyle.qml` shares rail clearance and Spine attachment rules across the top-opening menus. The launcher follows the bottom rail when rails are enabled.
-- Verified the main menu and audio panel across all 60 shape, orientation, and rail combinations in nested Hyprland. Opened the other shortcut surfaces, switched the launcher shape and theme while it was open, and verified the notification illustration uses the active accent. At 125% on two simulated Weaselway outputs, verified launcher and panel placement on the main display and overview placement on the focused display with icon previews. The native service reloaded and opened the main menu and audio panel with Bevel selected. Bevel is active at handoff. Live Windows viewer verification remains open.
-
-## Animation presets and app launch
-
-The user marked this task done on 2026-12-02.
-
-- **Settings → Window manager → Animation style** and the dashboard offer **Snap**, **Smooth**, and **Elastic**. The presets live in `theme-engine/.config/theme-engine/motion.json`. The theme engine renders the shared tokens and `hypr/.config/hypr/config/animations.lua` registers the selected Hyprland overrides. `hypr/.config/hypr/scripts/motion-switch.sh --list` lists the presets. It resolves saved `caelestia` and `zen` selections to Smooth. The Reduce motion setting was retired, and theme reload clears its old GTK and wallpaper overrides.
-- Snap opens windows from 80% scale with a slight rebound over 175 ms, fades them in over 130 ms, and moves tiled windows over 160 ms. Workspace switches use short slides with crossfades. Smooth preserves the upstream Caelestia Hyprland animation configuration and maps the Caelestia Shell v2.5.0 motion tokens onto Quickshell. Elastic slides windows up from the bottom with a rebound and sweeps workspaces vertically. Snap is active on the physical desktop at handoff. [Caelestia Hyprland source](https://github.com/caelestia-dots/caelestia/blob/66125ba4c71072fe1a290f40c9656b7917b7a8c9/hypr/hyprland/animations.lua)
-- `hypr/.config/hypr/scripts/app-launch` uses the warm UWSM app daemon for the main Hyprland app shortcuts, Quickshell's Apps list and pinned apps. It falls back to `uwsm app` if the daemon is unavailable. Verified that **Super+Return** and the Apps list open Kitty in its own systemd scope. In paired native launches, median time from launch to Kitty window mapping fell from 195 ms to 133 ms.
-- On Hyprland 0.57.2, Smooth matched all 35 upstream animation records. In nested captures, Snap reached 98% of the final window width in a median 84 ms, down from 118 ms. The live Snap animation check passed, Hyprland reported no config errors, and `motion-lint` passed 837 checks. The broader equivalence check still reports the existing hardware-cursor baseline difference. Live WSL2 verification of the presets and faster app launch remains open.
-
-## System checkpoints
-
-The user marked this task done on 2026-12-02.
-
-- `system/install-checkpoints` installs the root-owned helper from `system/usr/local/bin/arch-checkpoint`, the pacman pre-transaction hook, and the offline restore and cleanup units. The regular `install.sh` runs this setup before package changes. The hook stops a transaction if its checkpoint fails.
-- **Settings → System checkpoints** creates manual checkpoints, adjusts retention, and queues or cancels a restore. Daily cleanup defaults to 30 days and preserves the baseline, newest checkpoint, and any queued checkpoint. Checkpoints cover system files, boot files and the pacman database. See [the recovery instructions](README.md#system-checkpoints) for the exact scope and live USB or WSL2 recovery steps.
-- On the physical Arch desktop, verified the installed helper and hook match the repo, the offline restore unit is enabled, and the cleanup timer is enabled and active. The catalog contains protected baseline `20261201T235506877002Z-baseline` with retention set to 30 days and no queued restore.
-- Verified pre-transaction capture and a failed-hook abort in an isolated Arch root. A QEMU guest completed an offline restore across reboots with a separate `/boot`. The Settings page opened on the physical desktop. A restore on the physical desktop and a live WSL2 restore remain unverified.
-
-## Dynamic cursors
-
-The user marked this task done on 2026-11-28.
-
-- The physical Arch desktop had a cursor plugin built for Hyprland 0.56.2 and was missing Arch's separate `hyprpm` package. Installed the package and rebuilt the plugin for Hyprland 0.57.2. The live compositor reported tilt mode enabled, shake-to-find disabled, and no config errors.
-- `install.sh` includes `hyprpm` on native Arch and Arch WSL2. At compositor startup, `hypr/.config/hypr/scripts/theme-init.sh` starts `hyprpm-complete.sh` in the background. A matching build loads silently. When a rebuild is needed, Kitty opens for sudo authentication and the helper rebuilds, loads, and verifies the plugin. Failed builds retry at the next Hyprland login. Reconnecting the Weaselway viewer can reuse the running compositor.
-- Verified loading from cache without sudo in a fresh nested Hyprland session and captured the cursor tilting during pointer movement. Simulated a stale build, first install, disabled plugin, older running compositor, and failed rebuild. The WSL2 installer plan includes `hyprpm`. A live rebuild and visual tilt check through the Windows viewer remain open.
-
-## Native Arch and Arch WSL2 onboarding
-
-The user marked this task done on 2026-11-25.
-
-- Run `./install.sh --plan` to inspect platform and package selection without sudo. The default `./install.sh` detects the running environment, then `./stow.sh` links the shared configuration. Fastfetch, Gaming Mode and edge-bar improvements ship on both platforms.
-- Native Arch selects Vulkan packages from PCI graphics devices and CPU microcode by vendor. It installs an LTS fallback kernel, integrates with an existing Limine installation, and selects the bundled VFIO hooks only for the original desktop's PCI layout and SDDM. Hyprland uses preferred display modes, automatic placement and scale, and saved per-output overrides from Settings. Native connectivity uses Linux providers.
-- Arch WSL2 uses `wsl/install-stack` to reuse or provision Weaselway. A clean install uses the pinned v1.9.1 upstream Arch installer and needs a dxgdrm build for the running WSL2 kernel. The helper records package versions under `$XDG_STATE_HOME/weaselway/` (default `~/.local/state/weaselway/`) so it can restore patched packages after an Arch upgrade. The installer adds the custom Hyprland session command, the **Arch Linux (Hyprland)** Start menu shortcut, and the WSL Steam launcher. Touch forwarding remains available through `wsl/install-touch`.
-- Stow seeds Catppuccin and the generated Fastfetch and Starship files for fresh profiles. Restow preserves the active theme, monitor overrides, and local VSCodium settings. It migrates older Stow links for VSCodium's settings and desktop-entry caches to user-owned files. `hypr/.config/hypr/scripts/theme-init.sh` applies the saved theme quietly at login.
-- Verified package selection and installer command paths with simulated native Intel, AMD and NVIDIA hardware and WSL2. Verified both Hyprland config paths, the Windows connectivity probe in the live WSL session, and fresh Stow and restow in an isolated home. A physical native install and a clean Weaselway build remain open for end-to-end verification.
-
-## Weaselway and display layout
-
-- `wsl/custom-weaselway-session` is installed at `/usr/local/bin/custom-weaselway-session`. It selects the dxgdrm device and drops inherited and ambient capabilities before Hyprland starts. Those capabilities previously caused Bubblewrap failures in GTK image loaders. The Hyprland WSL overrides use `AQ_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card` as their guard.
-- `fish/.config/fish/conf.d/weaselway.fish` opens the desktop for an interactive local WSL login. Set `ARCH_WSL_TERMINAL=1` for a terminal-only WSL session. The launcher is `wsl/launch-desktop` and its Windows helper is `wsl/windows-viewer.ps1`.
-- Keep the viewer borderless at the native size of each selected monitor. The earlier exclusive fullscreen approach produced dark displays. `Ctrl+Alt+H` switches between Arch and Windows. The Windows Start menu contains **Arch Linux - Display settings**, also reachable from Quickshell under **Setup → Display**. It lets the user identify displays, assign them to Arch, and select the Linux main display.
-- A cold WSL launch could outlast Windows window discovery and leave the viewer at 800×500. Single-display launches start at the selected display's dimensions when they fit within the initial RDP size limits. Larger modes resize after connection. `wsl/windows-viewer.ps1` gives discovery and placement separate timeouts. Startup failure cancels the pending viewer, releases the launcher locks, and records the error in the viewer log. A relaunch with a 13-second startup delay filled the 1920×1200 panel, and the user verified the fix.
-- `wsl/weaselwayd-hyprland.conf` installs the `20-hyprland-socket.conf` drop-in. The daemon sees the live Hyprland Wayland socket through `$XDG_RUNTIME_DIR/weaselway-hyprland/wayland-hyprland`. This keeps WSLg from supplying the wrong pointer geometry. The drop-in keeps PipeWire on the normal user runtime socket. The viewer log is `$XDG_RUNTIME_DIR/arch-hyprland-viewer.log`.
-- Cross-display dragging was tested. In multi-display mode the launcher disables SDL mouse auto-capture and keeps click-through on focus. The Windows helper delivers a missed left-button release to the originating viewer window when the drag ends on another display. Quickshell mounts a bar, workspace icons and rails on every assigned display. Notifications and default dialogs use the main display.
-
-### Automatic Windows display detection
-
-The user marked this task done on 2026-11-25.
-
-- `wsl/launch-desktop` and `wsl/windows-viewer.ps1` follow the active Windows displays. The helper samples the physical display bounds, debounces changes, and fits each borderless viewer by its client area. The laptop viewer previously extended 11 pixels past each edge, clipping the Quickshell bar and rails.
-- A move or rotation updates the existing viewer windows. A change in the assigned displays or their order reconnects the viewer to the running Hyprland session. A minimized viewer picks up changes when it returns.
-- The live profile in `~/.config/weaselway/displays` is `auto`. It follows the Windows main display as `Virtual-1`. Display settings also supports a fixed assignment or an explicit Linux main display. Older multi-display lists follow new displays and retain their saved main display. Use `wsl/launch-desktop --list-monitors` to read Windows display names and bounds.
-- Verified a live external portrait rotation, a switch to laptop-only, and the return to extended landscape through Windows while Hyprland stayed running. Both viewer client areas matched their Windows displays exactly. A physical cable unplug and replug was outside that verification.
-
-### Per-display scaling
-
-The user marked this task done on 2026-11-27.
-
-- `wsl/windows-viewer.ps1` reads each display's pixel bounds, Windows scale, panel density and monitor identity. `wsl/display-layout.py` chooses an automatic scale and computes the logical positions. `wsl/launch-desktop` stores the Windows snapshot in `$XDG_RUNTIME_DIR/arch-hyprland-displays-windows` and writes the logical positions and scales to `$XDG_RUNTIME_DIR/arch-hyprland-displays`. `hypr/.config/hypr/config/monitors.lua` reads the latter and keeps the preferred DRM mode at the viewer's native pixel size.
-- **Super+, → Display** in Quickshell offers **Automatic** and the manual scales supported at each output's resolution. `quickshell/.config/quickshell/modules/settings/pages/DisplayPage.qml` applies the choice through the launcher. Saved settings in `${XDG_CONFIG_HOME:-$HOME/.config}/weaselway/display-scales.json` follow the Windows monitor identity across output reordering. An unavailable saved scale falls back to automatic until the mode supports it again.
-- The launcher verifies live Hyprland dimensions, positions and scales before saving an override. A failed layout is retried, then rolled back if needed. The Quickshell check compares the bar and rails' anchored spans before and after scaling, which catches stale widths even when they fit within the new output. If the shell fails to settle, the launcher queues a restart of `quickshell.service`.
-- `modules/dashboard/ShellText.qml` uses Qt's curve renderer for bar, popout and Settings text when `QML_DISABLE_DISTANCEFIELD=1` is explicitly set. `modules/Bar.qml` and `modules/edgebarpath.js` draw the Continuous top bar and its right corner as one outline. Hyprland omits backdrop blur on the solid right rail. `modules/EdgeBar.qml` and `modules/dashboard/Design.qml` give the joined WSL frame four logical pixels of clearance at the right edge.
-- `spotify/.config/spotify-flags.conf` is linked by `stow.sh` and makes the normal Spotify launcher use native Wayland. Verified Spotify switched from XWayland and received 120% on the external display. X11-only apps still use compositor scaling in WSL and can look soft above 100%.
-- Live checks covered pointer alignment, Kitty moving between 150% on the laptop and 200% on the 4K screen, external rotation and a viewer reconnect. Verified the laptop bar through 100% → 125% → 150% → 100%, the Updates card, and the corner at 125% and 200%. On the later 1920×1080 external display, the pre-fix Windows capture showed the bar flush with the edge. The follow-up capture showed the full frame with clearance at 100%. Simulated failures exercised layout rollback, Quickshell restart and stale-width detection. The edge-bar path suite passed all 125 assertions.
-- At handoff the laptop is `Virtual-1` at `0,1080`, 1920×1200 at manual 100%. The external monitor is `Virtual-2` at `12,0`, 1920×1080 at automatic 100%. Both services are active and Hyprland reports no config errors. Use `wsl/launch-desktop --list-monitors` for Windows bounds and DPI, and `wsl/launch-desktop --display-scales` for the active assignments and saved choices.
-
-## Quickshell crash recovery
-
-The user marked this task done on 2026-11-27.
-
-- The installed Arch package `quickshell 0.3.2-1` was built against Qt 6.12.0. After the system upgraded to Qt 6.12.1, Quickshell reported an ABI mismatch at startup. Rebuilt Quickshell against the installed Qt using Arch's recipe and installed the local package as `0.3.2-1.1` on WSL. `qs --private-check-compat` passed on the staged and installed binaries. Recheck it after Qt upgrades. [Arch package recipe](https://gitlab.archlinux.org/archlinux/packaging/packages/quickshell/-/raw/0.3.2-1/PKGBUILD)
-- Quickshell crashed again at 09:00 with matching Qt versions and `GALLIUM_THREAD=0`. The report in `~/.cache/quickshell/crashes/gse7bf5pt/report.txt` shows Mesa's D3D12 driver segfaulting as Qt recreated its EGL context after device loss. Startup and crash output is in `~/.cache/quickshell.log`.
-- `hypr/.config/hypr/scripts/quickshell-launch.sh` selects llvmpipe software OpenGL for Quickshell in Weaselway. Qt Quick keeps its shader effects and uses the normal text renderer. `quickshell/.config/quickshell/modules/GradientPhase.qml` samples the shared bar and rail gradient at 20 Hz in that mode, reducing idle CPU use with both bars visible from about 70% to 28% of one core.
-- `quickshell/.config/quickshell/modules/AppLaunch.qml` restores the original graphics environment for apps and commands opened from Quickshell. A test app launched through the normal app picker reported D3D12 on Intel Arc 140V while the shell process loaded llvmpipe. Simulated launcher checks covered native Arch, WSL without Weaselway and both Weaselway detection paths.
-- Verified both bars, three cycles of the Updates, Resources, Wi-Fi and Bluetooth popouts, Settings → Display, a live Overview thumbnail and the volume indicator. Over 11 minutes of live checks across two launches produced no new crash reports. The device-loss trigger, longer-term stability and the physical Arch desktop remain open for verification.
-
-### Wallpaper picker crash
-
-The user marked this task done on 2026-11-28.
-
-- Opening the wallpaper picker created a Qt Multimedia player and triggered hardware decoder and encoder probes. The WSL Vulkan driver loaded D3D12 and aborted on a duplicate LLVM option registration. The stack is in `~/.cache/quickshell/crashes/18f1i1l5pt/report.txt`.
-- `hypr/.config/hypr/scripts/quickshell-launch.sh` sets `QT_FFMPEG_DECODING_HW_DEVICE_TYPES` and `QT_FFMPEG_ENCODING_HW_DEVICE_TYPES` to `,` in Weaselway. Both lists must be empty because the multimedia backend probes both on startup. Wallpaper video previews use software decoding, and `quickshell/.config/quickshell/modules/AppLaunch.qml` restores the inherited values for launched apps. [Qt Multimedia hardware acceleration settings](https://doc.qt.io/qt-6/advanced-ffmpeg-configuration.html)
-- Verified three opens through the **Super+W** launch path, **Style → Wallpaper**, and **Settings → Wallpaper** in the live WSL session. The shell stayed on the same PID with zero service restarts and no new crash reports. An isolated Quickshell instance played a sample MP4, and separate probes verified environment restoration and both Weaselway detection paths. The desktop had no live wallpapers in its library during the check. Live video tiles in the picker and the physical Arch desktop remain open for verification.
-
-## Workspace Overview and Continuous bar
-
-The user marked this task done on 2026-11-27.
-
-- **Super+Tab** opens on the focused display. `quickshell/.config/quickshell/shell.qml` selects the output, and `modules/Overview.qml` fits all ten numbered tiles and the scratchpad within the layer surface's logical size. `modules/overview/WorkspaceTile.qml` uses the source monitor's logical dimensions to fit the window layout inside each tile.
-- On WSL, a shared-memory window capture blocked Hyprland's IPC for 461 ms in a live trace. When `QUICKSHELL_SOFTWARE_RENDERING=1`, the Overview skips the row cascade and uses a static selection outline. `modules/overview/WindowThumbnail.qml` and `DragGhost.qml` show app icons and window titles in that mode. Native Arch retains live thumbnails and the original animations. `qs ipc call overview status` reports `previewMode=icons` while the WSL Overview is open.
-- With tracing removed, the WSL Overview reported all tiles ready in 75–86 ms across three runs. The follow-up Hyprland IPC sample peaked at 5 ms during opening. Verified keyboard navigation and window activation with three open windows. A separate Quickshell probe loaded a thumbnail with capture enabled in WSL. The physical Arch desktop remains open for verification.
-- In the horizontal Continuous frame, `modules/EdgeBar.qml` reserves the painted right rail and its inset. `hypr/.config/hypr/config/windowrules.lua` arranges the horizontal surfaces first so both meet the right rail. `modules/edgebarpath.js` draws the full bottom turn with the same 26-logical-pixel outer radius as the top turn. `modules/bar/ClockActionsCapsule.qml` aligns the pill with its centered trigger cell.
-- Verified Overview fit and bar geometry on both WSL displays at 100% and on the laptop at 150%. Measured a 10-logical-pixel gap from the tiled window to each straight painted edge on the laptop. Verified the clock popout and that switching to the vertical bar and back restores the horizontal frame. Both displays are back at 100%. The edge-bar path suite passed 126 assertions, and `quickshell-doctor --self-test` passed 61 checks.
-
-## Vertical Continuous bar and Security Center firewall
-
-The user marked these tasks done on 2026-11-27.
-
-- `quickshell/.config/quickshell/modules/Bar.qml` reserves the full painted slab in both Continuous orientations. The vertical bar now reserves 58 logical pixels including the 6-pixel edge margin, up from 50. The gradient period for the corner joins follows that reservation. `hypr/.config/hypr/scripts/quickshell-doctor` checks both painted rims on either axis.
-- Verified both WSL outputs at 100% through a vertical → horizontal → vertical switch. A laptop screenshot showed a 10-logical-pixel gap from the tiled Kitty window to the painted bar and intact rail joins. The bar's hard-hide state released the right reservation, and restoring visibility recovered it on both outputs. The bar is vertical at handoff. The edge-bar path suite passed 126 assertions, and `quickshell-doctor --self-test` passed 62 checks. Vertical verification at fractional scales and on physical Arch remains open.
-- In `quickshell/.config/quickshell/modules/security/SecurityBackend.qml`, the privileged action process drops the inherited `SHELL` variable. On this host `pkexec` rejected `/usr/sbin/fish` because `/etc/shells` lists the Fish binary via `/usr/bin/fish` and `/bin/fish`. The backend's `firewall-check` action reached the graphical polkit prompt after the fix. The installed `/etc/nftables.conf` passed validation and loaded in an isolated network namespace. The live Linux firewall is disabled. Completing an authenticated enable through **Settings → Security** remains unverified.
-- Windows Hyper-V Firewall was already enabled by default for WSL. The effective policy blocks inbound by default, allows outbound and permits host loopback. The built-in inbound rules allow IPv4 ICMP types 3 and 11, IPv6 ICMP types 1, 3, 135 and 136, and multicast DNS on UDP 5353. WSL uses NAT, `.wslconfig` has no firewall override, and the Windows `portproxy` list was empty. [Microsoft's WSL firewall documentation](https://learn.microsoft.com/en-us/windows/wsl/networking#wsl-and-firewall)
-
-## Fixes and verification
-
-- **Touch input.** The stock viewer sent screen contacts and touchpad gestures through the same RDPEI channel, and the daemon treated them as touchpad input. The patches in `wsl/weaselway-viewer-touch.patch` and `wsl/weaselway-daemon-touch.patch` route native Windows touchscreen messages to direct Linux touch devices bound to the corresponding `Virtual-N` output. The synthetic touchpad path retains its own device. `wsl/install-touch` builds the pinned viewer and daemon from source and installs the pair under `~/.local/share/weaselway/touch/`. The daemon runs via `30-native-touch.conf`. The launcher prefers the patched viewer when the inherited setting points to the stock binary. The installer was exercised end to end. Injected taps and swipes worked on both displays without moving the mouse pointer, and a tap opened Quickshell's Updates card. The user then confirmed physical touchscreen and touchpad operation.
-- **Kitty tiling.** Hyprland could transfer a maximized window's mode to the new terminal. `hypr/.config/hypr/config/windowrules.lua` gives ordinary Kitty windows an initial `fullscreen_state = "0 0"`. The standard `uwsm app -- kitty.desktop` launch was verified to tile beside an existing maximized window. Purpose-built Kitty surfaces use their own classes and rules.
-- **Edge bar popouts.** `modules/Bar.qml`, `modules/bar/PopoutController.qml`, `PopoutTrigger.qml` and `SectionPopout.qml` own the geometry. The trigger selects the bar on its own output. Continuous bars expose the straight span where the complete popout, including both flares, can attach. Resources and Updates were verified to fit with the app drawer collapsed on the horizontal Continuous bar. Use actual layer geometry or a screenshot when checking another style or orientation.
-- **Desktop lock recovery.** `modules/lock/Lock.qml` owns the session lock and unlock timer. It keeps lock state under the current Hyprland runtime directory and reattaches a PAM-backed lock client when a real output returns. WSL tests covered simulated output removal, DPMS off/on and recovery after forcing a Quickshell restart. The user confirmed recovery and password unlock on the physical desktop.
-- **Themes, wallpaper and keybinds.** The user confirmed readable text and per-theme wallpaper changes. The wallpaper picker and theme engine accept Stow-linked images. **Style → Wallpaper** opens the same in-launcher carousel as the shortcut. Relevant files are the launcher components, `hypr/.config/hypr/config/keybinds.lua`, `scripts/wallpaper-{picker,switch}.sh` and `theme-engine/.config/theme-engine/lib/wallpaper.sh`. IPC shortcuts invoke explicit launcher routes so the menu stays in the intended mode.
-- **Starship.** Fish reads the generated `~/.local/state/theme/starship-prompt.toml` unless `STARSHIP_CONFIG` is already set. `theme-engine/.config/theme-engine/lib/generate.sh` assembles it from the stowed base and the Matugen theme fragment. Change the base for prompt structure and the template for colors.
-- **Fastfetch.** The old 54-column box overflowed on long values and was missing icons. The module labels and colors come from the Matugen `fastfetch.jsonc` template. `fastfetch/.config/fastfetch/render.py` sizes the box and logo for the viewport and preserves the logo picker and Kitty sprites. At smaller sizes it stacks the art or uses a compact logo and elides long values. Fish's `__fastfetch_setup_greeting.fish` makes the text greeting part of the first prompt so it can redraw on resize. The first command clears the greeting from scrollback and restores the ordinary Starship prompt. Running `fastfetch` in Fish uses the same layout. Commands with arguments pass through to the native binary. Verified all 14 spec icons in the active font, animated logo rendering, and a live 160 → 30 → 160 column resize with typed input preserved. The user confirmed the fix.
-- **Steam and audio in WSL.** The user signed in and played Vampire Survivors. The old Steam launcher forced llvmpipe on games. `wsl/install-steam-launcher` lets 64-bit games use the GPU and 32-bit Steam use Mesa's software fallback, keeps `-cef-disable-gpu` for the web UI, and raises the Mesa shader-cache cap to 8 GB. Vampire Survivors reported D3D12 on Intel Arc 140V. The user confirmed sound after the muted `weaselway_rdp_sink` was unmuted. Hyprland's hardware cursor is enabled for Weaselway so Windows can move it independently of frames. Windows Best Performance is active. The laptop panel is 60 Hz, and WSL has all eight cores and about 15 GiB of memory.
-- **Gaming performance verification.** With Quickshell Gaming Mode active, Vampire Survivors presented 900 frames in 15 seconds at fullscreen 1920×1200. XWayland Present events showed a 17.8 ms 95th-percentile interval and a 19.3 ms longest interval. Weaselway delivered about 300 frames per five seconds. Extra CPU weight gave no improvement in the short comparison. The transient `arch-wsl-vampire-gaming.service` restored the desktop settings after the test run and is inactive.
-- **Steam close and Vampire Survivors input.** Super+Q requests a normal window close. A live keypress closed the Steam window while its web helper kept the same PID. `config/wsl-game-input.lua` forwards left clicks on release while Vampire Survivors is focused in Weaselway. Pointer drags no longer activate its on-screen movement stick, and a regular mouse click opened the game menu.
-- **Wi-Fi and Bluetooth hover cards.** The user verified both cards. In Weaselway, `modules/bar/WindowsConnectivity.qml` runs `wsl/windows-connectivity.ps1` from the Quickshell service to read Windows radio state, the active Wi-Fi network, and paired Bluetooth devices. Each card uses that data when Linux lacks the corresponding device. The settings buttons hide the viewer and open the matching Windows Settings page. Both destinations were verified live. The Windows probe is disabled in native sessions.
-- **Battery icon.** The user verified the color change. `modules/bar/MediaConnectivityCapsule.qml` uses `UPower.onBattery` and the display device's charge fraction. The glyph uses the theme accent on AC, the normal color above 30% on battery, the warning color from 16–30%, and the critical color at 15% or below. Charging was checked on the laptop, and the unplugged thresholds were checked with simulated battery levels.
-- **Apps and hardware.** Kitty and VSCodium ran in Hyprland during integration. `wsl/browser-graphics-policy.json` contains the Firefox/Zen software-rendering and video-decoding workaround for Weaselway Mesa crashes. The full set of Quickshell surfaces and themes remains open for verification.
-
-## Quick checks
-
-Run these in Bash from WSL to select the live Hyprland instance and check the desktop.
-
-```bash
-export HYPRLAND_INSTANCE_SIGNATURE="$(hyprctl instances -j | jq -er '.[0].instance')"
-export WAYLAND_DISPLAY="$(hyprctl instances -j | jq -er '.[0].wl_socket')"
-hyprctl configerrors
-hyprctl monitors -j
-systemctl --user is-active weaselwayd.service quickshell.service
-qs ipc --pid "$(systemctl --user show -p MainPID --value quickshell.service)" show
-```
-
-`hyprctl layers -j` gives layer-surface coordinates by output. Use the Quickshell `popout` IPC target with `open resources`, `open updates`, `open wifi`, or `open bluetooth` to verify a card, then call `close`. `upower -i /org/freedesktop/UPower/devices/DisplayDevice` shows the battery state and charge. Repo diagnostic entry points include `hypr/.config/hypr/scripts/keybind-doctor`, `quickshell-doctor` in the same directory, and `theme-engine/.config/theme-engine/theme-doctor`.
-
-The user confirmed physical laptop touchscreen and touchpad input. The specific layout with the external display assigned as the Linux main display remains open in [WSL touch hardware verification](.planning/todos/pending/2026-11-24-wsl-touch-hardware-verification.md).
+- AGENTS.md files are binding work contracts for their subtrees
+- Work products, source materials, instructions, records, assets, and durable docs must stay understandable from the nearest applicable AGENTS.md plus every parent AGENTS.md above it
+
+## Read Before Editing
+
+1. Read the root AGENTS.md
+2. Identify every file or folder you expect to touch
+3. Walk from the repository root to each target path
+4. Read every AGENTS.md found along each route
+5. If a parent AGENTS.md lists a child AGENTS.md whose scope contains the path, read that child and continue from there
+6. Use the nearest AGENTS.md as the local contract and parent docs for repo-wide rules
+7. If docs conflict, the closer doc controls local work details, but no child doc may weaken DOX
+
+Do not rely on memory. Re-read the applicable DOX chain in the current session before editing.
+
+## Update After Editing
+
+Every meaningful change requires a DOX pass before the task is done.
+
+Update the closest owning AGENTS.md when a change affects:
+
+- purpose, scope, ownership, or responsibilities
+- durable structure, contracts, workflows, or operating rules
+- required inputs, outputs, permissions, constraints, side effects, or artifacts
+- user preferences about behavior, communication, process, organization, or quality
+- AGENTS.md creation, deletion, move, rename, or index contents
+
+Update parent docs when parent-level structure, ownership, workflow, or child index changes. Update child docs when parent changes alter local rules. Remove stale or contradictory text immediately. Small edits that do not change behavior or contracts may leave docs unchanged, but the DOX pass still must happen.
+
+## Hierarchy
+
+- Root AGENTS.md is the DOX rail: project-wide instructions, global preferences, durable workflow rules, and the top-level Child DOX Index
+- Child AGENTS.md files own domain-specific instructions and their own Child DOX Index
+- Each parent explains what its direct children cover and what stays owned by the parent
+- The closer a doc is to the work, the more specific and practical it must be
+
+## Child Doc Shape
+
+- Create a child AGENTS.md when a folder becomes a durable boundary with its own purpose, rules, responsibilities, workflow, materials, or quality standards
+- Work Guidance must reflect the current standards of the project or user instructions; if there are no specific standards or instructions yet, leave it empty
+- Verification must reflect an existing check; if no verification framework exists yet, leave it empty and update it when one exists
+
+Default section order:
+- Purpose
+- Ownership
+- Local Contracts
+- Work Guidance
+- Verification
+- Child DOX Index
+
+## Style
+
+- Keep docs concise, current, and operational
+- Document stable contracts, not diary entries
+- Put broad rules in parent docs and concrete details in child docs
+- Prefer direct bullets with explicit names
+- Do not duplicate rules across many files unless each scope needs a local version
+- Delete stale notes instead of explaining history
+- Trim obvious statements, repeated rules, misplaced detail, and warnings for risks that no longer exist
+
+## Closeout
+
+1. Re-check changed paths against the DOX chain
+2. Update nearest owning docs and any affected parents or children
+3. Refresh every affected Child DOX Index
+4. Remove stale or contradictory text
+5. Run existing verification when relevant
+6. Report any docs intentionally left unchanged and why
+
+## Project workflow
+
+- This checkout serves physical Arch and Arch WSL2 with Weaselway. Hyprland is the default session. Mango, Niri, and Umbriel are optional native sessions.
+- Inspect `git status --short` first and preserve existing edits. Scope commits to the requested changes.
+- `install.sh` and `stow.sh` own shared onboarding. Run `./install.sh --plan` to inspect platform selection without sudo. Edit configuration in its Stow package and keep generated and host-local state outside Git.
+- Keep preset and wallpaper-derived theming on the shared pipeline. The theme engine stages and commits its output under `~/.local/state/theme/`.
+- DOX owns active project instructions. The historical GSD records remain in `.planning/`. When a task is accepted, record the outcome, evidence, and open checks in the relevant verification record.
+- `.agents/skills/` is the canonical project skill library. `CLAUDE.md` imports this rail for Claude compatibility, and `.claude/` carries Claude-specific configuration and links to the shared skills.
+- For smaller app packages outside the index, use this rail for Stow ownership and the theme engine’s contract for generated appearance.
+
+## User Preferences
+
+- Use the project copies of UI/UX Pro Max and the applicable QA skills for UI work. Follow the [Quickshell live review rules](quickshell/AGENTS.md) for desktop surfaces.
+- Use regular shortcuts and UI entry points for acceptance. Include the tested compositor and display configuration when they affect the outcome.
+- Preserve the established hardware input selection. Apply platform-specific and application-specific preferences in the owning child contract.
+
+## Child DOX Index
+
+The root owns installation and workflow decisions that span several packages. Each child owns its listed subtree.
+
+- [`.agents/`](.agents/AGENTS.md) — Checked-in skills, source revisions, and plugin dependencies.
+- [`.planning/`](.planning/AGENTS.md) — Planning history, milestone records, and open follow-ups.
+- [`docs/`](docs/AGENTS.md) — Verification records, case studies, and their assets.
+- [`fastfetch/`](fastfetch/AGENTS.md) — Text overview, logo artwork, and viewport-aware layout.
+- [`fish/`](fish/AGENTS.md) — Interactive shell startup, integration, and the Starship base.
+- [`foot/`](foot/AGENTS.md) — Default terminal configuration.
+- [`hypr/`](hypr/AGENTS.md) — Hyprland Lua profile, shared desktop commands, and their tests.
+- [`kitty/`](kitty/AGENTS.md) — Optional terminal configuration and Kitty-specific integrations.
+- [`mango/`](mango/AGENTS.md) — Native Mango configuration and session wiring.
+- [`matugen/`](matugen/AGENTS.md) — Templates for generated theme files.
+- [`niri/`](niri/AGENTS.md) — Native Niri configuration and session wiring.
+- [`quickshell/`](quickshell/AGENTS.md) — Atlas Shell surfaces, shared UI, and live verification.
+- [`system/`](system/AGENTS.md) — Privileged installation, recovery, and pinned compositor packages.
+- [`theme-engine/`](theme-engine/AGENTS.md) — Theme state, generation, publication, and cursor artwork.
+- [`umbriel/`](umbriel/AGENTS.md) — Native Umbriel configuration and session wiring.
+- [`uwsm/`](uwsm/AGENTS.md) — Session environment and graphical app launch integration.
+- [`verify/`](verify/AGENTS.md) — Fresh-install and isolated integration checks.
+- [`vscodium/`](vscodium/AGENTS.md) — Editor defaults and terminal-backed desktop entries.
+- [`wallpapers/`](wallpapers/AGENTS.md) — Wallpaper collections, provenance, and credits.
+- [`wsl/`](wsl/AGENTS.md) — Arch WSL2, Weaselway, and Windows display and input support.
