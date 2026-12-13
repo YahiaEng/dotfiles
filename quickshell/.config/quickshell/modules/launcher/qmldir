@@ -94,3 +94,4 @@ AppGrid 1.0 AppGrid.qml
 ClipboardPreview 1.0 ClipboardPreview.qml
 ClipboardAction 1.0 ClipboardAction.qml
 CaptureMode 1.0 CaptureMode.qml
+DesktopPicker 1.0 DesktopPicker.qml

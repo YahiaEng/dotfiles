@@ -26,6 +26,7 @@
 // reproduces every retired command's exact bytes unmodified.
 //
 // ── Node schema ───────────────────────────────────────────────────────────
+// Each node carries its Pixel Quest icon role alongside its label.
 // A node is either a SUBMENU (`children: [...]`, no `command`) or a LEAF
 // (`command`, no `children`). A leaf's `command` is `null` when the entry
 // carries a `mode` instead: `MenuMode.qml`'s `activate()` switches
@@ -60,9 +61,11 @@ Singleton {
     readonly property var roots: [
         {
             text: "  Apps",
+            icon: "apps",
             children: [
                 {
                     text: "  Application list",
+                    icon: "list_alt",
                     command: null,
                     mode: "apps"
                 },
@@ -70,12 +73,14 @@ Singleton {
         },
         {
             text: "  Capture",
+            icon: "photo_camera",
             children: [
-                { text: "Capture panel", mode: "capture" }
+                { text: "Capture panel", icon: "screenshot_region", mode: "capture" }
             ]
         },
         {
             text: "  Tools",
+            icon: "handyman",
             children: [
                 {
                     // Superseded by EmojiMode.qml (quick task 260822-sht,
@@ -85,11 +90,13 @@ Singleton {
                     // record, same precedent as Style ▸ Theme/Bar
                     // orientation above.
                     text: "  Emoji",
+                    icon: "sentiment_satisfied",
                     command: `~/.config/hypr/scripts/emoji-picker.sh`,
                     mode: "symbols"
                 },
                 {
                     text: "  Colour picker",
+                    icon: "colorize",
                     command: `~/.config/hypr/scripts/color-picker.sh`
                 },
                 {
@@ -101,6 +108,7 @@ Singleton {
                     // (MenuMode.qml's activate() returns on the `mode`
                     // branch before ever reading `command`).
                     text: "  Clipboard",
+                    icon: "content_paste",
                     command: null,
                     mode: "clipboard"
                 },
@@ -111,6 +119,7 @@ Singleton {
                     // invokes `clipboard-wipe.sh --yes` only on an
                     // explicit "Yes" pick.
                     text: "  Clipboard wipe",
+                    icon: "delete_sweep",
                     command: null,
                     mode: "clipboardwipe"
                 },
@@ -118,21 +127,27 @@ Singleton {
         },
         {
             text: "  Style",
+            icon: "brush",
             children: [
                 {
-                    text: "  Theme",
-                    mode: "theme"
+                    text: "Desktop themes", icon: "desktop_theme", mode: "theme"
+                },
+                {
+                    text: "Color palettes", icon: "palette", mode: "palette"
                 },
                 {
                     text: "  Wallpaper",
+                    icon: "wallpaper",
                     mode: "wallpaper"
                 },
                 {
                     text: "Edit desktop widgets",
+                    icon: "edit_widgets",
                     command: "qs ipc call desktopWidgets edit"
                 },
                 {
                     text: "  Icon theme",
+                    icon: "icon_theme",
                     // Superseded by the Atelier (quick task
                     // 260828-ah9, D-01) — `appearance` wins over
                     // `command` in MenuMode.qml's activate(), the
@@ -147,12 +162,14 @@ Singleton {
                 },
                 {
                     text: "  Font",
+                    icon: "font_download",
                     // Same precedent as Icon theme above.
                     command: `~/.config/hypr/scripts/font-switch.sh`,
                     appearance: "fonts"
                 },
                 {
                     text: "  Bar orientation",
+                    icon: "view_column",
                     // Superseded by PickerMode (quick task 260822-sht,
                     // Task 5, consumer 6) — same `mode`+stale-`command`
                     // pairing as Theme above. `bar-orientation.sh` no
@@ -166,62 +183,63 @@ Singleton {
         },
         {
             text: "  Setup",
+            icon: "tune",
             children: [
                 {
                     text: "  Settings",
+                    icon: "settings",
                     command: `qs ipc call settings open`
                 },
                 {
                     text: "  Network",
-                    command: root.weaselway ? `qs ipc call settings openPage network` : `~/.config/hypr/scripts/nmtui-launch.sh`
+                    icon: "wifi",
+                    command: `qs ipc call settings openPage network`
                 },
                 {
                     text: "  Bluetooth",
-                    command: root.weaselway ? `qs ipc call settings openPage bluetooth` : `uwsm app -- blueman-manager`
+                    icon: "bluetooth",
+                    command: `qs ipc call settings openPage bluetooth`
                 },
                 {
                     text: "  Audio",
-                    // Reads the configured mixer (quick task
-                    // 260825-wj2 Task 2, Apps page's own "Audio"
-                    // SelectRow) — falls back to the literal
-                    // `pavucontrol` this entry always launched, via
-                    // Prefs' own hardcoded default, so an install
-                    // that never opens that page is unaffected.
-                    // Needs no change for quick-260826-1n9 Task 6: apps.audio
-                    // is a single EXECUTABLE token by construction
-                    // (AppsPage.qml's own _exe() normaliser strips every field
-                    // code/flag down to one bare token before it is ever stored),
-                    // so this template string — run through sh -c by
-                    // MenuMode.qml:127 — can never be word-split.
-                    command: `uwsm app -- ${Prefs.getValue("apps.audio")}`
+                    icon: "volume_up",
+                    command: Prefs.getValue("apps.audio") === "pavucontrol" ? `qs ipc call settings openPage audio`
+                        : `uwsm app -- ${Prefs.getValue("apps.audio")}`
                 },
                 {
                     text: "  Display",
+                    icon: "desktop_monitor",
                     command: root.weaselway ? `"${root.desktopLauncher}" --display-settings` : `qs ipc call settings openPage display`
                 },
             ]
         },
         {
             text: "  Play",
+            icon: "sports_esports",
             children: [
                 {
                     text: "  Steam",
+                    icon: "stadia_controller",
                     command: root.weaselway ? `uwsm app -- steam.desktop` : `uwsm app -- steam`
                 },
                 {
                     text: "  Lutris",
+                    icon: "extension",
                     command: `uwsm app -- gamemoderun mangohud lutris`
                 },
                 {
                     text: "  Heroic",
+                    icon: "shield",
                     command: `uwsm app -- heroic`
                 },
                 {
                     text: "  ProtonUp-Qt",
+                    icon: "science",
                     command: `uwsm app -- protonup-qt`
                 },
                 {
                     text: "  Gaming mode",
+                    icon: "flash_on",
                     command: `~/.config/hypr/scripts/gaming-mode-toggle.sh`,
                     hyprlandOnly: true
                 },
@@ -229,33 +247,41 @@ Singleton {
         },
         {
             text: "  AI",
+            icon: "auto_awesome",
             children: [
                 {
                     text: "  Claude",
+                    icon: "chat",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://claude.ai`
                 },
                 {
                     text: "  ChatGPT",
+                    icon: "smart_toy",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://chatgpt.com`
                 },
                 {
                     text: "  Gemini",
+                    icon: "flare",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://gemini.google.com`
                 },
                 {
                     text: "  Perplexity",
+                    icon: "search",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://perplexity.ai`
                 },
                 {
                     text: "  Claude Code",
-                    command: `uwsm app -- kitty --class ai-claude-code --title "Claude Code" -- claude`
+                    icon: "terminal",
+                    command: `atlas-terminal --app-id ai-claude-code --title "Claude Code" -- claude`
                 },
                 {
                     text: "  Local models",
+                    icon: "memory",
                     command: `~/.config/hypr/scripts/ai-local-models.sh`
                 },
                 {
                     text: "  AI Workspace",
+                    icon: "workspaces",
                     command: `~/.config/hypr/scripts/ai-workspace.sh`,
                     hyprlandOnly: true
                 },
@@ -263,22 +289,27 @@ Singleton {
         },
         {
             text: "  Learn",
+            icon: "menu_book",
             children: [
                 {
                     text: "  Keybinds",
+                    icon: "keyboard",
                     mode: "keybinds"
                 },
             ]
         },
         {
             text: "  System",
+            icon: "computer",
             children: [
                 {
                     text: "  Power",
+                    icon: "power_settings_new",
                     command: "qs ipc call power toggle"
                 },
                 {
                     text: "  Updates",
+                    icon: "deployed_code_update",
                     command: null,
                     // Opens the package workbench on its Updates filter
                     // (quick task 260828-75k, operator round 2). Was
@@ -290,14 +321,16 @@ Singleton {
                 },
                 {
                     text: "  System info",
+                    icon: "system_info",
                     command: null,
                     mode: "systeminfo"
                 },
             ].concat(root.weaselway ? [{
                 text: "  Show Windows",
+                icon: "show_windows",
                 command: `"${root.desktopLauncher}" --hide`
             }] : [])
         },
-    ].map(menu => Compositor.isNiri
-        ? Object.assign({}, menu, { children: menu.children.filter(item => !item.hyprlandOnly) }) : menu)
+    ].map(menu => Object.assign({}, menu, { children: menu.children.filter(item =>
+        !(item.hyprlandOnly && Compositor.isNiri) && !(item.mode === "barorientation" && AppearanceStyle.desktop !== "atlas")) }))
 }

@@ -46,7 +46,7 @@ Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: Math.min(320, root._allEntries.length > 0 ? 4 * 64 : 80)
+    implicitHeight: Math.min(320, root._allEntries.length > 0 ? 4 * 64 : 80)
 
     property var dismissCallback: null
 
@@ -263,12 +263,12 @@ Item {
                         anchors.centerIn: parent
                         spacing: 2
 
-                        Text {
+                        ShellText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: emojiDelegate.modelData.glyph
                             font.pixelSize: 24
                         }
-                        Text {
+                        ShellText {
                             anchors.horizontalCenter: parent.horizontalCenter
                             width: emojiDelegate.width - 8
                             text: emojiDelegate.modelData.name

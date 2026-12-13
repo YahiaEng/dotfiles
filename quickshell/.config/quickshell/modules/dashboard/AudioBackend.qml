@@ -33,7 +33,6 @@
 // filter below uses exact equality against the composite constant.
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import Quickshell.Services.Pipewire
 
 Scope {
@@ -315,22 +314,4 @@ Scope {
     PwObjectTracker {
         objects: root.trackedNodes
     }
-
-    // ── D-15-22 availability probe — a fully literal fixed argv, zero
-    //    interpolated elements, started once. Fail OPEN (matching
-    //    shell.qml's own recorded fullscreenBlocking precedent): if the
-    //    probe cannot run at all, leave advancedAvailable true, because a
-    //    false "not installed" would hide a working button. ─────────────
-    property bool advancedAvailable: true
-
-    Process {
-        id: pavucontrolProbe
-        command: ["which", "pavucontrol"]
-        onExited: function (exitCode, exitStatus) {
-            if (exitCode !== 0)
-                root.advancedAvailable = false;
-        }
-    }
-
-    Component.onCompleted: pavucontrolProbe.running = true
 }

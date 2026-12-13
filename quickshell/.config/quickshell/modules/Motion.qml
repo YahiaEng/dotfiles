@@ -82,47 +82,38 @@ Singleton {
     // PAST the target rather than clamping the way opacity does.
     readonly property var _pairNames: ["standard", "emphasized-in", "emphasized-out", "stagger-offset", "ambient", "spatial-in", "spatial-out", "spatial-move", "colour"]
 
-    property bool loadHealthy: true
+    readonly property var motion: ThemeSnapshot.data.motion ?? motionFile.tokens
+    readonly property bool loadHealthy: !!motion?.semantic
 
     FileView {
         id: motionFile
-        path: Quickshell.env("HOME") + "/.local/state/theme/motion.json"
+        property var tokens: ({})
+        path: ThemeSnapshot.data.motion === undefined ? ThemeSnapshot.directory + "/motion.json" : ""
         watchChanges: true
-        printErrors: true
-        onFileChanged: {
-            root.loadHealthy = true;
-            reload();
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try { tokens = JSON.parse(text()); }
+            catch (error) { console.warn("Could not read motion tokens:", error); }
         }
-        onLoadFailed: (error) => {
-            root.loadHealthy = false;
-        }
-
-        JsonAdapter {
-            id: motion
-            // Match the rendered JSON keys exactly.
-            property bool motion_enabled: true
-            property string motion_style: "atlas"
-            // Raw nested object — JsonAdapter maps only TOP-LEVEL JSON keys
-            // to declared properties (verified against the installed
-            // Quickshell.Io/quickshell-io.qmltypes: no nested-path mapping
-            // exists). A `var` property receives motion.json's `semantic`
-            // sub-object verbatim; the per-pair duration_ms/easing/bezier
-            // fields are read out of it below rather than declared as their
-            // own top-level JsonAdapter properties, since there is no such
-            // top-level key for a value like "standardDuration" to bind to.
-            property var semantic: ({})
-
-            // DASH-10: the `indicators` bucket, same raw-nested-object shape
-            // and same reason as `semantic` above — JsonAdapter maps only
-            // TOP-LEVEL keys, so this receives motion.json's `indicators`
-            // sub-object verbatim and the per-token fields are read out of it
-            // below. The shell uses these for continuous indicators.
-            property var indicators: ({})
-        }
+        onLoadFailed: tokens = ({})
     }
 
-    readonly property alias motionEnabled: motion.motion_enabled
-    readonly property alias motionStyle: motion.motion_style
+    readonly property bool motionEnabled: motion.motion_enabled ?? true
+
+    function panelProgress(progress) {
+        const steps = motion.shell_steps ?? 0;
+        return steps && progress < 1 ? Math.floor(Math.max(0, progress) * steps) / steps : progress;
+    }
+
+    function panelOffset(progress, direction) {
+        return direction * (motion.panel_travel ?? 16) * (1 - progress);
+    }
+
+    function panelScale(progress) {
+        const start = motion.panel_scale ?? 1;
+        return start + (1 - start) * progress;
+    }
 
     // True once ANY of this phase's three semantic names is present in the
     // rendered file. False for a missing-file or empty-semantic
@@ -297,6 +288,7 @@ Singleton {
 
     // Spatial (position) reversal — the dismiss slide itself.
     readonly property var spatialInReverseEasing: root._reverseEasing(spatialInEasing)
+    readonly property var spatialOutReverseEasing: root._reverseEasing(spatialOutEasing)
 
     // Emphasized (opacity) reversal — the fade that rides alongside it.
     readonly property var emphasizedInReverseEasing: root._reverseEasing(emphasizedInEasing)

@@ -6,7 +6,9 @@ shopt -s nullglob
 ENGINE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 LIB_DIR="$ENGINE_DIR/lib"
 PALETTES_DIR="$ENGINE_DIR/palettes"
-tmp="$(mktemp -d)"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/atlas-shell"
+mkdir -p "$cache"
+tmp="$(mktemp -d "$cache/theme-preview.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 
 THEME_ENGINE_RENDER_LOG="$tmp/matugen.log"

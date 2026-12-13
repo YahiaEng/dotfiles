@@ -1,0 +1,231 @@
+diff --git a/src/cursor.rs b/src/cursor.rs
+index a856de9..60543e6 100644
+--- a/src/cursor.rs
++++ b/src/cursor.rs
+@@ -4,6 +4,7 @@ use std::env;
+ use std::fs::File;
+ use std::io::Read;
+ use std::rc::Rc;
++use std::time::Instant;
+ 
+ use anyhow::{anyhow, Context};
+ use smithay::backend::allocator::Fourcc;
+@@ -22,6 +23,10 @@ type XCursorCache = HashMap<(CursorIcon, i32), Option<Rc<XCursor>>>;
+ 
+ pub struct CursorManager {
+     theme: CursorTheme,
++    atlas: bool,
++    clock: Instant,
++    entered_ms: u64,
++    movement: [(u64, f64); 10],
+     size: u8,
+     current_cursor: CursorImageStatus,
+     named_cursor_cache: RefCell<XCursorCache>,
+@@ -31,10 +36,15 @@ impl CursorManager {
+     pub fn new(theme: &str, size: u8) -> Self {
+         Self::ensure_env(theme, size);
+ 
++        let atlas = theme.starts_with("Atlas-Facet-");
+         let theme = CursorTheme::load(theme);
+ 
+         Self {
+             theme,
++            atlas,
++            clock: Instant::now(),
++            entered_ms: 0,
++            movement: [(0, 0.); 10],
+             size,
+             current_cursor: CursorImageStatus::default_named(),
+             named_cursor_cache: Default::default(),
+@@ -44,6 +54,7 @@ impl CursorManager {
+     /// Reload the cursor theme.
+     pub fn reload(&mut self, theme: &str, size: u8) {
+         Self::ensure_env(theme, size);
++        self.atlas = theme.starts_with("Atlas-Facet-");
+         self.theme = CursorTheme::load(theme);
+         self.size = size;
+         self.named_cursor_cache.get_mut().clear();
+@@ -97,10 +108,18 @@ impl CursorManager {
+         match &self.current_cursor {
+             CursorImageStatus::Hidden => false,
+             CursorImageStatus::Surface(_) => false,
+-            CursorImageStatus::Named(icon) => self
+-                .get_cursor_with_name(*icon, scale)
+-                .unwrap_or_else(|| self.get_default_cursor(scale))
+-                .is_animated_cursor(),
++            CursorImageStatus::Named(icon) => {
++                let cursor = self
++                    .get_cursor_with_name(*icon, scale)
++                    .unwrap_or_else(|| self.get_default_cursor(scale));
++                match cursor.motion {
++                    AtlasMotion::Theme => cursor.is_animated_cursor(),
++                    AtlasMotion::Enter => self.elapsed_ms() < 120,
++                    AtlasMotion::Lean => {
++                        self.lean().1 || (cursor.images.len() == 42 && self.elapsed_ms() < 90)
++                    }
++                }
++            }
+         }
+     }
+ 
+@@ -111,6 +130,23 @@ impl CursorManager {
+             .entry((icon, scale))
+             .or_insert_with_key(|(icon, scale)| {
+                 let size = self.size as i32 * scale;
++                if self.atlas {
++                    for (prefix, motion) in [
++                        ("atlas-lean-", AtlasMotion::Lean),
++                        ("atlas-enter-", AtlasMotion::Enter),
++                    ] {
++                        let name = format!("{prefix}{}", icon.name());
++                        if let Ok(mut cursor) = Self::load_xcursor(&self.theme, &name, size) {
++                            let count = cursor.images.len();
++                            if (motion == AtlasMotion::Lean && matches!(count, 21 | 42))
++                                || (motion == AtlasMotion::Enter && count == 5)
++                            {
++                                cursor.motion = motion;
++                                return Some(Rc::new(cursor));
++                            }
++                        }
++                    }
++                }
+                 let mut cursor = Self::load_xcursor(&self.theme, icon.name(), size);
+ 
+                 // Check alternative names to account for non-compliant themes.
+@@ -151,9 +187,60 @@ impl CursorManager {
+ 
+     /// Set new cursor image provider.
+     pub fn set_cursor_image(&mut self, cursor: CursorImageStatus) {
++        if !matches!((&self.current_cursor, &cursor),
++            (CursorImageStatus::Named(a), CursorImageStatus::Named(b)) if a == b)
++        {
++            self.entered_ms = self.clock.elapsed().as_millis() as u64;
++        }
+         self.current_cursor = cursor;
+     }
+ 
++    fn elapsed_ms(&self) -> u64 {
++        self.clock.elapsed().as_millis() as u64 - self.entered_ms
++    }
++
++    pub fn moved(&mut self, dx: f64) {
++        if !self.atlas || dx == 0. {
++            return;
++        }
++        let tick = self.clock.elapsed().as_millis() as u64 / 10;
++        let bucket = &mut self.movement[(tick % 10) as usize];
++        if bucket.0 != tick {
++            *bucket = (tick, 0.);
++        }
++        bucket.1 += dx;
++    }
++
++    fn lean(&self) -> (usize, bool) {
++        let now = self.clock.elapsed().as_millis() as u64 / 10;
++        let mut active = false;
++        let mut dx = 0.;
++        for &(tick, movement) in &self.movement {
++            if now - tick < 10 && movement != 0. {
++                dx += movement;
++                active = true;
++            }
++        }
++        let v = (dx.abs() / 500.).min(1.);
++        (
++            (10. + (dx.signum() * 10. * v * (2. - v)).round()) as usize,
++            active,
++        )
++    }
++
++    pub fn frame<'a>(&self, cursor: &'a XCursor, time: u32) -> (usize, &'a Image) {
++        let elapsed = self.elapsed_ms();
++        let index = match cursor.motion {
++            AtlasMotion::Theme => return cursor.frame(time),
++            AtlasMotion::Enter => (elapsed / 30).min(4) as usize,
++            AtlasMotion::Lean => {
++                let colors = cursor.images.len() / 21;
++                self.lean().0 * colors + usize::from(colors == 2 && (30..90).contains(&elapsed))
++            }
++        };
++        (index, &cursor.images[index])
++    }
++
+     /// Load the cursor with the given `name` from the file system picking the closest
+     /// one to the given `size`.
+     fn load_xcursor(theme: &CursorTheme, name: &str, size: i32) -> anyhow::Result<XCursor> {
+@@ -182,6 +269,7 @@ impl CursorManager {
+ 
+         Ok(XCursor {
+             images,
++            motion: AtlasMotion::Theme,
+             animation_duration,
+         })
+     }
+@@ -206,6 +294,7 @@ impl CursorManager {
+ 
+         XCursor {
+             images,
++            motion: AtlasMotion::Theme,
+             animation_duration: 0,
+         }
+     }
+@@ -270,7 +359,15 @@ impl CursorTextureCache {
+ // The XCursorBuffer implementation is inspired by `wayland-rs`, thus provided under MIT license.
+ 
+ /// The state of the `NamedCursor`.
++#[derive(Clone, Copy, PartialEq)]
++enum AtlasMotion {
++    Theme,
++    Enter,
++    Lean,
++}
++
+ pub struct XCursor {
++    motion: AtlasMotion,
+     /// The image for the underlying named cursor.
+     images: Vec<Image>,
+     /// The total duration of the animation.
+diff --git a/src/input/mod.rs b/src/input/mod.rs
+index f1ad493..cac26bd 100644
+--- a/src/input/mod.rs
++++ b/src/input/mod.rs
+@@ -2581,6 +2581,9 @@ impl State {
+ 
+         self.niri.pointer_contents.clone_from(&under);
+ 
++        self.niri
++            .cursor_manager
++            .moved(new_pos.x - pointer.current_location().x);
+         pointer.motion(
+             self,
+             under.surface.clone(),
+@@ -2684,6 +2687,9 @@ impl State {
+ 
+         self.niri.pointer_contents.clone_from(&under);
+ 
++        self.niri
++            .cursor_manager
++            .moved(pos.x - pointer.current_location().x);
+         pointer.motion(
+             self,
+             under.surface,
+diff --git a/src/niri.rs b/src/niri.rs
+index ec40e01..e9e5eaa 100644
+--- a/src/niri.rs
++++ b/src/niri.rs
+@@ -3726,10 +3726,11 @@ impl Niri {
+                 scale,
+                 cursor,
+             } => {
+-                let (idx, frame) = cursor.frame(self.start_time.elapsed().as_millis() as u32);
+-                let hotspot = XCursor::hotspot(frame).to_logical(scale);
+-                let pointer_pos =
+-                    (pointer_pos - hotspot.to_f64()).to_physical_precise_round(output_scale);
++                let (idx, frame) = self
++                    .cursor_manager
++                    .frame(&cursor, self.start_time.elapsed().as_millis() as u32);
++                let hotspot = XCursor::hotspot(frame).to_f64().to_logical(scale as f64);
++                let pointer_pos = (pointer_pos - hotspot).to_physical_precise_round(output_scale);
+ 
+                 let texture = self.cursor_texture_cache.get(icon, scale, &cursor, idx);
+                 match MemoryRenderBufferRenderElement::from_buffer(

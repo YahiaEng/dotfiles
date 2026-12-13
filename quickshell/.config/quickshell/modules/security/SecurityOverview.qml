@@ -119,11 +119,10 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 color: Severity.back(SecurityBackend.worstRank)
 
-                Text {
+                ShellText {
                     anchors.centerIn: parent
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: 28
-                    text: Severity.glyph(SecurityBackend.worstRank)
+                    symbol: Severity.glyph(SecurityBackend.worstRank)
                     color: Severity.fg(SecurityBackend.worstRank)
                 }
             }
@@ -134,7 +133,7 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Design.spacingXs
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: {
                         if (!SecurityBackend.everythingProbed)
@@ -144,13 +143,14 @@ Column {
                             return "Nothing needs attention";
                         return n === 1 ? "1 issue needs attention" : n + " issues need attention";
                     }
+                    fontRole: "heading"
                     font.pixelSize: Design.settingsFontTitle - 2
                     font.weight: Design.weightEmphasis
                     color: Colours.onSurface
                     elide: Text.ElideRight
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     // While scanning, say what is happening RIGHT NOW.
                     // clamscan spends several seconds loading 3.6M
@@ -252,7 +252,7 @@ Column {
                 color: SecurityBackend.scanRunning ? Qt.alpha(Colours.outline, 0.4) : Colours.primary
                 visible: SecurityBackend.hasTool("clamav")
 
-                Text {
+                ShellText {
                     id: scanLabel
                     anchors.centerIn: parent
                     text: SecurityBackend.scanRunning ? "Cancel" : "Scan now"
@@ -295,12 +295,11 @@ Column {
             anchors.margins: Design.spacingMd
             spacing: Design.spacingMd
 
-            Text {
+            ShellText {
                 id: errGlyph
                 anchors.verticalCenter: parent.verticalCenter
-                font.family: Design.symbolFontFamily
                 font.pixelSize: Design.iconSizeMd
-                text: "error"
+                symbol: "error"
                 color: Severity.fg(Severity.rankCritical)
             }
 
@@ -310,14 +309,14 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 2
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: SecurityBackend.actionError.length > 0 ? "That action did not run" : "Privileged actions are unavailable"
                     font.pixelSize: Design.settingsFontRow
                     color: Colours.onSurface
                     elide: Text.ElideRight
                 }
-                Text {
+                ShellText {
                     width: parent.width
                     text: SecurityBackend.actionError.length > 0 ? SecurityBackend.actionError : "The helper at " + SecurityBackend.helperPath + " is not installed. Run install.sh to place it; until then Enable and Install cannot work."
                     font.pixelSize: Design.settingsFontSub
@@ -332,7 +331,7 @@ Column {
                 height: parent.height
                 visible: SecurityBackend.actionError.length > 0
 
-                Text {
+                ShellText {
                     id: dismissText
                     anchors.centerIn: parent
                     text: "Dismiss"
@@ -381,13 +380,12 @@ Column {
             Row {
                 spacing: Design.spacingSm
 
-                Text {
-                    font.family: Design.symbolFontFamily
+                ShellText {
                     font.pixelSize: Design.iconSizeMd
-                    text: root._iconFor(section.modelData)
+                    symbol: root._iconFor(section.modelData)
                     color: Colours.onSurfaceVariant
                 }
-                Text {
+                ShellText {
                     text: section.modelData
                     font.pixelSize: Design.settingsFontRow
                     font.weight: Design.weightEmphasis
@@ -452,11 +450,10 @@ Column {
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: Severity.back(Severity.rankAbsent)
 
-                                Text {
+                                ShellText {
                                     anchors.centerIn: parent
-                                    font.family: Design.symbolFontFamily
                                     font.pixelSize: Design.fontBody
-                                    text: "hourglass_empty"
+                                    symbol: "hourglass_empty"
                                     color: Severity.fg(Severity.rankAbsent)
                                 }
                             }
@@ -466,14 +463,14 @@ Column {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 2
 
-                                Text {
+                                ShellText {
                                     width: parent.width
                                     text: section.hiddenRows.length + (section.hiddenRows.length === 1 ? " vulnerability has no fix yet" : " vulnerabilities have no fix yet")
                                     font.pixelSize: Design.settingsFontRow
                                     color: Colours.onSurface
                                     elide: Text.ElideRight
                                 }
-                                Text {
+                                ShellText {
                                     width: parent.width
                                     // Say WHY there is nothing to do, so
                                     // this does not read as the pane
@@ -487,12 +484,11 @@ Column {
                                 }
                             }
 
-                            Text {
+                            ShellText {
                                 id: discChevron
                                 anchors.verticalCenter: parent.verticalCenter
-                                font.family: Design.symbolFontFamily
                                 font.pixelSize: Design.iconSizeMd
-                                text: "expand_more"
+                                symbol: "expand_more"
                                 color: Colours.onSurfaceVariant
                                 rotation: section.expanded ? 180 : 0
 
@@ -538,7 +534,7 @@ Column {
         height: root.orderedDomains.length === 0 ? 88 : 0
         visible: root.orderedDomains.length === 0
 
-        Text {
+        ShellText {
             anchors.centerIn: parent
             text: SecurityBackend.everythingProbed ? "Nothing to report." : "Checking…"
             font.pixelSize: Design.settingsFontSub

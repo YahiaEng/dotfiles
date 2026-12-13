@@ -31,6 +31,10 @@ singleton BarEntryModel 1.0 BarEntryModel.qml
 singleton BarStyle 1.0 BarStyle.qml
 BarPlate 1.0 BarPlate.qml
 BarPlateRegion 1.0 BarPlateRegion.qml
+QuestEdgeRail 1.0 QuestEdgeRail.qml
+QuestRailWorld 1.0 QuestRailWorld.qml
+QuestRailCreature 1.0 QuestRailCreature.qml
+QuestMenuMask 1.0 QuestMenuMask.qml
 WorkspaceMark 1.0 WorkspaceMark.qml
 singleton BrightnessBackend 1.0 BrightnessBackend.qml
 BarCapsule 1.0 BarCapsule.qml
@@ -141,3 +145,11 @@ TaskbarCalendar 1.0 TaskbarCalendar.qml
 PrivacyButton 1.0 PrivacyButton.qml
 FocusButton 1.0 FocusButton.qml
 RecordingButton 1.0 RecordingButton.qml
+TaskbarTrayGlyph 1.0 TaskbarTrayGlyph.qml
+MacMenuBar 1.0 MacMenuBar.qml
+DesktopControls 1.0 DesktopControls.qml
+HomeTaskbar 1.0 HomeTaskbar.qml
+ProgramCabinet 1.0 ProgramCabinet.qml
+CabinetSurface 1.0 CabinetSurface.qml
+TaskbarDismissArea 1.0 TaskbarDismissArea.qml
+PaperBar 1.0 PaperBar.qml

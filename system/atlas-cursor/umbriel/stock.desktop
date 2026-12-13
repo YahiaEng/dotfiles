@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Umbriel (stock recovery)
+Exec=uwsm start -e -D umbriel -- /usr/bin/umbriel
+TryExec=/usr/bin/umbriel
+Type=Application
+DesktopNames=umbriel

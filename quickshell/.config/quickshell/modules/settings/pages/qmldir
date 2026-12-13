@@ -12,6 +12,7 @@ AudioPage 1.0 AudioPage.qml
 NetworkPage 1.0 NetworkPage.qml
 DisplayPage 1.0 DisplayPage.qml
 InputPage 1.0 InputPage.qml
+CursorControls 1.0 CursorControls.qml
 WindowManagerPage 1.0 WindowManagerPage.qml
 NotificationsPage 1.0 NotificationsPage.qml
 SessionPage 1.0 SessionPage.qml
@@ -46,3 +47,6 @@ PackagesPage 1.0 PackagesPage.qml
 VirtualizationPage 1.0 VirtualizationPage.qml
 CheckpointsPage 1.0 CheckpointsPage.qml
 NiriConfigPage 1.0 NiriConfigPage.qml
+AudioControls 1.0 AudioControls.qml
+NetworkProfiles 1.0 NetworkProfiles.qml
+OverviewPage 1.0 OverviewPage.qml

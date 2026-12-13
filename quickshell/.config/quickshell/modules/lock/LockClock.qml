@@ -12,6 +12,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import "../"
+import "../dashboard"
 
 Item {
     id: root
@@ -36,34 +37,35 @@ Item {
 
         spacing: 2 * root.scale
 
-        Text {
+        ShellText {
             id: hourLabel
 
-            text: Qt.formatDateTime(clock.date, "h:")
-            color: Colours.primary
+            text: Qt.formatDateTime(clock.date, AppearanceStyle.pixel ? "HH:" : "h:")
+            color: AppearanceStyle.pixel ? Colours.onSurface : Colours.primary
             font.pixelSize: root.baseSize * root.scale
-            font.family: "FiraCode Nerd Font"
+            fontRole: "readout"
             font.bold: true
         }
 
-        Text {
+        ShellText {
             id: minuteLabel
 
             text: Qt.formatDateTime(clock.date, "mm")
-            color: Colours.secondary
+            color: AppearanceStyle.pixel ? Colours.onSurface : Colours.secondary
             font.pixelSize: root.baseSize * root.scale
-            font.family: "FiraCode Nerd Font"
+            fontRole: "readout"
             font.bold: true
             anchors.baseline: hourLabel.baseline
         }
 
-        Text {
+        ShellText {
             id: ampmLabel
+            visible: !AppearanceStyle.pixel
 
             text: Qt.formatDateTime(clock.date, "AP")
             color: Colours.onSurfaceVariant
             font.pixelSize: root.baseSize * root.scale * 0.26
-            font.family: "FiraCode Nerd Font"
+            fontRole: "readout"
             font.bold: true
             anchors.bottom: hourLabel.bottom
             anchors.bottomMargin: root.baseSize * root.scale * 0.1

@@ -65,15 +65,15 @@ PageBase {
         InfoRow {
             label: "Passthrough"
             icon: "memory"
-            subtext: "RTX 3070 + its HDMI audio, the CPU USB controller "
-                   + "(keyboard, mouse, USB audio) and onboard analog audio"
+            subtext: "GPU, USB and analog audio"
+            helpText: "The guest gets the RTX 3070 and its HDMI audio, the CPU USB controller for the keyboard, mouse and USB audio, and onboard analog audio."
         }
 
         InfoRow {
             label: "Single-GPU"
             icon: "warning"
-            subtext: "Starting the VM shuts down this desktop for its whole "
-                   + "lifetime. There is no second GPU to keep Hyprland alive."
+            subtext: "Starting the VM closes this desktop until the VM stops."
+            helpText: "The guest takes exclusive control of the only GPU. Save your desktop work before starting the VM."
         }
     }
 
@@ -87,9 +87,8 @@ PageBase {
         InfoRow {
             label: "Before linking"
             icon: "info"
-            subtext: "Turn off Fast Startup in Windows (powercfg /h off) and "
-                   + "shut down fully. A hibernated NTFS volume written by the "
-                   + "guest is corrupted, and linking is refused until it is clean."
+            subtext: "Disable Windows Fast Startup and shut down fully."
+            helpText: "Run powercfg /h off as a Windows administrator. Linking is blocked while NTFS is hibernated because guest writes could corrupt it."
         }
 
         InfoRow {
@@ -100,22 +99,15 @@ PageBase {
             // from, and Main is a partition of that same disk, so it comes
             // along whether or not a second row says so. Two toggles could
             // express a combination the hardware cannot provide.
-            subtext: "On: the VM boots your real Windows instead of the "
-                   + "qcow2 guest. The whole disk goes across, so the guest "
-                   + "sees C:, the recovery partition and Main on it exactly "
-                   + "as bare metal does — that is why Main is not a separate "
-                   + "row. The domain is redefined for you. Off: the qcow2 "
-                   + "guest comes back."
+            subtext: "Boot the physical Windows disk when enabled."
+            helpText: "The guest gets the whole disk, including C:, recovery and Main. Atlas updates the VM configuration. Turning the switch off restores the qcow2 guest disk."
         }
 
         InfoRow {
             label: "Before switching it on"
             icon: "shield"
-            subtext: "Windows must not be hibernated — run powercfg /h off "
-                   + "once, as administrator, and leave it off. Keep device "
-                   + "encryption off too: Windows 11 can re-enable it on its "
-                   + "own, and a key sealed to the VM's virtual TPM locks the "
-                   + "bare-metal boot out of its own system drive."
+            subtext: "Keep Windows hibernation and device encryption off."
+            helpText: "Windows 11 can re-enable device encryption. Check it before booting the physical disk in the VM. A recovery key sealed to the virtual TPM can prevent a normal hardware boot."
         }
 
         Repeater {

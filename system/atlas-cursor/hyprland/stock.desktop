@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (stock recovery)
+Exec=uwsm start -e -D Hyprland -- /usr/bin/Hyprland
+TryExec=/usr/bin/Hyprland
+Type=Application
+DesktopNames=Hyprland

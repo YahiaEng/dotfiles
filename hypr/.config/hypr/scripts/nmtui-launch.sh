@@ -7,9 +7,4 @@
 # and nmtui ships with it. Follows fastfetch-logo-switch.sh's exact
 # launcher-shim shape; --class/--title values are locked by 07-UI-SPEC.md.
 
-uwsm app -- kitty \
-    --class "network-manager" \
-    --title "Network" \
-    -o background_opacity=0.85 \
-    -o font_size=11 \
-    -- nmtui
+exec "$HOME/.config/hypr/scripts/atlas-terminal" --app-id network-manager --title "Network" --compact -- nmtui

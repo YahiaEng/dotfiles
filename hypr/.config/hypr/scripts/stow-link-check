@@ -237,7 +237,7 @@ ALLOWED_HOME_DOTFILES = set()
 #    blanket inclusion.
 OWNED_CONFIG_TOP = {
     'cava', 'fastfetch', 'fish', 'gtk-3.0', 'gtk-4.0', 'hypr',
-    'kitty', 'matugen', 'nvim', 'quickshell', 'theme-engine', 'Thunar',
+    'kitty', 'foot', 'matugen', 'nvim', 'quickshell', 'theme-engine', 'Thunar',
     'uwsm', 'VSCodium', 'xfce4', 'yazi', 'xdg-desktop-portal',
     'autostart', 'oh-my-posh',
 }

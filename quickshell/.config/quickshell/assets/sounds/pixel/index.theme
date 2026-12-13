@@ -1,0 +1,7 @@
+[Sound Theme]
+Name=Pixel Quest
+Inherits=freedesktop
+Directories=stereo
+
+[stereo]
+OutputProfile=stereo

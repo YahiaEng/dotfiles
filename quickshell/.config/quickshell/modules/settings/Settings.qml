@@ -56,12 +56,21 @@ import QtQuick
 import QtQuick.Window
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import "../"
+import "../dashboard"
+import "../appearance" as AtelierComponents
 
-FloatingWindow {
+Scope {
     id: win
 
+    property var screen
+    property Item paperButton: null
+    readonly property var currentScreen: host.item?.screen ?? screen
+    readonly property real width: content.width
+
     signal closeRequested()
+    function _beginDismiss() { content.dismiss(); }
 
     // Task 2 (ConnectivityPage) — re-emitted from SettingsState's own
     // signal of the same shape (see SettingsState.qml's header); shell.qml
@@ -71,7 +80,7 @@ FloatingWindow {
     // Seeds SettingsState's currentPageIdx on construction only — the
     // shell-root `openSettingsPage()` deep-link's first-open path (see
     // shell.qml). Read once at Component.onCompleted below.
-    property int initialPageIdx: 0
+    property int initialPageIdx: PageRegistry.overviewIndex
 
     // Task 13 (D-01 bundle 4) — relayed onto `sState` at construction, the
     // same shape `initialPageIdx` already uses. `AudioPage.qml` reads
@@ -90,37 +99,14 @@ FloatingWindow {
         bluetoothBackend: win.bluetoothBackend
     }
 
-    // ── Window identity and size (quick task 260825-v3u, operator D-2) ───
-    //    Both dimensions come from Caelestia's `NexusTokens`
-    //    (plugin/src/Caelestia/Config/tokens.hpp:212-220), read from source
-    //    rather than eyeballed: heightMult 0.7, ratio 16/9, minWidth 800,
-    //    minHeight 500. `Nexus.qml` derives its own implicitHeight the same
-    //    way. This file's header already recorded that its composition came
-    //    from that window; the sizing now comes from there too.
-    //
-    //    SCREEN-RELATIVE, NOT A FIXED PAIR, and that is the point of copying
-    //    the formula rather than its output: 960x640 was 37% of the width of
-    //    this 2560x1440 host and would be a different fraction of every other
-    //    display the shell is ever installed on. On this host the formula
-    //    resolves to 1792x1008.
-    //
-    //    `screen` (WindowInterface's own QuickshellScreenInfo, verified
-    //    against /usr/lib/qt6/qml/Quickshell/_Window/quickshell-window.qmltypes)
-    //    is null until the window is mapped, so it is guarded rather than
-    //    dereferenced: an unguarded `win.screen.height` throws at
-    //    construction and QML then leaves implicitHeight at 0 permanently —
-    //    the undefined-branch-destroys-the-binding failure this repo has
-    //    already shipped once. 1080 is the fallback, giving 1344x756.
-    readonly property int _screenHeight: (win.screen && win.screen.height > 0) ? win.screen.height : 1080
-    readonly property real _heightMult: 0.78
-    readonly property real _aspectRatio: 1.52
+    readonly property int screenHeight: win.currentScreen?.height || 1080
 
     // The current page's name rides in the title, as Caelestia's
     // WindowFactory.qml does ("Nexus — %1"), so the window is identifiable
     // from a taskbar or an alt-tab list rather than reading "Settings" on
     // all ten pages. Index-guarded: `currentPageIdx` is seeded from
     // `initialPageIdx` and could in principle arrive out of range.
-    title: {
+    readonly property string title: {
         var pages = PageRegistry.pages;
         var idx = win.sState ? win.sState.currentPageIdx : 0;
         return (idx >= 0 && idx < pages.length) ? "Settings — " + pages[idx].label : "Settings";
@@ -142,196 +128,329 @@ FloatingWindow {
     //    opacity with no load error.
     readonly property color surfaceBase: Colours.surface
     readonly property real panelSurfaceOpacity: 0.97
-    color: "transparent"
-    minimumSize.width: 340
-    minimumSize.height: 500
-    implicitHeight: Math.max(500, Math.min(840, Math.round(win._screenHeight * win._heightMult)))
-    implicitWidth: Math.min((win.screen?.width || 1920) - 24, Math.max(800, Math.round(win.implicitHeight * win._aspectRatio)))
+    readonly property int availableWidth: Math.max(1, (win.currentScreen?.width || 1920) - 24)
+    readonly property int availableHeight: Math.max(1, win.screenHeight - 112)
+    readonly property int preferredHeight: Math.min(800, availableHeight)
+    readonly property int preferredWidth: Math.min(1200, availableWidth)
 
-    // ── Nav rail width — Caelestia's own formula, verbatim ──────────────
-    //    `Math.min(maxNavWidth, width / 3)` with maxNavWidth 600
-    //    (Nexus.qml, and NexusTokens at tokens.hpp:219). Resolves to 597 on
-    //    this 1792-wide window.
-    //
-    //    Round 2 used `min(340, width / 4)` on the reasoning that their nav
-    //    rows are a taller, more spacious shape than this rail's compact
-    //    list, so width/3 would be "597px of mostly empty rail". The
-    //    operator compared the two side by side and the reasoning did not
-    //    survive: "the left side of the settings menu is wider than ours."
-    //    A rail that reads as a real pane rather than a strip is part of
-    //    what makes that window feel the way it does, and this project's
-    //    standing rule is that Caelestia's convention wins on shell design
-    //    decisions unless something measured says otherwise. Nothing did —
-    //    that was a taste call dressed as a measurement.
-    //
-    //    The knock-on is the point, not a side effect: at 597 the content
-    //    pane is 1195 wide, so PageBase's centred 800px column sits in
-    //    ~173px of air per side instead of ~330px.
-    readonly property bool compactNavigation: width < 680
+    LazyLoader {
+        id: host
+        active: true
+        component: win.paperButton ? attachedWindow : floatingWindow
+    }
+
+    Component {
+        id: attachedWindow
+        PanelWindow {
+            screen: win.screen
+            anchors { top: true; left: true }
+            margins.left: win.paperButton ? AppearanceStyle.paperPanelLeft(win.paperButton, implicitWidth, screen?.width ?? implicitWidth) : 8
+            implicitWidth: win.preferredWidth
+            implicitHeight: Math.min(win.preferredHeight,
+                Math.max(1, win.screenHeight - (win.paperButton?.paperBar.height ?? 0) - 8))
+            exclusiveZone: 0
+            exclusionMode: ExclusionMode.Normal
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.namespace: "atlas-paper-settings"
+            WlrLayershell.keyboardFocus: win.sState.suspendFocusGrab ? WlrKeyboardFocus.None : WlrKeyboardFocus.Exclusive
+            color: "transparent"
+        }
+    }
+
+    Component {
+        id: floatingWindow
+        FloatingWindow {
+            screen: win.screen
+            title: win.title
+            color: "transparent"
+            minimumSize.width: Math.min(340, win.availableWidth)
+            minimumSize.height: Math.min(380, win.availableHeight)
+            implicitHeight: win.preferredHeight
+            implicitWidth: win.preferredWidth
+        }
+    }
+
+    readonly property bool compactNavigation: width < 720
     property bool browsingPages: false
-    readonly property int navRailWidth: compactNavigation ? width : Math.min(304, Math.max(224, Math.round(width * 0.265)))
+    readonly property int defaultNavRailWidth: AppearanceStyle.pixel
+        ? Math.min(252, Math.max(206, Math.round(width / 4)))
+        : AppearanceStyle.mac ? 248 : Math.min(304, Math.max(224, Math.round(width * 0.265)))
+    property int draggedNavRailWidth: 0
+    readonly property int navRailWidth: clampRailWidth(win.draggedNavRailWidth
+        || Prefs.getValue("settings.sidebarWidth") || win.defaultNavRailWidth)
 
+    function clampRailWidth(proposed) {
+        const minimum = 192;
+        const maximum = Math.max(minimum, Math.min(440, panes.width - sidebarGrip.width - 500));
+        return Math.max(minimum, Math.min(maximum, Math.round(proposed)));
+    }
 
-    Rectangle {
-        id: background
+    readonly property int headerBottom: desktopHeader.visible ? desktopHeader.y + desktopHeader.height
+        : paperHeader.visible ? paperHeader.y + paperHeader.height
+        : homeHeader.visible ? homeHeader.y + homeHeader.height
+        : questHeader.visible ? questHeader.y + questHeader.height : 0
+
+    PaperScroll {
+        id: content
+        parent: host.item?.contentItem ?? null
         anchors.fill: parent
-        // The colour ROLE stays Colours.surface (the operator asked
-        // for frost, not a different colour) — only the alpha channel
-        // changes, via win.panelSurfaceOpacity above.
-        color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
+        managed: true
+        onDismissed: win.closeRequested()
 
-        AtlasWindowGlass { id: glass; anchors.fill: parent }
+        Rectangle {
+            id: background
+            anchors.fill: parent
+            visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper
+            // The colour ROLE stays Colours.surface (the operator asked
+            // for frost, not a different colour) — only the alpha channel
+            // changes, via win.panelSurfaceOpacity above.
+            color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
 
-        Behavior on color {
-            enabled: Motion.motionEnabled
-            ColorAnimation {
-                duration: Motion.colourDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.colourEasing
+            AtlasWindowGlass { id: glass; anchors.fill: parent; visible: !AppearanceStyle.pixel }
+
+            Behavior on color {
+                enabled: Motion.motionEnabled
+                ColorAnimation {
+                    duration: Motion.colourDuration
+                    easing.type: Easing.BezierSpline
+                    easing.bezierCurve: Motion.colourEasing
+                }
             }
         }
-    }
 
-    AtlasButton {
-        id: destinations
-        visible: win.compactNavigation
-        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 6 }
-        text: win.browsingPages ? "Back to " + PageRegistry.pages[win.sState.currentPageIdx].label
-            : "Settings  ›  " + PageRegistry.pages[win.sState.currentPageIdx].label
-        Accessible.name: win.browsingPages ? text : "Choose a settings page"
-        onClicked: win.browsingPages = !win.browsingPages
-    }
+        HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer }
+        HomeTitle {
+            id: homeHeader
+            visible: AppearanceStyle.homeComputer
+            height: visible ? implicitHeight : 0
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 4 }
+            title: "Settings"
+            glyph: "settings"
+            closable: true
+            onCloseRequested: win._beginDismiss()
+        }
 
-    Row {
-        anchors.fill: parent
-        anchors.topMargin: win.compactNavigation ? destinations.height + 12 : 0
-        NavRail {
-            id: navRail
-            width: win.navRailWidth
-            height: parent.height
-            visible: !win.compactNavigation || win.browsingPages
-            sState: win.sState
-            onDestinationChosen: {
-                win.browsingPages = false;
-                escCatcher.forceActiveFocus();
+        QuestFrame {
+            anchors.fill: parent
+            visible: AppearanceStyle.pixel
+        }
+
+        QuestTitleBar {
+            id: questHeader
+            visible: AppearanceStyle.pixel
+            height: visible ? implicitHeight : 0
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 6 }
+            title: win.width < 430 ? "Settings" : "System Settings"
+            subtitle: win.width < 430 ? "" : "Desktop preferences"
+            glyph: "tune"
+            onCloseRequested: win._beginDismiss()
+        }
+
+        PaperFrame { anchors.fill: parent; visible: AppearanceStyle.paper }
+        PaperTitle {
+            id: paperHeader
+            visible: AppearanceStyle.paper
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+            title: "Settings"
+            onCloseRequested: win._beginDismiss()
+        }
+
+        Rectangle {
+            id: desktopHeader
+            visible: AppearanceStyle.windows || AppearanceStyle.mac
+            anchors { top: parent.top; left: parent.left; right: parent.right }
+            height: 46
+            color: AppearanceStyle.windows ? Colours.surfaceContainerHigh : Qt.alpha(Colours.surfaceContainer, 0.92)
+            Rectangle {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: 1
+                color: Colours.outlineVariant
+            }
+            ShellText {
+                anchors { left: parent.left; leftMargin: 16; right: close.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                text: AppearanceStyle.mac ? "System Settings" : "Settings"
+                fontRole: "heading"
+                font.weight: Font.DemiBold
+                font.pixelSize: AppearanceStyle.windows ? 18 : 16
+                elide: Text.ElideRight
+                color: Colours.onSurface
+            }
+            AtlasButton {
+                id: close
+                anchors { verticalCenter: parent.verticalCenter; right: parent.right; rightMargin: 10 }
+                width: 32
+                height: 28
+                text: "close"
+                font.family: Design.symbolFontFamily
+                Accessible.name: "Close Settings"
+                onClicked: win._beginDismiss()
             }
         }
-        Pages {
-            id: pagesHost
-            visible: !win.compactNavigation || !win.browsingPages
-            width: win.compactNavigation ? parent.width : parent.width - navRail.width
-            height: parent.height
-            sState: win.sState
-        }
-    }
-    Shortcut {
-        sequence: "Alt+Left"
-        enabled: navRail.searchOrigin !== null
-        onActivated: {
-            if (win.compactNavigation) win.browsingPages = true;
-            navRail.returnToResults();
-        }
-    }
-    Shortcut {
-        sequence: "Ctrl+F"
-        onActivated: {
-            if (win.compactNavigation) win.browsingPages = true;
-            navRail.focusSearch();
-        }
-    }
 
-    // Esc dismiss — same `content` Item + Keys.onEscapePressed shape
-    // PanelDialog.qml:222-227 already uses for its own frame. Declared
-    // AFTER the Row above so it never intercepts clicks meant for the nav
-    // rail or page content (z-order follows declaration order).
-    Item {
-        id: escCatcher
-        anchors.fill: parent
-        focus: true
-        // Sub-page mechanism (quick task 260825-wj2 Task 1) — Escape pops
-        // one sub-page level when one is open, matching the back-arrow
-        // affordance's own action; only closes the whole window once the
-        // sub-page stack is empty.
-        Keys.onEscapePressed: {
-            if (win.compactNavigation && win.browsingPages) { win.browsingPages = false; return; }
-            if (win.sState.subPageIdxStack.length > 0)
-                win.sState.closeSubPage();
-            else
-                win.closeRequested();
+        AtlasButton {
+            id: destinations
+            visible: win.compactNavigation
+            anchors { top: parent.top; topMargin: win.headerBottom + 6; left: parent.left; right: parent.right; leftMargin: 6; rightMargin: 6 }
+            text: win.browsingPages ? "Back to " + PageRegistry.pages[win.sState.currentPageIdx].label
+                : "Settings  ›  " + PageRegistry.pages[win.sState.currentPageIdx].label
+            Accessible.name: win.browsingPages ? text : "Choose a settings page"
+            onClicked: win.browsingPages = !win.browsingPages
         }
 
-        // Arrow-key nav rail selection (Dashboard.qml:725-726's own
-        // clamped-arrow idiom, translated from its horizontal Left/Right
-        // tab strip to this vertical rail's Up/Down): each press moves
-        // and IMMEDIATELY activates the adjacent page — no separate
-        // highlight-then-commit step, matching both Dashboard's own
-        // direct-activate model and this rail's existing click behaviour
-        // (a NavRail click also activates immediately). Clamped at both
-        // ends: at index 0 an Up press and at index 3 a Down press change
-        // nothing.
-        //
-        // SPEC CORRECTION (operator, second live-pass): the first Left/
-        // Right attempt mirrored Up/Down as a second page-switch axis —
-        // wrong model. The operator's own words: "I want left/right
-        // arrows to move between the left side and right side of the
-        // options menu." This is TWO-PANE FOCUS, not paging: Right moves
-        // keyboard focus from the rail INTO the content pane (Pages.qml's
-        // own row-focus tracking, since these rows use this shell's
-        // existing virtual-selection idiom — the rail itself is not a
-        // real QML focus chain either, see NavRail.qml); Left returns
-        // focus to the rail. Up/Down navigate WITHIN whichever pane
-        // currently holds focus: rail entries (unchanged, above) when the
-        // rail holds it, content-pane rows (`pagesHost.moveContentRow`)
-        // when the content pane does.
-        Keys.onUpPressed: {
-            if (pagesHost.contentFocused)
-                pagesHost.moveContentRow(-1);
-            else
-                win.sState.goToPage(Math.max(0, win.sState.currentPageIdx - 1));
+        Row {
+            id: panes
+            anchors.fill: parent
+            anchors.leftMargin: AppearanceStyle.pixel ? 4 : 0
+            anchors.rightMargin: AppearanceStyle.pixel ? 4 : 0
+            anchors.bottomMargin: AppearanceStyle.pixel ? 4 : 0
+            anchors.topMargin: win.headerBottom + (win.compactNavigation ? destinations.height + 12 : 0)
+            NavRail {
+                id: navRail
+                width: win.compactNavigation ? parent.width : win.navRailWidth
+                height: parent.height
+                visible: !win.compactNavigation || win.browsingPages
+                sState: win.sState
+                onDestinationChosen: {
+                    win.browsingPages = false;
+                    escCatcher.forceActiveFocus();
+                }
+            }
+            AtelierComponents.AtRailGrip {
+                id: sidebarGrip
+                width: 12
+                height: parent.height
+                visible: !win.compactNavigation
+                startWidth: navRail.width
+                activeFocusOnTab: visible
+                Accessible.role: Accessible.Splitter
+                Accessible.name: "Resize settings sidebar"
+                onDragged: proposed => win.draggedNavRailWidth = win.clampRailWidth(proposed)
+                onDragFinished: {
+                    if (!win.draggedNavRailWidth) return;
+                    Prefs.setValue("settings.sidebarWidth", win.draggedNavRailWidth);
+                    win.draggedNavRailWidth = 0;
+                }
+                Keys.onLeftPressed: Prefs.setValue("settings.sidebarWidth", win.clampRailWidth(startWidth - 16))
+                Keys.onRightPressed: Prefs.setValue("settings.sidebarWidth", win.clampRailWidth(startWidth + 16))
+                Keys.onEscapePressed: escCatcher.forceActiveFocus()
+            }
+            Pages {
+                id: pagesHost
+                visible: !win.compactNavigation || !win.browsingPages
+                width: win.compactNavigation ? parent.width : parent.width - navRail.width - sidebarGrip.width
+                height: parent.height
+                sState: win.sState
+            }
         }
-        Keys.onDownPressed: {
-            if (pagesHost.contentFocused)
-                pagesHost.moveContentRow(1);
-            else
-                win.sState.goToPage(Math.min(PageRegistry.pages.length - 1, win.sState.currentPageIdx + 1));
+        Shortcut {
+            sequence: "Alt+Left"
+            enabled: navRail.searchOrigin !== null
+            onActivated: {
+                if (win.compactNavigation) win.browsingPages = true;
+                navRail.returnToResults();
+            }
         }
-        Keys.onLeftPressed: pagesHost.exitContent()
-        Keys.onRightPressed: pagesHost.enterContent()
+        Shortcut {
+            sequence: "Ctrl+F"
+            onActivated: {
+                if (win.compactNavigation) win.browsingPages = true;
+                Qt.callLater(navRail.focusSearch);
+            }
+        }
 
-        // Fix WR-02 (code review, quick-260821-6z1 fix wave) — the
-        // two-pane focus ring above had no way to ACT on the row it
-        // highlighted. Dispatches to whichever row currently holds
-        // `contentRowIdx`, via `Pages.qml`'s own duck-typed
-        // `activateContentRow()` — see that function's header for which
-        // row types respond and why SliderRow is a named, sized
-        // follow-up rather than handled here.
-        Keys.onReturnPressed: pagesHost.activateContentRow()
-        Keys.onEnterPressed: pagesHost.activateContentRow()
-        Keys.onSpacePressed: pagesHost.activateContentRow()
+        // Esc dismiss — same `content` Item + Keys.onEscapePressed shape
+        // PanelDialog.qml:222-227 already uses for its own frame. Declared
+        // AFTER the Row above so it never intercepts clicks meant for the nav
+        // rail or page content (z-order follows declaration order).
+        Item {
+            id: escCatcher
+            anchors.fill: parent
+            focus: true
+            // Sub-page mechanism (quick task 260825-wj2 Task 1) — Escape pops
+            // one sub-page level when one is open, matching the back-arrow
+            // affordance's own action; only closes the whole window once the
+            // sub-page stack is empty.
+            Keys.onEscapePressed: {
+                if (win.compactNavigation && win.browsingPages) { win.browsingPages = false; return; }
+                if (win.sState.subPageIdxStack.length > 0)
+                    win.sState.closeSubPage();
+                else
+                    win._beginDismiss();
+            }
 
-        // Re-claims QML-level focus every time this window (re)gains real
-        // OS activation — fixes the original construction-time race
-        // (Component.onCompleted alone can fire before
-        // `Window.window` even exists, ~150ms window, measured in the
-        // second tracer-checkpoint round). Alone, this does not survive a
-        // genuine external focus steal — the `HyprlandFocusGrab` below is
-        // what makes Esc survive that case (see the file header's
-        // measurements for both).
-        Window.onActiveChanged: {
-            if (escCatcher.Window.active)
-                escCatcher.forceActiveFocus();
+            // Arrow-key nav rail selection (Dashboard.qml:725-726's own
+            // clamped-arrow idiom, translated from its horizontal Left/Right
+            // tab strip to this vertical rail's Up/Down): each press moves
+            // and IMMEDIATELY activates the adjacent page — no separate
+            // highlight-then-commit step, matching both Dashboard's own
+            // direct-activate model and this rail's existing click behaviour
+            // (a NavRail click also activates immediately). Clamped at both
+            // ends: at index 0 an Up press and at index 3 a Down press change
+            // nothing.
+            //
+            // SPEC CORRECTION (operator, second live-pass): the first Left/
+            // Right attempt mirrored Up/Down as a second page-switch axis —
+            // wrong model. The operator's own words: "I want left/right
+            // arrows to move between the left side and right side of the
+            // options menu." This is TWO-PANE FOCUS, not paging: Right moves
+            // keyboard focus from the rail INTO the content pane (Pages.qml's
+            // own row-focus tracking, since these rows use this shell's
+            // existing virtual-selection idiom — the rail itself is not a
+            // real QML focus chain either, see NavRail.qml); Left returns
+            // focus to the rail. Up/Down navigate WITHIN whichever pane
+            // currently holds focus: rail entries (unchanged, above) when the
+            // rail holds it, content-pane rows (`pagesHost.moveContentRow`)
+            // when the content pane does.
+            Keys.onUpPressed: {
+                if (pagesHost.contentFocused)
+                    pagesHost.moveContentRow(-1);
+                else
+                    navRail.movePage(-1);
+            }
+            Keys.onDownPressed: {
+                if (pagesHost.contentFocused)
+                    pagesHost.moveContentRow(1);
+                else
+                    navRail.movePage(1);
+            }
+            Keys.onLeftPressed: pagesHost.exitContent()
+            Keys.onRightPressed: pagesHost.enterContent()
+
+            // Fix WR-02 (code review, quick-260821-6z1 fix wave) — the
+            // two-pane focus ring above had no way to ACT on the row it
+            // highlighted. Dispatches to whichever row currently holds
+            // `contentRowIdx`, via `Pages.qml`'s own duck-typed
+            // `activateContentRow()` — see that function's header for which
+            // row types respond and why SliderRow is a named, sized
+            // follow-up rather than handled here.
+            Keys.onReturnPressed: pagesHost.activateContentRow()
+            Keys.onEnterPressed: pagesHost.activateContentRow()
+            Keys.onSpacePressed: pagesHost.activateContentRow()
+
+            // Re-claims QML-level focus every time this window (re)gains real
+            // OS activation — fixes the original construction-time race
+            // (Component.onCompleted alone can fire before
+            // `Window.window` even exists, ~150ms window, measured in the
+            // second tracer-checkpoint round). Alone, this does not survive a
+            // genuine external focus steal — the `HyprlandFocusGrab` below is
+            // what makes Esc survive that case (see the file header's
+            // measurements for both).
+            Window.onActiveChanged: {
+                if (escCatcher.Window.active)
+                    escCatcher.forceActiveFocus();
+            }
+            Component.onCompleted: forceActiveFocus()
         }
-        Component.onCompleted: forceActiveFocus()
     }
 
     Connections {
         target: win.sState
         function onClose() {
-            win.closeRequested();
+            win._beginDismiss();
         }
         function onPanelRequested(name) {
             win.panelRequested(name);
-            win.closeRequested();
+            win._beginDismiss();
         }
     }
 
@@ -349,22 +468,21 @@ FloatingWindow {
         // file picker is the first (quick task 260826-oyu, defect 2). Without
         // it the grab holds input exclusively to `win` and the picker is dead
         // to the pointer, with its clicks landing on the window behind.
-        // `windows` is a writable QObjectList and a FloatingWindow is already
-        // valid in it — `win` itself is one.
-        windows: [win].concat(win.sState.extraGrabWindows)
+        // Keep the Paper bar in the grab when Settings opens below its button.
+        windows: host.item ? [host.item].concat(win.paperButton ? [win.paperButton.paperBar] : [], win.sState.extraGrabWindows) : []
         // Released while a page has an EXTERNAL toplevel up (a polkit
         // password prompt, a portal dialog) — see
         // SettingsState.externalDialogOpen for the measurement. Those
         // windows belong to another process and cannot join `windows`
         // above, so the exclusive grab has to step aside or their clicks
         // land here instead.
-        active: !Compositor.externalWorkspaces && !win.sState.externalDialogOpen
+        active: !!host.item && !Compositor.externalWorkspaces && !win.sState.suspendFocusGrab
         // Guarded for the same reason: with the grab released, the
         // ordinary click-outside dismiss must not fire and close Settings
         // out from under the dialog the operator is typing into.
         onCleared: {
-            if (!win.sState.externalDialogOpen)
-                win.closeRequested();
+            if (!win.sState.suspendFocusGrab)
+                win._beginDismiss();
         }
     }
 

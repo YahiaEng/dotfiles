@@ -77,7 +77,7 @@ import QtQuick
 import QtQuick.Controls
 import "../"
 
-Text {
+ShellText {
     id: root
 
     // ── Public API ───────────────────────────────────────────────────────
@@ -129,8 +129,7 @@ Text {
     readonly property bool _layered: root.layeringEnabled && root.isComposite
 
     // ── The base glyph — this Text item itself ──────────────────────────
-    text: root._layered ? root._composite.base : root.symbolName
-    font.family: Design.symbolFontFamily
+    symbol: root._layered ? root._composite.base : root.symbolName
     font.pixelSize: root._layered ? Math.round(root.pixelSize * root.baseScale) : root.pixelSize
     font.variableAxes: ({
             "FILL": root.baseFillAxis
@@ -147,7 +146,7 @@ Text {
 
     // ── The overlay — a child, contributes nothing to root's implicit
     //    size, painted above the base glyph only when layered ───────────
-    Text {
+    ShellText {
         id: overlayGlyph
         visible: root._layered
         text: root.overlaySymbolName

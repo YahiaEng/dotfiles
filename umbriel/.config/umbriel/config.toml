@@ -2,7 +2,7 @@
 files = ["atlas-layout.toml"]
 
 [include.optional]
-files = ["~/.local/state/theme/umbriel-motion.toml", "~/.local/state/atlas-shell/umbriel-layout.toml", "~/.config/umbriel-local.toml"]
+files = ["~/.local/state/theme/umbriel-motion.toml", "~/.local/state/theme/umbriel-cursor.toml", "~/.local/state/atlas-shell/umbriel-layout.toml", "~/.config/umbriel-local.toml"]
 
 [general]
 autostart = ["~/.config/hypr/scripts/atlas-session-start"]
@@ -12,7 +12,7 @@ show_cheatsheet = false
 mode = "scrolling"
 
 [[window_rule]]
-match.app_id = "^org[.]quickshell$"
+match.app_id = "^(org[.]quickshell|dev[.]noctalia[.]luciole-chooser)$"
 default_floating = true
 
 [[workspace]]
@@ -44,8 +44,10 @@ default_workspace = "ai"
 "Alt+Print" = { action = "spawn ~/.config/hypr/scripts/record-toggle.sh", repeat = false }
 "Mod+Tab" = { action = "spawn qs ipc call overview toggle", repeat = false }
 "Mod+Q" = "window-close"
+"Mod+Shift+q" = { action = "spawn qs ipc call power toggle", repeat = false }
 "Mod+F" = "window-toggle-fullscreen"
-"Mod+Return" = { action = "spawn uwsm app -- kitty.desktop", repeat = false }
+"Mod+Return" = { action = "spawn atlas-terminal", repeat = false }
+"Mod+e" = { action = "spawn uwsm app -- dev.noctalia.luciole.desktop", repeat = false }
 "Mod+space" = { action = "spawn qs ipc call launcher open apps", repeat = false }
 "Mod+Shift+space" = { action = "spawn qs ipc call launcher toggleMenu", repeat = false }
 "Mod+c" = { action = "spawn qs ipc call launcher open clipboard", repeat = false }

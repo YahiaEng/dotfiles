@@ -61,8 +61,8 @@ Singleton {
     // state or an error. The value is only ever COMPARED here; it never
     // reaches a dispatch string, a process argument or a constructed path.
     readonly property string orientation: {
-        if (Prefs.getValue("bar.layout") !== "rails") return root.orientationHorizontal;
-        var raw = (orientationFile.text() || "").trim();
+        if (AppearanceStyle.pixel || Prefs.getValue("bar.layout") !== "rails") return root.orientationHorizontal;
+        var raw = AppearanceStyle.selection.desktops?.atlas?.orientation || (orientationFile.text() || "").trim();
         return raw === root.orientationVertical ? root.orientationVertical : root.orientationHorizontal;
     }
     // The single boolean every consumer binds to, so no consumer re-does
@@ -270,6 +270,11 @@ Singleton {
         var result = [];
         for (var i = 0; i < root.capsules.length; i++) {
             var capsule = root.capsules[i];
+            if (AppearanceStyle.pixel && zoneName === root.zoneEnd && capsule.id === "clockActions"
+                    && Prefs.getValue("bar.capsules.system") !== false && root.entryVisible("updates"))
+                result.push({ id: "questUpdates" });
+            if (AppearanceStyle.pixel && ["idleInhibitor", "systemTray"].includes(capsule.id))
+                continue;
             var visible = Prefs.getValue("bar.capsules." + capsule.id);
             if (typeof visible !== "boolean")
                 visible = true;

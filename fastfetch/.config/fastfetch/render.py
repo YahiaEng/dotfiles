@@ -1,23 +1,13 @@
 #!/usr/bin/env python3
 """Lay out the themed Fastfetch output using the terminal's current dimensions."""
 
-import argparse
-import fcntl
 import os
-from pathlib import Path
-import random
 import re
-import shutil
-import struct
-import subprocess
-import termios
+import sys
 import unicodedata
 
 
-ART = Path(__file__).resolve().parent / "art"
-STATE = Path.home() / ".local/state/theme"
 TEXT_LOGOS = ("arch", "star", "cyberpunk_mask", "illuminati")
-SPRITES = ("pulse", "sweep", "glitch", "scan", "assemble", "orbit")
 SGR = re.compile(r"\x1b\[[0-9;:]*m")
 SGR_PARTS = re.compile(r"(\x1b\[[0-9;:]*m)")
 RULE = re.compile(r"([┌├└])─+([┐┤┘])")
@@ -26,14 +16,18 @@ RESET = "\x1b[0m"
 
 
 def terminal_size():
+    import fcntl
+    import struct
+    import termios
+
     try:
         with open("/dev/tty", "rb") as tty:
-            rows, columns, width, height = struct.unpack(
+            rows, columns, _, _ = struct.unpack(
                 "HHHH", fcntl.ioctl(tty, termios.TIOCGWINSZ, bytes(8))
             )
     except OSError:
-        return 80, 24, 0, 0
-    return columns or 80, rows or 24, width, height
+        return 80, 24
+    return columns or 80, rows or 24
 
 
 def cell_width(char):
@@ -83,40 +77,39 @@ def natural_box_width(specs):
                default=3)
 
 
-def choose_logo(state, graphics):
-    if state is None:
+def choose_logo(state_dir, logo):
+    if logo is None:
         try:
-            state = (STATE / "fastfetch-logo").read_text().strip()
+            with open(os.path.join(state_dir, "fastfetch-logo")) as saved:
+                logo = saved.read().strip()
         except OSError:
-            state = "arch"
-    if state == "random":
-        state = random.choice(SPRITES if graphics else TEXT_LOGOS)
-    return state if state in (*TEXT_LOGOS, *SPRITES, "none") else "arch"
+            logo = "arch"
+    if logo == "random":
+        import random
+
+        return random.choice(TEXT_LOGOS)
+    return logo if logo in (*TEXT_LOGOS, "none") else "arch"
 
 
-def logo_options(logo, columns, rows, screen, graphics):
+def logo_options(logo):
     if logo == "none":
-        return ["--logo-type", "none"], False
-    screen_columns, screen_rows, pixels_x, pixels_y = screen
-    if logo in SPRITES and graphics:
-        image = STATE / "fastfetch" / f"{logo}.gif"
-        # Only send the 200px canvas when it fits at the current font size.
-        image_cols = (200 * screen_columns + pixels_x - 1) // pixels_x if pixels_x else 20
-        image_rows = (200 * screen_rows + pixels_y - 1) // pixels_y if pixels_y else 10
-        if image.is_file() and image_cols <= columns and image_rows < rows:
-            return ["--kitty-icat", str(image)], True
+        return ["--logo-type", "none"]
+    art = os.path.join(os.path.dirname(os.path.realpath(__file__)), "art", f"{logo}.txt")
+    if os.path.isfile(art):
+        return ["--file", art]
+    return ["--logo-type", "small", "--logo", "arch"]
 
-    path = ART / f"{logo if logo in TEXT_LOGOS else 'arch'}.txt"
-    if path.is_file():
-        text = re.sub(r"\$[1-9]", "", path.read_text()).splitlines()
-        if max(map(width, text), default=0) <= columns:
-            return ["--file", str(path)], False
-    return (["--logo-type", "small", "--logo", "arch"] if columns >= 13
-            else ["--logo-type", "none"]), False
+
+def small_logo(art):
+    color = "".join(SGR.findall(art[0])[:-1])
+    return [f"{color}{line}{RESET}" for line in ("   /\\", "  /  \\", " /_/\\_\\")]
 
 
 def compose(art, specs, columns, rows):
     art_width = max(map(width, art), default=0)
+    if art_width > columns:
+        art = small_logo(art) if columns >= 7 else []
+        art_width = max(map(width, art), default=0)
     box_width = natural_box_width(specs)
     if art and art_width + 3 + box_width <= columns:
         box = render_box(specs, box_width)
@@ -139,33 +132,22 @@ def compose(art, specs, columns, rows):
     if len(box) + 4 > rows:
         box = compact
     if art and columns >= 7 and len(box) + 4 <= rows:
-        logo_color = "".join(SGR.findall(art[0])[:-1])
-        small_logo = ["   /\\", "  /  \\", " /_/\\_\\"]
-        return [*(f"{logo_color}{line}{RESET}" for line in small_logo), "", *box]
+        return [*small_logo(art), "", *box]
     if len(box) > rows:
         return [*box[:rows - 1], box[-1]] if rows >= 3 else []
     return box
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--columns", type=int)
-    parser.add_argument("--lines", type=int)
-    parser.add_argument("--logo")
-    parser.add_argument("--prompt", action="store_true")
-    args = parser.parse_args()
-    screen = terminal_size()
-    # Leave one cell unused so a line at the right edge cannot trigger autowrap.
-    columns = max(1, (args.columns or screen[0]) - 1)
-    rows = args.lines or screen[1]
-    graphics = bool(os.environ.get("KITTY_WINDOW_ID") and shutil.which("kitten"))
-    logo = choose_logo(args.logo, graphics)
-    logo_args, image = logo_options(logo, columns, rows, screen, graphics and not args.prompt)
+def capture(logo, greeting):
+    import subprocess
 
-    config = STATE / "fastfetch.jsonc"
+    state = os.path.expanduser("~/.local/state/theme")
+    config = os.path.join(state, "fastfetch.jsonc")
     command = ["fastfetch", "--pipe", "false"]
-    if config.is_file():
-        command += ["--config", str(config), *logo_args, "--logo-position", "top",
+    if greeting:
+        command += ["--processing-timeout", "50"]
+    if os.path.isfile(config):
+        command += ["--config", config, *logo_options(choose_logo(state, logo)), "--logo-position", "top",
                     "--logo-padding-top", "0", "--logo-padding-left", "0",
                     "--logo-padding-right", "0", "--logo-padding-bottom", "0"]
     else:
@@ -174,22 +156,56 @@ def main():
     result = subprocess.run(command, capture_output=True,
                             env={**os.environ, "FFTS_IGNORE_PARENT": "1"})
     if result.returncode:
-        parser.exit(result.returncode, result.stderr.decode(errors="replace"))
-    output = result.stdout.decode(errors="replace")
+        sys.stderr.write(result.stderr.decode(errors="replace"))
+        sys.exit(result.returncode)
+    return result.stdout.decode(errors="replace")
+
+
+def layout(output, columns, rows):
     first_rule = TOP_RULE.search(output)
     if not first_rule or columns < 4:
-        print("\n".join(fit(line, columns) for line in output.splitlines()))
-        return
+        return "\n".join(fit(line, columns) for line in output.splitlines()[:rows])
     logo_output = output[:first_rule.start()]
     specs = output[first_rule.start():].splitlines()
-    if image:
-        # icat leaves the cursor at the image's lower-right corner.
-        print(f"{logo_output}\r")
-        print("\n".join(render_box(specs, min(columns, natural_box_width(specs)))))
-    else:
-        art = [line for line in logo_output.splitlines() if width(line) > 0]
-        print("\n".join(compose(art, specs, columns, max(0, rows - 4))))
+    art = [line for line in logo_output.splitlines() if width(line) > 0]
+    return "\n".join(compose(art, specs, columns, max(0, rows - 4)))
 
+
+def main():
+    from getopt import GetoptError, gnu_getopt
+
+    usage = "Usage: render.py [--columns N] [--lines N] [--logo NAME] [--snapshot | --layout]"
+    try:
+        options, remaining = gnu_getopt(sys.argv[1:], "h", [
+            "help", "columns=", "lines=", "logo=", "snapshot", "layout",
+        ])
+        if remaining:
+            raise ValueError(f"unexpected argument: {remaining[0]}")
+        args = dict(options)
+        if "-h" in args or "--help" in args:
+            print(usage)
+            return
+        columns = int(args.get("--columns", 0))
+        rows = int(args.get("--lines", 0))
+        snapshot = "--snapshot" in args
+        from_stdin = "--layout" in args
+        if snapshot and from_stdin:
+            raise ValueError("choose either --snapshot or --layout")
+    except (GetoptError, ValueError) as error:
+        sys.exit(f"{usage}\n{error}")
+
+    if not columns or not rows:
+        screen_columns, screen_rows = terminal_size()
+        columns = columns or screen_columns
+        rows = rows or screen_rows
+
+    output = sys.stdin.read() if from_stdin else capture(args.get("--logo"), snapshot)
+    # A spare cell keeps the right edge from triggering terminal autowrap.
+    rendered = layout(output, max(1, columns - 1), max(0, rows))
+    if snapshot:
+        sys.stdout.write(f"{output}\0{rendered}\0")
+    else:
+        print(rendered)
 
 if __name__ == "__main__":
     main()

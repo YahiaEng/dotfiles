@@ -12,7 +12,7 @@ Item {
     property int currentIndex: 0
     readonly property int count: entries.length + 1
     readonly property var selected: entries[currentIndex]
-    height: Math.min(360, Math.max(208, count * 44))
+    implicitHeight: Math.min(360, Math.max(208, count * 44))
     width: parent ? parent.width : 0
 
     function activate(action = "copy") {
@@ -71,7 +71,7 @@ Item {
                     active: !!row.modelData.image && row.y < list.contentY + list.height && row.y + row.height > list.contentY
                     sourceComponent: ClipboardPreview { entryKey: row.modelData.key; kind: "thumbnail" }
                 }
-                Text {
+                ShellText {
                     anchors.left: thumb.right
                     anchors.right: parent.right
                     anchors.margins: 6

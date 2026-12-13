@@ -512,7 +512,7 @@ Item {
     // (the volume row, when the active player exposes no volume) is
     // reflected honestly rather than left as a stale estimate.
     implicitWidth: root.artSize + root.sectionGap + root.detailsWidth + root.panelPadding * 2
-    implicitHeight: content.height + lowerDeck.height + root.panelPadding * 3
+    implicitHeight: lowerDeck.y + lowerDeck.height + root.panelPadding
 
     readonly property bool hasPlayer: root.mediaBackend ? root.mediaBackend.hasPlayer : false
 
@@ -709,13 +709,29 @@ Item {
     // Art-left / details-right, per the redesign header above. Both
     // columns share this Item's vertical center so a short details column
     // (no volume band) still reads as balanced against the fixed art slot.
-    Rectangle {
+    Item {
+        id: playerCard
         x: 5; y: 4; width: parent.width - 10; height: content.height + root.panelPadding * 2 - 5
-        radius: 14
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0; color: Colours.primaryContainer }
-            GradientStop { position: 1; color: Colours.surfaceContainerHigh }
+        Rectangle {
+            anchors.fill: parent
+            visible: !AppearanceStyle.pixel
+            radius: AppearanceStyle.controlRadius(14)
+            color: Colours.surfaceContainerHigh
+            gradient: AppearanceStyle.desktop === "windows" ? null : playerGradient
+            Gradient {
+                id: playerGradient
+                orientation: Gradient.Horizontal
+                GradientStop {
+                    position: 0
+                    color: AppearanceStyle.desktop === "macos" ? Qt.alpha(Colours.primaryContainer, 0.45) : Colours.primaryContainer
+                }
+                GradientStop {
+                    position: 1
+                    color: AppearanceStyle.desktop === "macos" ? Qt.alpha(Colours.surfaceContainerHigh, 0.82) : Colours.surfaceContainerHigh
+                }
+            }
+            border.width: AppearanceStyle.desktop === "windows" ? 1 : 0
+            border.color: Colours.outlineVariant
         }
         Image {
             anchors.fill: parent
@@ -724,32 +740,53 @@ Item {
             sourceSize.width: 40; fillMode: Image.PreserveAspectCrop
             opacity: 0.12; asynchronous: true
         }
+        PixelFrame {
+            anchors.fill: parent
+            visible: AppearanceStyle.pixel
+            surface: Qt.alpha(Colours.primaryContainer, 0.8)
+        }
     }
     Column {
         id: lowerDeck
-        x: root.panelPadding; y: content.y + content.height + root.panelPadding
+        x: root.panelPadding
+        y: playerCard.y + playerCard.height + Design.spacingLg
         width: parent.width - 2 * x; spacing: 6
-        Row {
-            width: parent.width; spacing: 6
+        Flow {
+            width: parent.width
+            spacing: 6
             SurfaceAction {
                 id: eqToggle
-                glyph: "tune"
+                glyph: checked ? "expand_more" : "chevron_right"
                 text: "Equalizer"
                 checkable: true
                 checked: true
-                Shortcut { sequence: "E"; onActivated: eqToggle.toggle() }
+                Accessible.expandable: true
+                Accessible.expanded: checked
+                Shortcut { sequence: "E"; onActivated: eqToggle.click() }
             }
-            SurfaceAction {
-                glyph: Prefs.getValue("media.radial") ? "radio_button_checked" : "graphic_eq"
-                text: Prefs.getValue("media.radial") ? "Radial" : "Spectrum"
-                hint: "Switch visualizer style"
-                onClicked: Prefs.setValue("media.radial", !Prefs.getValue("media.radial"))
+            Row {
+                spacing: 2
+                Repeater {
+                    model: ["Spectrum", "Radial"]
+                    SurfaceAction {
+                        required property int index
+                        required property string modelData
+                        text: modelData
+                        glyph: index ? "radio_button_checked" : "graphic_eq"
+                        emphasized: !!Prefs.getValue("media.radial") === (index === 1)
+                        Accessible.role: Accessible.RadioButton
+                        Accessible.checked: emphasized
+                        onClicked: Prefs.setValue("media.radial", index === 1)
+                    }
+                }
             }
-            AtlasSpectrum {
-                width: Math.max(0, parent.width - x); height: 29
-                visible: !Prefs.getValue("media.radial"); playing: root.backendPlaying
-                player: root.selectedPlayer
-            }
+        }
+        AtlasSpectrum {
+            width: parent.width
+            height: 29
+            visible: !Prefs.getValue("media.radial")
+            playing: root.backendPlaying
+            player: root.selectedPlayer
         }
         Loader {
             width: parent.width; active: eqToggle.checked; visible: active
@@ -762,7 +799,9 @@ Item {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.margins: root.panelPadding
-        height: Math.max(artColumn.height, detailsColumn.height)
+        readonly property bool stacked: width < root.artSize + root.sectionGap + 202
+        height: stacked ? artColumn.height + root.sectionGap + detailsColumn.height
+                        : Math.max(artColumn.height, detailsColumn.height)
 
         // ── Art column: the art slot plus, per round-4 feedback, the
         //    player-source pill seated directly beneath it (see the file
@@ -772,8 +811,8 @@ Item {
         //    an independent placement. ─────────────────────────────────
         Column {
             id: artColumn
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
+            x: content.stacked ? (content.width - width) / 2 : 0
+            y: content.stacked ? 0 : (content.height - height) / 2
             // The visualiser bars are drawn from artSlot's centre out to
             // ringRadius + visualiserMaxExtension, which EXCEEDS artSlot's
             // own half-height — artSlot is an Item and does not clip, so at
@@ -827,7 +866,7 @@ Item {
                             y: parent.height / 2 - Math.cos(angle) * root.ringRadius - height
                             transformOrigin: Item.Bottom
                             rotation: index * 360 / root.visualiserBarCount
-                            radius: width / 2
+                            radius: AppearanceStyle.controlRadius(width / 2)
                             color: amplitude > 0 ? Colours.primary : Colours.outline
                         }
                     }
@@ -987,7 +1026,7 @@ Item {
                         Rectangle {
                             required property int index
                             anchors.centerIn: parent
-                            width: root.artCircleSize - 5 - index * 9; height: width; radius: width / 2
+                            width: root.artCircleSize - 5 - index * 9; height: width; radius: AppearanceStyle.controlRadius(width / 2)
                             color: "transparent"; border.width: 1; border.color: Qt.alpha(Colours.primary, 0.2)
                         }
                     }
@@ -1003,14 +1042,13 @@ Item {
                     // plan's own "circular-mask remnant" grep, which
                     // targets the outer mask geometry, not this glyph
                     // housing — same value, same visual result.
-                    radius: width * 0.5
+                    radius: AppearanceStyle.controlRadius(width * 0.5)
                     color: Colours.primaryContainer
 
-                    Text {
+                    ShellText {
                         id: artPlaceholder
                         anchors.centerIn: parent
-                        text: "music_note"
-                        font.family: root.symbolFontFamily
+                        symbol: "music_note"
                         font.pixelSize: root.artBadgeSize * 0.52
                         color: Colours.onPrimaryContainer
                     }
@@ -1095,13 +1133,13 @@ Item {
                     ? playerSelector._spaceAbove
                     : playerSelector._spaceBelow)
 
-                Rectangle {
+                ShellTile {
                     id: selectorPill
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.verticalCenter: parent.verticalCenter
                     height: parent.height
                     width: Math.min(root.artSize, pillRow.implicitWidth + root.spacingMd * 2)
-                    radius: height / 2
+                    radius: AppearanceStyle.controlRadius(height / 2)
                     color: playerSelector.menuOpen ? Colours.primary : Colours.surfaceVariant
                     opacity: playerSelector.playerList.length > 0 ? 1 : 0.5
                     Behavior on color {
@@ -1118,14 +1156,13 @@ Item {
                         anchors.centerIn: parent
                         spacing: root.spacingXs
 
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "graphic_eq"
-                            font.family: root.symbolFontFamily
+                            symbol: "graphic_eq"
                             font.pixelSize: root.fontLabel + 4
                             color: playerSelector.menuOpen ? Colours.onPrimary : Colours.onSurfaceVariant
                         }
-                        Text {
+                        ShellText {
                             id: selectorLabel
                             anchors.verticalCenter: parent.verticalCenter
                             text: playerSelector.activeEntry ? (playerSelector.activeEntry.label || playerSelector.activeEntry.id || "") : "No players"
@@ -1134,11 +1171,10 @@ Item {
                             font.pixelSize: root.fontLabel
                             color: playerSelector.menuOpen ? Colours.onPrimary : Colours.onSurfaceVariant
                         }
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: playerSelector.hasChoice
-                            text: playerSelector.menuOpen ? "expand_less" : "expand_more"
-                            font.family: root.symbolFontFamily
+                            symbol: playerSelector.menuOpen ? "expand_less" : "expand_more"
                             font.pixelSize: root.fontLabel + 4
                             color: playerSelector.menuOpen ? Colours.onPrimary : Colours.onSurfaceVariant
                         }
@@ -1168,7 +1204,7 @@ Item {
                 // so it is never clipped by `artColumn`'s own layout, then
                 // positioned absolutely under (or, per `menuOpensUpward`
                 // above, over) the pill via `mapToItem`.
-                Rectangle {
+                ShellTile {
                     id: playerMenu
                     parent: root
                     z: 10
@@ -1189,7 +1225,7 @@ Item {
                     // growing. Never exceeds its own content, so a short list
                     // is still exactly as tall as its rows.
                     height: Math.min(playerSelector._desiredMenuHeight, playerSelector._menuHeightCap)
-                    radius: root.spacingSm
+                    radius: AppearanceStyle.controlRadius(root.spacingSm)
                     color: Colours.surfaceVariant
 
                     Behavior on opacity {
@@ -1260,16 +1296,15 @@ Item {
                                     // at Plan 08's gate: "the checkmark offsets them").
                                     // Opacity keeps the column reserved in every row, which
                                     // is exactly what that formula already assumes.
-                                    Text {
+                                    ShellText {
                                         anchors.verticalCenter: parent.verticalCenter
                                         width: root.fontLabel + 4
                                         opacity: modelData.active ? 1 : 0
-                                        text: "check"
-                                        font.family: root.symbolFontFamily
+                                        symbol: "check"
                                         font.pixelSize: root.fontLabel + 4
                                         color: Colours.onSurface
                                     }
-                                    Text {
+                                    ShellText {
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: modelData.label || modelData.id || ""
                                         elide: Text.ElideRight
@@ -1365,7 +1400,7 @@ Item {
                                             y: rowVolumeSlider.topPadding + rowVolumeSlider.availableHeight / 2 - height / 2
                                             width: rowVolumeSlider.availableWidth
                                             height: 3
-                                            radius: 1.5
+                                            radius: AppearanceStyle.controlRadius(1.5)
                                             color: Colours.surfaceVariant
 
                                             Rectangle {
@@ -1380,12 +1415,12 @@ Item {
                                             y: rowVolumeSlider.topPadding + rowVolumeSlider.availableHeight / 2 - height / 2
                                             width: 12
                                             height: 12
-                                            radius: 6
+                                            radius: AppearanceStyle.controlRadius(6)
                                             color: Colours.primary
                                         }
                                     }
 
-                                    Text {
+                                    ShellText {
                                         anchors.verticalCenter: parent.verticalCenter
                                         visible: playerMenuRow.rowHasVolume
                                         width: root.playerMenuVolumeReadoutWidth
@@ -1454,10 +1489,9 @@ Item {
         //    switcher chips, all to the right of the art slot ───────────
         Column {
             id: detailsColumn
-            anchors.left: artColumn.right
-            anchors.leftMargin: root.sectionGap
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            x: content.stacked ? 0 : artColumn.width + root.sectionGap
+            y: content.stacked ? artColumn.height + root.sectionGap : (content.height - height) / 2
+            width: content.width - x
             spacing: root.spacingMd
 
             // ── 2. Type stack — fixed height, per-field fallbacks ───────
@@ -1467,7 +1501,7 @@ Item {
                 height: titleLine.height + artistLine.height + albumLine.height + root.spacingXs * 2
                 spacing: root.spacingXs
 
-                Text {
+                ShellText {
                     id: titleLine
                     width: parent.width
                     elide: Text.ElideRight
@@ -1484,7 +1518,7 @@ Item {
                 // collapsing" rule. An empty `text` renders nothing but keeps
                 // occupying its normal line-height slot, which is the actual
                 // in-place-hide behaviour this block needs.
-                Text {
+                ShellText {
                     id: artistLine
                     width: parent.width
                     elide: Text.ElideRight
@@ -1499,7 +1533,7 @@ Item {
                 // title on-surface, artist on-surface-variant, album
                 // secondary), a distinguishing accent rather than a third
                 // shade of grey.
-                Text {
+                ShellText {
                     id: albumLine
                     width: parent.width
                     elide: Text.ElideRight
@@ -1517,7 +1551,7 @@ Item {
                 height: root.controlRowHeight
                 spacing: root.spacingSm
 
-                Text {
+                ShellText {
                     id: elapsedLabel
                     width: root.timeLabelWidth
                     height: parent.height
@@ -1589,7 +1623,7 @@ Item {
                         y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
                         width: seekSlider.availableWidth
                         height: 4
-                        radius: 2
+                        radius: AppearanceStyle.controlRadius(2)
                         color: Colours.surfaceVariant
                         opacity: seekSlider.enabled ? 1 : 0.38
 
@@ -1605,13 +1639,13 @@ Item {
                         y: seekSlider.topPadding + seekSlider.availableHeight / 2 - height / 2
                         width: 16
                         height: 16
-                        radius: 8
+                        radius: AppearanceStyle.controlRadius(8)
                         color: Colours.primary
                         opacity: seekSlider.enabled ? 1 : 0.38
                     }
                 }
 
-                Text {
+                ShellText {
                     id: totalLabel
                     width: root.timeLabelWidth
                     height: parent.height
@@ -1643,13 +1677,12 @@ Item {
                 spacing: root.spacingSm
                 visible: root.hasPlayer && root.mediaBackend.hasVolume
 
-                Text {
+                ShellText {
                     width: root.iconSizeMd
                     height: parent.height
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
-                    text: "volume_up"
-                    font.family: root.symbolFontFamily
+                    symbol: "volume_up"
                     font.pixelSize: root.iconSizeMd
                     color: Colours.onSurfaceVariant
                 }
@@ -1677,7 +1710,7 @@ Item {
                         y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
                         width: volumeSlider.availableWidth
                         height: 4
-                        radius: 2
+                        radius: AppearanceStyle.controlRadius(2)
                         color: Colours.surfaceVariant
 
                         Rectangle {
@@ -1692,7 +1725,7 @@ Item {
                         y: volumeSlider.topPadding + volumeSlider.availableHeight / 2 - height / 2
                         width: 16
                         height: 16
-                        radius: 8
+                        radius: AppearanceStyle.controlRadius(8)
                         color: Colours.primary
                     }
                 }
@@ -1772,7 +1805,7 @@ Item {
                 Rectangle {
                     id: circle
                     anchors.fill: parent
-                    radius: height / 2
+                    radius: AppearanceStyle.controlRadius(height / 2)
                     clip: true
                     // Previous/next are tonal now (surface-variant filled
                     // disc) rather than transparent — Caelestia's
@@ -1799,7 +1832,7 @@ Item {
                         // geometry; reworded only to stay outside 21-06's
                         // file-wide "circular-mask remnant" grep, same
                         // value either way.
-                        radius: width * 0.5
+                        radius: AppearanceStyle.controlRadius(width * 0.5)
                         color: btn.emphasized ? Colours.onPrimary : Colours.onSurface
                         opacity: 0
                     }
@@ -1864,11 +1897,10 @@ Item {
                             glyphStack.morph = 1;
                         }
 
-                        Text {
+                        ShellText {
                             id: glyphFrom
                             anchors.centerIn: parent
-                            text: glyphStack.fromGlyph
-                            font.family: root.symbolFontFamily
+                            symbol: glyphStack.fromGlyph
                             font.pixelSize: btn.emphasized ? root.iconSizeMd + 8 : root.iconSizeMd
                             font.variableAxes: root.fillAxisAvailable ? { "FILL": btn.fillProgress } : ({})
                             color: btn.emphasized ? Colours.onPrimary : Colours.onSurfaceVariant
@@ -1876,11 +1908,10 @@ Item {
                             scale: 1 - 0.12 * glyphStack.morph
                             layer.enabled: true
                         }
-                        Text {
+                        ShellText {
                             id: glyphTo
                             anchors.centerIn: parent
-                            text: glyphStack.toGlyph
-                            font.family: root.symbolFontFamily
+                            symbol: glyphStack.toGlyph
                             font.pixelSize: btn.emphasized ? root.iconSizeMd + 8 : root.iconSizeMd
                             font.variableAxes: root.fillAxisAvailable ? { "FILL": btn.fillProgress } : ({})
                             color: btn.emphasized ? Colours.onPrimary : Colours.onSurfaceVariant

@@ -115,10 +115,17 @@ Item {
             anchors.fill: parent
             spacing: Design.spacingMd
 
-            Text {
+            HomeIcon {
                 anchors.verticalCenter: parent.verticalCenter
-                text: row.muted ? row.glyphOff : row.glyphOn
-                font.family: Design.symbolFontFamily
+                visible: AppearanceStyle.homeComputer
+                glyph: row.muted ? row.glyphOff : row.glyphOn
+                width: Design.iconSizeMd
+                height: width
+            }
+            ShellText {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: !AppearanceStyle.homeComputer
+                symbol: row.muted ? row.glyphOff : row.glyphOn
                 font.pixelSize: Design.iconSizeMd
                 textFormat: Text.PlainText
                 color: BarRoles.notifSurfaceFg
@@ -178,7 +185,7 @@ Item {
                     y: rowSlider.topPadding + rowSlider.availableHeight / 2 - height / 2
                     width: rowSlider.availableWidth
                     height: 8
-                    radius: 4
+                    radius: AppearanceStyle.controlRadius(4)
                     color: BarRoles.capsuleTrack
 
                     Rectangle {
@@ -193,8 +200,9 @@ Item {
                     y: rowSlider.topPadding + rowSlider.availableHeight / 2 - height / 2
                     width: 20
                     height: 20
-                    radius: 10
+                    radius: AppearanceStyle.controlRadius(10)
                     color: BarRoles.accent
+                    HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; face: Colours.surfaceContainerHighest; inset: rowSlider.pressed }
                 }
             }
         }

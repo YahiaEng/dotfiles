@@ -54,6 +54,7 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "../"
 import "../notifications"
 
 Singleton {
@@ -83,7 +84,7 @@ Singleton {
     //            Task 12 — theme-switch.sh is retired; the native QML
     //            launcher's own Style ▸ Theme picker, PickerMode.qml, is
     //            the sole theme-picker surface now),
-    //            read `cat ~/.local/state/theme/mode 2>/dev/null || echo dark`,
+    //            read the committed appearance mode,
     //            lit iff value == "dark".
     // ═══════════════════════════════════════════════════════════════════
 
@@ -97,15 +98,7 @@ Singleton {
     readonly property string gamingRaw: (gamingFile.text() || "").trim()
     readonly property bool gamingState: (gamingRaw.length > 0 ? gamingRaw : "off") === "on"
 
-    // ── Dark (theme mode) state reader — same shape ─────────────────────
-    FileView {
-        id: modeFile
-        path: root.homeDir + "/.local/state/theme/mode"
-        watchChanges: true
-        onFileChanged: reload()
-    }
-    readonly property string modeRaw: (modeFile.text() || "").trim()
-    readonly property bool darkState: (modeRaw.length > 0 ? modeRaw : "dark") === "dark"
+    readonly property bool darkState: AppearanceStyle.mode === "dark"
 
     // ── DND state — a direct read of NotifServer's own persisted property.
     //    No subscribe/poll process, no external notification client anywhere in this

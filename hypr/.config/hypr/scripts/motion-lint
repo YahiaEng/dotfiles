@@ -347,8 +347,8 @@ def load_qml_defs():
         # not just the per-pair duration/easing properties above.
         if 'motion_enabled' in data:
             defs.add('motionEnabled')
-        if 'motion_style' in data:
-            defs.add('motionStyle')
+        if 'shell_steps' in data:
+            defs.update(('panelOffset', 'panelScale', 'panelProgress'))
         # DASH-10: the `indicators` bucket (continuous/looping animations —
         # blink-slow, blink-fast, border-rotate) became QML-readable when
         # lib/motion.sh started emitting it into this same rendered file, so

@@ -215,7 +215,7 @@ PanelWindow {
     // WSL's shared-memory window copies stall the compositor. Use window
     // metadata and static selection on the software-rendered shell.
     readonly property bool softwareRendering: Quickshell.env("QUICKSHELL_SOFTWARE_RENDERING") === "1"
-    readonly property int columns: 5
+    readonly property int columns: AppearanceStyle.pixel ? 3 : 5
     readonly property real scratchpadRatio: 0.625
     readonly property var desktopSlots: Hyprland.workspaces.values
         .filter(ws => ws.id >= 1 && ws.id <= 10 && ws.monitor?.name === outputMonitor?.name)
@@ -227,8 +227,11 @@ PanelWindow {
         return 0;
     }
     readonly property bool singleRow: BarStyle.bottomBar && width >= (desktopSlots.length + 1) * 112 + 90
-    readonly property int tileGap: BarStyle.bottomBar ? 8 : Design.spacingLg
+    readonly property int tileGap: AppearanceStyle.pixel ? 12 : BarStyle.bottomBar ? 8 : Design.spacingLg
     readonly property real tileWidth: {
+        if (AppearanceStyle.pixel)
+            return Math.max(0, Math.floor(Math.min(280, (width - 56 - (columns - 1) * tileGap) / columns,
+                (height - 114 - tileGap) / 0.92)));
         if (BarStyle.bottomBar) {
             const count = singleRow ? Math.max(1, desktopSlots.length + 1) : 6;
             return Math.max(1, Math.min(168, Math.floor((width - 76 - (count - 1) * tileGap) / count),
@@ -241,7 +244,7 @@ PanelWindow {
             (availableWidth - (columns - 1) * Design.spacingLg) / columns,
             availableHeight * aspectRatio / (2 + scratchpadRatio))));
     }
-    readonly property real tileHeight: tileWidth * 9 / 16
+    readonly property real tileHeight: AppearanceStyle.pixel ? tileWidth * 0.46 + 13 : tileWidth * 9 / 16
     readonly property real scratchpadWidth: tileWidth * scratchpadRatio
     readonly property real scratchpadHeight: tileHeight * scratchpadRatio
 
@@ -360,7 +363,7 @@ PanelWindow {
     property int lastColumn: 0
     onSelectedTileChanged: {
         if (overviewWindow.selectedTile < 10)
-            overviewWindow.lastColumn = overviewWindow.selectedTile % 5;
+            overviewWindow.lastColumn = overviewWindow.selectedTile % overviewWindow.columns;
     }
 
     // Resolves a fixed slot index (0-10, this file's own canonical order —
@@ -404,6 +407,10 @@ PanelWindow {
     // unreachable. The mid-grid 5->6 row jump was judged fine at the gate
     // and is unchanged.
     function moveLinear(delta) {
+        if (AppearanceStyle.pixel) {
+            selectedTile = Math.max(0, Math.min(5, selectedTile + delta));
+            return;
+        }
         if (BarStyle.bottomBar) {
             const slots = desktopSlots.concat(10);
             const position = slots.indexOf(selectedTile);
@@ -420,6 +427,12 @@ PanelWindow {
     // single columnless slot. Down from the scratchpad and Up from row 1
     // are no-ops (nothing further in that direction).
     function moveVertical(dy) {
+        if (AppearanceStyle.pixel) {
+            const index = selectedTile + dy * columns;
+            if (index >= 0 && index < columns * 2)
+                selectedTile = index;
+            return;
+        }
         if (BarStyle.bottomBar) {
             if ((BarStyle.windows ? dy < 0 : dy > 0) && toplevelsForSlot(selectedTile).length)
                 selectedWindow = 0;
@@ -432,7 +445,7 @@ PanelWindow {
                 overviewWindow.selectedTile = 5 + overviewWindow.lastColumn;
             return;
         }
-        var col = overviewWindow.selectedTile % 5;
+        var col = overviewWindow.selectedTile % overviewWindow.columns;
         var row = Math.floor(overviewWindow.selectedTile / 5);
         if (dy > 0)
             overviewWindow.selectedTile = row === 0 ? col + 5 : 10;
@@ -446,11 +459,11 @@ PanelWindow {
     function seedSelectedTile() {
         var focused = overviewWindow.outputMonitor?.activeWorkspace ?? Hyprland.focusedWorkspace;
         if (focused) {
-            if (focused.name === "special:magic") {
+            if (!AppearanceStyle.pixel && focused.name === "special:magic") {
                 overviewWindow.selectedTile = 10;
                 return;
             }
-            if (focused.id >= 1 && focused.id <= 10) {
+            if (focused.id >= 1 && focused.id <= (AppearanceStyle.pixel ? 6 : 10)) {
                 overviewWindow.selectedTile = focused.id - 1;
                 return;
             }
@@ -660,9 +673,9 @@ PanelWindow {
         anchors.verticalCenter: BarStyle.bottomBar ? undefined : parent.verticalCenter
         anchors.topMargin: 12
         anchors.bottomMargin: BarStyle.windows ? BarStyle.bottomGap : 0
-        width: BarStyle.bottomBar ? gridBlock.width + scratchpadTile.width
+        width: AppearanceStyle.pixel ? gridBlock.width + 26 : BarStyle.bottomBar ? gridBlock.width + scratchpadTile.width
             + (addDesktop.visible ? addDesktop.width + overviewWindow.tileGap : 0) + 3 * overviewWindow.tileGap : parent.width
-        height: BarStyle.bottomBar ? gridBlock.height + 36 : parent.height
+        height: AppearanceStyle.pixel ? gridBlock.height + 88 : BarStyle.bottomBar ? gridBlock.height + 36 : parent.height
         Rectangle {
             anchors.fill: parent
             visible: BarStyle.bottomBar
@@ -670,11 +683,22 @@ PanelWindow {
             color: Qt.alpha(Colours.surface, 0.87)
             border.color: Qt.alpha(Colours.onSurface, 0.20)
         }
+        QuestFrame {
+            visible: AppearanceStyle.pixel
+            anchors.fill: parent
+        }
+        QuestTitleBar {
+            visible: AppearanceStyle.pixel
+            anchors { top: parent.top; left: parent.left; right: parent.right; margins: 4 }
+            title: "Workspaces"
+            glyph: "workspaces"
+            onCloseRequested: overviewWindow._beginDismiss()
+        }
         Grid {
             id: gridBlock
             columns: overviewWindow.singleRow ? 2 : 1
             x: BarStyle.bottomBar ? overviewWindow.tileGap : (shelf.width - width) / 2
-            y: BarStyle.bottomBar ? 28 : (shelf.height - height + modeIndicator.height + Design.spacingSm
+            y: AppearanceStyle.pixel ? 73 : BarStyle.bottomBar ? 28 : (shelf.height - height + modeIndicator.height + Design.spacingSm
                 - overviewWindow.scratchpadHeight - Design.spacingLg) / 2
             spacing: overviewWindow.tileGap
 
@@ -721,15 +745,15 @@ PanelWindow {
                         visible: !BarStyle.bottomBar || overviewWindow.desktopSlots.includes(index + 5)
                         width: overviewWindow.tileWidth
                         height: overviewWindow.tileHeight
-                        slotLabel: String(index + 6)
+                        slotLabel: String(index + overviewWindow.columns + 1)
                         softwareRendering: overviewWindow.softwareRendering
                         monitor: workspace?.monitor ?? overviewWindow.outputMonitor
-                        workspace: overviewWindow.workspaceForSlot(index + 6)
-                        isFocusedWorkspace: overviewWindow.isFocusedSlot(index + 6)
-                        dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === (index + 6)
-                        keyboardSelected: overviewWindow.selectedTile === (index + 5)
-                        selectedWindowIndex: overviewWindow.selectedTile === (index + 5) ? overviewWindow.selectedWindow : -1
-                        onActivated: overviewWindow.activateTile(workspace, index + 5)
+                        workspace: overviewWindow.workspaceForSlot(index + overviewWindow.columns + 1)
+                        isFocusedWorkspace: overviewWindow.isFocusedSlot(index + overviewWindow.columns + 1)
+                        dropTargetActive: overviewWindow.dragActive && overviewWindow.dropTargetToken === (index + overviewWindow.columns + 1)
+                        keyboardSelected: overviewWindow.selectedTile === (index + overviewWindow.columns)
+                        selectedWindowIndex: overviewWindow.selectedTile === (index + overviewWindow.columns) ? overviewWindow.selectedWindow : -1
+                        onActivated: overviewWindow.activateTile(workspace, index + overviewWindow.columns)
                         onWindowActivated: (toplevel) => overviewWindow.activateWindow(toplevel)
                         onDragStarted: (toplevel, globalPos, sourceSize) => overviewWindow.handleDragStarted(toplevel, globalPos, sourceSize)
                         onDragMoved: (globalPos) => overviewWindow.handleDragMoved(globalPos)
@@ -753,6 +777,7 @@ PanelWindow {
         // pre-agreed fallback — no new decision needed.
         Rectangle {
             id: modeIndicator
+            visible: !AppearanceStyle.pixel
             anchors {
                 bottom: gridBlock.top
                 horizontalCenter: gridBlock.horizontalCenter
@@ -763,7 +788,7 @@ PanelWindow {
             radius: height / 2
             color: BarStyle.bottomBar ? "transparent" : Colours.surfaceVariant
 
-            Text {
+            ShellText {
                 id: modeIndicatorLabelText
                 anchors.centerIn: parent
                 width: Math.max(0, parent.width - Design.spacingMd * 2)
@@ -783,6 +808,7 @@ PanelWindow {
         // own code path.
         WorkspaceTile {
             id: scratchpadTile
+            visible: !AppearanceStyle.pixel
             anchors {
                 top: BarStyle.bottomBar ? gridBlock.top : gridBlock.bottom
                 horizontalCenter: BarStyle.bottomBar ? undefined : gridBlock.horizontalCenter
@@ -956,12 +982,13 @@ PanelWindow {
         for (var i = 0; i < rowTwoRepeater.count; i++)
             list.push({
                 item: rowTwoRepeater.itemAt(i),
-                token: i + 6
+                token: i + overviewWindow.columns + 1
             });
-        list.push({
-            item: scratchpadTile,
-            token: "special:magic"
-        });
+        if (!AppearanceStyle.pixel)
+            list.push({
+                item: scratchpadTile,
+                token: "special:magic"
+            });
         return list;
     }
 
@@ -1103,7 +1130,7 @@ PanelWindow {
     // D-16-23 check 6's `overview` IPC status verb reads these off the
     // loaded Overview instance — summed across all eleven tiles so the verb
     // keeps reporting truthfully at eleven tiles as it did at one.
-    readonly property int tileCount: BarStyle.bottomBar ? desktopSlots.length + 1 : 11
+    readonly property int tileCount: AppearanceStyle.pixel ? 6 : BarStyle.bottomBar ? desktopSlots.length + 1 : 11
     readonly property int thumbnailCount: {
         var n = 0;
         for (var i = 0; i < rowOneRepeater.count; i++)
@@ -1162,7 +1189,7 @@ PanelWindow {
     // instead of on every tile. A mix of captured and denied windows never
     // reaches this (thumbnailsWithContent > 0 in that case) — exactly what
     // keeps UI-SPEC E5's partial case per-window-only.
-    readonly property bool wholeGridCatchVisible: !overviewWindow.softwareRendering
+    readonly property bool wholeGridCatchVisible: !AppearanceStyle.pixel && !overviewWindow.softwareRendering
         && overviewWindow.thumbnailCount > 0
         && overviewWindow.allSettled
         && overviewWindow.thumbnailsWithContent === 0
@@ -1212,22 +1239,22 @@ PanelWindow {
             width: gridBlock.width
             spacing: Design.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                font.family: Design.symbolFontFamily
                 font.pixelSize: Design.iconSizeMd
-                text: "lock"
+                symbol: "lock"
                 color: Colours.onSurface
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 horizontalAlignment: Text.AlignHCenter
+                fontRole: "heading"
                 font.pixelSize: Design.fontHeading
                 font.weight: Design.weightEmphasis
                 color: Colours.onSurface
                 text: "Can't show live thumbnails"
             }
-            Text {
+            ShellText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap

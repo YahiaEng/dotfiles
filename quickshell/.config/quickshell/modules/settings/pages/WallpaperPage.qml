@@ -3,7 +3,7 @@
 //
 // THE BROWSE-EVERYTHING SURFACE. Rebuilt on Caelestia's WallpaperSelect
 // structure in 260826-pk2: theme folders collapse to one tile each and drill
-// into WallpaperCategoryPage, and Browse opens the shell's own FilePicker
+// into WallpaperCategoryPage, and Browse opens the desktop file chooser
 // for an image from anywhere. The FAST picker is a different surface —
 // the launcher carousel (modules/launcher/WallpaperMode.qml, 260826-wl3),
 // which is what Super+W and Style > Wallpaper open.
@@ -15,11 +15,7 @@
 //
 // Task 11's Motion section and the theme-scope InfoRow are unchanged.
 //
-// wallpaper-picker.sh gained --list/--active/--set for this task,
-// extracted from its own existing "confirm selection" tail
-// (_confirm_and_apply(), zero logic changes) and its own existing
-// active-detection algorithm (_active_relpath(), copied not re-derived)
-// — see that script's own header for the full contract.
+// The catalog and apply state are shared with the launcher by WallpaperLibrary.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -27,7 +23,6 @@ import ".."
 import "../common"
 import "../../"
 import "../../dashboard"
-import "../../filepicker"
 
 PageBase {
     id: root
@@ -39,14 +34,14 @@ PageBase {
         title: "Wallpaper"
         icon: "wallpaper"
 
-        readonly property string wallpaperDir: Quickshell.env("HOME") + "/Pictures/Wallpapers"
-
-        // { relpath, displayName, isLive }
-        property var entries: []
-        property string activeRelpath: ""
-        // "" = nothing in flight; otherwise the relpath currently applying.
-        property string applyingRelpath: ""
-        property string listError: ""
+        readonly property string wallpaperDir: WallpaperLibrary.directory
+        readonly property var entries: WallpaperLibrary.entries.map(relpath => ({
+            relpath: relpath,
+            thumbnail: WallpaperLibrary.thumbnails[relpath] || "",
+            displayName: relpath.split("/").pop(),
+            isLive: relpath.includes("/live/")
+        }))
+        readonly property string activeRelpath: WallpaperLibrary.activePath
 
         // ── Categories (quick task 260826-pk2) — replaces the old
         //    "Filter by folder" SelectRow with Caelestia's own collapsing
@@ -137,164 +132,24 @@ PageBase {
             return wallpaperSection.wallpaperDir + "/" + relpath;
         }
 
-        // Publish UP to SettingsState so WallpaperCategoryPage reads this
-        // page's data rather than duplicating the plumbing. Bindings, not
-        // one-shot assignments: `entries` is replaced wholesale on every
-        // --list, and a Component.onCompleted copy would freeze at whatever
-        // was true at construction (which, for a list filled by an async
-        // Process, is the empty array).
-        Binding {
-            target: root.sState
-            property: "wallpaperEntries"
-            value: wallpaperSection.entries
-        }
-        Binding {
-            target: root.sState
-            property: "wallpaperActiveRelpath"
-            value: wallpaperSection.activeRelpath
-        }
-
-        Connections {
-            target: root.sState
-
-            function onWallpaperRequested(relpath) {
-                wallpaperSection.applyWallpaper(relpath);
-            }
-        }
-
-        // The tiles are Repeater delegates over data an async --list fills
-        // in, so they do not exist when Pages.qml collects the focus set at
-        // page-swap time. Tell it to re-collect once they do, or the grid is
-        // permanently unreachable by keyboard.
+        Component.onCompleted: WallpaperLibrary.refresh()
+        onVisibleChanged: if (visible) WallpaperLibrary.refresh()
         onTileModelChanged: root.sState.focusRowsInvalidated()
 
-        // Same plain-text state read AppearancePage.qml's `currentThemeFile`
-        // already uses (MEMORY stale-theme-tracker-trap: read
-        // ~/.local/state/theme/current-theme, never ~/.cache/current-theme).
-        FileView {
-            id: currentThemeFile
-            path: Quickshell.env("HOME") + "/.local/state/theme/current-theme"
-            watchChanges: true
-            onFileChanged: reload()
-        }
-
-        function refreshActive() {
-            activeProc.running = true;
-        }
-
-        function refreshList() {
-            wallpaperSection.listError = "";
-            listWatchdog.restart();
-            listProc.running = true;
-        }
-
-        // ── List — bounded watchdog so a hung script leaves a visible
-        //    error instead of a permanently empty grid. ─────────────────
-        Timer {
-            id: listWatchdog
-            interval: 8000
-            onTriggered: {
-                if (listProc.running) {
-                    listProc.running = false;
-                    wallpaperSection.listError = "Wallpaper catalog did not respond within 8s";
-                }
-            }
-        }
-        Process {
-            id: listProc
-            running: false
-            command: [Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-wallpaper-thumb", "--catalog"]
-            stdout: StdioCollector { id: listCollector }
-            onExited: (code, status) => {
-                listWatchdog.stop();
-                if (code !== 0) {
-                    wallpaperSection.listError = "Wallpaper catalog failed (exit " + code + ")";
-                    return;
-                }
-                let catalog;
-                try {
-                    catalog = JSON.parse(listCollector.text);
-                    if (!Array.isArray(catalog.entries)) throw new Error("Missing wallpaper entries");
-                } catch (error) {
-                    wallpaperSection.listError = String(error);
-                    return;
-                }
-                wallpaperSection.activeRelpath = catalog.active;
-                wallpaperSection.entries = catalog.entries.map(function (relpath) {
-                    var parts = relpath.split("/");
-                    return {
-                        relpath: relpath,
-                        thumbnail: catalog.thumbs?.[relpath] || "",
-                        displayName: parts[parts.length - 1],
-                        // "live/" classification matches wallpaper-picker.sh's
-                        // own theme_engine_wallpaper_is_live_ref shape — a
-                        // path component literally named "live" — never a
-                        // per-extension guess.
-                        isLive: relpath.indexOf("/live/") !== -1
-                    };
-                });
-            }
-            Component.onCompleted: {
-                listWatchdog.restart();
-                running = true;
-            }
-        }
-
-        Process {
-            id: activeProc
-            running: false
-            command: [Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper-picker.sh", "--active"]
-            stdout: StdioCollector { id: activeCollector }
-            onExited: (code, status) => {
-                if (code === 0)
-                    wallpaperSection.activeRelpath = activeCollector.text.trim();
-            }
-        }
-
-        Timer {
-            id: applyWatchdog
-            interval: 15000
-            onTriggered: {
-                if (applyProc.running) {
-                    applyProc.running = false;
-                    wallpaperSection.applyingRelpath = "";
-                    wallpaperSection.listError = "wallpaper-picker.sh --set did not respond within 15s";
-                }
-            }
-        }
-        Process {
-            id: applyProc
-            running: false
-            onExited: (code, status) => {
-                applyWatchdog.stop();
-                wallpaperSection.applyingRelpath = "";
-                if (code !== 0)
-                    console.warn("WallpaperPage: wallpaper-picker.sh --set failed (exit " + code + ")");
-                wallpaperSection.refreshActive();
-            }
-        }
-        function applyWallpaper(relpath) {
-            if (wallpaperSection.applyingRelpath.length > 0)
-                return;
-            wallpaperSection.applyingRelpath = relpath;
-            applyWatchdog.restart();
-            applyProc.command = [Quickshell.env("HOME") + "/.config/hypr/scripts/wallpaper-picker.sh", "--set", relpath];
-            applyProc.running = true;
-        }
-
         ShellText {
-            visible: wallpaperSection.listError.length > 0
             width: parent.width
-            wrapMode: Text.WordWrap
-            text: wallpaperSection.listError
+            text: WallpaperLibrary.busy ? "Applying wallpaper…"
+                : WallpaperLibrary.applyError || WallpaperLibrary.catalogError
+            visible: !!text
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
             font.pixelSize: Design.settingsFontSub
-            color: Colours.error
+            color: WallpaperLibrary.busy ? Colours.onSurface : Colours.error
         }
 
         // ── Browse / Random (Caelestia WallpaperSelect.qml's ButtonRow) ──
         //    Browse is the "pick any wallpaper, from anywhere" override the
-        //    per-theme folders cannot express; it opens this shell's own
-        //    picker rather than a GTK portal dialog.
+        //    per-theme folders cannot express.
         Row {
             width: parent.width
             spacing: Design.spacingSm
@@ -324,10 +179,9 @@ PageBase {
 
                         ShellText {
                             anchors.verticalCenter: parent.verticalCenter
-                            font.family: Design.symbolFontFamily
                             font.pixelSize: 20
                             color: Colours.onPrimary
-                            text: "photo_library"
+                            symbol: "photo_library"
                         }
                         ShellText {
                             anchors.verticalCenter: parent.verticalCenter
@@ -372,10 +226,9 @@ PageBase {
 
                         ShellText {
                             anchors.verticalCenter: parent.verticalCenter
-                            font.family: Design.symbolFontFamily
                             font.pixelSize: 20
                             color: Colours.onSurface
-                            text: "shuffle"
+                            symbol: "shuffle"
                         }
                         ShellText {
                             anchors.verticalCenter: parent.verticalCenter
@@ -390,22 +243,24 @@ PageBase {
                         id: randomHover
                         anchors.fill: parent
                         hoverEnabled: true
-                        enabled: wallpaperSection.entries.length > 0 && wallpaperSection.applyingRelpath.length === 0
+                        enabled: wallpaperSection.entries.length > 0 && !WallpaperLibrary.busy
                         onClicked: {
                             // Random over the WHOLE library, categories
                             // included — the button means "surprise me", not
                             // "surprise me within this folder".
                             var n = wallpaperSection.entries.length;
                             if (n > 0)
-                                wallpaperSection.applyWallpaper(wallpaperSection.entries[Math.floor(Math.random() * n)].relpath);
+                                WallpaperLibrary.apply(wallpaperSection.entries[Math.floor(Math.random() * n)].relpath);
                         }
                     }
                 }
             }
         }
 
-        FilePicker {
+        SettingsFileChooser {
             id: browsePicker
+
+            settingsState: root.sState
 
             title: "Select a wallpaper"
             filterLabel: "Image files"
@@ -417,21 +272,7 @@ PageBase {
             // actually inside the wallpapers root back to its relpath, so
             // an in-library pick keeps its theme recording and live handling
             // — no need to pre-classify the path here.
-            onAccepted: path => wallpaperSection.applyWallpaper(String(path))
-
-            // Defect 2 fix (operator live pass, quick task 260826-oyu) — the
-            // picker is a second toplevel, and the settings window's Hyprland
-            // focus grab holds input exclusively to the surfaces it lists.
-            // Join the grab while open, leave it on close. Reassignment, not
-            // an in-place push: `extraGrabWindows` is a plain JS array behind
-            // a `property var`, and mutating it emits no change signal.
-            //
-            // Keyed on the LazyLoader's `item` rather than on `active`: the
-            // window only exists once the loader has actually built it, and
-            // registering a null would put a null in the grab's list.
-            onItemChanged: {
-                root.sState.extraGrabWindows = browsePicker.item ? [browsePicker.item] : [];
-            }
+            onAccepted: path => WallpaperLibrary.apply(String(path))
         }
 
         ShellText {
@@ -499,8 +340,8 @@ PageBase {
                         if (tile.modelData.kind === "category") {
                             root.sState.selectedWallpaperCategory = tile.modelData.name;
                             root.sState.openSubPage(1);
-                        } else if (wallpaperSection.applyingRelpath.length === 0) {
-                            wallpaperSection.applyWallpaper(tile.modelData.relpath);
+                        } else if (!WallpaperLibrary.busy) {
+                            WallpaperLibrary.apply(tile.modelData.relpath);
                         }
                     }
                 }
@@ -510,7 +351,7 @@ PageBase {
         // Empty state, same shape as Caelestia's `hide_image` panel.
         Rectangle {
             width: parent.width
-            visible: wallpaperSection.tileModel.length === 0 && wallpaperSection.listError.length === 0
+            visible: WallpaperLibrary.loaded && wallpaperSection.tileModel.length === 0
             height: visible ? 160 : 0
             radius: 28
             color: Colours.surfaceVariant
@@ -521,10 +362,9 @@ PageBase {
 
                 ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: 44
                     color: Colours.outline
-                    text: "hide_image"
+                    symbol: "hide_image"
                 }
                 ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
@@ -537,7 +377,8 @@ PageBase {
 
         InfoRow {
             label: "The wallpaper drives dynamic theming"
-            subtext: "In the Material You dynamic theme mode, changing the wallpaper regenerates the whole palette — that is why a wallpaper change re-themes the desktop."
+            subtext: "Material You uses your wallpaper colors."
+            helpText: "Changing wallpaper in Material You mode regenerates the palette for the desktop and themed apps."
         }
     }
 

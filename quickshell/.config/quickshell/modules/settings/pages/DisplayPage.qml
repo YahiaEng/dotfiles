@@ -244,6 +244,7 @@ PageBase {
             SelectRow {
                 visible: !root.weaselway
                 label: "Scale"
+                helpText: "Makes interface elements larger or smaller without changing the display's resolution. Applying a scale can briefly redraw the desktop."
                 subtext: "Display scaling"
                 model: monitorSection.scaleOptions
                 currentValue: monitorSection.modelData.scale.toString()
@@ -252,7 +253,7 @@ PageBase {
             SelectRow {
                 visible: !root.weaselway
                 label: "Position"
-                subtext: "Where this monitor sits relative to the others"
+                subtext: "Position relative to other displays"
                 model: root._positionOptions(monitorSection.modelData)
                 currentValue: monitorSection.modelData.x + "x" + monitorSection.modelData.y
                 onSelected: (value) => root.applyMonitorPosition(monitorSection.modelData.name, value)
@@ -272,7 +273,7 @@ PageBase {
 
         NavRow {
             label: "Open Arch Linux display settings"
-            subtext: "Choose connected displays and the Linux main display"
+            subtext: "Choose outputs and the main display"
             onActivated: {
                 windowsDisplaysProc.startDetached();
                 root.sState.close();
@@ -303,7 +304,7 @@ PageBase {
         // the row text.
         InfoRow {
             label: "No primary monitor setting"
-            subtext: "There's no way to set a primary monitor here. Use Position above to arrange your monitors."
+            subtext: "Use Position to arrange displays."
         }
     }
 
@@ -327,7 +328,7 @@ PageBase {
 
         NavRow {
             label: "Open nwg-displays"
-            subtext: "Full display layout editor, for anything the rows above don't cover"
+            subtext: "Open the full display layout editor"
             onActivated: {
                 nwgDisplaysProc.startDetached();
                 root.sState.close();

@@ -10,7 +10,7 @@ AtlasButton {
     height: 30
     Accessible.name: "Active capture"
     onClicked: details.open()
-    background: Rectangle { color: Colours.tertiaryContainer; radius: width / 2 }
+    background: Rectangle { color: Colours.tertiaryContainer; radius: AppearanceStyle.controlRadius(width / 2) }
     contentItem: ShellText {
         text: Privacy.captures.some(row => row.kind === "Screen share") ? "screen_share" :
             Privacy.captures.some(row => row.kind !== "Microphone") ? "videocam" : "mic"
@@ -20,14 +20,14 @@ AtlasButton {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
-    Menu {
+    AtlasMenu {
         id: details
         popupType: Popup.Window
         width: 280
         x: button.width - width
         palette: AtlasPalette {}
         background: Rectangle {
-            radius: 8
+            radius: AppearanceStyle.controlRadius(8)
             color: Colours.surfaceContainerHigh
             border.color: Colours.outlineVariant
         }

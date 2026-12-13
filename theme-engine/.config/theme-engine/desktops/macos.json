@@ -1,0 +1,39 @@
+{
+  "id": "macos",
+  "name": "macOS",
+  "fonts": {
+    "ui": "Inter",
+    "mono": "IBM Plex Mono",
+    "heading": "Inter",
+    "readout": "IBM Plex Mono",
+    "symbol": "Material Symbols Outlined"
+  },
+  "layout": "dock",
+  "bar": "dock",
+  "launcher": "spotlight",
+  "panel": "control-center",
+  "palette": "catppuccin-latte",
+  "wallpaper": "Golden Coast.jpg",
+  "cursors": [
+    "macos"
+  ],
+  "sounds": [
+    "macos"
+  ],
+  "cornerRadius": 16,
+  "shapes": [
+    "dock"
+  ],
+  "materials": [
+    "liquid-glass",
+    "blur"
+  ],
+  "orientations": [
+    "horizontal"
+  ],
+  "autoHideOptions": [
+    false,
+    true
+  ],
+  "prompt": "macos"
+}

@@ -63,6 +63,7 @@ Item {
     property var bluetoothBackend: null
     property int mediaTabIndex: -1
     property int performanceTabIndex: -1
+    property int weatherTabIndex: -1
 
     // Deep-link signals, same contract DashboardTab publishes so the Loader
     // in Dashboard.qml binds to either layout unchanged.
@@ -86,7 +87,7 @@ Item {
     }
 
     // ── Design constants ────────────────────────────────────────────────
-    readonly property int panelPadding: Design.panelPadding
+    readonly property int panelPadding: AppearanceStyle.pixel ? 4 : Design.panelPadding
     readonly property int spacingXs: Design.spacingXs
     readonly property int spacingSm: Design.spacingSm
     readonly property int spacingMd: Design.spacingMd
@@ -103,12 +104,16 @@ Item {
     readonly property int cardRadius: Design.popoutCornerRadius
 
     // See the header — 712 of content, drawer resolves to 808.
-    readonly property int contentWidth: 712
-    readonly property int leftLaneWidth: 340
-    readonly property int rightLaneWidth: root.contentWidth - root.leftLaneWidth - root.spacingMd
+    readonly property int contentWidth: AppearanceStyle.pixel ? 684 : 712
+    readonly property bool stacked: content.width < (AppearanceStyle.pixel ? 617 : 680)
+    readonly property int laneGap: AppearanceStyle.pixel ? spacingSm : spacingMd
+    readonly property int leftLaneWidth: stacked ? content.width
+        : Math.floor((content.width - laneGap) * (AppearanceStyle.pixel ? 0.5 : 0.49))
+    readonly property int rightLaneWidth: stacked ? content.width
+        : content.width - leftLaneWidth - laneGap
 
-    readonly property int clockHeight: 72
-    readonly property int weatherCardHeight: 84
+    readonly property int clockHeight: AppearanceStyle.pixel ? 78 : 72
+    readonly property int weatherCardHeight: AppearanceStyle.pixel ? 68 : 84
     // Media and resources heights are DERIVED from what they contain, never
     // hand-picked. The first version fixed 176 and 88; measured live, the
     // media column needed 185 (its play button was clipped by the card's own
@@ -116,16 +121,18 @@ Item {
     // is a defect waiting for the next font or spacing change.
     readonly property int mediaCardHeight: mediaColumn.implicitHeight + root.spacingMd * 2
     readonly property int resourcesCardHeight: resourcesRow.implicitHeight + root.spacingMd * 2
-    readonly property int calendarCellSize: 40
+    readonly property int calendarCellSize: AppearanceStyle.pixel ? 27 : 40
     readonly property int calendarCellGap: 4
 
     // Measure the wrapped chip grid at the width of the right lane.
     // The floor keeps the calendar card from being squeezed below its own
     // fixed six-row grid if the toggles ever shrink.
-    readonly property int rightLaneNaturalHeight:
-        root.weatherCardHeight + root.mediaCardHeight + root.resourcesCardHeight
-        + toggles.implicitHeight + root.spacingMd * 3
-    readonly property int contentHeight: Math.max(440, root.rightLaneNaturalHeight)
+    readonly property int rightLaneNaturalHeight: AppearanceStyle.pixel ? questActivity.implicitHeight
+        : root.weatherCardHeight + root.mediaCardHeight + root.resourcesCardHeight
+        + toggles.implicitHeight + root.laneGap * 3
+    readonly property int leftLaneNaturalHeight: clockHeight + laneGap + calendarBody.implicitHeight + spacingMd * 2
+    readonly property int contentHeight: stacked ? leftLaneNaturalHeight + laneGap + rightLaneNaturalHeight
+        : Math.max(AppearanceStyle.pixel ? leftLaneNaturalHeight : 440, rightLaneNaturalHeight)
 
     implicitWidth: root.contentWidth + root.panelPadding * 2
     implicitHeight: root.contentHeight + root.panelPadding * 2
@@ -150,25 +157,43 @@ Item {
             id: leftLane
             anchors.left: parent.left
             anchors.top: parent.top
-            anchors.bottom: parent.bottom
+            height: root.stacked ? root.leftLaneNaturalHeight : parent.height
             width: root.leftLaneWidth
+
+            ShellTile {
+                anchors.fill: parent
+                visible: AppearanceStyle.pixel
+                color: AppearanceStyle.questWell
+                accent: AppearanceStyle.questSeam
+            }
 
             Column {
                 id: clockHero
                 anchors.left: parent.left
+                anchors.leftMargin: AppearanceStyle.pixel ? root.spacingMd : 0
                 anchors.top: parent.top
-                width: parent.width
+                anchors.topMargin: AppearanceStyle.pixel ? root.spacingSm : 0
+                width: parent.width - anchors.leftMargin
                 height: root.clockHeight
                 spacing: root.spacingXs
 
-                Text {
-                    text: Qt.formatDateTime(systemClock.date, "HH:mm")
-                    font.pixelSize: root.fontDisplay + root.spacingMd
-                    font.weight: root.weightDisplay
-                    color: Colours.onSurface
+                ShellText {
+                    visible: AppearanceStyle.pixel
+                    text: Qt.formatDateTime(systemClock.date, "dddd, d MMMM")
+                    font.pixelSize: root.fontLabel
+                    color: Colours.onSurfaceVariant
                 }
 
-                Text {
+                ShellText {
+                    text: Qt.formatDateTime(systemClock.date, "HH:mm")
+                    readout: true
+                    font.pixelSize: AppearanceStyle.pixel ? root.fontDisplay + root.spacingXs : root.fontDisplay + root.spacingMd
+                    font.weight: root.weightDisplay
+                    color: AppearanceStyle.pixel ? Colours.primary : Colours.onSurface
+                }
+
+                ShellText {
+                    visible: !AppearanceStyle.pixel
                     text: Qt.formatDateTime(systemClock.date, "dddd, d MMMM")
                     font.pixelSize: root.fontBody
                     font.weight: root.weightBody
@@ -176,15 +201,25 @@ Item {
                 }
             }
 
-            Rectangle {
+            ShellTile {
                 id: calendarCard
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: clockHero.bottom
-                anchors.topMargin: root.spacingMd
+                anchors.topMargin: AppearanceStyle.pixel ? 0 : root.laneGap
                 anchors.bottom: parent.bottom
                 radius: root.cardRadius
-                color: Colours.surfaceVariant
+                color: AppearanceStyle.pixel ? "transparent" : Colours.surfaceVariant
+
+                Rectangle {
+                    visible: AppearanceStyle.pixel
+                    anchors { left: parent.left; right: parent.right; bottom: parent.top }
+                    anchors.leftMargin: root.spacingMd
+                    anchors.rightMargin: root.spacingMd
+                    anchors.bottomMargin: 4
+                    height: 1
+                    color: AppearanceStyle.questSeam
+                }
 
                 // ── Date arithmetic, carried across from DashboardTab.qml.
                 //    Pure maths: no backend, no state file, no timer.
@@ -254,9 +289,11 @@ Item {
                 // Centring spends that slack evenly instead of piling it at
                 // the bottom.
                 Column {
+                    id: calendarBody
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenter: AppearanceStyle.pixel ? undefined : parent.verticalCenter
+                    anchors.top: AppearanceStyle.pixel ? parent.top : undefined
                     anchors.leftMargin: root.spacingMd
                     anchors.rightMargin: root.spacingMd
                     spacing: root.spacingSm
@@ -265,7 +302,7 @@ Item {
                         width: parent.width
                         height: root.iconSizeMd
 
-                        Text {
+                        ShellText {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             text: calendarCard.monthLabel
@@ -274,10 +311,10 @@ Item {
                             color: Colours.onSurface
                         }
 
-                        Text {
+                        ShellText {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
-                            visible: !!Agenda.path
+                            visible: !!Agenda.path && !root.stacked
                             text: "scroll to change month"
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
@@ -292,14 +329,15 @@ Item {
 
                         Repeater {
                             model: calendarCard.weekdayLabels
-                            delegate: Text {
+                            delegate: ShellText {
                                 required property var modelData
                                 width: calendarCard.cellWidth
                                 horizontalAlignment: Text.AlignHCenter
                                 text: modelData.text
                                 font.pixelSize: root.fontLabel
                                 font.weight: root.weightBody
-                                color: modelData.isFriday ? Colours.primary : Colours.outline
+                                color: modelData.isFriday ? Colours.primary
+                                    : AppearanceStyle.pixel ? Colours.onSurfaceVariant : Colours.outline
                             }
                         }
                     }
@@ -318,17 +356,26 @@ Item {
                                 height: root.calendarCellSize
 
                                 AgendaDate { date: dayCell.modelData.date; z: 2 }
+                                ShellTile {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width, parent.height)
+                                    height: width
+                                    visible: AppearanceStyle.pixel && dayCell.modelData.isToday
+                                    color: Colours.primary
+                                    accent: Colours.onPrimaryContainer
+                                }
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: Math.min(parent.width, parent.height)
                                     height: width
-                                    radius: width / 2
-                                    visible: dayCell.modelData.isToday
+                                    radius: AppearanceStyle.controlRadius(width / 2)
+                                    visible: !AppearanceStyle.pixel && dayCell.modelData.isToday
                                     color: Colours.primary
                                 }
 
-                                Text {
+                                ShellText {
                                     anchors.centerIn: parent
+                                    readout: true
                                     text: dayCell.modelData.day
                                     font.pixelSize: root.fontLabel + 2
                                     font.weight: dayCell.modelData.isToday ? root.weightEmphasis : root.weightBody
@@ -370,13 +417,63 @@ Item {
         Item {
             id: rightLane
             anchors.right: parent.right
-            anchors.top: parent.top
-            anchors.bottom: parent.bottom
+            y: root.stacked ? leftLane.height + root.laneGap : 0
+            height: root.stacked ? root.rightLaneNaturalHeight : parent.height
             width: root.rightLaneWidth
 
+            Column {
+                id: questActivity
+                visible: AppearanceStyle.pixel
+                width: parent.width
+                spacing: 7
+
+                QuestJournalRow {
+                    accent: AppearanceStyle.questAccent("weather")
+                    glyph: weatherCard.current?.symbol || "partly_cloudy_day"
+                    title: weatherCard.current ? root.weatherBackend.formatTemperature(weatherCard.current.temperature)
+                        + " · " + weatherCard.current.label : "Weather"
+                    detail: root.weatherBackend?.cityLabel || "Local forecast"
+                    onClicked: root.tabRequested(root.weatherTabIndex)
+                }
+                QuestJournalRow {
+                    accent: AppearanceStyle.questAccent("media")
+                    glyph: "music_note"
+                    title: root.mediaBackend?.hasPlayer ? root.mediaBackend.displayTitle : "Media"
+                    detail: root.mediaBackend?.hasPlayer
+                        ? (root.mediaBackend.playing ? "Playing" : "Paused") + (root.mediaBackend.displayArtist ? " · " + root.mediaBackend.displayArtist : "")
+                        : "Nothing playing"
+                    onClicked: root.tabRequested(root.mediaTabIndex)
+                }
+                QuestJournalRow {
+                    accent: AppearanceStyle.questAccent("resources")
+                    glyph: "quest_pulse"
+                    title: "System resources"
+                    detail: root.hasReader ? [
+                        root.systemResources.formatPercent(root.systemResources.cpuFraction) + " CPU",
+                        root.systemResources.formatPercent(root.systemResources.memoryFraction) + " RAM",
+                        root.systemResources.formatPercent(root.systemResources.storageFraction) + " disk"
+                    ].join(" · ") : "System telemetry"
+                    onClicked: root.tabRequested(root.performanceTabIndex)
+                }
+                Row {
+                    spacing: 6
+                    QuestJournalAction {
+                        glyph: "tune"
+                        text: "Controls"
+                        onClicked: root.panelRequested("quest-controls")
+                    }
+                    QuestJournalAction {
+                        glyph: "inbox"
+                        text: "Inbox"
+                        onClicked: root.panelRequested("quest-inbox")
+                    }
+                }
+            }
+
             // ── Weather ────────────────────────────────────────────────
-            Rectangle {
+            ShellTile {
                 id: weatherCard
+                visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: parent.top
@@ -419,7 +516,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: root.spacingXs
 
-                        Text {
+                        ShellText {
                             text: weatherCard.current && root.hasWeather
                                 ? root.weatherBackend.formatTemperature(weatherCard.current.temperature)
                                 : "—"
@@ -428,7 +525,7 @@ Item {
                             color: Colours.primary
                         }
 
-                        Text {
+                        ShellText {
                             width: rightLane.width - root.spacingMd * 3 - root.fontDisplay
                             elide: Text.ElideRight
                             text: {
@@ -448,21 +545,23 @@ Item {
             }
 
             // ── Media ──────────────────────────────────────────────────
-            Rectangle {
+            ShellTile {
                 id: mediaCard
+                visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: weatherCard.bottom
-                anchors.topMargin: root.spacingMd
+                anchors.topMargin: root.laneGap
                 height: root.mediaCardHeight
                 radius: root.cardRadius
                 color: Colours.surfaceVariant
 
                 readonly property bool populated: root.hasMedia && root.mediaBackend.widgetState === "populated"
-                readonly property int artSize: 84
+                readonly property int artSize: AppearanceStyle.pixel ? 48 : 84
 
                 Column {
                     id: mediaColumn
+                    z: 1
                     anchors.centerIn: parent
                     width: parent.width - root.spacingMd * 2
                     spacing: root.spacingSm
@@ -474,7 +573,7 @@ Item {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: width / 2
+                            radius: AppearanceStyle.controlRadius(width / 2)
                             color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
                         }
 
@@ -499,7 +598,7 @@ Item {
                         Rectangle {
                             id: artMask
                             anchors.fill: parent
-                            radius: width / 2
+                            radius: AppearanceStyle.controlRadius(width / 2)
                             visible: false
                             layer.enabled: true
                         }
@@ -514,17 +613,16 @@ Item {
                             visible: artImage.status === Image.Ready
                         }
 
-                        Text {
+                        ShellText {
                             anchors.centerIn: parent
                             visible: artImage.status !== Image.Ready
-                            text: "music_note"
-                            font.family: root.symbolFontFamily
+                            symbol: "music_note"
                             font.pixelSize: root.iconSizeMd
                             color: Colours.onSurfaceVariant
                         }
                     }
 
-                    Text {
+                    ShellText {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
@@ -534,7 +632,7 @@ Item {
                         color: Colours.onSurface
                     }
 
-                    Text {
+                    ShellText {
                         width: parent.width
                         horizontalAlignment: Text.AlignHCenter
                         elide: Text.ElideRight
@@ -586,18 +684,19 @@ Item {
                 // children of the Column above and grab first.
                 MouseArea {
                     anchors.fill: parent
-                    z: -1
+                    z: 0
                     onClicked: root.tabRequested(root.mediaTabIndex)
                 }
             }
 
             // ── Resources ──────────────────────────────────────────────
-            Rectangle {
+            ShellTile {
                 id: resourcesCard
+                visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.top: mediaCard.bottom
-                anchors.topMargin: root.spacingMd
+                anchors.topMargin: root.laneGap
                 height: root.resourcesCardHeight
                 radius: root.cardRadius
                 color: Colours.surfaceVariant
@@ -631,13 +730,14 @@ Item {
 
                 MouseArea {
                     anchors.fill: parent
-                    z: -1
+                    z: 0
                     onClicked: root.tabRequested(root.performanceTabIndex)
                 }
             }
 
             QuickToggles {
                 id: toggles
+                visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
@@ -663,16 +763,15 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: AppearanceStyle.controlRadius(width / 2)
             color: tb.filled
                 ? Colours.primary
                 : Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
         }
 
-        Text {
+        ShellText {
             anchors.centerIn: parent
-            text: tb.glyph
-            font.family: root.symbolFontFamily
+            symbol: tb.glyph
             font.pixelSize: tb.diameter * 0.55
             color: tb.filled ? Colours.onPrimary : Colours.onSurface
         }

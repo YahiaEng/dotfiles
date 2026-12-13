@@ -42,7 +42,6 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../"
@@ -58,14 +57,13 @@ PanelWindow {
     signal dismissRequested()
     property string panelTitle: ""
     property string panelGlyph: ""
+    readonly property color questAccent: AppearanceStyle.questAccent(panelGlyph === "volume_up" ? "audio" : panelGlyph)
     property string namespaceSuffix: ""
-    property string advancedLabel: "Advanced"
-    property var advancedCommand: []
-    property bool advancedAvailable: true
-    property string advancedUnavailableReason: ""
+    property string advancedPage: ""
+    signal advancedRequested(string page)
     default property alias body: bodyContent.data
-    property int panelWidth: 850
-    property int panelHeight: 620
+    property int panelWidth: Math.min(850, (screen?.width || 900) - 40)
+    property int panelHeight: Math.min(620, (screen?.height || 720) - 90)
     readonly property var panelStates: ["populated", "pending", "empty", "failed"]
 
     // ── Noted additions (15-02-PLAN.md <artifacts_produced> "Additions to
@@ -136,7 +134,7 @@ PanelWindow {
     // still governs it.
     Timer {
         id: exitHold
-        interval: Math.max(Motion.spatialInDuration, Motion.emphasizedInDuration)
+        interval: Motion.motionEnabled ? Motion.spatialOutDuration : 0
         repeat: false
         onTriggered: panelWindow.dismissFinished()
     }
@@ -151,6 +149,8 @@ PanelWindow {
     }
 
     property Bar hostBar: null
+    property Item paperButton: null
+    property real homeAnchorX: screen?.width ?? 0
     property bool attached: false
     readonly property bool pacmanAttached: attached && !BarStyle.styled
     readonly property bool spineJoined: BarStyle.joinsTop(hostBar, panelWidth)
@@ -159,10 +159,14 @@ PanelWindow {
 
     anchors.top: !BarStyle.bottomBar
     anchors.bottom: BarStyle.bottomBar
-    anchors.right: BarStyle.windows
-    margins.bottom: BarStyle.bottomBar ? BarStyle.bottomGap : 0
-    margins.right: BarStyle.windows ? 10 : 0
-    margins.top: BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined)
+    anchors.right: BarStyle.windows && !AppearanceStyle.homeComputer
+    anchors.left: paperButton !== null || AppearanceStyle.homeComputer
+    margins.left: AppearanceStyle.homeComputer ? HomeComputer.popoutLeft(homeAnchorX, implicitWidth, screen?.width ?? implicitWidth)
+        : paperButton ? AppearanceStyle.paperPanelLeft(paperButton, implicitWidth, screen?.width ?? implicitWidth, true) : 0
+    margins.bottom: AppearanceStyle.homeComputer ? HomeComputer.popoutGap : BarStyle.bottomBar ? BarStyle.bottomGap : 0
+    property real taskbarInset: 10
+    margins.right: BarStyle.windows ? Math.min(taskbarInset, Math.max(0, (screen?.width ?? 0) - panelWidth)) : 0
+    margins.top: paperButton || BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined)
         : (pacmanAttached ? 0 : WindowInset.insetFor("top"))
     implicitWidth: panelWindow.panelWidth + 2 * panelWindow.flareRadius
     implicitHeight: panelWindow.panelHeight
@@ -170,7 +174,7 @@ PanelWindow {
     exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-" + panelWindow.namespaceSuffix
-    WlrLayershell.keyboardFocus: (Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: (AppearanceStyle.paper || Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     color: "transparent"
 
     // ── Design-derived constants, re-declared exactly as Dashboard.qml's
@@ -209,40 +213,44 @@ PanelWindow {
     property bool opened: false
     property bool _dismissing: false
 
-    Item {
+    PaperScroll {
         id: panel
+        edge: BarStyle.bottomBar ? Qt.BottomEdge : Qt.TopEdge
         width: panelWindow.panelWidth
         height: panelWindow.panelHeight
         x: panelWindow.flareRadius
-        y: panelWindow.opened ? 0 : (BarStyle.bottomBar ? panelWindow.panelHeight : -panelWindow.panelHeight)
-        opacity: panelWindow.opened ? 1 : 0
+        property real revealProgress: panelWindow.opened ? 1 : 0
+        readonly property real displayedProgress: Motion.panelProgress(revealProgress)
+        progress: displayedProgress
+        opacity: scrollEnabled ? 1 : displayedProgress
+        Behavior on revealProgress {
+            enabled: Motion.motionEnabled
+            NumberAnimation {
+                duration: panelWindow._dismissing ? Motion.spatialOutDuration : Motion.spatialInDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: panelWindow._dismissing ? Motion.spatialOutReverseEasing : Motion.spatialInEasing
+            }
+        }
+        y: scrollEnabled ? 0 : Motion.panelOffset(displayedProgress, BarStyle.bottomBar && !AppearanceStyle.pixel ? 1 : -1)
+    }
 
-        // Dashboard.qml's two lines, in shape and in tokens: slide on the
-        // spatial register, fade on emphasized, and the EXIT runs the
-        // entrance easing MIRRORED rather than the shorter out-token —
-        // operator round 9 of 260823-9ak, "the dismiss should be a reverse
-        // of the spawn".
-        Behavior on y {
-            enabled: Motion.motionEnabled
-            NumberAnimation {
-                duration: Motion.spatialInDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: panelWindow._dismissing ? Motion.spatialInReverseEasing : Motion.spatialInEasing
-            }
-        }
-        Behavior on opacity {
-            enabled: Motion.motionEnabled
-            NumberAnimation {
-                duration: Motion.emphasizedInDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: panelWindow._dismissing ? Motion.emphasizedInReverseEasing : Motion.emphasizedInEasing
-            }
-        }
+    PaperFrame {
+        parent: panel.page
+        anchors.fill: parent
+        visible: AppearanceStyle.paper
+    }
+    HomeBevel { anchors.fill: panel; visible: AppearanceStyle.homeComputer; opacity: panel.opacity }
+
+    QuestFrame {
+        anchors.fill: panel
+        visible: AppearanceStyle.pixel
+        accent: panelWindow.questAccent
+        opacity: panel.opacity
     }
 
     Loader {
         anchors.fill: panel
-        active: BarStyle.styled
+        active: BarStyle.styled && !AppearanceStyle.pixel
         sourceComponent: BarPlate {
             openEdge: panelWindow.spineJoined
         }
@@ -250,7 +258,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: panel
-        visible: !BarStyle.styled
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper && !BarStyle.styled
         radius: Design.popoutCornerRadius
         topLeftRadius: panelWindow.pacmanTopRadius
         topRightRadius: panelWindow.pacmanTopRadius
@@ -271,7 +279,7 @@ PanelWindow {
     Item {
         anchors.fill: panel
         anchors.topMargin: panelWindow.flareRadius
-        visible: !BarStyle.styled && !BarStyle.bottomBar
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.paper && !BarStyle.styled && !BarStyle.bottomBar
         clip: true
 
         GradientBorder {
@@ -315,6 +323,7 @@ PanelWindow {
     SurfaceFocusGrab {
         requested: !BarStyle.windows
         surface: panelWindow
+        companion: panelWindow.paperButton?.paperBar ?? null
         onDismissed: panelWindow.requestDismiss()
     }
 
@@ -326,7 +335,8 @@ PanelWindow {
     Component.onCompleted: {
         panelWindow.entranceCascade.bands = [headerIdentity, advancedButton].concat(panelWindow.bodyCascadeBands);
         panelWindow.entranceCascade.armed = true;
-        panelWindow.entranceCascade.run();
+        if (!AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper)
+            panelWindow.entranceCascade.run();
         // Deferred by one turn so the closed state is COMMITTED before the
         // open state is assigned — set in the same frame, the Behaviors see
         // no transition and the panel just appears with no entrance.
@@ -345,7 +355,10 @@ PanelWindow {
     // ── Content root (Esc dismiss) ───────────────────────────────────────
     Item {
         id: content
-        anchors.fill: panel
+        parent: AppearanceStyle.paper ? panel.page : panelWindow.contentItem
+        anchors.fill: AppearanceStyle.paper ? parent : panel
+        z: AppearanceStyle.paper ? 1 : 0
+        opacity: AppearanceStyle.pixel ? panel.opacity : 1
         focus: true
         Keys.onEscapePressed: panelWindow.handleEscape()
         Component.onCompleted: content.forceActiveFocus()
@@ -358,90 +371,82 @@ PanelWindow {
             anchors.right: parent.right
             height: panelWindow.headerHeight
 
+            PaperTitle {
+                visible: AppearanceStyle.paper
+                anchors { top: parent.top; left: parent.left; right: advancedButton.left; margins: 9 }
+                title: panelWindow.panelTitle
+                onCloseRequested: panelWindow.handleEscape()
+            }
+            HomeTitle {
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 5 }
+                visible: AppearanceStyle.homeComputer
+                height: implicitHeight
+                title: panelWindow.panelTitle
+                glyph: panelWindow.panelGlyph
+                closable: true
+                onCloseRequested: panelWindow.handleEscape()
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: 3
+                visible: AppearanceStyle.pixel
+                color: AppearanceStyle.questHeader
+                border.width: 1
+                border.color: AppearanceStyle.questSeam
+            }
+
             Row {
                 id: headerIdentity
+                visible: !AppearanceStyle.homeComputer && !AppearanceStyle.paper
                 anchors.left: parent.left
                 anchors.leftMargin: panelWindow.panelPadding
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: panelWindow.spacingSm
 
-                Text {
-                    font.family: panelWindow.symbolFontFamily
+                ShellText {
                     font.pixelSize: panelWindow.iconSizeMd
-                    text: panelWindow.panelGlyph
-                    color: BarStyle.styled ? BarRoles.shapeAccent : Colours.onSurface
+                    symbol: panelWindow.panelGlyph
+                    color: AppearanceStyle.homeComputer ? Colours.onPrimary : AppearanceStyle.pixel ? panelWindow.questAccent : BarStyle.styled ? BarRoles.shapeAccent : Colours.onSurface
                 }
-                Text {
+                ShellText {
                     text: panelWindow.panelTitle
                     font.pixelSize: panelWindow.fontHeading
                     font.weight: panelWindow.weightEmphasis
-                    color: Colours.onSurface
+                    color: AppearanceStyle.homeComputer ? Colours.onPrimary : Colours.onSurface
                 }
             }
 
-            // ── Advanced button — plain labeled button in surfaceVariant,
-            //    never accent-toned (D-15-06: Advanced is a wayfinding link
-            //    out of the panel, not the panel's primary action). No
-            //    close button — dismissal inherits D-10's set. ────────────
-            Item {
+            AtlasButton {
                 id: advancedButton
+                visible: !!panelWindow.advancedPage
                 anchors.right: parent.right
                 anchors.rightMargin: panelWindow.panelPadding
                 anchors.verticalCenter: parent.verticalCenter
-                height: 40
-                width: advancedLabelText.implicitWidth + panelWindow.spacingLg * 2
-
-                // ── D-15-22 present-but-disabled treatment ───────────────
-                // When the target app is absent the button stays laid out
-                // at IDENTICAL geometry (never hidden, never collapsed —
-                // the header must not reflow based on host state): the
-                // fill/label drop to a disabled opacity, and the tooltip
-                // swaps to the reason text (UI-SPEC's "{App name} is not
-                // installed" copywriting row) instead of the normal
-                // wayfinding hint. The MouseArea itself is deliberately
-                // left `enabled: true` — a fully disabled MouseArea also
-                // stops receiving hover, which would make the reason
-                // UNREACHABLE by hover, directly contradicting UI-SPEC E7's
-                // "the reason is legible before the press, not after."
-                // "A press does nothing at all" is guaranteed instead by
-                // `launchAdvanced()`'s own early-return guard below — press
-                // suppression and hover-reachability are two different
-                // requirements and are satisfied by two different guards
-                // on purpose.
-                readonly property real disabledOpacity: 0.38
-
-                Rectangle {
-                    id: advancedRect
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: Colours.surfaceVariant
-                    opacity: panelWindow.advancedAvailable ? 1 : advancedButton.disabledOpacity
-                }
-                Text {
-                    id: advancedLabelText
-                    anchors.centerIn: parent
-                    text: panelWindow.advancedLabel
-                    font.pixelSize: panelWindow.fontBody
-                    color: Colours.onSurfaceVariant
-                    opacity: panelWindow.advancedAvailable ? 1 : advancedButton.disabledOpacity
-                }
-                MouseArea {
-                    id: advancedMouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: panelWindow.launchAdvanced()
-                }
-                // ThemedToolTip (quick-260821-6z1 fix wave) — replaces the
-                // bare attached ToolTip shorthand; see ThemedToolTip.qml's
-                // own header.
-                ThemedToolTip {
-                    visible: advancedMouseArea.containsMouse
-                    text: panelWindow.advancedAvailable ? "Open " + panelWindow.advancedLabel.toLowerCase() + " settings" : panelWindow.advancedUnavailableReason
-                }
+                anchors.verticalCenterOffset: AppearanceStyle.homeComputer ? 17 : 0
+                height: AppearanceStyle.homeComputer ? 29 : 40
+                horizontalPadding: panelWindow.spacingLg
+                font.pixelSize: panelWindow.fontBody
+                text: "Advanced"
+                Accessible.name: "Open " + panelWindow.panelTitle + " settings"
+                onClicked: panelWindow.advancedRequested(panelWindow.advancedPage)
             }
         }
 
         // ── Body slot (D-15-07's scroll exemption) ───────────────────────
+        ShellTile {
+            visible: AppearanceStyle.pixel
+            anchors.fill: bodyFlick
+            anchors.margins: -5
+            color: AppearanceStyle.questWell
+            accent: AppearanceStyle.questSeam
+        }
+        HomeBevel {
+            anchors.fill: bodyFlick
+            anchors.margins: -6
+            visible: AppearanceStyle.homeComputer
+            face: Colours.surface
+            inset: true
+        }
         Flickable {
             id: bodyFlick
             anchors.top: headerBand.bottom
@@ -484,45 +489,18 @@ PanelWindow {
             visible: panelWindow.bodyState === "empty"
             spacing: panelWindow.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: panelWindow.emptyStateGlyph
-                font.family: panelWindow.symbolFontFamily
+                symbol: panelWindow.emptyStateGlyph
                 font.pixelSize: panelWindow.iconSizeMd
                 color: panelWindow.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: panelWindow.emptyStateText
                 font.pixelSize: panelWindow.fontBody
                 color: panelWindow.stateColour("empty")
             }
         }
-    }
-
-    // ── Advanced launch (T-15-02's whole mitigation) ─────────────────────
-    // `advancedCommand` is assigned exactly once per panel file as a
-    // literal array of double-quoted string literals. This Process object
-    // never appends to it, never interpolates an element, never joins it
-    // into a string, and never hands it to a shell interpreter.
-    Process {
-        id: advancedProcess
-        environment: AppLaunch.environment
-        command: panelWindow.advancedCommand
-    }
-
-    // startDetached() — NOT a lifetime-bound `running` assignment — because
-    // LazyLoader destroys this whole surface on dismiss, and a
-    // lifetime-bound child is SIGTERM'd with it (QuickToggles.qml's own
-    // recorded live reproduction of exactly that failure for the Dark
-    // chip). D-15-02 makes the race certain here because every Advanced
-    // click opens a focus-stealing app whose focus grab tears this surface
-    // down. startDetached() is also what makes the PANEL-05 concurrency
-    // truth hold: a second press starts a second independent child and
-    // cannot kill the first.
-    function launchAdvanced() {
-        if (!panelWindow.advancedAvailable)
-            return;
-        advancedProcess.startDetached();
     }
 }

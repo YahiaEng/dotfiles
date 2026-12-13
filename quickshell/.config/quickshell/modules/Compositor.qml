@@ -105,10 +105,18 @@ Singleton {
     FileView { id: umbrielEntry; path: "/usr/share/wayland-sessions/umbriel-atlas.desktop"; preload: true; printErrors: false }
     readonly property bool alternateSessionInstalled: niriInstalled || mangoEntry.loaded || umbrielEntry.loaded
 
+    function hyprFullscreen(toplevel) {
+        return ((toplevel?.lastIpcObject?.fullscreen ?? 0) & 2) !== 0;
+    }
+
     function fullscreenOn(output) {
         if (isMango || isUmbriel) return windows.some(w => w.fullscreen && w.visible && w.output === output?.name);
         if (!output) return false;
-        if (!isNiri) return !!Hyprland.monitorFor(output)?.activeWorkspace?.hasFullscreen;
+        if (!isNiri) {
+            const workspace = Hyprland.monitorFor(output)?.activeWorkspace;
+            // Hyprland sets hasFullscreen for maximized windows too.
+            return !!workspace?.toplevels.values.some(toplevel => root.hyprFullscreen(toplevel));
+        }
         const active = workspacesFor(output.name).find(ws => ws.is_active);
         if (!active) return false;
         return ToplevelManager.toplevels.values.some(t => t.fullscreen && t.screens.includes(output)
@@ -184,36 +192,29 @@ Singleton {
     }
 
     Instantiator {
-        model: root.isMango ? [["mmsg","watch","all-tags"],["mmsg","watch","all-clients"]]
-            : root.isUmbriel ? [["umbriel","subscribe","workspaces,windows,outputs,screencast"]] : []
-        delegate: Process {
-            id: feed
+        model: root.isMango ? [["mmsg", "watch", "all-tags"], ["mmsg", "watch", "all-clients"]]
+            : root.isUmbriel ? [["umbriel", "subscribe", "workspaces,windows,outputs,screencast"]]
+            : root.isNiri ? [["niri", "msg", "--json", "event-stream"]] : []
+        delegate: CompositorFeed {
             required property var modelData
             command: modelData
-            running: true
-            stdout: SplitParser { onRead: line => {
-                try { root.applySnapshot(JSON.parse(line)); } catch (error) { console.warn(root.sessionName, error); }
-            } }
-            onExited: {
-                if (root.isUmbriel || modelData.includes("all-tags")) root.workspaces = [];
-                if (root.isUmbriel || modelData.includes("all-clients")) root.windows = [];
-                retry.restart();
+            onReceived: snapshot => {
+                if (root.isNiri) root.applyEvent(snapshot);
+                else root.applySnapshot(snapshot);
             }
-            property Timer retryTimer: Timer { id: retry; interval: 1000; onTriggered: feed.running = true }
+            onDisconnected: {
+                if (root.isNiri || root.isUmbriel || modelData.includes("all-tags")) root.workspaces = [];
+                if (root.isNiri || root.isUmbriel || modelData.includes("all-clients")) root.windows = [];
+                if (root.isNiri) root.casts = [];
+            }
         }
     }
 
     Instantiator {
         model: root.isMango && Quickshell.screens.length > 1 ? 1 : 0
-        delegate: Process {
-            id: monitorFeed
-            running: true
+        delegate: CompositorFeed {
             command: ["mmsg", "watch", "all-monitors"]
-            stdout: SplitParser { onRead: line => {
-                try { root.applySnapshot(JSON.parse(line)); } catch (error) { console.warn("Mango outputs:", error); }
-            } }
-            onExited: monitorRetry.restart()
-            property Timer retryTimer: Timer { id: monitorRetry; interval: 1000; onTriggered: monitorFeed.running = true }
+            onReceived: snapshot => root.applySnapshot(snapshot)
         }
     }
 
@@ -273,6 +274,13 @@ Singleton {
         }).sort((a, b) => workspaceNumber(a) - workspaceNumber(b));
     }
 
+    function windowsInWorkspace(workspace) {
+        if (!workspace) return [];
+        return windows.filter(window => isMango
+            ? window.output === workspace.output && window.tags.includes(workspace.idx)
+            : window.workspace_id === workspace.id);
+    }
+
     function focusWindow(id) {
         if (isNiri) Quickshell.execDetached(["niri", "msg", "action", "focus-window", "--id", String(id)]);
         else if (isUmbriel) Quickshell.execDetached(["umbriel", "msg", "window-focus", String(id)]);
@@ -324,34 +332,6 @@ Singleton {
         } else if (event.WindowClosed) {
             windows = windows.filter(window => window.id !== event.WindowClosed.id);
         }
-    }
-
-    Process {
-        id: eventStream
-        running: root.isNiri
-        command: ["niri", "msg", "--json", "event-stream"]
-        stdout: SplitParser {
-            onRead: line => {
-                try {
-                    root.applyEvent(JSON.parse(line));
-                } catch (error) {
-                    console.warn("Niri IPC:", error);
-                }
-            }
-        }
-        onExited: {
-            root.workspaces = [];
-            root.windows = [];
-            root.casts = [];
-            if (root.isNiri)
-                reconnect.restart();
-        }
-    }
-
-    Timer {
-        id: reconnect
-        interval: 1000
-        onTriggered: eventStream.running = true
     }
 
     // Niri's CLI accepts a monitor-local index. A stable IPC id also lets

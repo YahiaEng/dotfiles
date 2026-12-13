@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>name</key>
+	<string>Atlas Paper</string>
+	<key>settings</key>
+	<array>
+		<dict>
+			<key>settings</key>
+			<dict>
+				<key>background</key>
+				<string>#B9A78D</string>
+				<key>foreground</key>
+				<string>#211C16</string>
+				<key>selection</key>
+				<string>#CDB897</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Comments</string>
+			<key>scope</key>
+			<string>comment, punctuation.definition.comment</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#45392E</string>
+				<key>fontStyle</key>
+				<string>italic</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Keywords</string>
+			<key>scope</key>
+			<string>keyword, storage, support.type</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#502C42</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Constants</string>
+			<key>scope</key>
+			<string>constant, variable.language</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#553311</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Strings</string>
+			<key>scope</key>
+			<string>string, markup.raw</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#244021</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Functions</string>
+			<key>scope</key>
+			<string>entity.name.function, support.function</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#1E3656</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Types and tags</string>
+			<key>scope</key>
+			<string>entity.name.type, entity.name.tag, entity.name.class</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#164047</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Variables and attributes</string>
+			<key>scope</key>
+			<string>variable, entity.other.attribute-name</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#403529</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Additions</string>
+			<key>scope</key>
+			<string>markup.inserted</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#244021</string>
+				<key>background</key>
+				<string>#B8B38D</string>
+			</dict>
+		</dict>
+		<dict>
+			<key>name</key>
+			<string>Deletions</string>
+			<key>scope</key>
+			<string>markup.deleted</string>
+			<key>settings</key>
+			<dict>
+				<key>foreground</key>
+				<string>#67231A</string>
+				<key>background</key>
+				<string>#C8A18E</string>
+			</dict>
+		</dict>
+	</array>
+</dict>
+</plist>

@@ -3,10 +3,7 @@
 // Ported from caelestia-dots/shell @ 1d0e5a5 (components/filedialog/),
 // vendored with provenance at .planning/notes/caelestia-filepicker/.
 //
-// WHAT THIS IS AND IS NOT: a file *picker*, not a file manager. It browses
-// and returns one path. It does not copy, move, rename or delete, and it
-// is not registered as any xdg handler — Thunar remains the file manager
-// (which is, per that task's own finding, exactly what Caelestia does too).
+// In-shell fallback for Settings when the FileChooser portal is unavailable.
 //
 // Usage — declare one inline and `open()` it; `accepted(path)` fires with
 // an absolute path, `rejected()` on cancel or window close:
@@ -141,10 +138,10 @@ LazyLoader {
 
         title: loader.title
         color: Colours.surface
-        implicitWidth: 1000
-        implicitHeight: 600
+        implicitWidth: Math.min(1000, (screen?.width || 1280) - 24)
+        implicitHeight: Math.min(600, Math.round((screen?.height || 800) * 0.78))
         minimumSize.width: 480
-        minimumSize.height: 340
+        minimumSize.height: Math.min(340, implicitHeight)
 
         // A window dismissed by its own titlebar must resolve the promise
         // too, or a caller awaiting `accepted`/`rejected` hangs forever.
@@ -153,7 +150,10 @@ LazyLoader {
                 loader.rejected();
         }
 
+        PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: "transparent"; z: 2 }
         Row {
+            focus: true
+            Keys.onEscapePressed: loader.close()
             anchors.fill: parent
             spacing: 0
 

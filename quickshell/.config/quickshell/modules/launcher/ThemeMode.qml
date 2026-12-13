@@ -10,11 +10,12 @@ Item {
     property string query: ""
     property var dismissCallback: null
     property bool previewEnabled: true
+    property bool returnToDesktopThemes: false
 
     property var entries: []
     property var results: []
     property bool submitted: false
-    readonly property string appliedTheme: currentTheme.text().trim()
+    readonly property string appliedTheme: AppearanceStyle.paletteName
     readonly property var selected: results[view.currentIndex]
     readonly property int count: results.length
     readonly property int columns: Math.max(1, count)
@@ -53,13 +54,6 @@ Item {
     onAppliedThemeChanged: updatePreview()
     onPreviewEnabledChanged: updatePreview()
     Component.onDestruction: Colours.previewPalette = null
-
-    FileView {
-        id: currentTheme
-        path: Quickshell.env("HOME") + "/.local/state/theme/current-theme"
-        watchChanges: true
-        onFileChanged: reload()
-    }
 
     Process {
         id: catalog
@@ -139,7 +133,7 @@ Item {
                         radius: 8
                         color: tile.palette.surfaceVariant
 
-                        Text {
+                        ShellText {
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: -parent.height * 0.13
                             text: "Aa"
@@ -168,7 +162,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     width: view.cardWidth
                     text: tile.modelData.label
                     color: tile.current ? Colours.onSurface : Colours.onSurfaceVariant
@@ -191,23 +185,25 @@ Item {
         }
     }
 
-    Text {
+    ShellText {
         anchors.centerIn: view
         visible: root.count === 0
-        text: catalog.running ? "Loading themes…" : root.entries.length === 0
-            ? "Couldn’t load themes" : "No matching themes"
+        text: catalog.running ? "Loading palettes…" : root.entries.length === 0
+            ? "Couldn’t load palettes" : "No matching palettes"
         color: Colours.onSurfaceVariant
         font.pixelSize: Design.settingsFontRow
     }
 
-    Text {
+    ShellText {
         id: controls
+        readonly property string escapeHint: root.returnToDesktopThemes ? "Esc Back"
+            : root.selected?.name === root.appliedTheme ? "Esc Close" : "Esc Cancel"
         anchors.top: view.bottom
         anchors.horizontalCenter: parent.horizontalCenter
         visible: root.count > 0
-        text: root.selected?.name === root.appliedTheme ? "Current theme  ·  ← → Preview  ·  Esc Close"
-            : root.selected?.palette ? "← → Preview  ·  Enter Apply  ·  Esc Cancel"
-            : "Preview unavailable  ·  Enter Apply  ·  Esc Cancel"
+        text: (root.selected?.name === root.appliedTheme ? "Current palette  ·  ← → Preview"
+            : root.selected?.palette ? "← → Preview  ·  Enter Apply" : "Preview unavailable  ·  Enter Apply")
+            + "  ·  " + escapeHint
         color: Colours.onSurfaceVariant
         font.pixelSize: Design.settingsFontSub
     }

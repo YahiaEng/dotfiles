@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import ".."
+import "../dashboard"
 
 Item {
     id: root
@@ -25,7 +26,7 @@ Item {
         ["Region", "Window", "Display", recording ? "Stop recording" : "Start recording" + (targets ? " · " + targets : "")]
     property int currentIndex: 0
     readonly property int count: actions.length
-    height: rows.height + (token ? 150 : 0)
+    implicitHeight: rows.height + (token ? 150 : 0)
     function activate() {
         const i = currentIndex;
         if (token) {
@@ -65,7 +66,7 @@ Item {
                 height: 40
                 radius: 8
                 color: root.currentIndex === index ? Colours.surfaceVariant : "transparent"
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.left: parent.left
                     anchors.leftMargin: 14

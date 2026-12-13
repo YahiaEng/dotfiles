@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland (Atlas cursor)
+Exec=uwsm start -e -D Hyprland -- /usr/lib/atlas-cursor/Hyprland
+TryExec=/usr/lib/atlas-cursor/Hyprland
+Type=Application
+DesktopNames=Hyprland

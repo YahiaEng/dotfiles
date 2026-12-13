@@ -1,4 +1,5 @@
 import QtQuick
+import "../"
 import "../dashboard"
 
 Item {
@@ -11,13 +12,26 @@ Item {
     required property bool vertical
 
     readonly property string shape: BarStyle.shape
-    readonly property bool numbered: shape === "bevel" || shape === "notch" || shape === "spine"
+    readonly property bool numbered: shape === "bevel" || shape === "notch" || shape === "spine" || shape === "stepped"
     readonly property color ink: urgent ? BarRoles.danger : BarRoles.shapeAccent
     readonly property color quiet: urgent ? BarRoles.danger : BarRoles.shapeQuiet
     readonly property color stroke: focused ? ink : quiet
 
-    width: vertical ? Design.barSlotHeight : Design.barSlotHeight + Design.spacingXs
-    height: Design.barSlotHeight
+    width: AppearanceStyle.pixel ? 36 : vertical ? Design.barSlotHeight : Design.barSlotHeight + Design.spacingXs
+    height: AppearanceStyle.pixel ? 36 : Design.barSlotHeight
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.shape === "stepped"
+        color: root.focused ? root.ink : AppearanceStyle.questFace(Colours.surface, "#102023", 0.38)
+        border.width: 1
+        border.color: root.focused ? Colours.primary : Colours.outline
+        Rectangle {
+            anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 1 }
+            height: 3
+            color: AppearanceStyle.questFace(parent.color, "#000000", 0.33)
+        }
+    }
 
     Loader {
         anchors.fill: parent
@@ -116,11 +130,12 @@ Item {
         anchors.horizontalCenterOffset: root.vertical && (root.shape === "spine" || root.shape === "notch") ? 2 : 0
         anchors.verticalCenterOffset: !root.vertical && root.shape === "spine" ? -3
             : (!root.vertical && root.shape === "notch" ? -2 : 0)
-        text: root.number === 10 ? "auto_awesome" : root.shape === "bevel" ? String(root.number).padStart(2, "0") : String(root.number)
-        font.family: root.number === 10 ? Design.symbolFontFamily : Qt.application.font.family
+        symbol: root.number === 10 ? "auto_awesome" : ""
+        text: symbol ? (pixelGlyph || symbol) : root.shape === "bevel" ? String(root.number).padStart(2, "0") : String(root.number)
         font.pixelSize: root.number === 10 ? Design.barGlyphSize : Design.barBodySize
         font.weight: Design.weightBody
-        color: root.focused && (root.shape === "bevel" || root.shape === "notch") ? BarRoles.onShapeAccent
+        color: root.focused && (root.shape === "bevel" || root.shape === "notch" || root.shape === "stepped")
+            ? (root.urgent ? Colours.onError : BarRoles.onShapeAccent)
             : (root.urgent || root.focused ? root.ink : BarRoles.capsuleFg)
     }
 }

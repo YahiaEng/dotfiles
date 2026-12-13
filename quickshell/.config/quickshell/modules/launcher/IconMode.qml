@@ -177,7 +177,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: tile.modelData
                     color: tile.active ? Colours.primary : Colours.onSurface
@@ -198,7 +198,7 @@ Item {
         }
     }
 
-    Text {
+    ShellText {
         anchors.centerIn: parent
         visible: root.count === 0
         text: root.pattern.length === 0 ? "No icon themes found" : ("Nothing matches “" + root.pattern + "”")

@@ -28,17 +28,8 @@
 --     dispatched directly against a real client and its `size` field
 --     shrank by exactly 30px on the x axis and 0 on y — the precise
 --     `resizeactive, -30 0` semantics, confirmed by live measurement.
---   - `hl.dsp.window.fullscreen(0)` / `hl.dsp.window.fullscreen(1)` both
---     accept a bare integer (matching the hyprlang arg literally) and
---     both visibly toggle a real client's `fullscreen`/`size`/`at` fields
---     between the tiled and filled state — the mechanism is proven live
---     and functioning; distinguishing "fullscreen" from "maximize" at the
---     single-tiled-window granularity available in the nested harness is
---     NOT MECHANICALLY VERIFIABLE beyond that (both produced the same
---     filled-output result with only one window present) — compensating
---     check: physically press Super+F and Super+Shift+F at the
---     end-of-phase human verification and confirm they read as distinct
---     (fullscreen vs maximize).
+--   - Use the named fullscreen modes so Hyprland distinguishes the
+--     maximize shortcut from fullscreen.
 --   - `hl.dsp.window.float({ action = "toggle" })` and `hl.dsp.window.kill()`
 --     both behaviourally confirmed (floating field flipped; client count
 --     dropped to zero) via direct `hyprctl dispatch 'hl.dsp....'` calls —
@@ -50,9 +41,9 @@
 
 local mainMod = "SUPER"
 local appLaunch = '"$HOME/.config/hypr/scripts/app-launch" '
-local terminal = appLaunch .. "kitty.desktop"
-local fileExplorer = appLaunch .. "thunar.desktop"
-local tui = appLaunch .. 'kitty --class yazi-fm --title "Yazi" -- yazi'
+local terminal = "atlas-terminal"
+local fileExplorer = appLaunch .. "dev.noctalia.luciole.desktop"
+local tui = 'atlas-terminal --app-id yazi-fm --title "Yazi" -- yazi'
 -- Quick task 260827-833 Task 7 (LOCK-01) — repointed onto the in-process
 -- Quickshell lock screen's own `lock` IPC target. The old external lock
 -- binary this replaced, along with its config, matugen template and
@@ -79,13 +70,13 @@ hl.bind(mainMod .. " + SHIFT + I", hl.dsp.exec_cmd(codeEditor)) -- Open code edi
 hl.bind(mainMod .. " + Q", hl.dsp.window.close()) -- Request a normal window close
 hl.bind(mainMod .. " + SHIFT + Q", hl.dsp.global("quickshell:power-menu")) -- Open power menu
 hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" })) -- Toggle floating
-hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen(0)) -- Toggle fullscreen
+hl.bind(mainMod .. " + F", hl.dsp.window.fullscreen({ mode = "fullscreen" })) -- Toggle fullscreen
 -- Quick task 260828-ah9 (D-02): Super+SHIFT+F now opens the Atelier on
 -- its Fonts tab. The maximize dispatch it displaced moves to
 -- Super+SHIFT+M, which was free (`Super+M` alone stays the media
 -- dashboard, `keybinds.lua` line ~303, untouched).
 hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd("qs ipc call appearance-window open fonts")) -- Open Appearance (Fonts)
-hl.bind(mainMod .. " + SHIFT + M", hl.dsp.window.fullscreen(1)) -- Toggle maximize
+hl.bind(mainMod .. " + SHIFT + M", hl.dsp.window.fullscreen({ mode = "maximized" })) -- Toggle maximize
 hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pseudo()) -- Toggle pseudotiling
 -- bind = $mainMod, J, togglesplit
 
@@ -454,7 +445,7 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 
 -- Scroll nicely in the terminal
 hl.window_rule({
-    name = "scroll-touchpad-kitty",
-    match = { class = "kitty" },
+    name = "scroll-touchpad-terminal",
+    match = { class = [[^(kitty|foot)$]] },
     scroll_touchpad = 1.5,
 })

@@ -11,7 +11,6 @@ Item {
     property var dismissCallback: null
     property string query: ""
     readonly property string home: Quickshell.env("HOME")
-    readonly property string picker: home + "/.config/hypr/scripts/wallpaper-picker.sh"
     signal searchRequested()
     signal filterChosen()
     property real stageHeight: 720
@@ -28,8 +27,8 @@ Item {
         stdout: StdioCollector { onStreamFinished: { if (text.trim()) root.hues = JSON.parse(text); } }
         onExited: root.scanning = false
     }
-    property var entries: []
-    property var cachedThumbs: ({})
+    readonly property var entries: WallpaperLibrary.entries
+    readonly property var cachedThumbs: WallpaperLibrary.thumbnails
     readonly property var favorites: Prefs.getValue("wallpaper.favorites")
     readonly property bool gridMode: Prefs.getValue("wallpaper.grid")
     property string themeFilter: ""
@@ -48,7 +47,7 @@ Item {
     readonly property int columns: gridMode ? Math.max(1, Math.floor(grid.width / 150)) : Math.max(1, count)
     property int currentIndex: 0
     readonly property string selection: filtered[currentIndex] || ""
-    property string activePath: ""
+    readonly property string activePath: WallpaperLibrary.activePath
     property string settledSelection: ""
     property string previewPath: ""
     property url previewImage: ""
@@ -73,27 +72,26 @@ Item {
             } else if (root.previewPath.includes("/live/")) startCurrent();
         }
     }
-    property bool loaded: false
     property bool ready: false
     property bool committed: false
+    property string requestedPath: ""
+    property string applyError: ""
+    readonly property string status: WallpaperLibrary.busy ? "Applying wallpaper…"
+        : applyError || WallpaperLibrary.catalogError
     readonly property bool posterOnly: AppLaunch.softwareRendering || Prefs.getValue("appearance.staticArtwork")
     readonly property real posterHeight: Math.min(stageHeight * 0.41, width * 0.42)
     readonly property real posterWidth: Math.min(width * 0.37, posterHeight * 1.56)
-    implicitHeight: themeRow.height + 8 + tools.height + 14 + (gridMode ? grid.height : posterHeight)
-    function pathFor(entry) { return home + "/Pictures/Wallpapers/" + entry; }
+    implicitHeight: themeRow.height + 8 + tools.height + statusCard.height + 14 + (gridMode ? grid.height : posterHeight)
+    function pathFor(entry) { return WallpaperLibrary.directory + "/" + entry; }
     function fileUrl(path) { return "file://" + path.split("/").map(encodeURIComponent).join("/"); }
     function star() {
         if (selection) Prefs.setValue("wallpaper.favorites", favorites.includes(selection)
             ? favorites.filter(e => e !== selection) : favorites.concat(selection));
     }
     function activate() {
-        if (!selection || committed) return;
-        committed = true;
-        InterfaceSounds.play("confirm");
-        dwell.stop();
-        previewPath = "";
-        AppLaunch.execDetached([picker, "--set", selection]);
-        if (dismissCallback) dismissCallback();
+        if (committed || !WallpaperLibrary.apply(selection)) return;
+        requestedPath = selection;
+        applyError = "";
     }
     onCurrentIndexChanged: if (ready && count) InterfaceSounds.play("tick")
     onFilteredChanged: currentIndex = Math.max(0, Math.min(currentIndex, filtered.length - 1))
@@ -101,29 +99,41 @@ Item {
         settledSelection = "";
         dwell.restart();
     }
-    Process {
-        command: [root.home + "/.config/hypr/scripts/atlas-wallpaper-thumb", "--catalog"]
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                root.loaded = true;
-                if (!text.trim()) return;
-                const library = JSON.parse(text);
-                root.cachedThumbs = library.thumbs;
-                root.activePath = library.active;
-                root.entries = library.entries;
-                const i = root.filtered.indexOf(root.activePath);
-                if (i >= 0) root.currentIndex = i;
-                gallery.align();
-                root.ready = true;
+    function startAtActive() {
+        if (ready || !WallpaperLibrary.loaded) return;
+        const activeTheme = themeOf(activePath);
+        if (AppearanceStyle.paper && (activeTheme === "paper" || activeTheme === "ink"))
+            themeFilter = activeTheme;
+        currentIndex = Math.max(0, filtered.indexOf(activePath));
+        gallery.align();
+        ready = true;
+    }
+    Component.onCompleted: {
+        startAtActive();
+        WallpaperLibrary.refresh();
+    }
+    Connections {
+        target: WallpaperLibrary
+        function onLoadedChanged() { root.startAtActive(); }
+        function onApplyFinished(path, succeeded) {
+            if (path !== root.requestedPath) return;
+            root.requestedPath = "";
+            if (!succeeded) {
+                root.applyError = WallpaperLibrary.applyError;
+                return;
             }
+            root.committed = true;
+            dwell.stop();
+            root.previewPath = "";
+            InterfaceSounds.play("confirm");
+            if (root.dismissCallback) root.dismissCallback();
         }
     }
     Timer {
         id: dwell
         interval: Motion.standardDuration
         onTriggered: {
-            if (!root.ready || root.committed) return;
+            if (!root.ready || root.committed || WallpaperLibrary.busy) return;
             root.settledSelection = root.selection;
             root.previewPath = root.selection === root.activePath ? "" : root.selection;
         }
@@ -249,10 +259,10 @@ Item {
             }
         }
         Rectangle {
-            visible: !!root.selection
+            visible: !!root.selection && (!AppearanceStyle.paper || !root.themeFilter)
             width: Math.min(245, root.width * 0.48, selectedTheme.implicitWidth + 24)
             height: 35
-            radius: 7
+            radius: AppearanceStyle.controlRadius(7)
             color: Qt.alpha(Colours.surface, 0.96)
             ShellText {
                 id: selectedTheme
@@ -270,9 +280,10 @@ Item {
         anchors.top: themeRow.bottom
         anchors.topMargin: 8
         anchors.horizontalCenter: parent.horizontalCenter
-        width: buttons.width + 12; height: 42; radius: 11
+        width: buttons.width + 12; height: 42; radius: AppearanceStyle.controlRadius(11)
         color: Qt.alpha(Colours.surface, 0.96)
         border.color: Qt.alpha(Colours.onSurface, 0.16)
+        PaperFrame { anchors.fill: parent; visible: AppearanceStyle.paper }
         Row {
             id: buttons
             anchors.centerIn: parent
@@ -328,5 +339,27 @@ Item {
             }
         }
     }
-    ShellText { anchors.centerIn: parent; visible: !root.count; text: root.scanning ? "Finding colors…" : root.loaded ? "No matching wallpapers" : "Loading wallpapers…"; color: Colours.onSurface; style: Text.Outline; styleColor: Colours.surface }
+    Rectangle {
+        id: statusCard
+        anchors.top: tools.bottom
+        anchors.topMargin: 4
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.max(0, Math.min(parent.width - 24, 520))
+        height: root.status ? statusText.implicitHeight + 12 : 0
+        visible: !!root.status
+        radius: AppearanceStyle.controlRadius(7)
+        color: WallpaperLibrary.busy ? Colours.surfaceContainerHigh : Colours.errorContainer
+
+        ShellText {
+            id: statusText
+            anchors.centerIn: parent
+            width: Math.max(0, parent.width - 20)
+            text: root.status
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            horizontalAlignment: Text.AlignHCenter
+            color: WallpaperLibrary.busy ? Colours.onSurface : Colours.onErrorContainer
+        }
+    }
+    ShellText { anchors.centerIn: parent; visible: !root.count && !root.status; text: root.scanning ? "Finding colors…" : WallpaperLibrary.loaded ? "No matching wallpapers" : "Loading wallpapers…"; color: Colours.onSurface; style: Text.Outline; styleColor: Colours.surface }
 }

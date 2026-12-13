@@ -166,7 +166,7 @@ SectionPopout {
                         anchors.centerIn: parent
                         width: Math.min(parent.width, parent.height) - 4
                         height: width
-                        radius: width / 2
+                        radius: AppearanceStyle.controlRadius(width / 2)
                         color: dayCell.modelData.isToday ? BarRoles.accent : "transparent"
                     }
                     ShellText {

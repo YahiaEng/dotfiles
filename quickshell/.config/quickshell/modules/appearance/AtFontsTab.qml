@@ -75,7 +75,7 @@ Item {
         return root._families[0];
     }
 
-    Text {
+    ShellText {
         anchors.centerIn: parent
         visible: root._families.length === 0
         text: AppearanceBackend.rawFontsProbed ? "No nerd fonts found" : "Loading fonts…"
@@ -182,7 +182,7 @@ Item {
                         anchors.margins: Design.spacingSm
                         spacing: Design.spacingXs
 
-                        Text {
+                        ShellText {
                             width: parent.width - countLabel.implicitWidth - Design.spacingXs
                             // The APPLIED family keeps its accent label
                             // colour regardless of selection-for-viewing —
@@ -195,7 +195,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        ShellText {
                             id: countLabel
                             text: railRow.modelData.active ? "active" : (railRow.modelData.variants.length + "")
                             color: railRow.selected ? Colours.onPrimaryContainer : Colours.onSurfaceVariant
@@ -229,10 +229,18 @@ Item {
 
         // ── Right pane — the specimen (defect 2b's fix: variants live
         //    HERE, not as separate rail rows). ────────────────────────
-        Column {
-            id: specimen
+        Flickable {
+            id: detailViewport
             width: parent.width - rail.width - grip.width
             height: parent.height
+            clip: true
+            contentHeight: specimen.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+        }
+        Column {
+            id: specimen
+            parent: detailViewport.contentItem
+            width: detailViewport.width
             padding: Design.spacingMd
             spacing: Design.spacingMd
 
@@ -272,7 +280,7 @@ Item {
 
             onEntryChanged: specimen.previewBehaviour = ""
 
-            Text {
+            ShellText {
                 width: specimen.width - specimen.padding * 2
                 text: specimen.entry ? (specimen.entry.family + " — " + (specimen._activeVariant ? specimen._activeVariant.rawName : "")) : ""
                 color: Colours.onSurfaceVariant
@@ -282,7 +290,7 @@ Item {
             }
 
             // Pangram, rendered in the currently previewed variant's font.
-            Text {
+            ShellText {
                 width: specimen.width - specimen.padding * 2
                 text: "Sphinx of black quartz, judge my vow"
                 font.family: specimen._activeVariant ? specimen._activeVariant.rawName : ""
@@ -293,7 +301,7 @@ Item {
             }
 
             // A short code sample.
-            Text {
+            ShellText {
                 width: specimen.width - specimen.padding * 2
                 text: "fn main() { let x = 42; println!(\"{}\", x); }"
                 font.family: specimen._activeVariant ? specimen._activeVariant.rawName : ""
@@ -309,7 +317,7 @@ Item {
             // cmap. Written as explicit `\u` escapes, never a literal
             // pasted glyph — a private-use codepoint is invisible in a
             // diff and in this file's own source.
-            Text {
+            ShellText {
                 text: "\uf015 \uf07b \ue725 \uf489 \uf013"
                 font.family: specimen._activeVariant ? specimen._activeVariant.rawName : ""
                 font.pixelSize: 20
@@ -366,7 +374,7 @@ Item {
                     width: ghostLabel.implicitWidth + Design.spacingMd
                     height: ghostLabel.implicitHeight + Design.spacingSm
 
-                    Text {
+                    ShellText {
                         id: ghostLabel
                         anchors.centerIn: parent
                         text: "Nerd Font"

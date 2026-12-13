@@ -27,7 +27,7 @@ Item {
     }
     Component {
       id: popupComponent
-      Menu {
+      AtlasMenu {
         onClosed: destroy()
         id: agenda
         popupType: Popup.Window

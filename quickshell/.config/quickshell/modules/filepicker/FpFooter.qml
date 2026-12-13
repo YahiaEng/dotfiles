@@ -29,7 +29,7 @@ Rectangle {
         anchors.margins: Design.spacingMd
         spacing: Design.spacingSm
 
-        Text {
+        ShellText {
             id: filterCaption
 
             anchors.verticalCenter: parent.verticalCenter
@@ -48,7 +48,7 @@ Rectangle {
             color: Colours.surface
             clip: true
 
-            Text {
+            ShellText {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -88,7 +88,7 @@ Rectangle {
             radius: 12
             color: cancelHover.containsMouse ? Colours.surface : "transparent"
 
-            Text {
+            ShellText {
                 id: cancelText
 
                 anchors.centerIn: parent
@@ -125,7 +125,7 @@ Rectangle {
                 }
             }
 
-            Text {
+            ShellText {
                 id: selectText
 
                 anchors.centerIn: parent

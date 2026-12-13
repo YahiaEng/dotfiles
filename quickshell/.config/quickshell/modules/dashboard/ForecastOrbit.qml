@@ -81,7 +81,7 @@ FocusScope {
                 y: orbit.compact ? 0 : (parent.height - height) * depth
                 scale: orbit.compact ? 1 : 0.72 + 0.28 * depth
                 z: depth
-                radius: 12
+                radius: AppearanceStyle.controlRadius(12)
                 color: index === orbit.selected ? Colours.primaryContainer : Colours.surfaceContainerHigh
                 border.color: index === orbit.selected ? Colours.primary : Colours.outline
                 Column {
@@ -114,6 +114,7 @@ FocusScope {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: orbit.backend ? orbit.backend.placeTime.slice(11, 16) : ""
                 color: Colours.onSurface
+                fontRole: "heading"
                 font.pixelSize: Design.fontHeading
             }
             ShellText {

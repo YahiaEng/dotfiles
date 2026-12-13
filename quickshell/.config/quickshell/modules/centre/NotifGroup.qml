@@ -91,7 +91,8 @@ Item {
 
     property real viewportTop: 0
     property real viewportBottom: 0
-    implicitHeight: headerRow.height + (expanded ? rowsColumn.implicitHeight + 6 : 0)
+    readonly property bool stacked: AppearanceStyle.mac && groupCount > 1 && !expanded
+    implicitHeight: headerRow.height + (expanded ? rowsColumn.implicitHeight + 6 : stacked ? 6 : 0)
     height: implicitHeight
     clip: true
     Behavior on height {
@@ -104,11 +105,31 @@ Item {
     }
 
     Rectangle {
+        visible: groupItem.stacked
+        anchors { left: headerRow.left; right: headerRow.right; bottom: headerRow.bottom; leftMargin: 8; rightMargin: 8; bottomMargin: -6 }
+        height: 24
+        radius: 11
+        color: Colours.surfaceContainer
+        border.color: Colours.outlineVariant
+    }
+    Rectangle {
         id: headerRow
         width: parent.width
-        height: 68
-        radius: 10
-        color: groupToggle.hovered || groupItem.expanded ? BarRoles.capsuleHover : BarRoles.capsule
+        height: AppearanceStyle.homeComputer ? 60 : 68
+        radius: AppearanceStyle.mac ? 15 : AppearanceStyle.controlRadius(10)
+        color: AppearanceStyle.pixel ? (groupToggle.hovered || groupItem.expanded
+            ? AppearanceStyle.questHeader : AppearanceStyle.questWell)
+            : groupToggle.hovered || groupItem.expanded ? BarRoles.capsuleHover
+            : AppearanceStyle.mac ? Colours.surfaceContainerHighest
+            : AppearanceStyle.windows ? Colours.surface : BarRoles.capsule
+        border.width: AppearanceStyle.pixel || AppearanceStyle.windows || AppearanceStyle.mac ? 1 : 0
+        border.color: groupItem.expanded ? Colours.primary : Colours.outlineVariant
+        HomeBevel {
+            anchors.fill: parent
+            visible: AppearanceStyle.homeComputer
+            face: groupItem.expanded ? Colours.primaryContainer : Colours.surface
+            inset: groupItem.expanded
+        }
         Basic.AbstractButton {
             id: groupToggle
             anchors.fill: parent
@@ -125,24 +146,29 @@ Item {
         }
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 10
+            anchors.margins: AppearanceStyle.homeComputer ? 7 : 10
             spacing: 10
             Item {
                 Layout.preferredWidth: 28
                 Layout.preferredHeight: 28
                 Image {
                     id: appIcon
+                    visible: !AppearanceStyle.homeComputer
                     anchors.fill: parent
                     source: groupItem.resolveAppIconSource(groupItem._first)
                     sourceSize: Qt.size(40, 40)
                     fillMode: Image.PreserveAspectFit
                 }
-                Text {
+                HomeIcon {
+                    anchors.fill: parent
+                    visible: AppearanceStyle.homeComputer
+                    glyph: groupItem._headerCritical ? "error" : "notifications"
+                }
+                ShellText {
                     anchors.centerIn: parent
-                    visible: appIcon.status !== Image.Ready
-                    text: groupItem._headerCritical ? "error" : "notifications"
+                    visible: !AppearanceStyle.homeComputer && appIcon.status !== Image.Ready
+                    symbol: groupItem._headerCritical ? "error" : "notifications"
                     color: groupItem._headerCritical ? BarRoles.danger : BarRoles.accent
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: 23
                 }
             }
@@ -151,26 +177,28 @@ Item {
                 spacing: 2
                 RowLayout {
                     Layout.fillWidth: true
-                    Text {
+                    ShellText {
                         Layout.fillWidth: true
                         text: groupItem.groupAppName || "Unknown"
                         textFormat: Text.PlainText
+                        heading: true
                         font.pixelSize: 17
-                        font.weight: Font.DemiBold
+                        font.weight: AppearanceStyle.homeComputer ? Font.Normal : Font.DemiBold
                         color: BarRoles.notifSurfaceFg
                         elide: Text.ElideRight
                     }
-                    Text {
+                    ShellText {
                         text: groupItem._first ? groupItem.relativeTimeLabel(groupItem._first.timestamp) : ""
                         color: BarRoles.capsuleFg
+                        fontRole: "readout"
                         font.pixelSize: Design.fontLabel
                     }
                     Rectangle {
                         implicitWidth: Math.max(22, countLabel.implicitWidth + 10)
                         implicitHeight: 21
-                        radius: 10
+                        radius: AppearanceStyle.controlRadius(10)
                         color: BarRoles.surfaceColour
-                        Text {
+                        ShellText {
                             id: countLabel
                             anchors.centerIn: parent
                             text: groupItem.groupCount
@@ -178,14 +206,13 @@ Item {
                             color: BarRoles.accent
                         }
                     }
-                    Text {
-                        text: groupItem.expanded ? "expand_less" : "expand_more"
+                    ShellText {
+                        symbol: groupItem.expanded ? "expand_less" : "expand_more"
                         color: BarRoles.capsuleFg
-                        font.family: Design.symbolFontFamily
                         font.pixelSize: 18
                     }
                 }
-                Text {
+                ShellText {
                     Layout.fillWidth: true
                     text: groupItem._first?.summary || groupItem._first?.body || ""
                     textFormat: Text.PlainText
@@ -200,18 +227,23 @@ Item {
                 implicitWidth: 34
                 implicitHeight: 34
                 Accessible.name: "Dismiss all notifications from " + (groupItem.groupAppName || "Unknown")
-                Basic.ToolTip.visible: hovered
-                Basic.ToolTip.text: "Dismiss group"
-                contentItem: Text {
-                    text: "delete_sweep"
+                ThemedToolTip { visible: clearGroup.hovered; text: "Dismiss group" }
+                contentItem: Item {
+                    HomeIcon { anchors.centerIn: parent; width: 22; height: 22; visible: AppearanceStyle.homeComputer; glyph: "delete_sweep" }
+                    ShellText {
+                        anchors.fill: parent
+                        visible: !AppearanceStyle.homeComputer
+                        text: "delete_sweep"
                     font.family: Design.symbolFontFamily
                     font.pixelSize: 21
                     color: clearGroup.hovered ? BarRoles.danger : BarRoles.capsuleFg
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
+                    }
                 }
                 background: Rectangle {
-                    radius: width / 2
+                    radius: AppearanceStyle.controlRadius(width / 2)
+                    HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; face: parent.color; inset: clearGroup.down }
                     color: clearGroup.hovered || clearGroup.visualFocus ? BarRoles.capsuleHover : BarRoles.surfaceColour
                 }
                 onClicked: groupItem.clearGroupRequested(groupItem.groupAppName)
@@ -230,10 +262,11 @@ Item {
                 required property var modelData
                 width: rowsColumn.width
                 height: details.implicitHeight + 22
-                radius: 9
-                color: BarRoles.notifSurfaceHover
+                radius: AppearanceStyle.mac ? 13 : AppearanceStyle.controlRadius(9)
+                color: AppearanceStyle.windows || AppearanceStyle.mac ? Colours.surfaceContainer : BarRoles.notifSurfaceHover
                 border.color: BarRoles.capsuleTrack
                 readonly property var actions: NotifServer.historyActions(modelData.key)
+                readonly property var labeledActions: actions.filter(action => action.identifier === "default" || action.text.trim().length > 0)
                 readonly property string picture: groupItem.pictureSource(modelData.image)
                 readonly property bool hasPicture: picture !== ""
                 readonly property bool capture: hasPicture && /screenshot|screen[ -]?capture|flameshot|spectacle|截屏/i.test(
@@ -242,13 +275,14 @@ Item {
                 readonly property bool inView: groupItem.viewportBottom > groupItem.viewportTop
                     && topInGroup + height > groupItem.viewportTop && topInGroup < groupItem.viewportBottom
 
+                HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; inset: true; face: Colours.surface }
                 ColumnLayout {
                     id: details
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 11 }
                     spacing: 6
                     RowLayout {
                         Layout.fillWidth: true
-                        Text {
+                        ShellText {
                             Layout.fillWidth: true
                             text: message.modelData.summary
                             textFormat: Text.PlainText
@@ -257,7 +291,7 @@ Item {
                             font.weight: Font.DemiBold
                             color: message.modelData.urgency === NotificationUrgency.Critical ? BarRoles.danger : BarRoles.notifSurfaceFg
                         }
-                        Text {
+                        ShellText {
                             text: groupItem.relativeTimeLabel(message.modelData.timestamp)
                             color: BarRoles.capsuleFg
                             font.pixelSize: Design.fontLabel
@@ -267,16 +301,16 @@ Item {
                             implicitWidth: 30
                             implicitHeight: 30
                             Accessible.name: "Dismiss notification"
-                            contentItem: Text {
+                            contentItem: ShellText {
                                 text: "close"; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                                 font.family: Design.symbolFontFamily; font.pixelSize: 18
                                 color: dismiss.hovered ? BarRoles.danger : BarRoles.capsuleFg
                             }
-                            background: Rectangle { radius: 15; color: dismiss.hovered || dismiss.visualFocus ? BarRoles.capsule : "transparent" }
+                            background: Rectangle { radius: AppearanceStyle.controlRadius(15); color: dismiss.hovered || dismiss.visualFocus ? BarRoles.capsule : "transparent" }
                             onClicked: groupItem.clearNotificationRequested(message.modelData.key ?? String(message.modelData.id))
                         }
                     }
-                    Text {
+                    ShellText {
                         Layout.fillWidth: true
                         visible: text.length > 0
                         text: message.modelData.body || ""
@@ -302,13 +336,13 @@ Item {
                     }
                     Flow {
                         Layout.fillWidth: true
-                        visible: message.actions.length > 0
+                        visible: message.labeledActions.length > 0
                         spacing: 5
                         Repeater {
-                            model: message.actions
+                            model: message.labeledActions
                             InboxButton {
                                 required property var modelData
-                                label: modelData.text
+                                label: modelData.text.trim() || qsTr("Open")
                                 onClicked: NotifServer.invokeSessionAction(message.modelData.key, modelData.identifier)
                             }
                         }

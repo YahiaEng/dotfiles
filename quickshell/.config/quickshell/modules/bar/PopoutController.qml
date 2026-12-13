@@ -72,14 +72,16 @@ Singleton {
     property var defaultBar: null
     property var otherBars: []
     property var selectedBar: null
-    readonly property var activeBar: selectedBar ?? defaultBar
-    readonly property var rootScreen: activeBar?.screen ?? null
-    readonly property bool rootAttached: activeBar?._welded ?? false
-    readonly property real rootOuterInset: !activeBar ? 0
-        : activeBar.vertical ? activeBar.margins.right : activeBar.margins.top
-    readonly property real rootInset: rootOuterInset + (activeBar?.reservedZoneExtent ?? 0)
-    readonly property real rootSlabWidth: !activeBar ? 0
-        : activeBar.vertical ? activeBar._weldSlabWidth : activeBar._weldSlabDepth
+    readonly property var activeBar: available(selectedBar) ? selectedBar : available(defaultBar) ? defaultBar : null
+    readonly property var rootScreen: activeBar ? activeBar.screen : null
+    readonly property bool rootAttached: activeBar ? activeBar._welded : false
+    readonly property real rootOuterInset: activeBar ? (activeBar.vertical ? activeBar.margins.right : activeBar.margins.top) : 0
+    readonly property real rootInset: rootOuterInset + (activeBar ? activeBar.reservedZoneExtent : 0)
+    readonly property real rootSlabWidth: activeBar ? (activeBar.vertical ? activeBar._weldSlabWidth : activeBar._weldSlabDepth) : 0
+
+    function available(bar) {
+        return !!bar && bar.visible && Quickshell.screens.includes(bar.screen);
+    }
 
     function barForScreen(screen) {
         if (!screen)
@@ -94,7 +96,7 @@ Singleton {
     }
 
     function selectBar(bar, force) {
-        if (!bar || (bar !== activeBar && pinnedSection !== "" && !force))
+        if (!available(bar) || (bar !== activeBar && pinnedSection !== "" && !force))
             return false;
         if (bar !== activeBar)
             selectedBar = bar;
@@ -102,6 +104,7 @@ Singleton {
     }
 
     onActiveBarChanged: closeNow()
+    onRootScreenChanged: closeNow()
 
     // The popout publishes its clamped body span for the vertical bulge.
     property real openTop: 0
@@ -113,7 +116,7 @@ Singleton {
     // loaders racing — then sets openSection. This is the first of the
     // two places openSection is ever assigned.
     function open(sectionId) {
-        if (!root.isValidSection(sectionId))
+        if (!root.activeBar || !root.isValidSection(sectionId))
             return false;
         if (root.openSection === sectionId)
             return true;
@@ -175,6 +178,8 @@ Singleton {
     // with motion off still lands here immediately: `requestDismiss()`
     // emits `dismissFinished` straight away in that case.
     function closeNow() {
+        if (!root.openSection && !root.pinnedSection)
+            return;
         root.pinnedSection = "";
         root.openSection = "";
         console.log("popout: dismiss");
@@ -202,20 +207,11 @@ Singleton {
         root.dashboardRequested(tabIndex);
     }
 
-    // powerMenuRequested (Phase 20 Plan 06 Task 2, QPOWER-01/D-20-22) — a
-    // THIRD wayfinding seam, reusing this exact mechanism rather than
-    // inventing a second one. `ClockActionsCapsule.qml`'s `powerCell`
-    // lives inside a capsule instantiated through a loader with no
-    // declarative path of its own to shell.qml's window root, identically
-    // to the panel/dashboard case above; PowerMenu is a top-level
-    // LazyLoader toggle rather than a popout-family member, so it earns
-    // its own signal instead of overloading `panelRequested`'s
-    // popout-section semantics. Bar.qml relays this the same way it
-    // already relays the two above.
-    signal powerMenuRequested()
+    // Each desktop's bar sends its own display to the shared session menu.
+    signal powerMenuRequested(var screen)
 
-    function requestPowerMenu() {
-        root.powerMenuRequested();
+    function requestPowerMenu(screen) {
+        root.powerMenuRequested(screen ?? null);
     }
 
     // Operator request (2026-08-21): the settings trigger's HOVER opens the
@@ -239,7 +235,7 @@ Singleton {
     // Defaults true because there is no reveal animation yet — this is
     // the one half of D-18-19 this plan cannot prove today, named rather
     // than quietly assumed.
-    readonly property bool barSettled: !!activeBar && activeBar.barRendered && !activeBar.barTransitionRunning
+    readonly property bool barSettled: activeBar ? activeBar.barRendered && !activeBar.barTransitionRunning : false
 
     // Set true by the first pointer move reported on a settled bar; reset
     // to false whenever barSettled goes false, through an explicit change

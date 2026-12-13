@@ -141,9 +141,10 @@ theme_engine_wallpaper_extract_frame() {
     [[ -s "$dest" ]]
 }
 
-# theme_engine_wallpaper_autoset <name>
+# theme_engine_wallpaper_autoset <name> [default-still]
 theme_engine_wallpaper_autoset() {
     local name="$1"
+    local default_still="${2:-}"
 
     # D-11: dynamic mode keeps wallpaper -> palette direction; auto-set is
     # static-only. Never touch current.jpg for either Material You name.
@@ -220,7 +221,9 @@ theme_engine_wallpaper_autoset() {
     # back to either, the caller falls through to the empty-chosen guard
     # below and the current wallpaper is left untouched (never-a-dead-end).
     if [[ -z "$chosen" ]]; then
-        if [[ -n "$images" ]]; then
+        if [[ -n "$default_still" && $'\n'"$images"$'\n' == *$'\n'"$default_still"$'\n'* ]]; then
+            chosen="$default_still"
+        elif [[ -n "$images" ]]; then
             chosen=$(head -n1 <<< "$images")
         elif [[ "$dead_live_entry" -eq 0 && -n "$live_entries" ]]; then
             chosen=$(head -n1 <<< "$live_entries")

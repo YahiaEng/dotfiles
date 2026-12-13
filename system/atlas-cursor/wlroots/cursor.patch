@@ -1,0 +1,184 @@
+diff --git a/types/wlr_cursor.c b/types/wlr_cursor.c
+index 8d0d774..b678e0a 100644
+--- a/types/wlr_cursor.c
++++ b/types/wlr_cursor.c
+@@ -3,6 +3,8 @@
+ #include <limits.h>
+ #include <math.h>
+ #include <stdlib.h>
++#include <stdio.h>
++#include <time.h>
+ #include <wayland-server-core.h>
+ #include <wlr/types/wlr_cursor.h>
+ #include <wlr/types/wlr_fractional_scale_v1.h>
+@@ -67,6 +69,7 @@ struct wlr_cursor_output_cursor {
+ 	// only when using an XCursor as the cursor image
+ 	struct wlr_xcursor *xcursor;
+ 	size_t xcursor_index;
++	bool atlas_enter, atlas_lean;
+ 	struct wl_event_source *xcursor_timer;
+ };
+ 
+@@ -101,6 +104,11 @@ struct wlr_cursor_state {
+ 	// only when using an XCursor as the cursor image
+ 	struct wlr_xcursor_manager *xcursor_manager;
+ 	char *xcursor_name;
++    int64_t entered_ms;
++    struct {
++        int64_t tick;
++        double dx;
++    } movement[10];
+ };
+ 
+ struct wlr_cursor *wlr_cursor_create(void) {
+@@ -308,6 +316,14 @@ static void output_cursor_move(struct wlr_cursor_output_cursor *output_cursor) {
+ 		output_x, output_y);
+ }
+ 
++static int64_t atlas_now(void) {
++    struct timespec now;
++    clock_gettime(CLOCK_MONOTONIC, &now);
++    return (int64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
++}
++
++static void atlas_update(struct wlr_cursor_output_cursor *oc);
++
+ static void cursor_warp_unchecked(struct wlr_cursor *cur,
+ 		double lx, double ly) {
+ 	assert(cur->state->layout);
+@@ -316,13 +332,26 @@ static void cursor_warp_unchecked(struct wlr_cursor *cur,
+ 		return;
+ 	}
+ 
+-	cur->x = lx;
++	double dx = lx - cur->x;
++    if (dx != 0 && cur->state->xcursor_name) {
++        int64_t tick = atlas_now() / 10;
++        size_t slot = tick % 10;
++        if (cur->state->movement[slot].tick != tick) {
++            cur->state->movement[slot].tick = tick;
++            cur->state->movement[slot].dx = 0;
++        }
++        cur->state->movement[slot].dx += dx;
++    }
++    cur->x = lx;
+ 	cur->y = ly;
+ 
+ 	struct wlr_cursor_output_cursor *output_cursor;
+ 	wl_list_for_each(output_cursor, &cur->state->output_cursors, link) {
+ 		output_cursor_move(output_cursor);
+-	}
++        if (dx != 0 && output_cursor->atlas_lean) {
++            atlas_update(output_cursor);
++        }
++    }
+ }
+ 
+ /**
+@@ -450,6 +479,7 @@ void wlr_cursor_move(struct wlr_cursor *cur, struct wlr_input_device *dev,
+ }
+ 
+ static void cursor_output_cursor_reset_image(struct wlr_cursor_output_cursor *output_cursor) {
++	output_cursor->atlas_lean = output_cursor->atlas_enter = false;
+ 	output_cursor->xcursor = NULL;
+ 	output_cursor->xcursor_index = 0;
+ 	if (output_cursor->xcursor_timer != NULL) {
+@@ -490,7 +520,11 @@ static void output_cursor_set_xcursor_image(struct wlr_cursor_output_cursor *out
+ 
+ static int handle_xcursor_timer(void *data) {
+ 	struct wlr_cursor_output_cursor *output_cursor = data;
+-	size_t i = (output_cursor->xcursor_index + 1) % output_cursor->xcursor->image_count;
++	if (output_cursor->atlas_lean || output_cursor->atlas_enter) {
++        atlas_update(output_cursor);
++        return 0;
++    }
++    size_t i = (output_cursor->xcursor_index + 1) % output_cursor->xcursor->image_count;
+ 	output_cursor_set_xcursor_image(output_cursor, i);
+ 	return 0;
+ }
+@@ -520,6 +554,47 @@ static void output_cursor_set_xcursor_image(struct wlr_cursor_output_cursor *out
+ 	wl_event_source_timer_update(output_cursor->xcursor_timer, image->delay);
+ }
+ 
++// The pose bank holds 21 angles. Link hands optionally carry two facet
++// colors per angle. Ordinary client-owned buffers never enter this path.
++static void atlas_update(struct wlr_cursor_output_cursor *oc) {
++    struct wlr_cursor_state *state = oc->cursor->state;
++    int64_t now = atlas_now(), elapsed = now - state->entered_ms;
++    size_t count = oc->xcursor->image_count, index;
++    int next = 0;
++    if (oc->atlas_lean) {
++        double dx = 0;
++        for (size_t i = 0; i < 10; ++i) {
++            if (now / 10 - state->movement[i].tick < 10 && state->movement[i].dx != 0) {
++                dx += state->movement[i].dx;
++                next = 10;
++            }
++        }
++        double v = fmin(1, fabs(dx) / 500);
++        int pose = 10 + lround(copysign(10 * v * (2 - v), dx));
++        size_t colors = count / 21;
++        index = pose * colors;
++        if (colors == 2 && elapsed < 90) {
++            index += elapsed >= 30;
++            if (!next) next = elapsed < 30 ? 30 - elapsed : 90 - elapsed;
++        }
++    } else {
++        index = elapsed / 30;
++        if (index >= count - 1) index = count - 1;
++        else next = 30 - elapsed % 30;
++    }
++    if (index != oc->xcursor_index) {
++        struct wlr_xcursor_image *image = oc->xcursor->images[index];
++        wlr_output_cursor_set_buffer(oc->output_cursor, wlr_xcursor_image_get_buffer(image),
++            image->hotspot_x, image->hotspot_y);
++        oc->xcursor_index = index;
++    }
++    if (next > 0 && !oc->xcursor_timer) {
++        oc->xcursor_timer = wl_event_loop_add_timer(oc->output_cursor->output->event_loop,
++            handle_xcursor_timer, oc);
++    }
++    if (oc->xcursor_timer) wl_event_source_timer_update(oc->xcursor_timer, next);
++}
++
+ static void cursor_output_cursor_update(struct wlr_cursor_output_cursor *output_cursor) {
+ 	struct wlr_cursor *cur = output_cursor->cursor;
+ 	struct wlr_output *output = output_cursor->output_cursor->output;
+@@ -620,7 +695,28 @@ static void cursor_output_cursor_update(struct wlr_cursor_output_cursor *output_
+ 			}
+ 		}
+ 
+-		output_cursor->xcursor = xcursor;
++		if (manager->name && strncmp(manager->name, "Atlas-Facet-", 12) == 0) {
++            const char *canonical = name;
++            if (!strcmp(name, "left_ptr") || !strcmp(name, "arrow")) canonical = "default";
++            if (!strcmp(name, "hand2")) canonical = "pointer";
++            char private_name[128];
++            snprintf(private_name, sizeof(private_name), "atlas-lean-%s", canonical);
++            struct wlr_xcursor *bank = wlr_xcursor_manager_get_xcursor(manager, private_name, scale);
++            if (bank && (bank->image_count == 21 || bank->image_count == 42)) {
++                output_cursor->atlas_lean = true;
++            } else {
++                snprintf(private_name, sizeof(private_name), "atlas-enter-%s", canonical);
++                bank = wlr_xcursor_manager_get_xcursor(manager, private_name, scale);
++                output_cursor->atlas_enter = bank && bank->image_count == 5;
++            }
++            if (output_cursor->atlas_enter || output_cursor->atlas_lean) {
++                output_cursor->xcursor = bank;
++                output_cursor->xcursor_index = SIZE_MAX;
++                atlas_update(output_cursor);
++                return;
++            }
++        }
++        output_cursor->xcursor = xcursor;
+ 		output_cursor_set_xcursor_image(output_cursor, 0);
+ 	} else {
+ 		wlr_output_cursor_set_buffer(output_cursor->output_cursor, NULL, 0, 0);
+@@ -664,6 +760,7 @@ void wlr_cursor_set_xcursor(struct wlr_cursor *cur,
+ 
+ 	cur->state->xcursor_manager = manager;
+ 	cur->state->xcursor_name = strdup(name);
++	cur->state->entered_ms = atlas_now();
+ 
+ 	cursor_update_outputs(cur);
+ }

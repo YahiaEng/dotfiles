@@ -102,6 +102,7 @@
 # layout.*")`.
 module qs.modules.dashboard
 ShellText 1.0 ShellText.qml
+ShellTile 1.0 ShellTile.qml
 singleton Design 1.0 Design.qml
 singleton WeatherPalette 1.0 WeatherPalette.qml
 singleton ToggleState 1.0 ToggleState.qml
@@ -148,3 +149,13 @@ WidgetArt 1.0 WidgetArt.qml
 TerminalScene 1.0 TerminalScene.qml
 AgendaDate 1.0 AgendaDate.qml
 AgendaSetup 1.0 AgendaSetup.qml
+
+QuestTitleBar 1.0 QuestTitleBar.qml
+
+QuestQuickSettings 1.0 QuestQuickSettings.qml
+QuestJournalAction 1.0 QuestJournalAction.qml
+QuestJournalRow 1.0 QuestJournalRow.qml
+QuestMedia 1.0 QuestMedia.qml
+QuestPerformance 1.0 QuestPerformance.qml
+QuestWeather 1.0 QuestWeather.qml
+HomeSystemPanel 1.0 HomeSystemPanel.qml

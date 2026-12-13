@@ -280,7 +280,7 @@ Item {
                     // The battery line. Absent entirely on a machine with no
                     // battery — the D-41 overturn — rather than reserving a
                     // slot that will never fill.
-                    Text {
+                    ShellText {
                         width: parent.width
                         elide: Text.ElideRight
                         visible: root.batteryPresent
@@ -303,7 +303,7 @@ Item {
 
     // ── One hero: a 270° arc, its reading in the sweep's own gap, and the
     //    device's name along the card's foot ──────────────────────────────
-    component HeroArc: Rectangle {
+    component HeroArc: ShellTile {
         id: ha
 
         required property string label
@@ -361,7 +361,7 @@ Item {
         // In the sweep's gap, under the figure. Positioned as a fraction of
         // the ring rather than an absolute offset so it tracks `arcDiameter`
         // if that is ever retuned.
-        Text {
+        ShellText {
             anchors.top: heroDial.top
             anchors.topMargin: Math.round(root.arcDiameter * 0.66)
             anchors.horizontalCenter: heroDial.horizontalCenter
@@ -375,7 +375,7 @@ Item {
             color: Colours.onSurfaceVariant
         }
 
-        Text {
+        ShellText {
             id: footText
             anchors.left: parent.left
             anchors.right: parent.right
@@ -391,7 +391,7 @@ Item {
     }
 
     // ── One slow reading: heading, number, bar, detail ──────────────────
-    component BarTile: Rectangle {
+    component BarTile: ShellTile {
         id: bt
 
         required property string label
@@ -423,7 +423,7 @@ Item {
                 accent: bt.accent
             }
 
-            Text {
+            ShellText {
                 text: bt.populated ? bt.valueText : "—"
                 font.pixelSize: root.fontHeading
                 font.weight: root.weightEmphasis
@@ -437,7 +437,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: root.spacingSm
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
 
                 Rectangle {
@@ -456,7 +456,7 @@ Item {
                 }
             }
 
-            Text {
+            ShellText {
                 width: parent.width
                 elide: Text.ElideRight
                 text: bt.populated ? bt.detailText : "Unavailable"
@@ -477,16 +477,15 @@ Item {
 
         spacing: root.spacingXs
 
-        Text {
+        ShellText {
             width: root.iconSizeMd
             horizontalAlignment: Text.AlignHCenter
-            text: th.symbol
-            font.family: root.symbolFontFamily
+            symbol: th.symbol
             font.pixelSize: root.iconSizeMd
             color: th.accent
         }
 
-        Text {
+        ShellText {
             anchors.verticalCenter: parent.verticalCenter
             text: th.label
             font.pixelSize: root.fontBody
@@ -505,16 +504,15 @@ Item {
 
         spacing: root.spacingXs
 
-        Text {
+        ShellText {
             width: root.iconSizeMd
             horizontalAlignment: Text.AlignHCenter
-            text: rl.symbol
-            font.family: root.symbolFontFamily
+            symbol: rl.symbol
             font.pixelSize: root.fontBody
             color: rl.accent
         }
 
-        Text {
+        ShellText {
             anchors.verticalCenter: parent.verticalCenter
             text: rl.text_
             font.pixelSize: root.fontBody

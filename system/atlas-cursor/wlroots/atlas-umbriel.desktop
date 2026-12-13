@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Umbriel (Atlas cursor)
+Exec=uwsm start -e -D umbriel -- /usr/lib/atlas-cursor/umbriel
+TryExec=/usr/lib/atlas-cursor/umbriel
+Type=Application
+DesktopNames=umbriel

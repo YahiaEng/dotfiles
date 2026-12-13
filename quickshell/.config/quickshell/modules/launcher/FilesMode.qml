@@ -20,12 +20,13 @@ import Quickshell
 import Quickshell.Io
 import ".."
 import "."
+import "../dashboard"
 
 Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: Math.min(320, Math.max(resultsList.count, 1) * 40)
+    implicitHeight: Math.min(320, Math.max(resultsList.count, 1) * 40)
 
     readonly property string pattern: LauncherState.queryArg.trim()
     property var results: []
@@ -94,7 +95,7 @@ Item {
             radius: 8
             color: root.currentIndex === fileDelegate.index ? Colours.surfaceVariant : "transparent"
 
-            Text {
+            ShellText {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter

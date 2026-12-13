@@ -10,6 +10,8 @@ if ! command -v codium &>/dev/null; then
     exit 1
 fi
 
+"$HOME/.config/theme-engine/product-icons/install"
+
 EXTENSIONS=(
     "Catppuccin.catppuccin-vsc"
     "Catppuccin.catppuccin-vsc-icons"

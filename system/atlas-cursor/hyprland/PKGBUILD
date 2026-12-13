@@ -1,0 +1,52 @@
+pkgname=atlas-cursor-hyprland
+pkgver=0.57.2
+pkgrel=3
+pkgdesc="Hyprland with Atlas cursor and workspace motion"
+arch=(x86_64)
+license=(BSD-3-Clause)
+depends=("hyprland=$pkgver" uwsm)
+makedepends=(git cmake ninja hyprwayland-scanner)
+source=("git+https://github.com/hyprwm/Hyprland.git#commit=11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947"
+        "git+https://github.com/hyprwm/hyprcursor.git#commit=9e6916077f3c6c20419e8e405c51952fc37aaa5b"
+        hyprcursor.patch cursor.patch atlas-hyprland.desktop
+        workspace-motion.patch workspace-motion.glsl default.desktop stock.desktop)
+sha256sums=(SKIP SKIP 7910716026191e36de5e09bc714ff317b74227e18d09211b462d513170828c4c 8494b1420951848aeeb3521d4a13a57a59b7a88cf2964699620b5e660198c506 7f695ecc91af3552c4c6b78ce43bff9b502b732911c1c65a6f965239f827d69b 089083cf4c1e7c13fbdbeecee7dbd69c5ffac3f6b9eff41cff419f70d36d331a 16b4b6a6d787221def4a25ff23eb723c8d347b2aa42255d7594fe67132703578 7aac2518c6b36688b6dd1eea7d5aefacf113ba0e18145a4af5e59a639a379de4 2779878ff79c1935a936af67120454fdd7afadd3a56593573c27abea85074689)
+_libdir=atlas-cursor
+if [[ ${ATLAS_CURSOR_WSL:-0} == 1 ]]; then
+    pkgname=atlas-cursor-hyprland-wsl
+    _libdir=atlas-cursor-wsl
+    source+=(https://raw.githubusercontent.com/weaselway/weaselway/v1.9.1/nix/hyprland-0.57-modeset-buffer-size.patch)
+    sha256sums+=(0c7babd9e58a0685c239caac1d716e07c08f074d350a940ff03839cd32d1a8f3)
+fi
+prepare() {
+    git -C hyprcursor apply "$srcdir/hyprcursor.patch"
+    cd Hyprland
+    if [[ ${ATLAS_CURSOR_WSL:-0} == 1 ]]; then
+        git apply "$srcdir/hyprland-0.57-modeset-buffer-size.patch"
+    fi
+    git submodule update --init --depth=1
+    git apply "$srcdir/cursor.patch"
+    git apply "$srcdir/workspace-motion.patch"
+    {
+        printf '%s\n' 'R"ATLAS('
+        cat "$srcdir/workspace-motion.glsl"
+        printf '%s\n' ')ATLAS"'
+    } > src/render/AtlasWorkspaceMotion.inc
+}
+build() {
+    cmake -S hyprcursor -B cursor-build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build cursor-build --target hyprcursor
+    cmake -S Hyprland -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON -DCMAKE_INSTALL_RPATH='$ORIGIN'
+    cmake --build build --target Hyprland
+}
+package() {
+    install -Dm755 cursor-build/libhyprcursor.so.0 "$pkgdir/usr/lib/$_libdir/libhyprcursor.so.0"
+    install -Dm755 build/Hyprland "$pkgdir/usr/lib/$_libdir/Hyprland"
+    if [[ ${ATLAS_CURSOR_WSL:-0} != 1 ]]; then
+        install -Dm644 atlas-hyprland.desktop -t "$pkgdir/usr/share/wayland-sessions"
+        install -Dm644 default.desktop "$pkgdir/usr/local/share/wayland-sessions/hyprland-uwsm.desktop"
+        install -Dm644 stock.desktop "$pkgdir/usr/share/wayland-sessions/atlas-hyprland-stock.desktop"
+    fi
+    install -Dm644 hyprcursor/LICENSE "$pkgdir/usr/share/licenses/$pkgname/hyprcursor-LICENSE"
+    install -Dm644 Hyprland/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

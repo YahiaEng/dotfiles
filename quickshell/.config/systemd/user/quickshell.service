@@ -114,6 +114,7 @@
 Description=Quickshell shell root (bar, panels, overview)
 PartOf=graphical-session.target
 After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
 StartLimitIntervalSec=60
 StartLimitBurst=5
 

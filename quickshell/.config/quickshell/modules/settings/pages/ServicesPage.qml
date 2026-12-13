@@ -30,7 +30,7 @@ PageBase {
 
         StepperRow {
             label: "Weather refresh"
-            subtext: "How often the weather forecast refreshes (minutes)"
+            subtext: "Minutes between forecast updates"
             from: 5
             to: 120
             stepSize: 5
@@ -39,9 +39,8 @@ PageBase {
         }
         StepperRow {
             label: "News cache lifetime"
-            subtext: Prefs.getValue("services.newsTtlMinutes") === 0
-                ? "0 = follow news-sources.json's own ttl_minutes"
-                : "How long fetched news stays cached before refetching (minutes)"
+            subtext: Prefs.getValue("services.newsTtlMinutes") === 0 ? "Follow feed configuration" : "Minutes to keep cached news"
+            helpText: "A value of 0 uses the cache lifetime configured in news-sources.json."
             from: 0
             to: 1440
             stepSize: 5
@@ -50,7 +49,7 @@ PageBase {
         }
         StepperRow {
             label: "System stats refresh"
-            subtext: "CPU, memory and GPU update interval (seconds)"
+            subtext: "Seconds between resource samples"
             from: 1
             to: 10
             stepSize: 1

@@ -1,6 +1,6 @@
 # Atlas Shell · Desktop v3
 
-Atlas Shell is a Quickshell desktop for Arch Linux and Arch WSL2. It combines wallpaper-driven themes with a choice of rails, taskbar or dock. Hyprland is the default compositor. Native Arch also supports Niri and offers experimental Mango and Umbriel sessions.
+Atlas Shell is a Quickshell desktop for Arch Linux and Arch WSL2. Each desktop theme remembers its color palette, wallpaper and appearance settings. Hyprland is the default compositor. Native Arch also supports Niri and offers experimental Mango and Umbriel sessions.
 
 The latest Atlas Shell is on `main`. The `v2` branch archives the previous desktop. [Design study](.planning/research/desktop-v3-serpantinum.md) · [Interactive case study](docs/desktop-v3/dist/index.html)
 
@@ -11,19 +11,58 @@ The latest Atlas Shell is on `main`. The `v2` branch archives the previous deskt
 | Open | What to try |
 | --- | --- |
 | **Super**, then type | Search applications, shell actions and Settings together. Try an app name, “wallpaper” or “interface volume”. Enter opens the selected result. Choose the Google row or press Ctrl+Enter to send the typed query to your default browser. Typing searches locally. |
-| **Super+, → Audio → Interface sounds** | Choose KDE Ocean, KDE Oxygen, Ubuntu Yaru, Kenney · Tactile or Kenney · Glass. Each maps a consistent recording to each action, including switching on and off, launching, placing, resizing, dismissing and undoing. [Recording credits and licenses](quickshell/.config/quickshell/assets/sounds/SOURCES.md). Choose a Preview action to audition a cue, or use Preview sound to replay it. Control and notification sounds have separate switches and a shared volume. |
+| **Super+, → Input → Cursor** | Atlas offers Facet and Comet. Pixel Quest, Windows, macOS, Home Computer and Paper each supply their own cursor. Each follows the theme accent and comes in 24, 28, 32, 40, 48 and 64 logical pixels. Directional tilt and state animation can be switched independently. Move across the light and dark previews or select a shape to see its frames. |
+| **Super+, → Audio → Interface sounds** | On Atlas, choose KDE Ocean, KDE Oxygen, Ubuntu Yaru, Kenney · Tactile or Kenney · Glass. Each maps a consistent recording to each action, including switching on and off, launching, placing, resizing, dismissing and undoing. [Recording credits and licenses](quickshell/.config/quickshell/assets/sounds/SOURCES.md). Choose a Preview action to audition a cue, or use Preview sound to replay it. Control and notification sounds have separate switches and a shared volume. |
 | **Super+D → Quick Controls** | Use the tune button beside the tiles to add, remove or reorder tiles. The notification center shares this layout. The optional Audio output tile opens the mixer. |
-| **Right-click the desktop → Edit desktop widgets** | Open **Widgets** to add Glyph rain for falling terminal characters, Wire terrain for an animated mesh, Steam train for a passing locomotive, Atlas for a halftone world map, or Alpine print for a mountain illustration. The clock, forecast, player, calendar, uptime and analog dial are also available. All three animations follow the live palette. Static artwork freezes them. In the editor, drag the face to move a widget or drag any edge or corner to resize it. The editor toolbar’s **Snap to grid** switch shows a 24-pixel grid. Widgets follow your pointer freely and snap when you release. Done saves the arrangement for that display. The editor is also in the Style menu. |
-| **Main menu → Learn → Keybinds** | Search the active compositor’s configured shortcuts by action or chord. On Mango, Niri and Umbriel the result identifies Atlas actions and native compositor actions. Choose **View all keybinds** for the keyboard reference. |
-| **Super+, → Bar → Desktop layout** | Choose Linux rails, the macOS dock or the Windows taskbar. Windows places Start and Task View together and opens the mixer and month calendar above the tray. The calendar links to Notifications. Start shares its pinned apps with the taskbar. The dock opens an application grid and raises an app’s last active window. Right-click an app for its windows and pinning, or middle-click to launch the application again. |
+| **Right-click the desktop → Edit desktop widgets** | Choose **Widgets** to add a focus timer, CPU and memory monitor, local-time skyline, pixel railway, or one of the existing widgets. The timer shares its session with the bar. A wider monitor shows recent CPU and memory usage. **Static artwork** freezes the animated scenes. Select a widget to reveal its handles, drag its face to move it, or drag an edge or corner to resize it. **Snap to grid** aligns the widget on release. Layouts are saved per display. |
+| **Main menu → Learn → Keybinds** | Browse all configured shortcuts for the active compositor, search by action or chord, and press **Enter** to copy the selected shortcut. |
+| **Super+T** | Browse six desktops with launcher and panel previews. Press **Enter** or select the button beside the preview name to switch. **Customize colors** opens the palette picker for your current desktop. |
 | **Super+1–9 / Super+0** | Select a numbered workspace or the reserved AI workspace. Hold Shift to move the focused window (the focused column on Niri). Umbriel has six destinations per display, ordered **1, 2, 3, 4, 5, AI**. Both **Super+6** and **Super+0** select AI. On Hyprland, Niri and Mango the Linux bar shows 1–6 and AI, plus extra workspaces in use. |
 | **Super+Tab on Hyprland** | Windows opens Task View with desktops along the bottom. macOS places Spaces along the top and labels each window underneath. Use the arrows and Enter to select, or **+** to create a desktop. Linux uses the full workspace grid. Mango, Niri and Umbriel list each workspace and its windows in the Atlas switcher. [Watch both layouts](docs/desktop-v3/dist/captures/desktop-layouts.mp4) |
 | **Super+W** | The gallery opens on the active wallpaper. Browse with arrows, scroll or drag, or use **All themes** to select a collection. Each grid tile shows its theme. The swatches filter by image color. Switch to Grid, type to filter, and star a wallpaper to keep it in Favorites. A settled selection previews on the current output. Enter applies it and Escape cancels. The gallery plays the selected movie muted. Grid, static artwork mode and the Windows viewer use posters. |
 | **Super+D → Weather** | Choose a day, then tap, swipe or use the arrows to bring an hour forward. Rotate starts the orbit. Pin adds a forecast to the current display. Position opens the desktop editor. Expand it for the next four hours and cache age. |
 | **Super+M → Equalizer** | The route under the selectors shows where the selected stream is playing, including its active port when reported. **EQ active** appears when that stream goes through Atlas to a connected output. Select a stream and its output, then choose **Apply to stream** to enable the ten bands. Warm, Vocal and Bright apply curves to the selected stream. Flat resets its gains. Bypass returns the stream to its original device when available. When playback pauses, Atlas keeps the last playing app selected. If it closes, transport and artwork follow the remaining player. The Spectrum button switches between the strip and radial display. Software-rendered sessions sample 16 bands at 20 Hz while playing. |
+| **Super → Style → Color palettes** | Browse palettes on the current desktop. Use the arrows to preview colors, Enter to apply the palette and its wallpaper, or Escape to cancel. |
+| **Super+, → Appearance → Desktop theme** | Switch desktops or restore the appearance saved before entering Pixel Quest. Cursor size, pins, sound volume and mute stay with your account. |
+| **Paper → Notes** | Open the current workspace’s notes from the top bar or desktop margin. Use **+** to add a note and **Pin to workspace** to leave it in the margin. **Settings → Appearance → Paper stock** switches between Paper and Ink. |
 | **Super+, → Appearance** | Liquid Glass shows the live backdrop through translucent shell windows on acrylic-capable Hyprland. The floating dock and Settings sidebar have curved, pointer-lit edges. The sidebar, Appearance Atelier and Package Workbench use the wallpaper for refraction when the compositor cannot supply a live lens. Static artwork pauses ambient weather movement and uses still wallpaper previews. [Compare Blur and Liquid Glass](docs/desktop-v3/atlas-window-material.webp) |
-| **Super+, → Window manager** | Atlas, Smooth and Elastic control motion. Atlas matches the nine upstream Hyprland overrides, including full workspace slides and 80% window scale-ins. Niri, Mango and Umbriel translate each style into native window and workspace transitions. Their separate Animation speed control scales the timing. Mango keeps immediate window closing in all three styles. Saved Snap and Serpantinum selections resolve to Atlas. |
+| **Style → Desktop theme** | Atlas, Windows, macOS, Home Computer, Paper and Pixel Quest each apply their own motion. Color palettes keep the active desktop’s motion. |
 | **Super+, then Ctrl+F** | Search Settings by feature or shortcut. Use the arrow keys and Enter to focus a matching control. Alt+Left returns to the same query and highlighted result. At narrow widths the destination button switches between the page and its navigation while retaining the current page. |
+
+From the terminal, run `~/.config/theme-engine/theme-apply --desktop atlas`, replacing `atlas` with `pixel-quest`, `windows` or `macos` as needed. Use `theme-apply --palette dracula` or the existing positional `theme-apply dracula` to change colors.
+
+Home Computer adds a raised bottom bar and a **Program Cabinet**. The bar shows workspaces with open windows and the current workspace, using the apps in each workspace for its title. **Super+Tab** opens a lightweight list of workspaces and windows, with arrow keys and **Enter** to select. Open the cabinet from the bottom bar or Super menu. **Work** and **Media** have their own pins. **Edit pins** changes the current workspace’s tools. The running row focuses open windows in that workspace. The desktop cabinet appears when the workspace is empty.
+
+The Windows Start panel shares pins with the taskbar. The clock opens the calendar and notifications, and the tray opens Quick Settings. On macOS, the Dock and top menu bar open Spotlight and Control Center.
+
+Each desktop supplies its own typography, prompt, interface sounds and cursor. Switch palettes under **Settings → Appearance** to recolor the current desktop. Paper and Ink share the same typography and controls.
+
+Paper opens its menus and panels from their top-bar buttons. **Super+W** offers the artwork for the current Paper stock. [Wallpaper credits and licenses](wallpapers/Pictures/Wallpapers/Paper-credits.md)
+
+| Desktop | Interface | Terminal and prompt | Default cursor |
+| --- | --- | --- | --- |
+| Atlas | Adwaita Sans | FiraCode Nerd Font Mono, segmented | Facet |
+| Pixel Quest | Pixeloid Sans | Pixeloid Mono, stepped | Pixel |
+| Windows | Carlito | CaskaydiaCove Nerd Font Mono, compact command strip | Windows |
+| macOS | Inter | IBM Plex Mono, minimal | macOS |
+| Home Computer | Cozette shell interface, Noto Sans app interface | Cozette Terminal, boxed | Home Computer |
+| Paper | EB Garamond headings, Liberation Sans body | Liberation Mono, ruled | Nib |
+
+The interface face is also the managed GTK and Qt default. Kitty updates its managed face in open windows, and Starship picks up the prompt on the next command. Fish honors an explicit `STARSHIP_CONFIG`. Atlas keeps a saved terminal face from the font picker, and app-specific font settings take precedence within their apps.
+
+Choose **Foot** or **Kitty** under **Settings → Apps → Terminal**. Foot is the default for new launches. **Super+Return**, file-manager actions and interactive Atlas commands follow this choice. Newly opened Foot windows use the committed Atlas colors and terminal font. Fastfetch uses text artwork in both terminals. **Learn → Keybinds** opens the themed shortcut browser, where selecting a shortcut copies its chord.
+
+Pixel Quest uses a three-part HUD and a tiled bottom rail with Apps and Dashboard. The shell and GTK use mixed-case Pixeloid Sans. Kitty, fixed-width readouts and the system monospace default use Pixeloid Mono. Kitty defaults to 13.5 pt for this desktop. Reopen applications that cache their font settings at startup. The status icons are vector outlines from the approved study, with Pixelarticons supplying additional shell symbols. [Pixeloid](https://ggbot.itch.io/pixeloid-font) · [Pixelarticons](https://github.com/halfmage/pixelarticons)
+
+Pixel Quest opens Activity in a centered two-lane dashboard. Media, Performance and Weather offer compact views with a **Details** button for their full controls. Click the HUD’s Wi-Fi, Ethernet or audio status to open Quick Settings.
+
+Fresh Pixel Quest profiles start with Arborealis Dusk. Arborealis Daylight is available in the wallpaper gallery. Both are the original 5120×2880 images by chjones from the KDE Plasma wallpaper competition, distributed under CC BY-SA 4.0. Existing wallpaper selections are preserved. [Arborealis source](https://discuss.kde.org/t/arborealis-wallpaper-submission/4145), [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
+
+VSCodium reads the workbench colors and the bundled Pixel Quest product icons. Relaunch Qt Widgets apps to load the Kvantum style and Zen to load its generated userChrome. Starship updates at the next prompt and Zellij watches its pane configuration.
+
+**Super+E** opens Luciole on Hyprland, Mango, Umbriel and Niri. Luciole also handles folder links and Open and Save dialogs from apps that use the desktop portal, including **Wallpaper → Browse** and **Security → Scan target** in Atlas Settings. Existing Thunar installations and preferences remain available. You can change the folder association in **Settings → Apps → File manager**.
+
+In Luciole, **Automatic** follows the Atlas palette while the file manager and chooser are open. Both also pick up the desktop style’s interface font and size. The **Atlas-Desktop** icon choice in Appearance Atelier follows the current desktop style and uses Papirus for icons outside the six Atlas file sets. [Luciole theming](https://docs.noctalia.dev/luciole/theming/)
 
 ### Native sessions and login
 
@@ -31,16 +70,18 @@ The latest Atlas Shell is on `main`. The `v2` branch archives the previous deskt
 | --- | --- | --- |
 | Hyprland 0.57.2 | Default native Arch and Arch WSL2 desktop | Physical shell entry points and nested desktop interactions. Atlas keeps the viewer’s software-rendering path. |
 | Niri 26.04 | `./install.sh --niri` | Native login from v2, plus nested Atlas picker, Settings, player, workspace reversal and lock. |
-| Mango 0.19.6 | `./install.sh --mango` | Experimental native profile. Two-output layers, fullscreen isolation, tagged workspaces, notifications, lock recovery and a ScreenCast portal frame. |
+| Mango 0.19.11 | `./install.sh --mango` | Experimental native profile. Two-output layers, fullscreen isolation, tagged workspaces, notifications, lock recovery and a ScreenCast portal frame. |
 | Umbriel 0.1.0, revision `a01c6b6d0366` | `./install.sh --umbriel` | Experimental native profile. Two-output layers, fullscreen isolation, workspace switching, notifications, lock recovery and a ScreenCast portal frame through the share picker. |
 
-Install optional sessions after the shared desktop and Stow packages. Add `--plan` to see their dependencies. Umbriel uses the AUR packages `umbriel-git` and `xdg-desktop-portal-umbriel-git`. Select the corresponding Atlas session in SDDM. **Super+Shift+Space** opens the menu, **Super+Space** opens Apps, and **Super+Tab** opens Atlas on the focused display. Select a workspace with the arrows and Enter, press its number, or click a window to focus it. **Settings → Window manager** controls tiled-window spacing, borders and transition speed separately for each installed session. Workspace and display controls use each compositor’s own facilities. WSL continues to use Hyprland.
+Install optional sessions after the shared desktop and Stow packages. Add `--plan` to see their dependencies. Umbriel uses the AUR packages `umbriel-git` and `xdg-desktop-portal-umbriel-git`. Select the corresponding Atlas session in SDDM. **Super+Shift+Space** opens the menu, **Super+Space** opens Apps, and **Super+Tab** opens Atlas on the focused display. Select a workspace with the arrows and Enter, press its number, or click a window to focus it. **Settings → Window manager** controls tiled-window spacing and borders separately for each installed session. Workspace and display controls use each compositor’s own facilities. WSL continues to use Hyprland.
 
 UWSM waits for each compositor’s IPC socket and starts Atlas and its wallpaper service. Cold SDDM logins in a disposable Arch guest displayed the bar and saved wallpaper for all three sessions, including when each compositor’s startup script exited immediately. Run `hypr/.config/hypr/scripts/tests/atlas-session-layout.py` to check installation and native layout configuration. Its `--live` check compares the overview with the running compositor.
 
 **Print** opens the capture panel. **Shift+Print** captures the focused window and **Ctrl+Print** captures its display. Choose **Copy**, **Save**, or **Annotate** after taking a screenshot. In Satty, **Enter** saves the annotated image to `~/Pictures/Screenshots/`. **Alt+Print** toggles Atlas recording. The stop button appears in the active bar layout and in the capture panel. Hyprland offers region and display selection when the recorder supports its outputs. Other backends use the ScreenCast portal picker. Recording preferences are in Settings → Session.
 
 **Super+C** opens clipboard history. Select a row to preview it, then press **Enter** to copy the original bytes. **Pin** keeps a separate copy through history eviction. Image entries also offer **Open in Satty**. **Super+Shift+C** opens the confirmation for clearing history or clearing everything including pins.
+
+Notification popups follow the active bar style. Hover to pause the timeout. Click the message to run the sender’s default action or expand a message that has none. The chevron opens the full text and actions. The close button clears the popup and keeps the message in the inbox.
 
 In unified search, enter `focus 25m` and select **Start focus**. Click the countdown in the bar, dock, or taskbar to pause, resume, end the session, or silence notification popups. Manual Do Not Disturb is independent of focus.
 
@@ -50,7 +91,7 @@ An active microphone, camera, or screen share adds a capture indicator to each b
 
 Run `hypr/.config/hypr/scripts/tests/atlas-shortcuts.py --captures /tmp/atlas-shortcut-review` from an installation with all four compositors to exercise the keyboard shortcuts in disposable sessions. Add `--session mango`, `--session umbriel`, `--session niri`, or `--session hyprland` to test one session. The test writes screenshots and compositor logs to the selected directory.
 
-On Mango, release either **Super** key on its own to open the Atlas menu. **Super+N** opens notification history, **Super+A** opens the audio panel, and **Super+E** opens Files. Use **Super+arrow** to focus a tiled neighbor and **Super+Shift+arrow** to move the window. **Super+1–9** selects a tag and **Super+Shift+1–9** moves the focused window to it. Mango draws windows without a colored border and removes a closed window immediately. Its workspace and opening animations remain enabled.
+On Mango, release either **Super** key on its own to open the Atlas menu. **Super+N** opens notification history, **Super+A** opens the audio panel, and **Super+E** opens Files. Use **Super+arrow** to focus a tiled neighbor and **Super+Shift+arrow** to move the window. **Super+1–9** selects a tag and **Super+Shift+1–9** moves the focused window to it. Mango draws tiled windows without a colored border by default. Window and workspace motion follow the desktop theme.
 
 On Umbriel, new scrolling columns open at the full workspace width inside the configured clearance. Run `umbriel outputs` to see the active refresh rate and supported modes. To save a mode for one monitor, put its `[output."Config name"]` section in `~/.config/umbriel-local.toml`, substituting the reported monitor identity, and set e.g. `mode = "2560x1440@164.999"`. Umbriel reloads the file when saved.
 
@@ -173,7 +214,9 @@ cd ~/dotfiles
 
 `--plan` shows the packages and platform-specific setup without making changes. Rerun the same install and Stow commands to update an existing checkout. Stow keeps your saved theme, monitor overrides, and local VSCodium settings. A fresh profile starts with Catppuccin. Add personal wallpapers under `~/Pictures/Wallpapers/` and use **Style → Wallpaper** to choose one.
 
-On native Arch and Arch WSL2, Hyprland loads dynamic cursors at startup. After a Hyprland upgrade, the next compositor login automatically opens a Kitty window if the plugin needs rebuilding. Enter your sudo password when prompted. The helper rebuilds and loads the plugin, then closes the window. A current build loads silently. On WSL2, reconnecting the Windows viewer can reuse the running compositor, so this check runs when the Linux desktop session itself starts.
+The installer builds the pinned Atlas compositor with cursor and workspace effects. On native Arch, the existing managed SDDM entry selects that build. Choose the **stock recovery** entry to start the distribution compositor. On WSL2 the session launcher selects the private Hyprland binary with the Weaselway display patch. Set `ATLAS_STOCK_COMPOSITOR=1` in the launcher environment to use stock Hyprland. Existing installations can build the renderer with `system/atlas-cursor/install hyprland` (or `niri`, `mango`, `umbriel`). Applications that supply their own cursor surfaces control their presentation. Relaunch applications that cache the old theme. The Atlas Hyprland renderer shows border resize hints at interior tile divisions and floating edges. Stock Hyprland limits compositor border hints to focused floating windows. Kitty shows the text pointer over the editable Codex prompt.
+
+Stock Hyprland loads the dynamic cursors plugin at startup. After a Hyprland upgrade, the next compositor login automatically opens a Kitty window if the plugin needs rebuilding. Enter your sudo password when prompted. The helper rebuilds and loads the plugin, then closes the window. A current build loads silently. On WSL2, reconnecting the Windows viewer can reuse the running compositor, so this check runs when the Linux desktop session itself starts.
 
 ### System checkpoints
 
@@ -222,7 +265,7 @@ Log out and select **Niri** in the Atlas greeter (**Niri (dotfiles, UWSM)** in t
 
 Niri shares the Quickshell bar, launcher, theme, wallpaper, panels and lock screen. Tap **Super** or press **Super+Shift+Space** for the main menu. **Super+Space** opens Apps, **Super+Tab** opens the Atlas workspace switcher, and **Super+F1** shows its hotkeys. Niri’s numbered destinations and AI workspace have global names. Their shortcuts and bar buttons follow them across displays. Additional dynamic workspaces appear on their own display. A lone tiled window fills the usable workspace with the usual gaps. **Super+Shift+F** widens the focused column, and **Super+F** enters fullscreen.
 
-Use **Settings → Display**, **Input**, or **Window manager** to open `~/.config/niri-local.kdl` for Niri-specific overrides. Niri applies valid edits live. The Niri profile locks after ten minutes of idle time and before sleep. Gaming Mode and the desktop recording toggle are available in Hyprland. The animation picker applies to Quickshell and the active compositor in all four sessions.
+Use **Settings → Display**, **Input**, or **Window manager** to open `~/.config/niri-local.kdl` for Niri-specific overrides. Niri applies valid edits live. The Niri profile locks after ten minutes of idle time and before sleep. Gaming Mode and the desktop recording toggle are available in Hyprland. Desktop themes apply their motion to Quickshell and the active compositor in all four sessions.
 
 ### Arch WSL2 with Weaselway
 
@@ -269,7 +312,7 @@ The virtual displays default to 1× scale. The idle lock stays enabled while Win
 
 | Binding              | Action                    |
 |:---------------------|:--------------------------|
-| `Super + Return`     | Open Kitty terminal       |
+| `Super + Return`     | Open terminal (Foot by default) |
 | `Super` (tap)        | Open Start in the Windows layout or the shell menu in Linux and macOS layouts |
 | `Super + Q`          | Close window              |
 | `Super + F`          | Toggle fullscreen         |

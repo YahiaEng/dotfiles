@@ -326,8 +326,7 @@ BarCapsule {
             // reflows when an async icon resolves late.
             ShellText {
                 anchors.centerIn: parent
-                text: "apps"
-                font.family: Design.symbolFontFamily
+                symbol: "apps"
                 font.pixelSize: Design.barGlyphSize
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
@@ -473,8 +472,7 @@ BarCapsule {
                 spacing: Design.spacingXs / 2
 
                 ShellText {
-                    text: "expand_more"
-                    font.family: Design.symbolFontFamily
+                    symbol: "expand_more"
                     font.pixelSize: Design.barGlyphSize
                     textFormat: Text.PlainText
                     elide: Text.ElideRight

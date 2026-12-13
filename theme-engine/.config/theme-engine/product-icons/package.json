@@ -1,0 +1,17 @@
+{
+  "name": "pixel-quest",
+  "publisher": "atlas",
+  "version": "1.0.0",
+  "engines": {
+    "vscode": "^1.60.0"
+  },
+  "contributes": {
+    "productIconThemes": [
+      {
+        "id": "atlas-pixel",
+        "label": "Pixel Quest",
+        "path": "./icons.json"
+      }
+    ]
+  }
+}

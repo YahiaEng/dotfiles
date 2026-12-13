@@ -30,11 +30,15 @@ Control {
     // `label` is dynamic (e.g. a Repeater over live data).
     property string indexLabel: root.label
     property string subtext: ""
+    property string helpText: ""
     property string icon: ""
     // Each entry: { value: "<raw>", display: "<label>" }
     property var model: []
     property string currentValue: ""
+    property int preferredChoiceWidth: 0
+    property string activationSound: "click"
     signal selected(value: string)
+    onSelected: if (activationSound) InterfaceSounds.play(activationSound)
 
     // Busy state (operator, idle-row UX follow-up): "the edited row
     // shows a small spinner/'Applying…' state during the script's
@@ -130,9 +134,8 @@ Control {
             visible: root.icon.length > 0
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
-            text: root.icon
+            symbol: root.icon
             color: Colours.onSurfaceVariant
         }
 
@@ -145,11 +148,9 @@ Control {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
-            ShellText {
+            SettingsLabel {
                 text: root.label
-                font.pixelSize: Design.settingsFontRow
-                color: Colours.onSurface
-                elide: Text.ElideRight
+                helpText: root.helpText
                 width: parent.width
             }
             ShellText {
@@ -175,9 +176,11 @@ Control {
             // Fixed, not content-derived (Design.settingsPillWidth) — see
             // that token's own note. Content-sizing made the pill jump as
             // the selection changed and made sibling rows disagree.
-            implicitWidth: Math.min(Design.settingsPillWidth, Math.round(root.width * 0.35), 195)
+            implicitWidth: root.preferredChoiceWidth > 0
+                ? Math.min(root.preferredChoiceWidth, Math.round(root.width * 0.45))
+                : Math.min(Design.settingsPillWidth, Math.round(root.width * 0.35), 195)
             implicitHeight: 32
-            radius: 7
+            radius: AppearanceStyle.controlRadius(7)
             color: Colours.surfaceVariant
             border.width: 1
             border.color: Colours.outline
@@ -205,9 +208,8 @@ Control {
                 ShellText {
                     visible: root.busy
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd
-                    text: "progress_activity"
+                    symbol: "progress_activity"
                     color: Colours.onSurfaceVariant
 
                     RotationAnimation on rotation {
@@ -237,7 +239,7 @@ Control {
             MouseArea {
                 anchors.fill: parent
                 enabled: !root.busy
-                onClicked: optionsMenu.popup()
+                onClicked: root.openMenu()
             }
         }
     }
@@ -248,8 +250,9 @@ Control {
     // property unique to this row type among the five primitives). Same
     // guard as the mouse path: no-op while a write is already in flight.
     function openMenu() {
-        if (!root.busy)
-            optionsMenu.popup();
+        if (!root.busy && root.enabled)
+            optionsMenu.popup(dropdownPill, dropdownPill.width - optionsMenu.width,
+                              dropdownPill.height + Design.spacingXs);
     }
 
     // Operator live-pass item 10 (FAIL — "the theme selection menu is
@@ -286,14 +289,15 @@ Control {
     // test (operator, third live-pass — see the MenuItem `background`
     // below for the full finding and the border-ring fix that
     // ultimately replaced this section's original fill-based one).
-    Menu {
+    AtlasMenu {
         id: optionsMenu
+        margins: Design.spacingXs
 
-        implicitWidth: Math.max(200, dropdownPill.implicitWidth)
+        implicitWidth: Math.max(200, root.preferredChoiceWidth, dropdownPill.implicitWidth)
 
         background: Rectangle {
             implicitWidth: optionsMenu.implicitWidth
-            radius: 12
+            radius: AppearanceStyle.controlRadius(12)
             color: Colours.surfaceVariant
             border.width: 1
             border.color: Colours.outline
@@ -379,7 +383,7 @@ Control {
                 // Kept the `Behavior` here on that basis, matching every
                 // other `rowFocused` ring in this module.
                 background: Rectangle {
-                    radius: 8
+                    radius: AppearanceStyle.controlRadius(8)
                     // Operator round 4, item 3 — the border ring above
                     // was the ONLY feedback this background ever painted;
                     // a press (`down`) got NOTHING until `highlighted`

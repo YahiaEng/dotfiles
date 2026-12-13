@@ -56,7 +56,7 @@ Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: Math.min(360, Math.max(root.count, 1) * 40)
+    implicitHeight: Math.min(360, Math.max(root.count, 1) * 40)
 
     property var dismissCallback: null
     property bool unified: false
@@ -214,29 +214,39 @@ Item {
 
             width: commandListView.width
             height: 40
-            radius: 8
-            color: root.currentIndex === commandDelegate.index ? Colours.surfaceVariant : "transparent"
+            readonly property bool selected: root.currentIndex === index
+            radius: AppearanceStyle.controlRadius(8)
+            color: selected ? (AppearanceStyle.pixel ? Colours.primaryContainer : Colours.surfaceVariant) : "transparent"
+            border.width: selected && AppearanceStyle.pixel ? 1 : 0
+            border.color: Colours.primary
 
-            // The leaf's own name leads; its root sits right-aligned as a
-            // quieter category column. Both are `MenuTree.qml` strings with
-            // Font Awesome Private Use Area codepoints baked in, so both need
-            // the Nerd Font — the default application font renders that range
-            // as tofu, which is `MenuMode.qml`'s own recorded finding.
-            Text {
+            function displayLabel(label: string): string {
+                return label.replace(/^[\uE000-\uF8FF]\s*/u, "");
+            }
+
+            ShellText {
+                id: leafIcon
+                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                symbol: commandDelegate.modelData.node.icon ?? ""
+                font.pixelSize: 19
+                color: Colours.onSurfaceVariant
+            }
+
+            ShellText {
                 id: leafLabel
-                anchors.left: parent.left
+                anchors.left: leafIcon.right
                 anchors.verticalCenter: parent.verticalCenter
-                anchors.leftMargin: 12
+                anchors.leftMargin: 8
                 anchors.right: trailLabel.left
                 anchors.rightMargin: Design.spacingSm
-                text: commandDelegate.modelData.node.text || ""
+                text: commandDelegate.displayLabel(commandDelegate.modelData.node.text || "")
                 color: Colours.onSurface
-                font.family: "FiraCode Nerd Font"
-                font.pixelSize: 15
+                fontRole: "body"
+                font.pixelSize: AppearanceStyle.pixel ? Design.fontBody : 15
                 elide: Text.ElideRight
             }
 
-            Text {
+            ShellText {
                 id: trailLabel
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
@@ -245,10 +255,10 @@ Item {
                 // squeeze the name it is qualifying down to an ellipsis.
                 width: Math.min(implicitWidth, commandDelegate.width / 2)
                 horizontalAlignment: Text.AlignRight
-                text: commandDelegate.modelData.trail
+                text: commandDelegate.displayLabel(commandDelegate.modelData.trail || "")
                 color: Colours.onSurfaceVariant
-                font.family: "FiraCode Nerd Font"
-                font.pixelSize: 13
+                fontRole: "body"
+                font.pixelSize: AppearanceStyle.pixel ? Design.fontLabel : 13
                 elide: Text.ElideLeft
             }
 

@@ -41,6 +41,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Wayland
 import "../dashboard"
+import "../"
 
 PanelWindow {
     id: tooltipRoot
@@ -48,12 +49,14 @@ PanelWindow {
     // ── Public contract — set entirely by BarTooltipHost. ───────────────
     property string text: ""
     property bool vertical: false
+    property bool bottomBar: false
     property real triggerCentre: 0
     property string tipId: ""
 
     // ── Layer posture — copied from BarDrawer.qml. ───────────────────────
     anchors {
-        top: true
+        top: !tooltipRoot.bottomBar
+        bottom: tooltipRoot.bottomBar
         left: !tooltipRoot.vertical
         right: tooltipRoot.vertical
     }
@@ -64,12 +67,14 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell-bartip-" + tooltipRoot.tipId
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
     focusable: false
+    mask: Region {}
     color: "transparent"
 
-    // ── Geometry — content-sized: the label plus Design.spacingSm per
-    //    side horizontally, Design.spacingXs per side vertically. ────────
-    implicitWidth: tipLabel.implicitWidth + Design.spacingSm * 2
-    implicitHeight: tipLabel.implicitHeight + Design.spacingXs * 2
+    // Wrap against the requested width so the height is ready for the
+    // first layer-shell configure, including the final line and padding.
+    implicitWidth: Math.min(Math.ceil(tipLabel.implicitWidth + Design.spacingSm * 2), 440,
+        Math.max(1, (screen?.width ?? 440) - Design.barSideMargin * 2))
+    implicitHeight: Math.ceil(tipLabel.contentHeight + Design.spacingXs * 2)
 
     // ── Anchoring arithmetic — SectionPopout.qml's own expression pair,
     //    transcribed verbatim in shape. Single-edge-margin arithmetic,
@@ -121,30 +126,24 @@ PanelWindow {
     readonly property real _verticalDesiredTop: tooltipRoot.triggerCentre - tooltipRoot.height / 2
     readonly property real _verticalClampedTop: Math.max(Design.barSideMargin, Math.min(tooltipRoot._verticalDesiredTop, (tooltipRoot.screen ? tooltipRoot.screen.height : tooltipRoot.height) - tooltipRoot.height - Design.barSideMargin))
 
-    margins.top: tooltipRoot.vertical ? tooltipRoot._verticalClampedTop : tooltipRoot._horizontalTopMargin
+    margins.top: tooltipRoot.bottomBar ? 0 : tooltipRoot.vertical ? tooltipRoot._verticalClampedTop : tooltipRoot._horizontalTopMargin
+    margins.bottom: tooltipRoot.bottomBar ? tooltipRoot.hostClearance + Design.spacingXs : 0
     margins.left: tooltipRoot.vertical ? 0 : tooltipRoot._horizontalClampedLeft
     margins.right: tooltipRoot.vertical ? tooltipRoot._verticalRightMargin : 0
 
-    // ── Chrome — one Rectangle, one Text. Every colour routes through
-    //    BarRoles.* (D-20) — this file is new and is deliberately NOT
-    //    added to quickshell-doctor's QSD_BAR_COLOUR_ROLE_EXEMPT array.
-    //    BarRoles.capsule is 0.85 alpha, comfortably above the
-    //    ^quickshell-.* family layer rule's ignore_alpha floor of 0.5 —
-    //    no fill in this file may drop below that floor. No HoverHandler,
-    //    no MouseArea, no Timer, no second positioner: this surface
-    //    displays a string and nothing else. ───────────────────────────
-    Rectangle {
+    TooltipFrame {
+        id: frame
         anchors.fill: parent
-        radius: Design.barCapsuleRadius
-        color: BarRoles.capsule
     }
 
     ShellText {
         id: tipLabel
         anchors.centerIn: parent
+        width: Math.max(1, tooltipRoot.implicitWidth - Design.spacingSm * 2)
         text: tooltipRoot.text
         textFormat: Text.PlainText
+        wrapMode: Text.Wrap
         font.pixelSize: Design.barBodySize
-        color: BarRoles.capsuleFg
+        color: frame.foreground
     }
 }

@@ -5,7 +5,7 @@
 [mgr]
 prepend_keymap = [
     # Shell integration
-    { on = ["<C-t>"], run = 'shell "uwsm app -- kitty" --orphan', desc = "Open terminal here" },
+    { on = ["<C-t>"], run = 'shell "atlas-terminal" --orphan', desc = "Open terminal here" },
 
     # Quick navigation
     { on = ["g", "h"], run = "cd ~",                  desc = "Go home" },

@@ -110,7 +110,7 @@ BarCapsule {
     // or eliding any entry present in the horizontal orientation is
     // forbidden by this phase outright — stated plainly so a future
     // reader under time pressure does not reach for the wrong lever.
-    readonly property int iconsPerSlot: 3
+    readonly property int iconsPerSlot: AppearanceStyle.pixel ? 0 : 3
 
     // ── Width floor (GATE-02 round 4, operator item 1: "too compressed,
     //    make it match athena's width") ──────────────────────────────────
@@ -131,7 +131,7 @@ BarCapsule {
     // the live Athena bar by screenshotting both capsules in one frame
     // and measuring pixel widths directly (see the plan's SUMMARY/commit
     // message), not by arithmetic alone.
-    readonly property int slotMinMainAxisExtent: 32
+    readonly property int slotMinMainAxisExtent: AppearanceStyle.pixel ? 36 : 32
 
     // The Nerd Font family that renders the per-app glyphs below — a
     // hand-carried parity value in the same sense Design.qml's own
@@ -211,6 +211,7 @@ BarCapsule {
     //     omission.
     readonly property var appGlyphMap: [
         { appId: "kitty", glyph: "󰆍" },
+        { appId: "foot", glyph: "󰆍" },
         { appId: "firefox", glyph: "" },
         { appId: "zen", glyph: "" },
         { appId: "codium", glyph: "󰨞" },
@@ -220,6 +221,7 @@ BarCapsule {
         { appId: "obsidian", glyph: "󰹕" },
         { appId: "net.lutris.Lutris", glyph: "" },
         { appId: "steam", glyph: "" },
+        { appId: "dev.noctalia.luciole", glyph: "" },
         { appId: "thunar", glyph: "" },
         { appId: "yazi", glyph: "󰇥" }
     ]
@@ -383,7 +385,7 @@ BarCapsule {
     // no-sort discipline, and this file matches it.
     function windowsFor(workspace) {
         if (Compositor.externalWorkspaces)
-            return workspace ? Compositor.windows.filter(window => Compositor.isMango ? window.output === workspace.output && window.tags.includes(workspace.idx) : window.workspace_id === workspace.id) : [];
+            return Compositor.windowsInWorkspace(workspace);
         if (!workspace || !workspace.toplevels || !workspace.toplevels.values)
             return [];
         return workspace.toplevels.values;
@@ -470,10 +472,12 @@ BarCapsule {
     // id, not a sorting algorithm over the whole set.
     readonly property var slotIds: {
         if (Compositor.externalWorkspaces)
-            return workspaceCapsule.nativeSlotIds;
+            return AppearanceStyle.pixel ? workspaceCapsule.nativeSlotIds.slice(0, 6) : workspaceCapsule.nativeSlotIds;
         var ids = [];
         for (var p = 1; p <= workspaceCapsule.persistentSlotCount; p++)
             ids.push(p);
+        if (AppearanceStyle.pixel)
+            return ids;
         // The reserved AI workspace is persistent, not dynamic: it renders
         // whether or not Hyprland currently has a workspace 10, so the slot the
         // operator reserves for AI work is always there to click. Pushed after
@@ -626,7 +630,7 @@ BarCapsule {
             // (cellsShown is still capped at iconsPerSlot regardless of
             // this floor).
             readonly property int slotContentMainAxisExtent: slotItem.numeralMainAxisExtent + slotItem.cellsMainAxisExtent + slotItem.slotSidePadding * 2
-            readonly property int slotMainAxisExtent: BarStyle.styled ? slotItem.slotContentMainAxisExtent
+            readonly property int slotMainAxisExtent: AppearanceStyle.pixel ? 36 : BarStyle.styled ? slotItem.slotContentMainAxisExtent
                 : Math.max(workspaceCapsule.slotMinMainAxisExtent, slotItem.slotContentMainAxisExtent)
 
             // Cross-axis is a single Design.barGlyphSize (24px) — this is
@@ -659,7 +663,7 @@ BarCapsule {
             Rectangle {
                 anchors.fill: parent
                 visible: !BarStyle.styled
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 color: slotItem.slotFillColour
 
                 Behavior on color {

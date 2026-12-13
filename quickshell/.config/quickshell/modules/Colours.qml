@@ -1,61 +1,3 @@
-// Colours.qml — Quickshell.Singleton exposing the live Material You palette
-// (D-11, TOKEN-01).
-//
-// pragma Singleton + qmldir's `singleton` keyword ARE both required — this
-// corrects 12-RESEARCH.md Pattern 2's claim that neither is needed. Binary
-// verification (this plan, Task 1, standing constraint 2) found the
-// opposite: WITHOUT the qmldir `singleton` keyword, `Colours.primary`-style
-// bare-type-name property access resolves to `undefined` FOREVER — the
-// object is never even constructed (proven with a `Component.onCompleted`
-// that never fires and a repeating Timer that never sees a value change).
-// `Quickshell/Singleton 0.0`'s export only affects RELOAD PROPAGATION
-// behaviour, not classic QML singleton addressing.
-//
-// SECOND finding, also binary-verified this plan: a `pragma Singleton`
-// QML type CANNOT declare a property named "X" and a property named "onX"
-// (Material You's own `role`/`onRole` naming convention) in the SAME
-// object — Qt's singleton AOT compiler misparses the "onX" declaration as
-// a signal-handler binding for a same-named signal and fails with "Cannot
-// assign a value to a signal (expecting a script to be run)", even though
-// it is written as an ordinary `property string onX: ...` declaration.
-// Reproduced with a minimal 2-property QtObject (`primary` + `onPrimary`
-// alone, nothing else) — this is a genuine compiler limitation, not a
-// mistake in this file's syntax. Fix: split into two sibling
-// FileView/JsonAdapter pairs — `base` (role names) and `onRoles` (paired
-// "on"-role names) — so no single object ever holds both members of an
-// X/onX pair; the outer Singleton's `readonly property alias` layer (which
-// DOES hold both on the same object) is unaffected, proven safe in the
-// same verification pass.
-//
-// Read-only consumer of matugen's `[templates.qml]` render target
-// (~/.local/state/theme/palette.json, contract.json-listed, format "json").
-// commit.sh's atomic rsync is the SOLE writer of $STATE_DIR — this file
-// deliberately omits `onAdapterUpdated: writeAdapter()` on both FileViews
-// so it can never become a second writer (T-12-21 mitigation). Probe.qml's
-// own FileView/JsonAdapter, on its own separate
-// `~/.local/state/quickshell/` path, is unrelated and keeps its write-back
-// for its own instrument.
-//
-// Fallback contract (D-11/UI-SPEC "Color" section, ui:empty|error|partial
-// E1): every property below defaults to debug magenta (#FF00FF) — never a
-// silent black/white default. A missing key stays at its declared default
-// because JsonAdapter only overwrites a property when the matching JSON key
-// is present with a compatible type. Malformed JSON content takes the same
-// path: FileView's `loadFailed` signal only carries FILE-level errors (not
-// found/permission/not-a-file — verified against the installed
-// Quickshell.Io/quickshell-io.qmltypes; there is no "invalid JSON" enum
-// value), so a syntactically-broken file is diagnosed by an explicit
-// `printErrors: true` + `onLoadFailed` branch on both FileViews below
-// rather than left to implicit adapter behaviour — inspectable in source.
-// Complete the first palette read before constructing visible surfaces.
-// Subsequent theme changes still use each FileView's asynchronous watcher.
-//
-// D-18: no quickshell step exists anywhere in theme-apply's reload fan-out
-// (grep lib/reload.sh — zero hits), and none should ever be added here for
-// symmetry with the other nine themed surfaces. This singleton's
-// FileViews/JsonAdapters already re-colour the live surface by updating
-// their properties IN PLACE; a reload would rebuild the PanelWindow and
-// destroy the crossfade D-11 was chosen to enable.
 pragma Singleton
 import QtQuick
 import Quickshell
@@ -71,130 +13,62 @@ Singleton {
     // sufficient per D-11's "loud, not silent" requirement; kept here for
     // diagnosability (e.g. a future log line) without another plan needing
     // to touch this file to add it.
-    property bool loadHealthy: true
-    Component.onCompleted: {
-        baseFile.waitForJob();
-        onFile.waitForJob();
-    }
-
-    // The theme carousel supplies an in-memory override while it is open.
     property var previewPalette: null
+    readonly property var committed: ThemeSnapshot.data.colors ?? legacy.colors
+    readonly property bool loadHealthy: !!committed?.primary
 
-    // ── "base" role names — never "on"-prefixed, so this object can never
-    //    collide with the compiler bug described above. ──────────────────
+    // Legacy homes can launch the shell before their first theme-apply.
     FileView {
-        id: baseFile
-        path: Quickshell.env("HOME") + "/.local/state/theme/palette.json"
+        id: legacy
+        property var colors: ({})
+        path: ThemeSnapshot.data.colors === undefined ? ThemeSnapshot.directory + "/palette.json" : ""
         watchChanges: true
-        printErrors: true
-        onFileChanged: {
-            root.loadHealthy = true;
-            reload();
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: {
+            try { colors = JSON.parse(text()); }
+            catch (error) { console.warn("Could not read palette:", error); }
         }
-        onLoadFailed: (error) => {
-            root.loadHealthy = false;
-        }
-
-        JsonAdapter {
-            id: base
-            property string primary: "#FF00FF"
-            property string primaryContainer: "#FF00FF"
-            property string secondary: "#FF00FF"
-            property string secondaryContainer: "#FF00FF"
-            property string tertiary: "#FF00FF"
-            property string tertiaryContainer: "#FF00FF"
-            property string surface: "#FF00FF"
-            property string surfaceVariant: "#FF00FF"
-            // ROLE-01: the M3 tonal-surface ladder. Emitted for BOTH branches
-            // — matugen computes it natively for the wallpaper branch, and
-            // lib/generate.sh derives it for static presets before matugen
-            // sees them, so the two modes carry an identical role set.
-            property string surfaceContainerLowest: "#FF00FF"
-            property string surfaceContainerLow: "#FF00FF"
-            property string surfaceContainer: "#FF00FF"
-            property string surfaceContainerHigh: "#FF00FF"
-            property string surfaceContainerHighest: "#FF00FF"
-            property string surfaceDim: "#FF00FF"
-            property string surfaceBright: "#FF00FF"
-            property string background: "#FF00FF"
-            property string outline: "#FF00FF"
-            property string outlineVariant: "#FF00FF"
-            property string error: "#FF00FF"
-            property string errorContainer: "#FF00FF"
-            property string scrim: "#FF00FF"
-            property string shadow: "#FF00FF"
-        }
-    }
-
-    // ── "on" role names — a SEPARATE FileView/JsonAdapter pair reading the
-    //    SAME palette.json path, so no object ever holds both a role and
-    //    its "on"-paired counterpart. ────────────────────────────────────
-    FileView {
-        id: onFile
-        path: Quickshell.env("HOME") + "/.local/state/theme/palette.json"
-        watchChanges: true
-        printErrors: true
-        onFileChanged: {
-            root.loadHealthy = true;
-            reload();
-        }
-        onLoadFailed: (error) => {
-            root.loadHealthy = false;
-        }
-
-        JsonAdapter {
-            id: onRoles
-            property string onPrimary: "#FF00FF"
-            property string onPrimaryContainer: "#FF00FF"
-            property string onSecondary: "#FF00FF"
-            property string onSecondaryContainer: "#FF00FF"
-            property string onTertiary: "#FF00FF"
-            property string onTertiaryContainer: "#FF00FF"
-            property string onSurface: "#FF00FF"
-            property string onSurfaceVariant: "#FF00FF"
-            property string onBackground: "#FF00FF"
-            property string onError: "#FF00FF"
-            property string onErrorContainer: "#FF00FF"
-        }
+        onLoadFailed: colors = ({})
     }
 
     // Consumers read the preview or the committed role from the same property.
     QtObject {
         id: effective
 
-        readonly property string rolePrimary: root.previewPalette?.primary ?? base.primary
-        readonly property string roleOnPrimary: root.previewPalette?.onPrimary ?? onRoles.onPrimary
-        readonly property string rolePrimaryContainer: root.previewPalette?.primaryContainer ?? base.primaryContainer
-        readonly property string roleOnPrimaryContainer: root.previewPalette?.onPrimaryContainer ?? onRoles.onPrimaryContainer
-        readonly property string roleSecondary: root.previewPalette?.secondary ?? base.secondary
-        readonly property string roleOnSecondary: root.previewPalette?.onSecondary ?? onRoles.onSecondary
-        readonly property string roleSecondaryContainer: root.previewPalette?.secondaryContainer ?? base.secondaryContainer
-        readonly property string roleOnSecondaryContainer: root.previewPalette?.onSecondaryContainer ?? onRoles.onSecondaryContainer
-        readonly property string roleTertiary: root.previewPalette?.tertiary ?? base.tertiary
-        readonly property string roleOnTertiary: root.previewPalette?.onTertiary ?? onRoles.onTertiary
-        readonly property string roleTertiaryContainer: root.previewPalette?.tertiaryContainer ?? base.tertiaryContainer
-        readonly property string roleOnTertiaryContainer: root.previewPalette?.onTertiaryContainer ?? onRoles.onTertiaryContainer
-        readonly property string roleSurface: root.previewPalette?.surface ?? base.surface
-        readonly property string roleOnSurface: root.previewPalette?.onSurface ?? onRoles.onSurface
-        readonly property string roleSurfaceVariant: root.previewPalette?.surfaceVariant ?? base.surfaceVariant
-        readonly property string roleOnSurfaceVariant: root.previewPalette?.onSurfaceVariant ?? onRoles.onSurfaceVariant
-        readonly property string roleSurfaceContainerLowest: root.previewPalette?.surfaceContainerLowest ?? base.surfaceContainerLowest
-        readonly property string roleSurfaceContainerLow: root.previewPalette?.surfaceContainerLow ?? base.surfaceContainerLow
-        readonly property string roleSurfaceContainer: root.previewPalette?.surfaceContainer ?? base.surfaceContainer
-        readonly property string roleSurfaceContainerHigh: root.previewPalette?.surfaceContainerHigh ?? base.surfaceContainerHigh
-        readonly property string roleSurfaceContainerHighest: root.previewPalette?.surfaceContainerHighest ?? base.surfaceContainerHighest
-        readonly property string roleSurfaceDim: root.previewPalette?.surfaceDim ?? base.surfaceDim
-        readonly property string roleSurfaceBright: root.previewPalette?.surfaceBright ?? base.surfaceBright
-        readonly property string roleBackground: root.previewPalette?.background ?? base.background
-        readonly property string roleOnBackground: root.previewPalette?.onBackground ?? onRoles.onBackground
-        readonly property string roleOutline: root.previewPalette?.outline ?? base.outline
-        readonly property string roleOutlineVariant: root.previewPalette?.outlineVariant ?? base.outlineVariant
-        readonly property string roleError: root.previewPalette?.error ?? base.error
-        readonly property string roleOnError: root.previewPalette?.onError ?? onRoles.onError
-        readonly property string roleErrorContainer: root.previewPalette?.errorContainer ?? base.errorContainer
-        readonly property string roleOnErrorContainer: root.previewPalette?.onErrorContainer ?? onRoles.onErrorContainer
-        readonly property string roleScrim: root.previewPalette?.scrim ?? base.scrim
-        readonly property string roleShadow: root.previewPalette?.shadow ?? base.shadow
+        readonly property string rolePrimary: root.previewPalette?.primary ?? root.committed?.primary ?? "#FF00FF"
+        readonly property string roleOnPrimary: root.previewPalette?.onPrimary ?? root.committed?.onPrimary ?? "#FF00FF"
+        readonly property string rolePrimaryContainer: root.previewPalette?.primaryContainer ?? root.committed?.primaryContainer ?? "#FF00FF"
+        readonly property string roleOnPrimaryContainer: root.previewPalette?.onPrimaryContainer ?? root.committed?.onPrimaryContainer ?? "#FF00FF"
+        readonly property string roleSecondary: root.previewPalette?.secondary ?? root.committed?.secondary ?? "#FF00FF"
+        readonly property string roleOnSecondary: root.previewPalette?.onSecondary ?? root.committed?.onSecondary ?? "#FF00FF"
+        readonly property string roleSecondaryContainer: root.previewPalette?.secondaryContainer ?? root.committed?.secondaryContainer ?? "#FF00FF"
+        readonly property string roleOnSecondaryContainer: root.previewPalette?.onSecondaryContainer ?? root.committed?.onSecondaryContainer ?? "#FF00FF"
+        readonly property string roleTertiary: root.previewPalette?.tertiary ?? root.committed?.tertiary ?? "#FF00FF"
+        readonly property string roleOnTertiary: root.previewPalette?.onTertiary ?? root.committed?.onTertiary ?? "#FF00FF"
+        readonly property string roleTertiaryContainer: root.previewPalette?.tertiaryContainer ?? root.committed?.tertiaryContainer ?? "#FF00FF"
+        readonly property string roleOnTertiaryContainer: root.previewPalette?.onTertiaryContainer ?? root.committed?.onTertiaryContainer ?? "#FF00FF"
+        readonly property string roleSurface: root.previewPalette?.surface ?? root.committed?.surface ?? "#FF00FF"
+        readonly property string roleOnSurface: root.previewPalette?.onSurface ?? root.committed?.onSurface ?? "#FF00FF"
+        readonly property string roleSurfaceVariant: root.previewPalette?.surfaceVariant ?? root.committed?.surfaceVariant ?? "#FF00FF"
+        readonly property string roleOnSurfaceVariant: root.previewPalette?.onSurfaceVariant ?? root.committed?.onSurfaceVariant ?? "#FF00FF"
+        readonly property string roleSurfaceContainerLowest: root.previewPalette?.surfaceContainerLowest ?? root.committed?.surfaceContainerLowest ?? "#FF00FF"
+        readonly property string roleSurfaceContainerLow: root.previewPalette?.surfaceContainerLow ?? root.committed?.surfaceContainerLow ?? "#FF00FF"
+        readonly property string roleSurfaceContainer: root.previewPalette?.surfaceContainer ?? root.committed?.surfaceContainer ?? "#FF00FF"
+        readonly property string roleSurfaceContainerHigh: root.previewPalette?.surfaceContainerHigh ?? root.committed?.surfaceContainerHigh ?? "#FF00FF"
+        readonly property string roleSurfaceContainerHighest: root.previewPalette?.surfaceContainerHighest ?? root.committed?.surfaceContainerHighest ?? "#FF00FF"
+        readonly property string roleSurfaceDim: root.previewPalette?.surfaceDim ?? root.committed?.surfaceDim ?? "#FF00FF"
+        readonly property string roleSurfaceBright: root.previewPalette?.surfaceBright ?? root.committed?.surfaceBright ?? "#FF00FF"
+        readonly property string roleBackground: root.previewPalette?.background ?? root.committed?.background ?? "#FF00FF"
+        readonly property string roleOnBackground: root.previewPalette?.onBackground ?? root.committed?.onBackground ?? "#FF00FF"
+        readonly property string roleOutline: root.previewPalette?.outline ?? root.committed?.outline ?? "#FF00FF"
+        readonly property string roleOutlineVariant: root.previewPalette?.outlineVariant ?? root.committed?.outlineVariant ?? "#FF00FF"
+        readonly property string roleError: root.previewPalette?.error ?? root.committed?.error ?? "#FF00FF"
+        readonly property string roleOnError: root.previewPalette?.onError ?? root.committed?.onError ?? "#FF00FF"
+        readonly property string roleErrorContainer: root.previewPalette?.errorContainer ?? root.committed?.errorContainer ?? "#FF00FF"
+        readonly property string roleOnErrorContainer: root.previewPalette?.onErrorContainer ?? root.committed?.onErrorContainer ?? "#FF00FF"
+        readonly property string roleScrim: root.previewPalette?.scrim ?? root.committed?.scrim ?? "#FF00FF"
+        readonly property string roleShadow: root.previewPalette?.shadow ?? root.committed?.shadow ?? "#FF00FF"
     }
 
     readonly property alias primary: effective.rolePrimary

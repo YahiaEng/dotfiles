@@ -23,7 +23,7 @@ Item {
         source: preview.kind === "text" ? "" : preview.result
         fillMode: Image.PreserveAspectFit
     }
-    Text {
+    ShellText {
         anchors.fill: parent
         visible: preview.kind === "text"
         text: visible ? preview.result : ""

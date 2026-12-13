@@ -12,6 +12,7 @@ Own the inbox presentation, history actions, and grouped notification rows.
 
 - Keep the inbox layer bounds stable during its inner animation. Preserve focus while switching to News or another view inside the inbox.
 - Keep click-away, Escape, undo, and action delivery consistent with the sender and the shared popup controller.
+- Clear the unread badge when the full history view opens. News and quick controls leave it available.
 
 ## Work Guidance
 

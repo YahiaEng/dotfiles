@@ -8,9 +8,8 @@
 // this key — LockSurface.qml's own map).
 //
 // Panel geometry: 973x1440 on this 2560x1440 output (the study's own
-// measured figures). Every size below is `root.cqw` scaled
-// (`root.screen.width / 100`, the study's own `cqw` unit), matching
-// LockRail.qml's precedent from Task 3.
+// measured figures). Size it against the lock surface's configured
+// dimensions so a scale change can resize the panel in place.
 //
 // Signature entrance, from the study: the panel wipes in from the right
 // edge, and the clock's hour and minute settle a beat apart — driven from
@@ -36,10 +35,9 @@ Item {
     property var mediaBackend: null
     property var systemResources: null
     property var weatherBackend: null
-    property var screen: null
 
-    readonly property real cqw: (root.screen?.width ?? 2560) / 100
-    readonly property real panelWidth: (root.screen?.width ?? 2560) * 0.38
+    readonly property real panelWidth: Math.min(width, Math.max(360, Math.round(width * 0.38)))
+    readonly property real cqw: panelWidth / 38
 
     // Deferred: inside `onWidthChanged` a child binding can still observe
     // the OLD value (`child-binding-lags-parent-signal`), so hand the flip
@@ -69,9 +67,10 @@ Item {
 
         // Full-bleed to top/right/bottom; NO rounding, NO blur — that is
         // the whole idea of the direction.
-        y: 0
+        anchors.right: parent.right
         width: root.panelWidth
         height: root.height
+        clip: true
         color: Colours.surface
 
         // Signature move 1/2: wipes in from the right edge, settling flush
@@ -95,9 +94,10 @@ Item {
         // Exit falls out of the SAME binding as the entrance: unlocking simply
         // un-reveals the panel, so it wipes back off the right edge along the
         // path it arrived on. No second mechanism needed.
-        x: (revealed && !root.unlocking) ? root.width - root.panelWidth : root.width
+        property real wipeOffset: revealed && !root.unlocking ? 0 : 1
+        transform: Translate { x: panel.width * Math.max(0, Math.min(1, panel.wipeOffset)) }
 
-        Behavior on x {
+        Behavior on wipeOffset {
             NumberAnimation {
                 duration: Motion.spatialInDuration
                 easing.type: Easing.BezierSpline
@@ -114,10 +114,10 @@ Item {
 
             Item { Layout.fillHeight: true }
 
-            Text {
+            ShellText {
                 text: qsTr("LOCKED")
                 color: Colours.primary
-                font.pixelSize: root.cqw * 0.66
+                font.pixelSize: Math.max(11, root.cqw * 0.66)
                 font.letterSpacing: root.cqw * 0.2
                 font.bold: true
             }
@@ -127,10 +127,11 @@ Item {
                 Layout.topMargin: root.cqw
                 spacing: root.cqw * 0.4
 
-                Text {
+                ShellText {
                     id: splitHour
                     text: Qt.formatDateTime(splitClock.date, "hh")
                     color: Colours.primary
+                    fontRole: "heading"
                     font.pixelSize: root.cqw * 5.6
                     font.bold: true
                     opacity: 0
@@ -144,10 +145,11 @@ Item {
                         running: false
                     }
                 }
-                Text {
+                ShellText {
                     id: splitMinute
                     text: Qt.formatDateTime(splitClock.date, "mm")
                     color: Colours.onSurface
+                    fontRole: "heading"
                     font.pixelSize: root.cqw * 5.6
                     font.bold: true
                     opacity: 0
@@ -173,11 +175,13 @@ Item {
 
             Component.onCompleted: clockBeatAnim.start()
 
-            Text {
+            ShellText {
                 Layout.topMargin: root.cqw * 1.1
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: Qt.formatDateTime(splitDateClock.date, "dddd, d MMMM")
                 color: Colours.onSurfaceVariant
-                font.pixelSize: root.cqw * 0.86
+                font.pixelSize: Math.max(12, root.cqw * 0.86)
                 font.letterSpacing: root.cqw * 0.05
             }
 
@@ -190,6 +194,7 @@ Item {
             }
 
             RowLayout {
+                Layout.fillWidth: true
                 spacing: root.cqw
 
                 Rectangle {
@@ -208,18 +213,24 @@ Item {
                 }
 
                 ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: root.cqw * 0.2
 
-                    Text {
+                    ShellText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: Quickshell.env("USER")
                         color: Colours.onSurface
-                        font.pixelSize: root.cqw
+                        font.pixelSize: Math.max(12, root.cqw)
                         font.weight: Font.Medium
                     }
-                    Text {
+                    ShellText {
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                         text: qsTr("Enter password to unlock")
                         color: Colours.onSurfaceVariant
-                        font.pixelSize: root.cqw * 0.66
+                        font.pixelSize: Math.max(11, root.cqw * 0.66)
                     }
                 }
             }
@@ -227,7 +238,7 @@ Item {
             LockField {
                 Layout.fillWidth: true
                 Layout.topMargin: root.cqw * 1.6
-                Layout.preferredHeight: root.cqw * 2.6
+                Layout.preferredHeight: Math.max(36, root.cqw * 2.6)
                 pam: root.pam
                 fieldRadius: root.cqw * 0.7
             }
@@ -247,6 +258,7 @@ Item {
             // layout only.
             RowLayout {
                 id: ambientRow
+                Layout.fillWidth: true
                 Layout.topMargin: root.cqw * 3.4
                 spacing: root.cqw * 1.4
 
@@ -254,67 +266,75 @@ Item {
                 readonly property real cpuFrac: root.systemResources ? root.systemResources.cpuFraction : 0
                 readonly property real memFrac: root.systemResources ? root.systemResources.memoryFraction : 0
                 readonly property bool hasPlayer: root.mediaBackend && root.mediaBackend.hasPlayer === true
+                readonly property real iconSize: Math.max(12, root.cqw * 0.78)
+                readonly property real textSize: Math.max(10, root.cqw * 0.62)
 
                 RowLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: root.cqw * 0.3
                     // Was a literal "◈" placeholder. `WeatherBackend.current.symbol`
                     // already carries the Material Symbols name, rendered
                     // through `Design.symbolFontFamily` — same pairing the
                     // dashboard's weather panel uses.
-                    Text {
-                        text: ambientRow.current && ambientRow.current.symbol ? ambientRow.current.symbol : "help"
-                        font.family: Design.symbolFontFamily
+                    ShellText {
+                        symbol: ambientRow.current && ambientRow.current.symbol ? ambientRow.current.symbol : "help"
                         color: Colours.tertiary
-                        font.pixelSize: root.cqw * 0.78
+                        font.pixelSize: ambientRow.iconSize
                     }
-                    Text {
+                    ShellText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        elide: Text.ElideRight
                         text: ambientRow.current ? (Math.round(ambientRow.current.temperature) + "° " + ambientRow.current.label) : qsTr("Weather —")
                         color: Colours.onSurfaceVariant
-                        font.pixelSize: root.cqw * 0.62
+                        font.pixelSize: ambientRow.textSize
                     }
                 }
                 RowLayout {
                     spacing: root.cqw * 0.3
-                    Text {
-                        text: "speed"
-                        font.family: Design.symbolFontFamily
+                    ShellText {
+                        symbol: "speed"
                         color: Colours.secondary
-                        font.pixelSize: root.cqw * 0.78
+                        font.pixelSize: ambientRow.iconSize
                     }
-                    Text {
+                    ShellText {
                         text: qsTr("CPU %1%").arg(Math.round(ambientRow.cpuFrac * 100))
                         color: Colours.onSurfaceVariant
-                        font.pixelSize: root.cqw * 0.62
+                        font.pixelSize: ambientRow.textSize
                     }
                 }
 
                 RowLayout {
                     spacing: root.cqw * 0.3
-                    Text {
-                        text: "memory"
-                        font.family: Design.symbolFontFamily
+                    ShellText {
+                        symbol: "memory"
                         color: Colours.primary
-                        font.pixelSize: root.cqw * 0.78
+                        font.pixelSize: ambientRow.iconSize
                     }
-                    Text {
+                    ShellText {
                         text: qsTr("MEM %1%").arg(Math.round(ambientRow.memFrac * 100))
                         color: Colours.onSurfaceVariant
-                        font.pixelSize: root.cqw * 0.62
+                        font.pixelSize: ambientRow.textSize
                     }
                 }
                 RowLayout {
                     visible: ambientRow.hasPlayer
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
                     spacing: root.cqw * 0.3
-                    Text {
-                        text: "music_note"
-                        font.family: Design.symbolFontFamily
+                    ShellText {
+                        symbol: "music_note"
                         color: Colours.secondary
-                        font.pixelSize: root.cqw * 0.78
+                        font.pixelSize: ambientRow.iconSize
                     }
-                    Text {
+                    ShellText {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.mediaBackend ? root.mediaBackend.displayTitle : ""
+                        elide: Text.ElideRight
                         color: Colours.onSurfaceVariant
-                        font.pixelSize: root.cqw * 0.62
+                        font.pixelSize: ambientRow.textSize
                     }
                 }
             }

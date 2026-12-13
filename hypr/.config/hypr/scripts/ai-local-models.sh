@@ -93,4 +93,4 @@ clients:
 EOF
 fi
 
-exec uwsm app -- kitty --class "ai-local-models" --title "Local Models" -- aichat
+exec atlas-terminal --app-id "ai-local-models" --title "Local Models" -- aichat

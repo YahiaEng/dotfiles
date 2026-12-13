@@ -43,3 +43,5 @@ AtRailGrip 1.0 AtRailGrip.qml
 # Operator round 1, defect 1 — the shared uninstall-confirmation overlay,
 # mounted once in Atelier.qml and driven off AppearanceBackend.uninstallPlan.
 AtUninstallConfirm 1.0 AtUninstallConfirm.qml
+
+AtDesktopTab 1.0 AtDesktopTab.qml

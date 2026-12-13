@@ -9,7 +9,7 @@ Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: 40 * count + 32
+    implicitHeight: 40 * count + 32
 
     property var dismissCallback: null
 
@@ -40,7 +40,7 @@ Item {
         anchors.top: parent.top
         spacing: Design.spacingSm
 
-        Text {
+        ShellText {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.margins: 12
@@ -70,7 +70,7 @@ Item {
                 radius: 8
                 color: root.currentIndex === confirmDelegate.index ? Colours.surfaceVariant : "transparent"
 
-                Text {
+                ShellText {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter

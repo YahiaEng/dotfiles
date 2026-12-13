@@ -184,6 +184,14 @@ done
 
 N=${#PAGE_FILES[@]}
 
+# Include rows declared by shared controls mounted directly on a page.
+page_rows() {
+    strip_comments "$1"
+    if grep -qE '^[[:space:]]*CursorControls[[:space:]]*\{' "$1"; then
+        strip_comments "$PAGES_DIR/CursorControls.qml"
+    fi
+}
+
 # ── CHECK A (pair-keyed, D-4) ─────────────────────────────────────────
 ROW_PRIMITIVE_RE='^[[:space:]]*(ToggleRow|SliderRow|SelectRow|MaterialRow|NavRow|InfoRow|StepperRow|TextRow)[[:space:]]*\{'
 for ((i = 0; i < N; i++)); do
@@ -192,7 +200,7 @@ for ((i = 0; i < N; i++)); do
         check "CHECK A: pageIdx $i — mapped file does not exist: $f" 1
     else
         idx_count=$(strip_comments "$ROWINDEX" | grep -c "pageIdx: $i, section:")
-        row_count=$(strip_comments "$f" | grep -cE "$ROW_PRIMITIVE_RE")
+        row_count=$(page_rows "$f" | grep -cE "$ROW_PRIMITIVE_RE")
         if [[ "$idx_count" -eq "$row_count" ]]; then
             check "CHECK A: pageIdx $i ($(basename "$f")): RowIndex entries ($idx_count) match row declarations ($row_count)" 0
         else
@@ -241,7 +249,7 @@ while IFS= read -r line; do
         check "CHECK B: $loc_desc label \"$label\" — mapped file does not exist" 1
         continue
     fi
-    stripped=$(strip_comments "$f")
+    stripped=$(page_rows "$f")
     # Two separate `grep -qF … <<<"$stripped"` calls, never chained with a
     # shell `||` on one line — a literal `||` itself contains the
     # `|`-then-`grep -q` character sequence this file's own no-pipe

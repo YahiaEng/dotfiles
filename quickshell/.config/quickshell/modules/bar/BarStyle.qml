@@ -25,7 +25,7 @@ Singleton {
     readonly property int bottomGap: 8 + (Prefs.getValue("bar.autohideDock") ? barHeight : 0)
 
     readonly property string stored: Prefs.getValue("bar.shape")
-    readonly property string shape: !bottomBar && supports(root.stored) ? root.stored : "pacman"
+    readonly property string shape: AppearanceStyle.pixel ? "stepped" : !bottomBar && supports(root.stored) ? root.stored : "pacman"
     readonly property bool styled: root.shape !== "pacman"
     readonly property int spineJoinOverlap: 2
 
@@ -37,6 +37,11 @@ Singleton {
     readonly property int menuGap: Math.max(Design.spacingXs, root.profile.gap)
     readonly property var profiles: ({
         pacman: { extraDepth: 0, gap: 0, icons: {} },
+        stepped: {
+            extraDepth: 4, gap: 12,
+            icons: { launcher: "quest_compass", cpu: "quest_pulse", updates: "deployed_code_update", idle: "dark_mode",
+                settings: "settings", power: "power_settings_new" }
+        },
         bevel: {
             extraDepth: 0, gap: Design.spacingSm,
             icons: { launcher: "grid_view", cpu: "developer_board", updates: "update", idle: "bolt",

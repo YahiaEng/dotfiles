@@ -12,6 +12,7 @@ import QtQuick.Controls
 import ".."
 import "../dashboard"
 import "../packages"
+import "../"
 
 Item {
     id: root
@@ -119,15 +120,14 @@ Item {
                     anchors.rightMargin: Design.spacingSm
                     spacing: Design.spacingSm
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "search"
-                        font.family: Design.symbolFontFamily
+                        symbol: "search"
                         font.pixelSize: Design.settingsFontSub
                         color: Colours.primary
                     }
 
-                    TextInput {
+                    AtlasTextInput {
                         id: queryInput
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 32
@@ -139,7 +139,7 @@ Item {
                         selectedTextColor: Colours.onPrimary
                         clip: true
 
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: queryInput.text.length === 0
                             text: "Search icon-theme packages…"
@@ -247,20 +247,20 @@ Item {
                             Row {
                                 spacing: Design.spacingXs
 
-                                Text {
+                                ShellText {
                                     text: resultRow.modelData.name
                                     font.pixelSize: Design.settingsFontSub
                                     color: resultRow.selected ? Colours.onPrimaryContainer : Colours.onSurface
                                     elide: Text.ElideRight
                                 }
 
-                                Text {
+                                ShellText {
                                     text: resultRow.modelData.source === "aur" ? "AUR" : resultRow.modelData.repo
                                     font.pixelSize: 11
                                     color: resultRow.modelData.source === "aur" ? Colours.tertiary : Colours.outline
                                 }
 
-                                Text {
+                                ShellText {
                                     visible: resultRow.modelData.installed
                                     text: "installed"
                                     font.pixelSize: 11
@@ -268,7 +268,7 @@ Item {
                                 }
                             }
 
-                            Text {
+                            ShellText {
                                 width: parent.width
                                 text: resultRow.modelData.description
                                 font.pixelSize: Design.fontLabel
@@ -296,7 +296,7 @@ Item {
                 }
             }
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 visible: root._filtered.length === 0
                 text: AppearanceBackend.catalogueRunning ? "Searching repos + AUR…" : (AppearanceBackend.catalogueProbed ? "Nothing matches “" + root.query + "”" : "Loading catalogue…")
@@ -324,7 +324,7 @@ Item {
                 width: parent.width
                 height: 24
 
-                Text {
+                ShellText {
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Install log"
@@ -359,7 +359,7 @@ Item {
                 radius: 12
                 color: Colours.surfaceContainerLow
 
-                Text {
+                ShellText {
                     anchors.centerIn: parent
                     visible: root._selectedEntry === null
                     text: "Select a package to see its details"
@@ -377,7 +377,7 @@ Item {
                     Row {
                         spacing: Design.spacingXs
 
-                        Text {
+                        ShellText {
                             text: root._selectedEntry ? root._selectedEntry.name : ""
                             font.pixelSize: Design.settingsFontRow
                             font.bold: true
@@ -386,14 +386,14 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        ShellText {
                             text: root._selectedEntry ? (root._selectedEntry.source === "aur" ? "AUR" : root._selectedEntry.repo) : ""
                             font.pixelSize: 11
                             color: root._selectedEntry && root._selectedEntry.source === "aur" ? Colours.tertiary : Colours.outline
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        ShellText {
                             visible: !!root._selectedEntry && root._selectedEntry.version.length > 0
                             text: root._selectedEntry ? root._selectedEntry.version : ""
                             font.pixelSize: Design.fontLabel
@@ -402,7 +402,7 @@ Item {
                         }
                     }
 
-                    Text {
+                    ShellText {
                         text: root._selectedEntry ? (root._selectedEntry.installed ? "Installed" : "Not installed") : ""
                         font.pixelSize: Design.fontLabel
                         color: root._selectedEntry && root._selectedEntry.installed ? Colours.primary : Colours.onSurfaceVariant
@@ -428,7 +428,7 @@ Item {
                     // one just appended.
                     onCountChanged: logList.positionViewAtEnd()
 
-                    delegate: Text {
+                    delegate: ShellText {
                         required property var modelData
                         width: logList.width
                         text: modelData.text
@@ -439,7 +439,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     anchors.centerIn: parent
                     visible: AppearanceBackend.installLog.length === 0
                     text: "Nothing logged yet — install a theme to see the steps here."

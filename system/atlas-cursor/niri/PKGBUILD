@@ -1,0 +1,30 @@
+pkgname=atlas-cursor-niri
+pkgver=26.04
+pkgrel=2
+pkgdesc="Niri with Atlas cursor and workspace motion"
+arch=(x86_64)
+options=(!lto !debug)
+license=(GPL-3.0-or-later)
+depends=("niri=$pkgver" uwsm)
+makedepends=(git cargo clang rust)
+source=("git+https://github.com/YaLTeR/niri.git#commit=8ed0da44d974c32c6877d2f4630c314da0717ecb"
+        cursor.patch atlas-niri.desktop
+        workspace-motion.patch workspace-motion.glsl default.desktop stock.desktop)
+sha256sums=(SKIP 3b4b18ea459bf1d33772db3b3982510b9b3427bfd848d03b13be79fb90b68aa4 7cda899317d7e1b3e3526048e6eadae0a67e3c0bbb6d6c3ea0220064933498f6 ff83d7963a921abae3bdec5409ed4286e85d855e3ff013328f1df345b6842138 16b4b6a6d787221def4a25ff23eb723c8d347b2aa42255d7594fe67132703578 33b512f80516954196d4f48596b42ad67d6f0c39542396b8a82a1c9c92fd8091 0d37fdf978122c4a2888895da6e4894e94b3c9a04d0bf2511ee7b8b5f6dd8725)
+prepare() {
+    cd niri
+    git apply "$srcdir/cursor.patch"
+    git apply "$srcdir/workspace-motion.patch"
+    cp "$srcdir/workspace-motion.glsl" src/render_helpers/shaders/atlas_workspace_shared.glsl
+    cargo fetch --locked
+}
+build() {
+    cd niri
+    cargo build --release --frozen --bin niri
+}
+package() {
+    install -Dm755 niri/target/release/niri "$pkgdir/usr/lib/atlas-cursor/niri"
+    install -Dm644 atlas-niri.desktop -t "$pkgdir/usr/share/wayland-sessions"
+    install -Dm644 default.desktop "$pkgdir/usr/local/share/wayland-sessions/niri-dotfiles.desktop"
+    install -Dm644 stock.desktop "$pkgdir/usr/share/wayland-sessions/atlas-niri-stock.desktop"
+}

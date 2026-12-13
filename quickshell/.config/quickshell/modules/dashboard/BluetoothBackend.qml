@@ -1,18 +1,6 @@
-// BluetoothBackend.qml — the bluetooth panel's BlueZ adapter (Phase 15 Plan
-// 03 built the lifecycle gate and the power write; Phase 15 Plan 06 — this
-// revision — fulfils the members 15-03 reserved and left undeclared).
-//
-// Root type `Scope` (from `Quickshell`, NOT `Item`) — the same twin shape as
-// `WifiBackend.qml`, so the two connectivity backends read as one grammar.
-// This file needs no subprocess, no parser and no timer beyond the one
-// watchdog below — imports stay at QtQuick, Quickshell (for Scope) and
-// Quickshell.Bluetooth, and nothing else. It launches no `Process` at all,
-// which is a stronger statement than fixed-argv discipline: every read and
-// every write in this file crosses straight into the native BlueZ binding
-// Quickshell.Bluetooth exposes, never a command-line wrapper (Prohibition
-// P1).
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import Quickshell.Bluetooth
 
 Scope {
@@ -31,7 +19,15 @@ Scope {
     //    14-06 used for the battery dial on a machine with no battery. The
     //    committed default MUST bind to the singleton; no literal override
     //    may remain in the committed file. ───────────────────────────────
-    property var adapter: Bluetooth.defaultAdapter
+    property string selectedAdapterId: ""
+    readonly property var adapters: Bluetooth.adapters.values
+    property var adapter: adapters.find(item => item.adapterId === selectedAdapterId) ?? Bluetooth.defaultAdapter
+
+    function selectAdapter(id) {
+        if (pendingAddress || selectedAdapterId === id) return;
+        stopDiscovery();
+        selectedAdapterId = id;
+    }
 
     // True only when the seam is neither null nor undefined. Every other
     // read of `adapter` in this file or in the panel goes through this
@@ -45,59 +41,34 @@ Scope {
     // criterion, not just an implementation nicety).
     readonly property bool adapterEnabled: root.adapter?.enabled ?? false
 
-    // ── G-15-2 gap closure (15-12) — why this file now reads the state
-    //    enum, having previously read only the bool ─────────────────────
-    // `adapterEnabled` collapses TWO distinct adapter states — `Disabled`
-    // and `Blocked` — into one indistinguishable `false`. An rfkill
-    // soft-blocked adapter (this host's own persistent state) and a plainly
-    // powered-off adapter read identically through that one bool, so the
-    // panel could not tell "press Enable and it will work" apart from
-    // "press Enable and BlueZ will refuse the write" — which is exactly
-    // what made the Enable button inert on this host. `15-API-PROBE.md:22`
-    // had already measured `state: Blocked` as the live distinguishing
-    // signal, before this panel was built, and it went unused.
-    //
-    // The installed qmltypes exposes `state` (readonly,
-    // `BluetoothAdapterState::Enum`, bindable, notify `stateChanged`)
-    // alongside `enabled` — enum values `[Disabled, Enabled, Enabling,
-    // Disabling, Blocked]`, `Blocked == 4`. A plain declarative binding on
-    // `adapter.state` picks up `stateChanged` with no manual `Connections`
-    // block — the same reactive mechanism `adapterEnabled` above already
-    // relies on for `enabledChanged`.
-    //
-    // Guarded by `adapterPresent` first, exactly as every other read of
-    // `adapter` in this file is (this property's own header note, above),
-    // with optional chaining as a second line of defence: an absent
-    // adapter yields `undefined !== Blocked`, i.e. `false`, rather than a
-    // binding error — the no-adapter branch keeps rendering with zero type
-    // errors in the log (D-15-26's own acceptance criterion, restated here
-    // because this property inherits it).
-    readonly property bool adapterBlocked: root.adapterPresent && (root.adapter?.state === BluetoothAdapterState.Blocked)
+    readonly property bool adapterBlocked: root.adapter?.state === BluetoothAdapterState.Blocked
+    readonly property bool enablingRadio: unblock.running
+    property string powerError: ""
+    onAdapterChanged: powerError = ""
+    onAdapterEnabledChanged: if (adapterEnabled) powerError = ""
 
-    // ── The only place in this repo that powers the adapter from QML —
-    //    15-03's Enable button calls it, 15-07's Bluetooth tile will call
-    //    the same function. Returns immediately when no adapter is
-    //    present. ───────────────────────────────────────────────────────
-    //
-    // G-15-2 (15-12) added the `adapterBlocked` guard below. It fires ONLY
-    // on the power-ON path (`on === true`): a power-OFF request against a
-    // blocked adapter is already a no-op at the binding, so a symmetric
-    // guard on the off path would silently change 15-07's Bluetooth
-    // quick-toggle's behaviour, which calls this same function, for no
-    // reason tied to this gap. This is PRESS SUPPRESSION, not the
-    // affordance — the affordance (rendering Enable present-but-disabled
-    // with a reason) is 15-12's Task 2, in `BluetoothPanel.qml`. Both are
-    // required: this guard alone would leave a working-looking button that
-    // silently does nothing (the original bug); the disabled rendering
-    // alone, without this guard, would leave a hit region that still
-    // reaches the refusing binding and re-spams the log with "Cannot
-    // enable adapter because it is blocked by rfkill." on every press.
+    Process {
+        id: unblock
+        onExited: code => {
+            if (root.adapter?.adapterId !== command[1])
+                return;
+            if (code === 2)
+                root.powerError = "Turn on the hardware Bluetooth switch, then try again.";
+            else if (code !== 0)
+                root.powerError = "Could not enable the Bluetooth radio. Check radio permissions and try again.";
+        }
+    }
+
     function setAdapterEnabled(on) {
-        if (!root.adapterPresent)
+        if (!adapterPresent || enablingRadio)
             return;
-        if (on && root.adapterBlocked)
-            return;
-        root.adapter.enabled = on;
+        powerError = "";
+        if (on && adapterBlocked) {
+            unblock.command = [Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-bluetooth-enable", adapter.adapterId];
+            unblock.running = true;
+        } else {
+            adapter.enabled = on;
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════════
@@ -234,16 +205,7 @@ Scope {
     // ── The five verbs. Every one calls the native invokable member the
     //    installed qmltypes confirms (`device.connect()`, `.disconnect()`,
     //    `.pair()`, `.cancelPair()`, `.forget()` — all no-argument instance
-    //    methods, per `/usr/lib/qt6/qml/Quickshell/Bluetooth/
-    //    quickshell-bluetooth.qmltypes`). 15-API-PROBE.md's A4 verdict
-    //    (measured against the wifi surface, and this backend's own read of
-    //    the same qmltypes pattern) is that the plain invokable is the real
-    //    actor — there is no `request*` signal on `BluetoothDevice` at all,
-    //    so no such ambiguity exists here the way it did for
-    //    `WifiNetwork`. Not one of these five may shell out — not to
-    //    `bluetoothctl`, not to `rfkill`, not to anything; Prohibition P1
-    //    fences the whole file and there is a native member for every read
-    //    and every write this backend performs. ──────────────────────────
+    //    methods on BluetoothDevice).
     function pair(device) {
         if (!device)
             return;

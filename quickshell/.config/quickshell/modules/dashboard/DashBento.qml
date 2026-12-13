@@ -166,22 +166,7 @@ Item {
         precision: SystemClock.Minutes
     }
 
-    // ── Current theme, for the identity cell's third line ───────────────
-    // AppearancePage.qml:66-72's pattern verbatim (itself Probe.qml's
-    // `.text()` pattern): the state file the theme pipeline actually owns,
-    // under `~/.local/state/theme/`, NEVER `~/.cache/current-theme` — that
-    // one is a plausible-looking orphan that will happily return a stale
-    // name for ever.
-    FileView {
-        id: currentThemeFile
-        path: Quickshell.env("HOME") + "/.local/state/theme/current-theme"
-        watchChanges: true
-        onFileChanged: reload()
-        // A machine that has never run a theme switch has no such file, and
-        // the identity line simply says "Hyprland". Not worth a log line.
-        printErrors: false
-    }
-    readonly property string currentThemeName: (currentThemeFile.text() || "").trim()
+    readonly property string currentThemeName: AppearanceStyle.paletteName
 
     Item {
         id: content
@@ -197,7 +182,7 @@ Item {
             width: root.leftStackWidth
 
             // ── Weather, the largest non-media radius ──────────────────
-            Rectangle {
+            ShellTile {
                 id: weatherCell
                 anchors.left: parent.left
                 anchors.top: parent.top
@@ -239,7 +224,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: root.spacingXs
 
-                        Text {
+                        ShellText {
                             text: weatherCell.current && root.hasWeather
                                 ? root.weatherBackend.formatTemperature(weatherCell.current.temperature)
                                 : "—"
@@ -248,7 +233,7 @@ Item {
                             color: Colours.primary
                         }
 
-                        Text {
+                        ShellText {
                             width: root.weatherCellWidth - root.spacingLg * 2
                                 - root.spacingMd - root.fontDisplay - root.spacingMd
                             elide: Text.ElideRight
@@ -268,7 +253,7 @@ Item {
             }
 
             // ── Identity ───────────────────────────────────────────────
-            Rectangle {
+            ShellTile {
                 id: identityCell
                 anchors.left: weatherCell.right
                 anchors.leftMargin: root.spacingMd
@@ -307,7 +292,7 @@ Item {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: width / 2
+                            radius: AppearanceStyle.controlRadius(width / 2)
                             color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
                         }
 
@@ -332,7 +317,7 @@ Item {
                         Rectangle {
                             id: faceMask
                             anchors.fill: parent
-                            radius: width / 2
+                            radius: AppearanceStyle.controlRadius(width / 2)
                             visible: false
                             layer.enabled: true
                         }
@@ -347,11 +332,10 @@ Item {
                             visible: faceImage.status === Image.Ready
                         }
 
-                        Text {
+                        ShellText {
                             anchors.centerIn: parent
                             visible: faceImage.status !== Image.Ready
-                            text: "person"
-                            font.family: root.symbolFontFamily
+                            symbol: "person"
                             font.pixelSize: root.fontDisplay
                             color: Colours.onSurfaceVariant
                         }
@@ -361,7 +345,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: root.spacingXs
 
-                        Text {
+                        ShellText {
                             text: Quickshell.env("USER") || "user"
                             font.pixelSize: root.fontHeading
                             font.weight: root.weightBody
@@ -373,7 +357,7 @@ Item {
                         // /proc/uptime or /etc/os-release leaves an empty
                         // string and this line composes around it rather
                         // than printing a placeholder.
-                        Text {
+                        ShellText {
                             text: {
                                 if (!root.hasReader)
                                     return "";
@@ -394,7 +378,7 @@ Item {
                         // this shell already knows without asking anything:
                         // it IS the Hyprland session, and the theme name is
                         // the one the theme pipeline last wrote.
-                        Text {
+                        ShellText {
                             text: "Hyprland" + (root.currentThemeName !== "" ? " · " + root.currentThemeName : "")
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
@@ -405,7 +389,7 @@ Item {
             }
 
             // ── Clock, stacked HH / ••• / MM ───────────────────────────
-            Rectangle {
+            ShellTile {
                 id: clockCell
                 anchors.left: parent.left
                 anchors.top: weatherCell.bottom
@@ -419,7 +403,7 @@ Item {
                     anchors.centerIn: parent
                     spacing: 0
 
-                    Text {
+                    ShellText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.formatDateTime(systemClock.date, "HH")
                         font.pixelSize: root.fontDisplay + root.spacingSm
@@ -431,7 +415,7 @@ Item {
                     // The reference's separator: three dots where a colon
                     // would be, stacked rather than beside, which is what
                     // lets the digits be this large in a 104px rail.
-                    Text {
+                    ShellText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "•••"
                         font.pixelSize: root.fontHeading
@@ -440,7 +424,7 @@ Item {
                         lineHeight: 1.1
                     }
 
-                    Text {
+                    ShellText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: Qt.formatDateTime(systemClock.date, "mm")
                         font.pixelSize: root.fontDisplay + root.spacingSm
@@ -452,7 +436,7 @@ Item {
             }
 
             // ── Calendar ───────────────────────────────────────────────
-            Rectangle {
+            ShellTile {
                 id: calendarCell
                 anchors.left: clockCell.right
                 anchors.leftMargin: root.spacingMd
@@ -537,7 +521,7 @@ Item {
                         width: parent.width
                         height: root.iconSizeMd
 
-                        Text {
+                        ShellText {
                             anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             text: calendarCell.monthLabel
@@ -546,7 +530,7 @@ Item {
                             color: Colours.onSurface
                         }
 
-                        Text {
+                        ShellText {
                             anchors.right: parent.right
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !!Agenda.path
@@ -564,7 +548,7 @@ Item {
 
                         Repeater {
                             model: calendarCell.weekdayLabels
-                            delegate: Text {
+                            delegate: ShellText {
                                 required property var modelData
                                 width: calendarCell.cellWidth
                                 horizontalAlignment: Text.AlignHCenter
@@ -594,12 +578,12 @@ Item {
                                     anchors.centerIn: parent
                                     width: Math.min(parent.width, parent.height)
                                     height: width
-                                    radius: width / 2
+                                    radius: AppearanceStyle.controlRadius(width / 2)
                                     visible: dayCell.modelData.isToday
                                     color: Colours.primary
                                 }
 
-                                Text {
+                                ShellText {
                                     anchors.centerIn: parent
                                     text: dayCell.modelData.day
                                     font.pixelSize: root.fontLabel + 2
@@ -638,7 +622,7 @@ Item {
             }
 
             // ── Resource rail ──────────────────────────────────────────
-            Rectangle {
+            ShellTile {
                 id: railCell
                 anchors.right: parent.right
                 anchors.top: weatherCell.bottom
@@ -696,7 +680,7 @@ Item {
         }
 
         // ══ MEDIA — the largest radius, spanning the full height ═══════
-        Rectangle {
+        ShellTile {
             id: mediaCell
             anchors.right: parent.right
             anchors.top: parent.top
@@ -720,7 +704,7 @@ Item {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: width / 2
+                        radius: AppearanceStyle.controlRadius(width / 2)
                         color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
                     }
 
@@ -741,7 +725,7 @@ Item {
                     Rectangle {
                         id: artMask
                         anchors.fill: parent
-                        radius: width / 2
+                        radius: AppearanceStyle.controlRadius(width / 2)
                         visible: false
                         layer.enabled: true
                     }
@@ -756,17 +740,16 @@ Item {
                         visible: artImage.status === Image.Ready
                     }
 
-                    Text {
+                    ShellText {
                         anchors.centerIn: parent
                         visible: artImage.status !== Image.Ready
-                        text: "music_note"
-                        font.family: root.symbolFontFamily
+                        symbol: "music_note"
                         font.pixelSize: root.fontDisplay
                         color: Colours.onSurfaceVariant
                     }
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
@@ -776,7 +759,7 @@ Item {
                     color: Colours.onSurface
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
@@ -795,7 +778,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: root.spacingSm
-                    radius: height / 2
+                    radius: AppearanceStyle.controlRadius(height / 2)
                     color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
 
                     Rectangle {
@@ -890,16 +873,15 @@ Item {
 
         Rectangle {
             anchors.fill: parent
-            radius: width / 2
+            radius: AppearanceStyle.controlRadius(width / 2)
             color: tb.filled
                 ? Colours.primary
                 : Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
         }
 
-        Text {
+        ShellText {
             anchors.centerIn: parent
-            text: tb.glyph
-            font.family: root.symbolFontFamily
+            symbol: tb.glyph
             font.pixelSize: tb.diameter * 0.55
             color: tb.filled ? Colours.onPrimary : Colours.onSurface
         }

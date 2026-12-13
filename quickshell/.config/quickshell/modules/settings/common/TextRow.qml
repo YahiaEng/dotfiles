@@ -38,6 +38,7 @@ Control {
     // `label` is dynamic (e.g. a Repeater over live data).
     property string indexLabel: root.label
     property string subtext: ""
+    property string helpText: ""
     // The current committed value — a consumer sets this from its own
     // backing store (Prefs, a FileView, …) and reads it back via
     // `committed(value)`; this row never owns the value itself.
@@ -47,6 +48,7 @@ Control {
     // 7's automatic/manual weather-location switch) has it locked.
     property bool editable: true
     signal committed(value: string)
+    onCommitted: InterfaceSounds.play("confirm")
 
     // Two-pane keyboard focus — see Pages.qml's header for the full
     // design. `focusable`/`rowFocused` keep `Pages._collectFocusableRows()`'s
@@ -104,11 +106,9 @@ Control {
             anchors.right: parent.right
             spacing: Design.spacingXs
 
-            ShellText {
+            SettingsLabel {
                 text: root.label
-                font.pixelSize: Design.settingsFontRow
-                color: Colours.onSurface
-                elide: Text.ElideRight
+                helpText: root.helpText
                 width: parent.width
             }
 
@@ -117,7 +117,7 @@ Control {
             // colours, never inherited from the Qt style; the background
             // is sized from the TextField's own implicitWidth/Height via
             // padding, never anchored against the field's geometry.
-            TextField {
+            AtlasTextField {
                 renderType: Design.shellTextRenderType
                 id: textField
                 width: parent.width
@@ -125,7 +125,6 @@ Control {
                 placeholderText: root.placeholder
                 font.pixelSize: Design.settingsFontRow
                 color: root.editable ? Colours.onSurface : Colours.onSurfaceVariant
-                placeholderTextColor: Colours.onSurfaceVariant
                 leftPadding: Design.spacingMd
                 rightPadding: Design.spacingMd
                 topPadding: Design.spacingSm

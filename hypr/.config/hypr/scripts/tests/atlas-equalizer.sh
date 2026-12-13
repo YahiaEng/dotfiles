@@ -8,7 +8,9 @@ helper=$(realpath "$(dirname "$0")/../atlas-eq")
 stage=$(mktemp -d)
 export HOME="$stage/home" XDG_RUNTIME_DIR="$stage/run" XDG_CONFIG_HOME="$stage/config" XDG_STATE_HOME="$stage/state"
 export XDG_CACHE_HOME="$stage/cache" XDG_DATA_HOME="$stage/share" DBUS_SYSTEM_BUS_ADDRESS="unix:path=$stage/no-system-bus"
-unset PIPEWIRE_REMOTE PULSE_SERVER
+export PIPEWIRE_RUNTIME_DIR="$XDG_RUNTIME_DIR" PULSE_RUNTIME_PATH="$XDG_RUNTIME_DIR/pulse"
+export PULSE_SERVER="unix:$PULSE_RUNTIME_PATH/native" GIO_USE_VFS=local
+unset PIPEWIRE_REMOTE
 mkdir -m 700 -p "$HOME" "$XDG_RUNTIME_DIR" "$stage/bin"
 mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d"
 cat > "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d/test.conf" <<'CONF'
@@ -29,8 +31,13 @@ trap cleanup EXIT
 pipewire >"$stage/pipewire.log" 2>&1 & pids+=($!)
 wireplumber >"$stage/wireplumber.log" 2>&1 & pids+=($!)
 pipewire-pulse >"$stage/pulse.log" 2>&1 & pids+=($!)
-for attempt in {1..50}; do pactl info >/dev/null 2>&1 && break; sleep .1; done
-pactl load-module module-null-sink sink_name=atlas_test channels=2 rate=48000 >/dev/null
+# A ready Pulse socket can precede the PipeWire registry and module loader.
+for attempt in {1..50}; do
+    if pactl load-module module-null-sink sink_name=atlas_test channels=2 rate=48000 >/dev/null 2>&1; then
+        break
+    fi
+    sleep .1
+done
 pactl set-default-sink atlas_test
 "$helper" serve >"$stage/filter.log" 2>&1 & filter_pid=$!
 pids+=("$filter_pid")

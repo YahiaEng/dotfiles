@@ -48,7 +48,8 @@ PageBase {
         NavRow {
             label: "Create checkpoint"
             icon: "add_circle"
-            subtext: "Save system files, boot files and the package database now"
+            subtext: "Snapshot the system and boot files"
+            helpText: "Includes system configuration and the package database. Home directories and application databases stay outside the snapshot."
             enabled: root.backend.available && !root.backend.busy
             onActivated: root.backend.apply(["manual"])
         }
@@ -68,7 +69,8 @@ PageBase {
         icon: "history"
         InfoRow {
             label: "What gets restored"
-            subtext: "Restoring replaces system software, configuration, boot files and package records, and removes later changes in those locations. Home directories and application databases stay at their current versions. Select a checkpoint, then confirm to restore it at the next boot."
+            subtext: "Replaces system files at the next boot."
+            helpText: "A restore rolls back system software, configuration, boot files and the package database. Later changes to those locations are removed. Home directories and application databases stay at their current versions."
         }
         NavRow {
             label: "Cancel scheduled restore"

@@ -56,6 +56,7 @@
 // than inventing an unproven pointer-only mechanism on the user's live
 // desktop.
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Controls
 import QtQuick.Effects
 import Quickshell
@@ -83,6 +84,7 @@ PanelWindow {
     // its own mount site — no second gate here).
     property var newsBackend: null
     readonly property bool newsOpen: NotifServer.centreOpen && pager.currentIndex === 1
+    readonly property bool historyVisible: NotifServer.centreOpen && !recent && pager.currentIndex === 0
 
     // ── 15-07 chevron relay, third hop (GATE-02 round 11) — mirrors
     //    Dashboard.qml's own `panelRequested` exactly, so shell.qml can
@@ -95,8 +97,13 @@ PanelWindow {
     property string hostOutputName: ""
     property bool recent: false
     property real bellInset: 0
+    property Item paperButton: null
+    property real homeAnchorX: screen?.width ?? 0
+    property bool replaced: false
 
     function showRecent(output, inset) {
+        replaced = false;
+        paperButton = null;
         screen = output;
         hostOutputName = output?.name ?? "";
         bellInset = inset;
@@ -104,35 +111,40 @@ PanelWindow {
         NotifServer.openCentre();
     }
 
-    function open() {
+    function open(button, anchorX) {
+        replaced = false;
+        paperButton = button ?? null;
+        homeAnchorX = anchorX ?? screen?.width ?? 0;
         hostOutputName = screen?.name ?? "";
         recent = false;
         NotifServer.openCentre();
         content.forceActiveFocus();
     }
-    function close() {
+    function close(immediate) {
         NotifServer.centreOpen = false;
+        if (immediate) replaced = true;
     }
-    function toggle(output) {
-        if (NotifServer.centreOpen && !recent)
+    function toggle(output, button, anchorX) {
+        if (NotifServer.centreOpen && !recent && (!output || output === screen) && (!button || button === paperButton))
             centreWindow.close();
         else {
             if (!recent && output) screen = output;
-            centreWindow.open();
+            centreWindow.open(button, anchorX);
         }
     }
 
     property real offsetScale: NotifServer.centreOpen ? 0 : 1
-    visible: centreWindow.offsetScale < 1
+    visible: !replaced && centreWindow.offsetScale < 1
 
     // quick-260821-swp (R-2): offsetScale is a spatial (size/position)
     // property — retargeted onto the spatial-in/spatial-out pair.
     Behavior on offsetScale {
-        enabled: Motion.motionEnabled
+        enabled: Motion.motionEnabled && !centreWindow.replaced
         NumberAnimation {
             duration: NotifServer.centreOpen ? Motion.spatialInDuration : Motion.spatialOutDuration
             easing.type: Easing.BezierSpline
-            easing.bezierCurve: NotifServer.centreOpen ? Motion.spatialInEasing : Motion.spatialOutEasing
+            easing.bezierCurve: NotifServer.centreOpen
+                ? (AppearanceStyle.homeComputer ? Motion.spatialInReverseEasing : Motion.spatialInEasing) : Motion.spatialOutEasing
         }
     }
 
@@ -198,21 +210,31 @@ PanelWindow {
     }
 
     anchors {
-        top: !centreWindow.recent
-        bottom: true
-        right: true
+        top: AppearanceStyle.pixel || (!centreWindow.recent && !AppearanceStyle.homeComputer && !AppearanceStyle.windows)
+        bottom: !centreWindow.paperButton && !AppearanceStyle.pixel && (centreWindow.recent || !AppearanceStyle.mac)
+        right: !centreWindow.paperButton && !AppearanceStyle.homeComputer
+        left: !!centreWindow.paperButton || AppearanceStyle.homeComputer
     }
-    implicitWidth: Math.min(recent ? 352 : Design.notifSurfaceWidth, Math.max(1,
+    implicitWidth: Math.min(AppearanceStyle.pixel ? 385 : recent ? 352 : AppearanceStyle.homeComputer ? 640
+        : AppearanceStyle.windows ? 404 : AppearanceStyle.mac ? 382 : Design.notifSurfaceWidth, Math.max(1,
         (screen?.width ?? Design.notifSurfaceWidth) - WindowInset.gapLeft - WindowInset.gapRight))
-    implicitHeight: recent ? Math.min(recentContent.implicitHeight + 32, Math.max(1, (screen?.height ?? 600) - margins.bottom - WindowInset.gapTop)) : 1
-    margins.top: recent ? 0 : WindowInset.gapTop
-    margins.right: recent ? Math.max(0, Math.min(bellInset, (screen?.width ?? implicitWidth) - implicitWidth)) : WindowInset.gapRight
-    margins.bottom: (recent ? 8 : WindowInset.gapBottom) + (BarStyle.bottomBar ? BarStyle.bottomGap : 0)
-    exclusionMode: ExclusionMode.Normal
+    implicitHeight: AppearanceStyle.pixel ? Math.max(1, Math.min(375, (screen?.height ?? 600) - margins.top - 55))
+        : recent ? Math.min(recentContent.implicitHeight + 32, Math.max(1, (screen?.height ?? 600) - margins.bottom - WindowInset.gapTop))
+        : AppearanceStyle.mac ? Math.max(1, Math.min(610, (screen?.height ?? 720) - margins.top - 105))
+        : Math.max(1, Math.min(AppearanceStyle.windows ? 644 : 610, (screen?.height ?? 720) - margins.bottom - 56))
+    margins.top: AppearanceStyle.pixel ? ((screen?.width ?? 800) < 800 ? 120 : 76) : recent || paperButton ? 0 : WindowInset.gapTop
+    margins.right: paperButton ? 0 : AppearanceStyle.pixel ? 12 : recent ? Math.max(0, Math.min(bellInset, (screen?.width ?? implicitWidth) - implicitWidth)) : WindowInset.gapRight
+    margins.left: AppearanceStyle.homeComputer
+        ? HomeComputer.popoutLeft(homeAnchorX, implicitWidth, screen?.width ?? implicitWidth)
+        : paperButton ? AppearanceStyle.paperPanelLeft(paperButton, implicitWidth, screen?.width ?? implicitWidth, true) : 0
+    margins.bottom: AppearanceStyle.homeComputer ? HomeComputer.popoutGap
+        : (recent ? 8 : WindowInset.gapBottom) + (BarStyle.bottomBar ? BarStyle.bottomGap : 0)
+    exclusionMode: AppearanceStyle.pixel ? ExclusionMode.Ignore : ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-notif-centre"
     // GATE-02 supersession of D-19-18 — see this file's own header.
-    WlrLayershell.keyboardFocus: Compositor.externalWorkspaces ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: AppearanceStyle.homeComputer || AppearanceStyle.paper || Compositor.externalWorkspaces
+        ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
     color: "transparent"
 
     // The external compositors lack HyprlandFocusGrab. The top layer
@@ -244,6 +266,7 @@ PanelWindow {
     // itself must toggle instead.
     SurfaceFocusGrab {
         surface: centreWindow
+        companion: centreWindow.paperButton?.paperBar ?? null
         requested: !BarStyle.windows && NotifServer.centreOpen
         onDismissed: centreWindow.close()
     }
@@ -252,27 +275,36 @@ PanelWindow {
         id: viewport
         anchors.fill: parent
         clip: true
-        Item {
+        PaperScroll {
             id: drawer
             width: viewport.width
             height: viewport.height
-            y: centreWindow.recent ? height * Math.min(1, Math.max(0, centreWindow.offsetScale)) : 0
-            x: centreWindow.recent ? 0 : width * Math.min(1, Math.max(0, centreWindow.offsetScale))
+            readonly property real travel: Math.min(1, Math.max(0, centreWindow.offsetScale))
+            progress: 1 - travel
+            edge: centreWindow.paperButton ? Qt.TopEdge : Qt.RightEdge
+            readonly property real homeProgress: Motion.panelProgress(1 - travel)
+            y: AppearanceStyle.homeComputer ? Motion.panelOffset(homeProgress, 1) : AppearanceStyle.paper ? 0
+                : centreWindow.recent || AppearanceStyle.windows ? height * travel : 0
+            x: AppearanceStyle.homeComputer || AppearanceStyle.paper || centreWindow.recent || AppearanceStyle.windows
+                ? 0 : (AppearanceStyle.pixel || AppearanceStyle.mac ? 12 : width) * travel
+            opacity: AppearanceStyle.homeComputer ? homeProgress
+                : scrollEnabled ? 1 : AppearanceStyle.pixel || AppearanceStyle.mac ? 1 - travel : 1
         }
     }
-    mask: Region { item: drawer }
+    Region { id: paperMask; item: drawer.viewport }
+    mask: AppearanceStyle.homeComputer ? null : paperMask
     Rectangle {
-        parent: drawer
+        parent: drawer.page
         anchors.fill: parent
-        visible: !BarStyle.styled
+        visible: AppearanceStyle.desktop === "atlas" && !BarStyle.styled
         radius: Design.popoutCornerRadius
         color: Qt.alpha(BarRoles.surfaceColour, 0.94)
     }
 
     GradientBorder {
-        parent: drawer
+        parent: drawer.page
         anchors.fill: parent
-        visible: !BarStyle.styled
+        visible: AppearanceStyle.desktop === "atlas" && !BarStyle.styled
         active: visible
         borderWidth: Design.borderWidth
         // GradientBorder has no uniform `radius` shorthand (per-corner only
@@ -284,10 +316,26 @@ PanelWindow {
         bottomRightRadius: Design.popoutCornerRadius
     }
 
-    Loader {
-        parent: drawer
+    PaperFrame { parent: drawer.page; anchors.fill: parent; visible: AppearanceStyle.paper }
+    NotifFrame { parent: drawer.page; anchors.fill: parent; visible: AppearanceStyle.mac || AppearanceStyle.windows }
+    HomeBevel {
+        parent: drawer.page
         anchors.fill: parent
-        active: centreWindow.visible && BarStyle.styled
+        visible: AppearanceStyle.homeComputer
+        face: Colours.surfaceContainerHigh
+    }
+
+    QuestFrame {
+        parent: drawer.page
+        anchors.fill: parent
+        visible: AppearanceStyle.pixel
+        accent: AppearanceStyle.questAccent("notifications")
+    }
+
+    Loader {
+        parent: drawer.page
+        anchors.fill: parent
+        active: centreWindow.visible && BarStyle.styled && !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
         sourceComponent: BarPlate {
             vertical: true
             part: "end"
@@ -296,7 +344,7 @@ PanelWindow {
 
     Flickable {
         id: recentViewport
-        parent: drawer
+        parent: drawer.page
         anchors.fill: parent
         z: 1
         visible: centreWindow.recent
@@ -309,7 +357,17 @@ PanelWindow {
             y: 16
             width: recentViewport.width - 32
             spacing: 8
-            Text {
+            HomeTitle {
+                visible: AppearanceStyle.homeComputer
+                width: parent.width
+                height: implicitHeight
+                title: "Recent notifications"
+                glyph: "inbox"
+                closable: true
+                onCloseRequested: centreWindow.close()
+            }
+            ShellText {
+                visible: !AppearanceStyle.homeComputer
                 text: "Recent notifications"
                 font.pixelSize: 21
                 font.weight: Font.DemiBold
@@ -321,14 +379,15 @@ PanelWindow {
                     required property var modelData
                     width: recentContent.width
                     height: 52
-                    radius: 8
+                    radius: AppearanceStyle.controlRadius(8)
                     color: BarRoles.capsule
+                    HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; inset: true; face: Colours.surface }
                     Column {
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 10 }
                         Item {
                             width: parent.width
                             height: appLabel.implicitHeight
-                            Text {
+                            ShellText {
                                 id: appLabel
                                 anchors { left: parent.left; right: stamp.left; rightMargin: 8 }
                                 text: modelData.appName || "Unknown"
@@ -337,7 +396,7 @@ PanelWindow {
                                 textFormat: Text.PlainText
                                 elide: Text.ElideRight
                             }
-                            Text {
+                            ShellText {
                                 id: stamp
                                 anchors.right: parent.right
                                 readonly property date received: new Date(modelData.timestamp)
@@ -347,7 +406,7 @@ PanelWindow {
                                 color: BarRoles.capsuleFg
                             }
                         }
-                        Text {
+                        ShellText {
                             width: parent.width
                             text: modelData.summary || modelData.body || ""
                             font.pixelSize: 15
@@ -359,7 +418,7 @@ PanelWindow {
                     }
                 }
             }
-            Text {
+            ShellText {
                 visible: NotifServer.history.length === 0
                 text: "No recent notifications"
                 color: BarRoles.capsuleFg
@@ -381,11 +440,17 @@ PanelWindow {
         id: content
         visible: !centreWindow.recent
         z: 1
-        parent: drawer
+        parent: drawer.page
         anchors.fill: parent
         focus: true
         Keys.onEscapePressed: centreWindow.close()
         Component.onCompleted: content.forceActiveFocus()
+
+        function selectFolder(index) {
+            pager.setCurrentIndex(index);
+            if (AppearanceStyle.homeComputer)
+                pagerList.positionViewAtIndex(index, ListView.Beginning);
+        }
 
         Connections {
             target: NotifServer
@@ -402,11 +467,43 @@ PanelWindow {
         Item {
             id: header
             anchors { top: parent.top; left: parent.left; right: parent.right; margins: 18 }
-            height: 78
-            Text {
+            height: AppearanceStyle.paper ? 106 : AppearanceStyle.pixel || AppearanceStyle.homeComputer ? 95
+                : AppearanceStyle.mac ? 73 : 78
+            PaperTitle {
+                id: paperInboxTitle
+                visible: AppearanceStyle.paper
+                height: visible ? implicitHeight : 0
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                title: ["Notifications", "News", "Quick controls"][pager.currentIndex] || "Notifications"
+                onCloseRequested: centreWindow.close()
+            }
+            HomeTitle {
+                id: homeInboxTitle
+                visible: AppearanceStyle.homeComputer
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: implicitHeight
+                title: "Notification Mailbox"
+                glyph: "mail"
+                closable: true
+                onCloseRequested: centreWindow.close()
+            }
+            QuestTitleBar {
+                id: inboxTitle
+                visible: AppearanceStyle.pixel
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                title: ["Inbox", "News", "Quick controls"][pager.currentIndex] || "Inbox"
+                subtitle: "Notifications"
+                glyph: "inbox"
+                accent: AppearanceStyle.questAccent("notifications")
+                onCloseRequested: centreWindow.close()
+            }
+            ShellText {
+                visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper
                 anchors { left: parent.left; right: dnd.left; rightMargin: 8 }
-                text: ["Inbox", "News", "Quick controls"][pager.currentIndex] || "Inbox"
-                font.pixelSize: 27
+                text: [AppearanceStyle.mac || AppearanceStyle.windows ? "Notifications" : "Inbox",
+                    "News", "Quick controls"][pager.currentIndex] || "Notifications"
+                heading: true
+                font.pixelSize: AppearanceStyle.windows ? 24 : 27
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
                 color: BarRoles.notifSurfaceFg
@@ -414,31 +511,44 @@ PanelWindow {
             InboxButton {
                 id: dnd
                 anchors.right: parent.right
+                readonly property bool belowTitle: AppearanceStyle.paper || AppearanceStyle.homeComputer || AppearanceStyle.pixel
+                anchors.top: belowTitle ? parent.bottom : parent.top
+                anchors.topMargin: belowTitle ? -height : 0
+                anchors.rightMargin: belowTitle && clearAction.visible ? clearAction.width + 8 : 0
                 label: NotifServer.dnd ? "DND on" : "DND off"
                 glyph: "do_not_disturb_on"
                 selected: NotifServer.dnd
                 Accessible.name: "Do Not Disturb " + (selected ? "on" : "off")
                 onClicked: NotifServer.toggleDnd()
             }
-            Text {
+            ShellText {
                 anchors { left: parent.left; bottom: parent.bottom; bottomMargin: 6 }
-                visible: pager.currentIndex === 0
+                width: Math.max(0, (dnd.belowTitle ? dnd.x : clearAction.visible ? clearAction.x : header.width) - 8)
+                visible: pager.currentIndex === 0 && !homeRail.visible
                 text: NotifServer.history.length + (NotifServer.history.length === 1 ? " notification" : " notifications")
                 font.pixelSize: 14
                 color: BarRoles.capsuleFg
+                elide: Text.ElideRight
             }
             InboxButton {
+                id: clearAction
                 anchors { right: parent.right; bottom: parent.bottom }
                 readonly property bool canUndo: pager.currentIndex === 0 && NotifServer.dismissedEntries.length > 0
                 visible: canUndo || (pager.currentIndex === 0 ? NotifServer.history.length > 0 : pager.currentIndex === 1)
                 label: canUndo ? "Undo" : pager.currentIndex === 0 ? "Clear all" : "Refresh"
-                glyph: canUndo ? "undo" : ""
+                glyph: canUndo ? "undo" : AppearanceStyle.homeComputer ? (pager.currentIndex === 0 ? "delete" : "refresh") : ""
                 enabled: pager.currentIndex === 0 || (!!centreWindow.newsBackend && !centreWindow.newsBackend.requestsInFlight)
                 onClicked: {
                     if (canUndo) NotifServer.undoDismissal();
                     else if (pager.currentIndex === 0) NotifServer.clearAll();
                     else centreWindow.newsBackend.refresh(true);
                 }
+            }
+            Rectangle {
+                visible: AppearanceStyle.windows
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: -6 }
+                height: 1
+                color: Colours.outlineVariant
             }
         }
         Connections {
@@ -462,11 +572,50 @@ PanelWindow {
         //    changes; the window's own implicitWidth/margins/
         //    exclusiveZone are untouched (see this file's own
         //    geometry-guarantee note at the top). ────────────────────
+        Column {
+            id: homeRail
+            visible: AppearanceStyle.homeComputer && content.width >= 510
+            width: visible ? 130 : 0
+            anchors { top: header.bottom; topMargin: Design.spacingSm; left: parent.left; leftMargin: Design.spacingMd }
+            spacing: 5
+            HomeBevel {
+                width: homeRail.width
+                height: 25
+                face: Colours.secondaryContainer
+                ShellText {
+                    anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
+                    text: "Folders"
+                    color: Colours.onSecondaryContainer
+                    fontRole: "heading"
+                    font.pixelSize: 16
+                }
+            }
+            Repeater {
+                model: ["Inbox", "News", "Controls"]
+                InboxButton {
+                    required property int index
+                    required property string modelData
+                    width: homeRail.width
+                    label: modelData
+                    glyph: ["inbox", "newspaper", "tune"][index]
+                    selected: pager.currentIndex === index
+                    onClicked: content.selectFolder(index)
+                }
+            }
+        }
+        HomeBevel {
+            anchors.fill: pager
+            anchors.margins: -3
+            visible: homeRail.visible
+            inset: true
+            face: Colours.surface
+        }
         SwipeView {
             id: pager
+            interactive: !AppearanceStyle.homeComputer
             anchors.top: header.bottom
             anchors.topMargin: Design.spacingSm
-            anchors.left: parent.left
+            anchors.left: homeRail.visible ? homeRail.right : parent.left
             anchors.right: parent.right
             // Moved up from historyRegion's own former anchors — the
             // rendered box is byte-identical to before this task, only
@@ -516,7 +665,7 @@ PanelWindow {
                 highlightRangeMode: ListView.StrictlyEnforceRange
                 preferredHighlightBegin: 0
                 preferredHighlightEnd: 0
-                highlightMoveDuration: Motion.standardDuration
+                highlightMoveDuration: AppearanceStyle.homeComputer ? 0 : Motion.standardDuration
                 maximumFlickVelocity: 4 * (pager.orientation === Qt.Horizontal ? width : height)
 
                 keyNavigationEnabled: false
@@ -602,10 +751,11 @@ PanelWindow {
                         }
                     }
 
-                    Text {
+                    ShellText {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: "All up to date!"
                         textFormat: Text.PlainText
+                        fontRole: "heading"
                         font.pixelSize: Design.fontHeading
                         font.weight: Design.weightEmphasis
                         color: BarRoles.notifSurfaceFg
@@ -636,6 +786,31 @@ PanelWindow {
                 // does not delay content — `visible` already flips true the
                 // instant the open animation starts, well before the slide
                 // finishes.
+                Rectangle {
+                    id: mailColumns
+                    visible: homeRail.visible
+                    height: visible ? 26 : 0
+                    width: parent.width
+                    color: Colours.surfaceVariant
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 12
+                        anchors.rightMargin: 53
+                        ShellText {
+                            Layout.fillWidth: true
+                            text: "From / Subject"
+                            fontRole: "heading"
+                            font.pixelSize: 15
+                            color: Colours.onSurface
+                        }
+                        ShellText {
+                            text: "Received"
+                            fontRole: "heading"
+                            font.pixelSize: 15
+                            color: Colours.onSurface
+                        }
+                    }
+                }
                 ListView {
                     id: historyList
                     onMovementEnded: {
@@ -650,9 +825,9 @@ PanelWindow {
                         const i = centreWindow.groupedHistory.findIndex(g => g.appName === NotifServer.historyAnchor);
                         if (i >= 0) positionViewAtIndex(i, ListView.Beginning);
                     }
-                    anchors.fill: parent
+                    anchors { top: mailColumns.bottom; left: parent.left; right: parent.right; bottom: parent.bottom }
                     model: centreWindow.visible && !centreWindow.recent ? centreWindow.groupedHistory : []
-                    spacing: Design.spacingSm
+                    spacing: AppearanceStyle.mac ? Design.spacingMd : Design.spacingSm
                     clip: true
                     boundsBehavior: Flickable.StopAtBounds
 
@@ -718,15 +893,32 @@ PanelWindow {
             id: navigation
             anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 14 }
             spacing: 6
+            HomeBevel {
+                visible: homeRail.visible
+                width: Math.max(0, content.width - 32)
+                height: 27
+                inset: true
+                face: Colours.surface
+                ShellText {
+                    anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+                    text: pager.currentIndex === 0
+                        ? NotifServer.history.length + (NotifServer.history.length === 1 ? " message" : " messages")
+                        : pager.currentIndex === 1 ? "News feeds" : "System controls"
+                    fontRole: "readout"
+                    font.pixelSize: 15
+                    color: Colours.onSurfaceVariant
+                }
+            }
             Repeater {
                 model: ["Inbox", "News", "Controls"]
                 InboxButton {
                     required property int index
                     required property string modelData
+                    visible: !homeRail.visible
                     label: modelData
                     glyph: ["inbox", "newspaper", "tune"][index]
                     selected: pager.currentIndex === index
-                    onClicked: pager.setCurrentIndex(index)
+                    onClicked: content.selectFolder(index)
                 }
             }
         }

@@ -15,26 +15,9 @@
 // popup primitive would only grow settings-index-check's row-primitive
 // alternation for no reason.
 //
-// Category-filtered, executable-storing pickers (quick-260826-1n9 Task 6,
-// F5, D-6) — the picker used to list all 52 non-hidden apps under both
-// "Terminal" and "Audio" and store `e.id` (a desktop-entry id, e.g.
-// "kitty.desktop"), a value none of the four real consumers
-// (SystemCapsule.qml, SessionPage.qml, UpdatesPage.qml, MenuTree.qml) can
-// exec — all four exec the stored value DIRECTLY, two of them inside an
-// argv array. Terminal now filters on the `TerminalEmulator` category
-// (measured: exactly two entries on this host, kitty.desktop and
-// kitty-open.desktop) and Audio on Audio/AudioVideo/Mixer (measured: six
-// — mpv, qv4l2, qvidcap, spotify, vlc, pavucontrol). Both store an
-// EXECUTABLE token via `_exe()`, matching `Prefs`' own defaults
-// ("kitty"/"pavucontrol").
-//
-// Opposite value types, on purpose, in the SAME section (D-4): Terminal and
-// Audio store a bare EXECUTABLE because four consumers exec the value
-// directly in argv arrays; Media playback and File manager store a
-// DESKTOP-ENTRY ID because `xdg-mime default` accepts nothing else — never
-// apply `_exe()` to the new rows, and never make `_filteredModel()`
-// polymorphic to cover both (`_mimeModel()` below is a second, separate
-// helper).
+// Terminal stores a backend name for atlas-terminal and keeps legacy
+// executable preferences. Audio stores an executable from the audio
+// categories. The MIME pickers store desktop-entry IDs for xdg-mime.
 //
 // Current value = `xdg-mime query default`, NOT `gio mime`'s first line
 // (D-7) — measured on this host, they disagree: `xdg-mime query default
@@ -260,9 +243,28 @@ PageBase {
         return out;
     }
 
-    readonly property var _terminalModel: root._filteredModel(function (cats) {
-        return cats.indexOf("TerminalEmulator") !== -1;
-    }, Prefs.getValue("apps.terminal"))
+    property var availableTerminals: []
+    readonly property string terminalChoice: {
+        const saved = String(Prefs.getValue("apps.terminal") || "foot");
+        const executable = saved.split("/").pop().replace(/\.desktop$/, "");
+        return executable === "foot" || executable === "kitty" ? executable : saved;
+    }
+    readonly property var _terminalModel: {
+        const entries = [
+            { value: "foot", display: "Foot", enabled: availableTerminals.includes("foot") },
+            { value: "kitty", display: "Kitty", enabled: availableTerminals.includes("kitty") }
+        ];
+        if (terminalChoice !== "foot" && terminalChoice !== "kitty")
+            entries.push({ value: terminalChoice, display: terminalChoice });
+        return entries;
+    }
+
+    Process {
+        id: terminalProbe
+        command: [AppLaunch.terminalLauncher, "--available"]
+        stdout: StdioCollector { id: terminalOutput }
+        onExited: code => root.availableTerminals = code === 0 ? terminalOutput.text.trim().split(/\s+/) : []
+    }
 
     readonly property var _audioModel: root._filteredModel(function (cats) {
         return cats.indexOf("Audio") !== -1 || cats.indexOf("AudioVideo") !== -1 || cats.indexOf("Mixer") !== -1;
@@ -541,6 +543,7 @@ PageBase {
     }
 
     Component.onCompleted: {
+        terminalProbe.running = true;
         _fmCurrentProcess.running = true;
         _fmRegisteredProcess.running = true;
         _mediaCurrentProcess.running = true;
@@ -557,15 +560,17 @@ PageBase {
         SelectRow {
             label: "Terminal"
             icon: "terminal"
-            subtext: "The executable used by the update action, the idle-overrides editor and any other shell-launched terminal"
+            subtext: availableTerminals.includes(root.terminalChoice) || !["foot", "kitty"].includes(root.terminalChoice)
+                ? "Terminal for new Atlas launches" : availableTerminals.length ? "Unavailable · Uses " + availableTerminals[0] : "Terminal for new Atlas launches"
+            helpText: "Super+Return, file-manager actions and interactive system commands follow this choice. Explicit Kitty and Foot app shortcuts open the named app."
             model: root._terminalModel
-            currentValue: Prefs.getValue("apps.terminal")
+            currentValue: root.terminalChoice
             onSelected: (value) => Prefs.setValue("apps.terminal", value)
         }
         SelectRow {
             label: "Audio"
             icon: "volume_up"
-            subtext: "The executable opened by the launcher's Setup ▸ Audio entry"
+            subtext: "App used by audio launch actions"
             model: root._audioModel
             currentValue: Prefs.getValue("apps.audio")
             onSelected: (value) => Prefs.setValue("apps.audio", value)
@@ -573,7 +578,8 @@ PageBase {
         SelectRow {
             label: "Media playback"
             icon: "play_circle"
-            subtext: "Rebinds all eight video and nine audio types this shell measured to one player, desktop-wide, in a single write — shown value reflects video/mp4's current default."
+            subtext: "Default for common audio and video files"
+            helpText: "Sets the selected player for the supported audio and video file types in one operation. The displayed value follows the current MP4 default."
             model: root._mediaModel
             currentValue: root._mediaChosen || root._mediaCurrent
             onSelected: (value) => {
@@ -585,7 +591,8 @@ PageBase {
             label: "File explorer"
             indexLabel: "File manager"
             icon: "folder"
-            subtext: "Opens folders — sets inode/directory desktop-wide, which xdg-open and this shell's own file links already go through."
+            subtext: "Default app for folders"
+            helpText: "Changes the desktop-wide folder association used by xdg-open and Atlas folder links."
             model: root._fmModel
             currentValue: root._fmChosen || root._fmCurrent
             onSelected: (value) => {
@@ -596,7 +603,8 @@ PageBase {
         SelectRow {
             label: "File editor"
             icon: "edit_note"
-            subtext: "Opens text and source files — sets the plain-text family desktop-wide. Deliberately excludes text/html, which belongs to a browser."
+            subtext: "Default app for text and source files"
+            helpText: "Updates desktop-wide plain text and source file associations. HTML keeps its browser association."
             model: root._editorModel
             currentValue: root._editorChosen || root._editorCurrent
             onSelected: (value) => {
@@ -612,7 +620,7 @@ PageBase {
 
         NavRow {
             label: "All apps"
-            subtext: "Browse installed apps, set favourites and hidden"
+            subtext: "Browse, favorite or hide apps"
             onActivated: root.sState.openSubPage(1)
         }
     }

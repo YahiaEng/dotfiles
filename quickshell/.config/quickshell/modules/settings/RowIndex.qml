@@ -46,15 +46,20 @@ Singleton {
 
     readonly property list<var> rows: [
         // ── pageIdx 0 — Appearance ───────────────────────────────────────
+        { pageIdx: 0, section: "Theme", label: "Desktop theme", keywords: "pixel quest restore appearance preview" },
         { pageIdx: 0, section: "Theme", label: "Static artwork", keywords: "ambient motion weather video animation" },
         { pageIdx: 0, section: "Theme", label: "Window material", keywords: "blur liquid glass wallpaper frost refraction transparency" },
-        { pageIdx: 0, section: "Theme", label: "Theme", keywords: "theme palette colour color scheme dracula matugen" },
-        { pageIdx: 0, section: "Theme", label: "What Theme actually re-themes", keywords: "theme scope border terminal gtk" },
+        { pageIdx: 0, section: "Theme", label: "Paper stock", keywords: "paper ink light dark", desktop: "paper" },
+        { pageIdx: 0, section: "Theme", label: "Display font", keywords: "home computer cozette bitmap typeface", desktop: "home-computer" },
+        { pageIdx: 0, section: "Theme", label: "Color palettes", keywords: "theme palette colour color scheme dracula matugen" },
+        { pageIdx: 0, section: "Theme", label: "Where palette colors appear", keywords: "theme scope border terminal gtk" },
         { pageIdx: 0, section: "Personalization", label: "Icon theme", keywords: "icon theme symbols" },
-        { pageIdx: 0, section: "Personalization", label: "Font", keywords: "font typeface text" },
-        { pageIdx: 0, section: "Personalization", label: "Fastfetch logo", keywords: "logo ascii fastfetch greeter sprite" },
+        { pageIdx: 0, section: "Personalization", label: "Font", keywords: "font typeface text", pixel: false },
+        { pageIdx: 0, section: "Theme", label: "Interface font", keywords: "font typeface pixeloid", pixel: true },
+        { pageIdx: 0, section: "Theme", label: "Terminal font", keywords: "font typeface kitty monospace pixeloid cozette", desktops: ["pixel-quest", "home-computer"] },
+        { pageIdx: 0, section: "Personalization", label: "Fastfetch logo", keywords: "logo ascii text fastfetch greeting" },
         // Quick task 260826-rfy — the Super+D drawer's per-tab layout picks.
-        { pageIdx: 0, section: "Dashboard drawer", label: "Dashboard layout", keywords: "dashboard drawer layout lanes column super+d dash" },
+        { pageIdx: 0, section: "Dashboard drawer", label: "Dashboard layout", keywords: "dashboard drawer layout lanes column super+d dash", pixel: false },
         { pageIdx: 0, section: "Dashboard drawer", label: "Performance layout", keywords: "performance layout telemetry graph sparkline dials drawer" },
         // Quick task 260827-833 — the in-process lock screen's layout pick.
         { pageIdx: 0, section: "Lock screen", label: "Lock screen layout", keywords: "lock screen layout lockscreen caelestia rail split focus continuity password" },
@@ -69,11 +74,13 @@ Singleton {
         { pageIdx: 1, section: "Motion", label: "Wallpaper motion", keywords: "wallpaper motion video playing stopped animation" },
 
         // ── pageIdx 2 — Bar ───────────────────────────────────────────────
-        { pageIdx: 2, section: "Bar", label: "Restore previous layout", keywords: "undo taskbar dock" },
-        { pageIdx: 2, section: "Bar", label: "Bar orientation", keywords: "bar orientation horizontal vertical dock topbar" },
-        { pageIdx: 2, section: "Bar", label: "Auto-hide bottom bar", keywords: "reserve space hover reveal dock taskbar" },
-        { pageIdx: 2, section: "Bar", label: "Desktop layout", keywords: "dock bottom mac windows taskbar rails running apps" },
-        { pageIdx: 2, section: "Bar", label: "Bar shape", keywords: "bar shape pacman bevel notch orbit split spine silhouette workspace glyph popout" },
+        { pageIdx: 2, section: "Layout", label: "Bar orientation", keywords: "bar orientation horizontal vertical dock topbar" },
+        { pageIdx: 2, section: "Layout", label: "Auto-hide bottom bar", keywords: "reserve space hover reveal dock taskbar" },
+        { pageIdx: 2, section: "Layout", label: "Desktop theme", keywords: "dock bottom mac windows taskbar rails running apps" },
+        { pageIdx: 2, section: "Layout", label: "Bar shape", keywords: "bar shape pacman bevel notch orbit split spine silhouette workspace glyph popout" },
+        { pageIdx: 2, section: "Pixel Quest bottom bar", label: "RPG bottom bar", keywords: "pixel quest bottom rail biome pixel art landscape terrain", desktops: ["pixel-quest"] },
+        { pageIdx: 2, section: "Pixel Quest bottom bar", label: "RPG rail design", keywords: "pixel quest terrain canopy road floodgate market buried keep landscape", desktops: ["pixel-quest"] },
+        { pageIdx: 2, section: "Pixel Quest bottom bar", label: "Animate bottom bar", keywords: "pixel quest bottom rail hostile mob combat sprite animation", desktops: ["pixel-quest"] },
         { pageIdx: 2, section: "Visibility", label: "Bar visible", keywords: "bar hide show visibility toggle" },
         { pageIdx: 2, section: "Idle behaviour", label: "Idle auto-hide", keywords: "bar idle hide autohide timeout" },
         // Edge bar style picker (quick task 260823-9ak added the row,
@@ -91,35 +98,35 @@ Singleton {
         // simply lands on the section.
         { pageIdx: 2, section: "Edge bar", label: "Edge bar style", keywords: "edge bar style continuous brackets segmented halo off picker frame rail outline corner workspace shape" },
         { pageIdx: 2, section: "Edge bar", label: "Animate the bulge", keywords: "edge bar bulge animate swell hover landmark permanent static continuous segmented halo off" },
-        { pageIdx: 2, section: "Capsules", label: "Launcher", keywords: "bar capsule launcher apps icon" },
+        { pageIdx: 2, section: "Bar shortcuts", label: "Launcher", keywords: "bar capsule launcher apps icon" },
         
-        { pageIdx: 2, section: "Capsules", label: "CPU", keywords: "bar entry cpu readout system" },
-        { pageIdx: 2, section: "Capsules", label: "RAM", keywords: "bar entry ram memory readout system" },
-        { pageIdx: 2, section: "Capsules", label: "Disk", keywords: "bar entry disk storage readout system" },
-        { pageIdx: 2, section: "Capsules", label: "GPU", keywords: "bar entry gpu readout system" },
-        { pageIdx: 2, section: "Capsules", label: "Updates", keywords: "bar entry updates pending readout system" },
-        { pageIdx: 2, section: "Capsules", label: "Workspaces", keywords: "bar capsule workspaces indicator" },
-        { pageIdx: 2, section: "Capsules", label: "Idle inhibitor", keywords: "bar capsule idle inhibitor bulb" },
-        { pageIdx: 2, section: "Capsules", label: "Media", keywords: "bar entry media nowplaying mpris player song track" },
-        { pageIdx: 2, section: "Capsules", label: "Audio", keywords: "bar entry audio volume sound mixer speaker mute" },
-        { pageIdx: 2, section: "Capsules", label: "Brightness", keywords: "bar entry brightness backlight screen display" },
-        { pageIdx: 2, section: "Capsules", label: "Network", keywords: "bar entry network wifi wireless ethernet wired connection" },
-        { pageIdx: 2, section: "Capsules", label: "Bluetooth", keywords: "bar entry bluetooth bt device pairing" },
-        { pageIdx: 2, section: "Capsules", label: "Battery", keywords: "bar entry battery power charge percentage" },
+        { pageIdx: 2, section: "Resource indicators", label: "CPU", keywords: "bar entry cpu readout system" },
+        { pageIdx: 2, section: "Resource indicators", label: "RAM", keywords: "bar entry ram memory readout system" },
+        { pageIdx: 2, section: "Resource indicators", label: "Disk", keywords: "bar entry disk storage readout system" },
+        { pageIdx: 2, section: "Resource indicators", label: "GPU", keywords: "bar entry gpu readout system" },
+        { pageIdx: 2, section: "Resource indicators", label: "Updates", keywords: "bar entry updates pending readout system" },
+        { pageIdx: 2, section: "Bar shortcuts", label: "Workspaces", keywords: "bar capsule workspaces indicator" },
+        { pageIdx: 2, section: "Bar shortcuts", label: "Idle inhibitor", keywords: "bar capsule idle inhibitor bulb" },
+        { pageIdx: 2, section: "Media & connectivity", label: "Media", keywords: "bar entry media nowplaying mpris player song track" },
+        { pageIdx: 2, section: "Media & connectivity", label: "Audio", keywords: "bar entry audio volume sound mixer speaker mute" },
+        { pageIdx: 2, section: "Media & connectivity", label: "Brightness", keywords: "bar entry brightness backlight screen display" },
+        { pageIdx: 2, section: "Media & connectivity", label: "Network", keywords: "bar entry network wifi wireless ethernet wired connection" },
+        { pageIdx: 2, section: "Media & connectivity", label: "Bluetooth", keywords: "bar entry bluetooth bt device pairing" },
+        { pageIdx: 2, section: "Media & connectivity", label: "Battery", keywords: "bar entry battery power charge percentage" },
         // System tray + Icon tint (quick task 260823-65s) — the System
         // tray row itself was added to BarPage.qml in this same task's
         // Task 1 but missed its RowIndex entry then (settings-index-check
         // is not wired into quickshell-doctor, so nothing caught it until
         // this later pass ran it directly — recorded honestly in the
         // SUMMARY rather than left silently fixed).
-        { pageIdx: 2, section: "Capsules", label: "System tray", keywords: "bar capsule tray systemtray statusnotifieritem sni steam discord" },
-        { pageIdx: 2, section: "Capsules", label: "Tray icon tint", keywords: "bar tray icon tint colour color tinted desaturate theme" },
-        { pageIdx: 2, section: "Capsules", label: "Clock", keywords: "bar entry clock popout" },
-        { pageIdx: 2, section: "Capsules", label: "Gaming mode", keywords: "bar entry gaming mode toggle" },
-        { pageIdx: 2, section: "Capsules", label: "Notifications", keywords: "bar entry notifications bell centre" },
-        { pageIdx: 2, section: "Capsules", label: "Security", keywords: "bar security glyph status shield scan posture firewall notification" },
-        { pageIdx: 2, section: "Capsules", label: "Settings", keywords: "bar entry settings gear strip" },
-        { pageIdx: 2, section: "Capsules", label: "Power", keywords: "bar entry power menu glyph" },
+        { pageIdx: 2, section: "Tray & status", label: "System tray", keywords: "bar capsule tray systemtray statusnotifieritem sni steam discord" },
+        { pageIdx: 2, section: "Tray & status", label: "Tray icon tint", keywords: "bar tray icon tint colour color tinted desaturate theme" },
+        { pageIdx: 2, section: "Tray & status", label: "Clock", keywords: "bar entry clock popout" },
+        { pageIdx: 2, section: "Tray & status", label: "Gaming mode", keywords: "bar entry gaming mode toggle" },
+        { pageIdx: 2, section: "Tray & status", label: "Notifications", keywords: "bar entry notifications bell centre" },
+        { pageIdx: 2, section: "Tray & status", label: "Security", keywords: "bar security glyph status shield scan posture firewall notification" },
+        { pageIdx: 2, section: "Tray & status", label: "Settings", keywords: "bar entry settings gear strip" },
+        { pageIdx: 2, section: "Tray & status", label: "Power", keywords: "bar entry power menu glyph" },
 
         // ── pageIdx 3 — Audio ─────────────────────────────────────────────
         { pageIdx: 3, section: "Interface sounds", label: "Control sounds", keywords: "audio feedback click chime sound" },
@@ -142,6 +149,7 @@ Singleton {
         { pageIdx: 3, section: "Per-app mixer", label: "Per-app mute", keywords: "audio app mixer stream mute silence" },
         { pageIdx: 3, section: "Per-app mixer", label: "Nothing playing", keywords: "audio app mixer stream empty" },
         { pageIdx: 3, section: "Per-app mixer", label: "Full mixer", keywords: "audio mixer panel full app" },
+        { pageIdx: 3, section: "Device and stream controls", label: "PulseAudio Volume Control", keywords: "audio sound card profile ports pavucontrol" },
 
         // ── pageIdx 4 — Network (quick-260821-6z1 fix wave: "make wifi
         //    and bluetooth options open inline" — the NavRows became
@@ -163,9 +171,22 @@ Singleton {
         { pageIdx: 5, section: "Bluetooth", label: "No Bluetooth adapter found", keywords: "bluetooth adapter missing controller" },
         { pageIdx: 5, section: "Bluetooth", label: "Bluetooth is blocked", keywords: "bluetooth rfkill blocked hardware switch" },
         { pageIdx: 5, section: "Bluetooth", label: "Turn on Bluetooth to manage devices", keywords: "bluetooth off devices paired" },
+        { pageIdx: 5, section: "Bluetooth", label: "Bluetooth adapter", keywords: "bluetooth adapter radio discovery pairing services" },
+        { pageIdx: 5, section: "Bluetooth", label: "Adapter name", keywords: "bluetooth adapter radio discovery pairing services" },
+        { pageIdx: 5, section: "Bluetooth", label: "Adapter update failed", keywords: "bluetooth adapter radio discovery pairing services" },
+        { pageIdx: 5, section: "Bluetooth", label: "Visible to other devices", keywords: "bluetooth adapter radio discovery pairing services" },
+        { pageIdx: 5, section: "Bluetooth", label: "Visibility timeout", keywords: "bluetooth adapter radio discovery pairing services" },
+        { pageIdx: 5, section: "Bluetooth", label: "Allow pairing", keywords: "bluetooth adapter radio discovery pairing services" },
+        { pageIdx: 5, section: "Bluetooth", label: "Pairing timeout", keywords: "bluetooth adapter radio discovery pairing services" },
+        { pageIdx: 5, section: "Bluetooth", label: "Local Bluetooth services", keywords: "bluetooth adapter radio discovery pairing services" },
         { pageIdx: 5, section: "Bluetooth", label: "Advanced Bluetooth settings", keywords: "bluetooth blueman-manager advanced" },
         { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Address", keywords: "bluetooth device info address mac", jumpSubPageIdx: 0 },
         { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Status", keywords: "bluetooth device info status connected paired battery", jumpSubPageIdx: 0 },
+        { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Device name", keywords: "bluetooth device manage rename trust block files", jumpSubPageIdx: 0 },
+        { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Trust device", keywords: "bluetooth device manage rename trust block files", jumpSubPageIdx: 0 },
+        { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Block device", keywords: "bluetooth device manage rename trust block files", jumpSubPageIdx: 0 },
+        { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Allow device to wake the computer", keywords: "bluetooth device manage rename trust block files", jumpSubPageIdx: 0 },
+        { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Send files", keywords: "bluetooth device manage rename trust block files", jumpSubPageIdx: 0 },
         { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Device action", keywords: "bluetooth device info connect disconnect pair action", jumpSubPageIdx: 0 },
         { pageIdx: 5, subPageIdx: 1, section: "Device", label: "Forget this device", keywords: "bluetooth device info forget remove unpair", jumpSubPageIdx: 0 },
 
@@ -180,6 +201,11 @@ Singleton {
         { pageIdx: 6, section: "Advanced", label: "Open nwg-displays", keywords: "monitor arrangement layout editor display advanced" },
 
         // ── pageIdx 7 — Input ─────────────────────────────────────────────
+        { pageIdx: 7, section: "Cursor", label: "Cursor style", keywords: "pointer mouse design facet comet pixel nib halo" },
+        { pageIdx: 7, section: "Cursor", label: "Cursor size", keywords: "pointer mouse cursor" },
+        { pageIdx: 7, section: "Cursor", label: "Directional tilt", keywords: "pointer mouse cursor" },
+        { pageIdx: 7, section: "Cursor", label: "Animate cursor states", keywords: "pointer mouse cursor" },
+        { pageIdx: 7, section: "Cursor", label: "Preview state", keywords: "pointer mouse cursor" },
         { pageIdx: 7, section: "Input", label: "Keyboard layout", keywords: "keyboard layout xkb language" },
         { pageIdx: 7, section: "Input", label: "Follow mouse", keywords: "follow mouse focus input" },
         { pageIdx: 7, section: "Input", label: "Pointer sensitivity", keywords: "mouse sensitivity pointer speed input" },
@@ -204,7 +230,6 @@ Singleton {
         { pageIdx: 8, section: "Decoration", label: "Shadow", keywords: "shadow drop decoration" },
         { pageIdx: 8, section: "Workspaces", label: "Workspace back-and-forth", keywords: "workspace back and forth switch toggle" },
         { pageIdx: 8, section: "Workspaces", label: "Allow workspace cycles", keywords: "workspace cycle wrap around" },
-        { pageIdx: 8, section: "Animation", label: "Animation style", keywords: "animation style motion preset shell atlas serpantinum snap elastic smooth" },
 
         // ── pageIdx 9 — Notifications ─────────────────────────────────────
         { pageIdx: 9, section: "Notifications", label: "Do not disturb", keywords: "notifications dnd quiet do not disturb popup" },
@@ -246,10 +271,10 @@ Singleton {
         { pageIdx: 10, section: "Services", label: "Bar watchdog", keywords: "service daemon autostart watchdog bar status" },
 
         // ── pageIdx 11 — Apps (quick task 260825-wj2 Task 2, D-2/D-5) ────
-        { pageIdx: 11, section: "Default applications", label: "Terminal", keywords: "apps default terminal kitty command" },
+        { pageIdx: 11, section: "Default applications", label: "Terminal", keywords: "apps default terminal kitty foot command" },
         { pageIdx: 11, section: "Default applications", label: "Audio", keywords: "apps default audio mixer pavucontrol command" },
         { pageIdx: 11, section: "Default applications", label: "Media playback", keywords: "apps default media player playback" },
-        { pageIdx: 11, section: "Default applications", label: "File manager", keywords: "apps default file manager explorer folder browser thunar yazi xdg-open" },
+        { pageIdx: 11, section: "Default applications", label: "File manager", keywords: "apps default file manager explorer folder browser luciole thunar yazi xdg-open" },
         { pageIdx: 11, section: "Default applications", label: "File editor", keywords: "apps default file editor text source code neovim nvim vim codium" },
         { pageIdx: 11, section: "Library", label: "All apps", keywords: "apps library browse favourite hidden list" },
         // Sub-page 1 — All apps (D-5): the "App" label is STATIC (see
@@ -348,12 +373,24 @@ Singleton {
         var rows = root.rows;
         for (var i = 0; i < rows.length; i++) {
             var row = rows[i];
+            if (row.desktop !== undefined && row.desktop !== AppearanceStyle.desktop)
+                continue;
+            if (row.desktops && !row.desktops.includes(AppearanceStyle.desktop))
+                continue;
+            if (row.pixel !== undefined && row.pixel !== AppearanceStyle.pixel)
+                continue;
+            if (row.pageIdx === 2) {
+                const atlas = AppearanceStyle.desktop === "atlas";
+                const rails = atlas || AppearanceStyle.pixel;
+                if ((!atlas && (row.section === "Edge bar" || ["Bar shape", "Bar orientation"].includes(row.label)))
+                    || (!rails && row.section === "Capsules") || (rails && row.label === "Auto-hide bottom bar")) continue;
+            }
             if (row.label === "Switch compositor" && (Compositor.isWeaselway || !(Compositor.externalWorkspaces || Compositor.alternateSessionInstalled)))
                 continue;
             if (row.label === "Idle lock" && !Compositor.externalWorkspaces)
                 continue;
             const slug = PageRegistry.pages[row.pageIdx]?.slug;
-            if (Compositor.externalWorkspaces && ["display", "input", "window-manager"].includes(slug)) continue;
+            if (Compositor.externalWorkspaces && (["display", "window-manager"].includes(slug) || (slug === "input" && row.section !== "Cursor"))) continue;
             if ((Compositor.isNiri && slug === "bar" && (row.section === "Idle behaviour" || row.label === "Gaming mode"))
                 || (Compositor.externalWorkspaces && slug === "session" && row.label === "Bar watchdog")
                 || (Compositor.externalWorkspaces && slug === "session" && row.label !== "Idle lock" && ["Idle & lock", "Gaming", "Screen recording"].includes(row.section)))
@@ -365,15 +402,13 @@ Singleton {
             for (const [section, label, keywords] of [
                 ["Tiled windows", "Window spacing", "gap padding rails"],
                 ["Tiled windows", "Window borders", "outline edges"],
-                ["Workspace navigation", "Animation speed", "motion performance"],
                 ["Workspace navigation", "Workspace overview", "super tab switcher"],
-                ["Animation", "Animation style", "motion preset atlas smooth elastic"]
             ]) index.push({row: {pageIdx, section, label}, text: (section + " " + label + " " + keywords).toLowerCase()});
         }
         return index;
     }
 
-    function search(query) {
+    function search(query, includePages = false) {
         const q = query.trim().toLowerCase();
         if (!q) return [];
         const tokens = q.split(/\s+/);
@@ -388,9 +423,18 @@ Singleton {
                 out.unshift({pageIdx, section: Compositor.sessionName + " configuration", label});
             }
         }
+        if (includePages) {
+            for (const page of PageRegistry.navigationPages) {
+                const aliases = page.slug === "bluetooth" ? "connected devices"
+                    : page.slug === "audio" ? "sound pavucontrol" : "";
+                const title = (page.label + " " + page.slug + " " + aliases).toLowerCase();
+                if (tokens.every(token => title.includes(token)))
+                    out.push({pageIdx: page.pageIdx, label: page.label, section: "", destination: true});
+            }
+        }
         function rank(row) {
             const label = row.label.toLowerCase();
-            return label === q ? 3 : label.startsWith(q) ? 2 : label.includes(q) ? 1 : 0;
+            return label === q ? (row.destination ? 4 : 3) : label.startsWith(q) ? 2 : label.includes(q) ? 1 : 0;
         }
         return out.sort((a, b) => rank(b) - rank(a)).slice(0, 20);
     }

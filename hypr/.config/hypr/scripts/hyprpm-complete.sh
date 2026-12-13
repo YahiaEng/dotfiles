@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run at compositor startup on both native Arch and Weaselway.
 set -u
+[[ ${ATLAS_NATIVE_CURSOR_MOTION:-0} == 1 ]] && exit 0
 mode=${1:---login}
 case "$mode" in
     --login|--install|--repair) ;;
@@ -25,6 +26,12 @@ loaded() {
     hyprctl -j plugin list | jq -e 'any(.[]; .name == "dynamic-cursors")' >/dev/null
 }
 
+# Session-start helpers can also be launched through systemd, which
+# inherits the environment saved before the compositor initialized.
+pid=$(hyprctl -j instances | jq -r --arg sig "$HYPRLAND_INSTANCE_SIGNATURE" '.[] | select(.instance == $sig) | .pid')
+case "$(readlink "/proc/$pid/exe" 2>/dev/null)" in
+    /usr/lib/atlas-cursor/Hyprland|/usr/lib/atlas-cursor-wsl/Hyprland) exit 0 ;;
+esac
 loaded && exit 0
 state="/var/cache/hyprpm/$(id -un)"
 repo="$state/dynamic-cursors"
@@ -47,10 +54,10 @@ if command -v hyprpm >/dev/null && [[ -f $repo/dynamic-cursors.so ]] &&
 fi
 
 if [[ $mode == --login ]]; then
-    # Only stale or missing builds need a terminal. Kitty gives hyprpm a
+    # Only stale or missing builds need a terminal. This gives hyprpm a
     # controlling TTY for sudo even when login was started by Weaselway.
     flock -n -E 0 -o "$XDG_RUNTIME_DIR/dynamic-cursors-login.lock" \
-        kitty --title "Rebuilding dynamic cursors" -- "$0" --repair ||
+        "$HOME/.config/hypr/scripts/atlas-terminal" --direct --title "Rebuilding dynamic cursors" -- "$0" --repair ||
         report "Automatic cursor setup did not finish. It will retry at the next login."
     exit 0
 fi

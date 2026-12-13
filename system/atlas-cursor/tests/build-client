@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+out=${1:?usage: build-client OUTPUT_DIRECTORY}
+mkdir -p "$out"
+protocols=$(pkg-config --variable=pkgdatadir wayland-protocols)
+shape="$protocols/staging/cursor-shape/cursor-shape-v1.xml"
+wayland-scanner client-header "$shape" "$out/cursor-shape.h"
+wayland-scanner private-code "$shape" "$out/cursor-shape.c"
+wayland-scanner private-code "$protocols/stable/tablet/tablet-v2.xml" "$out/tablet.c"
+cc -Wall "$(dirname "$0")/shape-client.c" "$out/cursor-shape.c" "$out/tablet.c" -I"$out" \
+    $(pkg-config --cflags --libs gtk4 wayland-client) -o "$out/shape-client"

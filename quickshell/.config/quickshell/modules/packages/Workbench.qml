@@ -78,6 +78,12 @@ LazyLoader {
         property string sortKey: "size"
         property bool sortDesc: true
         property string focusName: loader.pendingFocus
+        readonly property bool compact: width < 900
+        property string pane: "Packages"
+        function showDetails(name) {
+            focusName = name;
+            if (compact) pane = "Details";
+        }
 
         readonly property var backend: PackagesBackend
 
@@ -136,10 +142,10 @@ LazyLoader {
         readonly property real _heightMult: 0.7
         readonly property real _aspectRatio: 16 / 9
 
-        implicitHeight: Math.max(560, Math.round(win._screenHeight * win._heightMult))
-        implicitWidth: Math.max(900, Math.round(win.implicitHeight * win._aspectRatio))
-        minimumSize.width: 900
-        minimumSize.height: 560
+        implicitHeight: Math.min(win._screenHeight - 80, Math.max(560, Math.round(win._screenHeight * win._heightMult)))
+        implicitWidth: Math.min((screen?.width || 1920) - 16, Math.max(900, Math.round(win.implicitHeight * win._aspectRatio)))
+        minimumSize.width: Math.min(900, (screen?.width || 1920) - 16)
+        minimumSize.height: Math.min(560, win._screenHeight - 80)
 
         onVisibleChanged: {
             if (!visible)
@@ -297,6 +303,7 @@ LazyLoader {
 
         function setFilter(f) {
             win.filter = f;
+            if (compact) pane = "Packages";
             if (f === "repos" && !win.backend.catalogueProbed)
                 win.backend.refreshCatalogue();
         }
@@ -314,7 +321,7 @@ LazyLoader {
 
         Component.onCompleted: {
             if (loader.pendingFocus.length > 0) {
-                win.focusName = loader.pendingFocus;
+                win.showDetails(loader.pendingFocus);
                 loader.pendingFocus = "";
             }
             if (loader.pendingFilter.length > 0) {
@@ -326,7 +333,7 @@ LazyLoader {
         Rectangle {
             id: background
             anchors.fill: parent
-            color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
+            color: AppearanceStyle.pixel ? Colours.surface : Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
 
             AtlasWindowGlass { id: glass; anchors.fill: parent }
 
@@ -384,14 +391,31 @@ LazyLoader {
 
 
         Row {
+            id: paneButtons
+            visible: win.compact
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: Design.spacingSm
+            Repeater {
+                model: ["Sources", "Packages", "Details"]
+                AtlasButton {
+                    required property string modelData
+                    text: modelData
+                    checked: win.pane === modelData
+                    onClicked: win.pane = modelData
+                }
+            }
+        }
+        Row {
             anchors.fill: parent
+            anchors.topMargin: win.compact ? paneButtons.height + Design.spacingSm : 0
             spacing: 0
 
             WbSidebar {
                 id: side
                 height: parent.height
                 bench: win
-                width: win.sidebarWidth
+                visible: !win.compact || win.pane === "Sources"
+                width: win.compact ? parent.width : win.sidebarWidth
             }
 
             // Drag strip between the rail and the table (operator round 2).
@@ -399,6 +423,7 @@ LazyLoader {
             // without changing how much space the three panes divide.
             Item {
                 id: sideGrip
+                visible: !win.compact
                 width: 6
                 height: parent.height
 
@@ -460,7 +485,8 @@ LazyLoader {
 
             WbTable {
                 id: table
-                width: parent.width - side.width - sideGrip.width - detailGrip.width - detail.width
+                visible: !win.compact || win.pane === "Packages"
+                width: win.compact ? parent.width : parent.width - side.width - sideGrip.width - detailGrip.width - detail.width
                 height: parent.height
                 bench: win
             }
@@ -471,6 +497,7 @@ LazyLoader {
             // opposite sides of the pointer here.
             Item {
                 id: detailGrip
+                visible: !win.compact
                 width: 6
                 height: parent.height
 
@@ -517,7 +544,8 @@ LazyLoader {
                 id: detail
                 height: parent.height
                 bench: win
-                width: win.detailWidth
+                visible: !win.compact || win.pane === "Details"
+                width: win.compact ? parent.width : win.detailWidth
             }
         }
     }

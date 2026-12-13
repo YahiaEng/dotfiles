@@ -32,7 +32,7 @@ PageBase {
 
     readonly property bool windowsBluetooth: Bar.WindowsConnectivity.enabled && !adapterPresent
 
-    title: "Connected devices"
+    title: "Bluetooth"
 
     readonly property var bluetoothBackend: root.sState.bluetoothBackend
 
@@ -114,6 +114,18 @@ PageBase {
         environment: AppLaunch.environment
         command: ["blueman-manager"]
     }
+    Process {
+        id: localServices
+        environment: AppLaunch.environment
+        command: ["blueman-services"]
+    }
+    Process {
+        id: renameAdapter
+        stderr: StdioCollector { id: renameError }
+        onExited: code => root.adapterError = code ? renameError.text.trim() : ""
+    }
+    property string adapterError: ""
+    readonly property var localAdapter: bluetoothBackend?.adapter ?? null
 
     Component.onCompleted: {
         bluemanManagerProbe.running = true;
@@ -186,9 +198,8 @@ PageBase {
                     anchors.left: parent.left
                     anchors.leftMargin: Design.spacingSm
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd
-                    text: root.deviceGlyph(deviceRow.device)
+                    symbol: root.deviceGlyph(deviceRow.device)
                     color: Colours.onSurfaceVariant
                 }
 
@@ -231,9 +242,8 @@ PageBase {
                         ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: deviceRow.isPending
-                            font.family: Design.symbolFontFamily
                             font.pixelSize: Design.iconSizeMd
-                            text: "progress_activity"
+                            symbol: "progress_activity"
                             color: Colours.primary
                             opacity: 0.7
 
@@ -316,9 +326,8 @@ PageBase {
 
                     ShellText {
                         anchors.centerIn: parent
-                        font.family: Design.symbolFontFamily
                         font.pixelSize: Design.iconSizeMd
-                        text: "settings"
+                        symbol: "settings"
                         color: infoHover.hovered ? Colours.primary : Colours.onSurfaceVariant
                     }
                     HoverHandler {
@@ -342,9 +351,8 @@ PageBase {
 
                     ShellText {
                         anchors.centerIn: parent
-                        font.family: Design.symbolFontFamily
                         font.pixelSize: Design.iconSizeMd
-                        text: deviceRow.isExpanded ? "expand_less" : "expand_more"
+                        symbol: deviceRow.isExpanded ? "expand_less" : "expand_more"
                         color: Colours.onSurfaceVariant
                     }
                     MouseArea {
@@ -442,31 +450,85 @@ PageBase {
 
         ToggleRow {
             label: "Bluetooth"
-            visible: root.adapterPresent && !root.adapterBlocked
+            visible: root.adapterPresent
+            enabled: !root.bluetoothBackend?.enablingRadio
             subtext: root.adapterEnabled ? "On" : "Off"
             checked: root.adapterEnabled
             onToggled: (value) => root.bluetoothBackend && root.bluetoothBackend.setAdapterEnabled(value)
         }
+        SelectRow {
+            label: "Bluetooth adapter"
+            visible: model.length > 1
+            enabled: !root.bluetoothBackend?.pendingAddress
+            model: (root.bluetoothBackend?.adapters ?? []).map(adapter =>
+                ({value: adapter.adapterId, display: adapter.name || adapter.adapterId}))
+            currentValue: root.localAdapter?.adapterId ?? ""
+            onSelected: value => root.bluetoothBackend?.selectAdapter(value)
+        }
+        TextRow {
+            label: "Adapter name"
+            visible: !!root.localAdapter
+            editable: !renameAdapter.running
+            text: root.localAdapter?.name ?? ""
+            onCommitted: value => {
+                const adapter = root.localAdapter?.adapterId ?? "";
+                if (!/^hci[0-9]+$/.test(adapter) || renameAdapter.running) return;
+                renameAdapter.command = ["busctl", "--system", "set-property", "org.bluez", "/org/bluez/" + adapter,
+                    "org.bluez.Adapter1", "Alias", "s", value];
+                renameAdapter.running = true;
+            }
+        }
+        InfoRow { label: "Adapter update failed"; subtext: root.adapterError; visible: !!root.adapterError }
+        ToggleRow {
+            label: "Visible to other devices"
+            visible: root.adapterEnabled
+            checked: root.localAdapter?.discoverable ?? false
+            onToggled: value => { if (root.localAdapter) root.localAdapter.discoverable = value; }
+        }
+        TextRow {
+            label: "Visibility timeout"
+            subtext: "Seconds, or 0 for no timeout"
+            visible: root.adapterEnabled
+            text: String(root.localAdapter?.discoverableTimeout ?? 0)
+            onCommitted: value => {
+                if (root.localAdapter && /^[0-9]{1,9}$/.test(value)) root.localAdapter.discoverableTimeout = Number(value);
+            }
+        }
+        ToggleRow {
+            label: "Allow pairing"
+            visible: root.adapterEnabled
+            checked: root.localAdapter?.pairable ?? false
+            onToggled: value => { if (root.localAdapter) root.localAdapter.pairable = value; }
+        }
+        TextRow {
+            label: "Pairing timeout"
+            subtext: "Seconds, or 0 for no timeout"
+            visible: root.adapterEnabled
+            text: String(root.localAdapter?.pairableTimeout ?? 0)
+            onCommitted: value => {
+                if (root.localAdapter && /^[0-9]{1,9}$/.test(value)) root.localAdapter.pairableTimeout = Number(value);
+            }
+        }
         InfoRow {
             visible: !root.windowsBluetooth && !root.adapterPresent
             label: "No Bluetooth adapter found"
-            subtext: "This machine has no Bluetooth controller Quickshell can see."
+            subtext: "No Bluetooth adapter detected."
         }
         NavRow {
             visible: root.windowsBluetooth
             label: "Open Windows Bluetooth settings"
-            subtext: "Windows manages Bluetooth devices while no adapter is attached to WSL."
+            subtext: "Bluetooth is managed by Windows."
             onActivated: Bar.WindowsConnectivity.openSettings("bluetooth")
         }
         InfoRow {
-            visible: root.adapterPresent && root.adapterBlocked
+            visible: root.adapterPresent && (root.adapterBlocked || !!root.bluetoothBackend?.powerError)
             label: "Bluetooth is blocked"
-            subtext: "Switched off by rfkill (a hardware or software block) — run \"rfkill unblock bluetooth\" in a terminal, or check for a physical switch, then reopen this page."
+            subtext: root.bluetoothBackend?.powerError || "Turn on Bluetooth above to clear a software block."
         }
         InfoRow {
             visible: root.adapterPresent && !root.adapterBlocked && !root.adapterEnabled
             label: "Turn on Bluetooth to manage devices"
-            subtext: "Paired and nearby devices appear here once Bluetooth is on."
+            subtext: "Turn on Bluetooth to see devices."
         }
 
         Column {
@@ -541,6 +603,12 @@ PageBase {
             }
         }
 
+        NavRow {
+            label: "Local Bluetooth services"
+            subtext: "File reception, networking and sharing"
+            visible: !root.windowsBluetooth && root._bluemanManagerAvailable
+            onActivated: localServices.startDetached()
+        }
         NavRow {
             visible: !root.windowsBluetooth
             label: "Advanced Bluetooth settings"

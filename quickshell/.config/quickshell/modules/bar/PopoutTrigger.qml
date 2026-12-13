@@ -27,6 +27,9 @@ Item {
 
     property string sectionId: ""
     property Component popoutComponent: null
+    property bool available: true
+    property bool useQuickSettings: false
+    signal quickSettingsRequested()
     // The wrapped bar entry lands here — the capsule's existing content,
     // unchanged, becomes this item's child instead of a direct child of
     // BarCapsule's own positioner.
@@ -68,7 +71,7 @@ Item {
 
     Connections {
         target: triggerRoot.hostBar
-        enabled: BarStyle.styled && triggerRoot.ownsPopout
+        enabled: triggerRoot.available && BarStyle.styled && triggerRoot.ownsPopout
             && PopoutController.openSection === triggerRoot.sectionId
         function onShapePlatesChanged() { Qt.callLater(triggerRoot.publishAnchor); }
     }
@@ -94,6 +97,11 @@ Item {
         hoverEnabled: false
 
         onClicked: {
+            if (triggerRoot.useQuickSettings) {
+                PopoutController.close();
+                triggerRoot.quickSettingsRequested();
+                return;
+            }
             if (!PopoutController.selectBar(triggerRoot.hostBar, true))
                 return;
             // Fresh anchor published before either path that can open —
@@ -174,7 +182,7 @@ Item {
     // directly.
     LazyLoader {
         id: popoutLoader
-        active: triggerRoot.ownsPopout && PopoutController.openSection === triggerRoot.sectionId
+        active: triggerRoot.available && triggerRoot.ownsPopout && PopoutController.openSection === triggerRoot.sectionId
         component: triggerRoot.popoutComponent
 
         onItemChanged: {

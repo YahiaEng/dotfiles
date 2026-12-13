@@ -1,0 +1,39 @@
+{
+  "id": "pixel-quest",
+  "name": "Pixel Quest",
+  "fonts": {
+    "ui": "Pixeloid Sans",
+    "mono": "Pixeloid Mono",
+    "gtkSize": 12,
+    "kittySize": 13.5,
+    "heading": "Pixeloid Sans",
+    "readout": "Pixeloid Mono",
+    "symbol": "Material Symbols Sharp"
+  },
+  "layout": "rails",
+  "bar": "stepped",
+  "launcher": "dialogue",
+  "panel": "dashboard",
+  "palette": "pixel-quest",
+  "wallpaper": "Arborealis Dusk.png",
+  "cursors": [
+    "pixel"
+  ],
+  "sounds": [
+    "pixel"
+  ],
+  "cornerRadius": 0,
+  "shapes": [
+    "stepped"
+  ],
+  "materials": [
+    "blur"
+  ],
+  "orientations": [
+    "horizontal"
+  ],
+  "autoHideOptions": [
+    false
+  ],
+  "prompt": "pixel-quest"
+}

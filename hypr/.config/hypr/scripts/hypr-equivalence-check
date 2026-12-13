@@ -953,7 +953,7 @@ for k, cnt in sorted(removed.items(), key=lambda kv: dict(kv[0]).get('key') or '
 PYEOF
 }
 
-# Compare active preset overrides against the motion data and other nodes
+# Compare active desktop overrides against the motion data and other nodes
 # against the original baseline. Hyprland reports inherited nodes with
 # overridden=false and empty curve/style fields.
 _compare_animations() (
@@ -965,7 +965,7 @@ _compare_animations() (
     source "$motion_lib" || return 1
 
     local style motion_eff
-    style="$(theme_engine_read_motion_style)"
+    style="$(theme_engine_read_motion_desktop)"
     motion_eff="$(mktemp)" || return 1
     trap 'rm -f "$motion_eff"' EXIT
     theme_engine_build_effective_motion_json "$motion_eff" "$style" || return 1
@@ -1006,7 +1006,7 @@ for key, leaf in EFF['hypr_leaves'].items():
     milliseconds = EFF['durations'][semantic['duration']]
     speed = min(float(max_speed), int(max(EFF['floor_ms'], milliseconds)) / 100)
     expected_leaves[name] = dict(name=name, overridden=True, bezier='motion-' + curve,
-                                 enabled=True, speed=speed, style=leaf.get('style', ''))
+                                 enabled=leaf.get('enabled', True), speed=speed, style=leaf.get('style', ''))
 
 live_by_name = {leaf['name']: leaf for leaf in live_leaves}
 if len(live_by_name) != len(live_leaves):

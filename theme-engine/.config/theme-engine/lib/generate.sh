@@ -27,20 +27,12 @@ GENERATE_LOG="${THEME_ENGINE_RENDER_LOG:-$HOME/.local/state/theme/.last-render-e
 # shellcheck source=lib/mode.sh
 source "$LIB_DIR/mode.sh"
 
-# UTIL-05/D-19: font is a theme-orthogonal state axis (same shape as
-# wallpaper.sh's last-wallpaper/ precedent) — lib/font.sh owns its own
-# render path (kitty-font.conf) and the read helper this file's own
-# theme_engine_render_gtk_settings uses for gtk-font-name below.
+# lib/font.sh resolves the desktop faces or Atlas's saved font choice.
+# GTK and Kitty consume the same resolved profile.
 # shellcheck source=lib/font.sh
 source "$LIB_DIR/font.sh"
 
-# TOKEN-03/D-01: motion is the THIRD theme-orthogonal state axis (after
-# icon-theme and font-choice) — lib/motion.sh owns its own render path
-# (motion.json, gtk-4.0-motion.css, hyprland-tokens.lua) and its own
-# render-time validation pass (D-02(a)/D-09), same call-site shape as
-# font.sh directly above. (13.1-10: the sibling hyprland-motion.conf
-# hyprlang fragment this comment used to also name was retired.)
-# shellcheck source=lib/motion.sh
+# Render desktop motion with the rest of the appearance.
 source "$LIB_DIR/motion.sh"
 
 # ROLE-01: derived-role fractions for the M3 tonal-surface ladder.
@@ -255,36 +247,17 @@ theme_engine_generate() {
     mkdir -p "$tmp$STATE_DIR"
     printf '%s\n' "$mode" > "$tmp$STATE_DIR/mode"
 
-    # Starship reads a single config file. Assemble it before committing so
-    # each prompt sees the complete configuration from one theme render.
-    {
-        cat "$HOME/.config/starship_base.toml" &&
-            printf '\n' &&
-            cat "$tmp$STATE_DIR/starship.toml"
-    } > "$tmp$STATE_DIR/starship-prompt.toml" 2>>"$GENERATE_LOG" || return 1
-
-    theme_engine_render_gtk_settings "$mode" "$tmp"
+    "$LIB_DIR/../atlas-cursor" stage "$tmp$STATE_DIR" || return 1
+    python3 "$LIB_DIR/appearance.py" stage-selection "$tmp$STATE_DIR" || return 1
+    theme_engine_render_gtk_settings "$mode" "$tmp" || return 1
 
     # UTIL-05/D-19: font-choice is re-rendered on EVERY run regardless of
     # which theme/mode is active (independent axis, same call-site shape as
     # the gtk-settings render right above it).
-    theme_engine_render_font_files "$tmp"
+    theme_engine_render_font_files "$tmp" || return 1
 
-    # TOKEN-03/D-01: motion is the third theme-orthogonal axis, re-rendered
-    # on EVERY run regardless of which theme/mode is active — same shape as
-    # the font-choice render right above it. Its return is propagated (not
-    # swallowed): a failed motion render must fail the whole generate step,
-    # since the emitted hyprland-tokens.lua table is one Hyprland's
-    # `require()` will load, and theme-apply already routes a non-zero
-    # return here into .last-render-error.log while leaving the desktop
-    # unchanged.
     theme_engine_render_motion_files "$tmp" || return 1
-    local motion_style
-    motion_style=$(jq -er '.motion_style' "$tmp$STATE_DIR/motion.json") || return 1
-    cat "$LIB_DIR/../niri-motion/$motion_style.kdl" >> "$tmp$STATE_DIR/niri.kdl" || return 1
-
-    cp "$LIB_DIR/../mango-motion/$motion_style.conf" "$tmp$STATE_DIR/mango-motion.conf" || return 1
-    cp "$LIB_DIR/../umbriel-motion/$motion_style.toml" "$tmp$STATE_DIR/umbriel-motion.toml" || return 1
+    python3 "$LIB_DIR/workspace-motion.py" "$tmp$STATE_DIR" || return 1
 
     # TOKEN-03/D-01/D-34: sass precompile of GTK3-consumed stylesheets — a
     # fourth sibling writer, same shape and same propagated-never-swallowed
@@ -295,8 +268,29 @@ theme_engine_generate() {
     # Must run AFTER theme_engine_render_motion_files: it consumes the
     # _motion.scss partial that call just wrote into this same tmp tree.
     theme_engine_compile_gtk3_stylesheets "$tmp" || return 1
+    python3 "$LIB_DIR/appearance.py" stage "$tmp$STATE_DIR" || return 1
+    python3 "$LIB_DIR/foot-appearance.py" "$tmp$STATE_DIR" || return 1
+    python3 "$LIB_DIR/luciole_theme.py" "$tmp$STATE_DIR" || return 1
 
     return 0
+}
+
+# Reuse committed palette and motion outputs for independent preference edits.
+theme_engine_generate_preferences() {
+    local tmp="$1" request="$2"
+    local output="$tmp$STATE_DIR"
+    cp -p "$STATE_DIR/"{mode,palette.json,motion.json,cursor.json} "$output/" || return 1
+    python3 "$LIB_DIR/appearance.py" stage-selection "$output" || return 1
+    if [[ "$request" == --current || "$request" == --cursor ]]; then
+        "$LIB_DIR/../atlas-cursor" stage "$output" || return 1
+    fi
+    theme_engine_render_gtk_settings "$(cat "$output/mode")" "$tmp" || return 1
+    theme_engine_render_font_files "$tmp" || return 1
+    python3 "$LIB_DIR/appearance.py" stage-editor-fonts "$output" || return 1
+    python3 "$LIB_DIR/foot-appearance.py" "$output" "$STATE_DIR" || return 1
+    if [[ "$request" == --current ]]; then
+        python3 "$LIB_DIR/luciole_theme.py" "$output" || return 1
+    fi
 }
 
 # theme_engine_render_gtk_settings <mode> <tmp_dir>
@@ -317,45 +311,42 @@ theme_engine_render_gtk_settings() {
         gtk3_theme_name="adw-gtk3"
     fi
 
-    # D-19/UTIL-04/Pitfall 6: icon-theme is a theme-orthogonal state axis,
-    # not a mode-derived value — read it here (same function that owns every
-    # other GTK-signal write) so a later theme switch never silently reverts
-    # a user's icon-theme pick back to the old hardcoded "Adwaita" literal.
-    # commit.sh excludes this state file from its rsync --delete so it
-    # survives every switch (D-19 pattern, same shape as last-wallpaper/).
-    local icon_theme
-    icon_theme="$(cat "$HOME/.local/state/theme/icon-theme" 2>/dev/null || echo Adwaita)"
-
-    # UTIL-05/D-19/Pitfall 6: font is a second theme-orthogonal state axis,
-    # same discipline as icon_theme directly above — read here (this SAME
-    # function that owns every other GTK-signal write) so a later theme
-    # switch never silently reverts a user's font pick back to the old
-    # hardcoded "FiraCode Nerd Font 11" literal. lib/font.sh's read helper
-    # (backed by ~/.local/state/theme/font-choice) is the single source of
-    # truth for the default fallback value.
-    local font_name
-    font_name="$(theme_engine_read_font)"
+    # Explicit icon picks survive theme changes. Atlas-Desktop follows the
+    # desktop style being staged, including when the palette stays the same.
+    local icon_theme desktop
+    icon_theme="$(cat "$STATE_DIR/icon-theme" 2>/dev/null || echo Atlas-Desktop)"
+    if [[ "$icon_theme" == Atlas-Desktop ]]; then
+        desktop=$(jq -r '.desktop // "atlas"' "${ATLAS_APPEARANCE_PLAN:-$STATE_DIR/appearance.json}" 2>/dev/null || echo atlas)
+        icon_theme="Atlas-Files-$desktop"
+    fi
 
     local out_dir="$tmp$STATE_DIR"
-    mkdir -p "$out_dir"
+    local font_name font_size
+    font_name=$(jq -er '.profile.fonts.body // .profile.fonts.ui' "$out_dir/appearance.json") || return 1
+    font_size=$(jq -er '.profile.fonts.gtkSize // 11' "$out_dir/appearance.json") || return 1
 
-    # gtk-3.0: mode-driven lines first, then the three remaining static
-    # lines copied verbatim from the current stowed file (D-07: cursor/font
-    # untouched by mode).
-    # D-32 (Phase 17 plan 05, option-c): cursor theme moved from
-    # Bibata-Modern-Classic to BreezeX-RosePine-Linux — the real installed
-    # directory name of the `rose-pine-cursor` AUR package (NOT the
-    # package name itself, confirmed by reading its PKGBUILD's package()
-    # function and verified present on disk before this edit landed). This
-    # is the XCursor-format half of the same BreezeX-remixed-to-Rose-Pine
-    # shape family as `rose-pine-hyprcursor` (see that package's own
-    # manifest.hl description) — the two are deliberately paired so every
-    # consumer, XCursor or hyprcursor, renders the same shapes and colors.
-    printf '[Settings]\ngtk-application-prefer-dark-theme=%s\ngtk-theme-name=%s\ngtk-icon-theme-name=%s\ngtk-cursor-theme-name=BreezeX-RosePine-Linux\ngtk-cursor-theme-size=24\ngtk-font-name=%s 11\n' \
-        "$dark_theme_flag" "$gtk3_theme_name" "$icon_theme" "$font_name" > "$out_dir/gtk-3.0-settings.ini"
+    local cursor_theme cursor_size
+    cursor_theme=$(jq -er .theme "$out_dir/cursor.json") || return 1
+    cursor_size=$(jq -er .size "$out_dir/cursor.json") || return 1
+    printf '[Settings]\ngtk-application-prefer-dark-theme=%s\ngtk-theme-name=%s\ngtk-icon-theme-name=%s\ngtk-cursor-theme-name=%s\ngtk-cursor-theme-size=%s\ngtk-font-name=%s %s\n' \
+        "$dark_theme_flag" "$gtk3_theme_name" "$icon_theme" "$cursor_theme" "$cursor_size" "$font_name" "$font_size" > "$out_dir/gtk-3.0-settings.ini"
 
     # gtk-4.0: same key set minus gtk-theme-name (GTK4 does not use it,
     # matching the current stowed gtk-4.0/settings.ini).
-    printf '[Settings]\ngtk-application-prefer-dark-theme=%s\ngtk-icon-theme-name=%s\ngtk-cursor-theme-name=BreezeX-RosePine-Linux\ngtk-cursor-theme-size=24\ngtk-font-name=%s 11\n' \
-        "$dark_theme_flag" "$icon_theme" "$font_name" > "$out_dir/gtk-4.0-settings.ini"
+    printf '[Settings]\ngtk-application-prefer-dark-theme=%s\ngtk-icon-theme-name=%s\ngtk-cursor-theme-name=%s\ngtk-cursor-theme-size=%s\ngtk-font-name=%s %s\n' \
+        "$dark_theme_flag" "$icon_theme" "$cursor_theme" "$cursor_size" "$font_name" "$font_size" > "$out_dir/gtk-4.0-settings.ini"
+    local sound_profile
+    if [[ -n "${ATLAS_APPEARANCE_PLAN:-}" ]]; then
+        sound_profile=$(jq -r .sound "$ATLAS_APPEARANCE_PLAN") || return 1
+    elif [[ -f "$STATE_DIR/appearance.json" ]]; then
+        sound_profile=$(jq -r '.sound // ""' "$STATE_DIR/appearance.json") || return 1
+    else
+        sound_profile=""
+    fi
+    if [[ "$sound_profile" == pixel || "$sound_profile" == windows || "$sound_profile" == macos ]]; then
+        local sound_theme="atlas-$sound_profile"
+        [[ "$sound_profile" != pixel ]] || sound_theme=pixel-quest
+        for ini in "$out_dir"/gtk-{3,4}.0-settings.ini; do printf 'gtk-sound-theme-name=%s\n' "$sound_theme" >> "$ini"; done
+    fi
+
 }

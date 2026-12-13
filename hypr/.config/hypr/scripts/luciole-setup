@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""Activate Luciole for a fresh Atlas profile or migrate a Thunar profile."""
+
+import os
+from pathlib import Path
+import shlex
+import shutil
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile
+
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")
+MIGRATED = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "atlas-shell/luciole-migrated"
+ICON_PREFERENCE = HOME / ".local/state/theme/icon-theme"
+
+
+def write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as staged:
+        staged.write(content)
+    Path(staged.name).replace(path)
+
+
+def migrate(luciole):
+    import tomlkit
+
+    # The exact user service filename takes precedence over system entries
+    # advertising the same bus name, including Thunar and Nautilus.
+    service = DATA / "dbus-1/services/org.freedesktop.FileManager1.service"
+    marker = "# Managed by Atlas Luciole setup"
+    if not service.exists() or service.read_text().startswith(marker):
+        contents = f"{marker}\n[D-BUS Service]\nName=org.freedesktop.FileManager1\n"
+        contents += f"Exec={shlex.quote(luciole)} --file-manager-service\n"
+        if not service.exists() or service.read_text() != contents:
+            write(service, contents)
+
+    if MIGRATED.exists():
+        return
+
+    # Settings overrides the base file. Edit the effective setting in place
+    # and leave the other keys, comments, and any base settings intact.
+    for name in ("settings.toml", "config.toml"):
+        path = CONFIG / "luciole" / name
+        if not path.is_file():
+            continue
+        doc = tomlkit.parse(path.read_text())
+        browser = doc.get("browser", {})
+        if "color_scheme" in browser:
+            if browser["color_scheme"] != "auto":
+                browser["color_scheme"] = "auto"
+                write(path, tomlkit.dumps(doc))
+            break
+
+    default = subprocess.check_output(
+        ["xdg-mime", "query", "default", "inode/directory"], text=True
+    ).strip()
+    user_mimeapps = (CONFIG / "mimeapps.list", DATA / "applications/mimeapps.list")
+    fresh = not any(path.exists() for path in user_mimeapps)
+    if fresh or default.lower() in ("", "thunar.desktop", "org.xfce.thunar.desktop"):
+        subprocess.run(["xdg-mime", "default", "dev.noctalia.luciole.desktop", "inode/directory"],
+                       check=True)
+
+    previous_icons = ICON_PREFERENCE.read_text().strip() if ICON_PREFERENCE.is_file() else ""
+    if previous_icons in ("", "Papirus", "Papirus-Dark", "Papirus-Light"):
+        write(ICON_PREFERENCE, "Atlas-Desktop\n")
+    write(MIGRATED, previous_icons + "\n")
+
+
+if __name__ == "__main__":
+    luciole = shutil.which("luciole")
+    if luciole:
+        try:
+            migrate(luciole)
+        except (OSError, ValueError, ImportError, subprocess.CalledProcessError) as error:
+            sys.exit(f"luciole-setup: {error}")

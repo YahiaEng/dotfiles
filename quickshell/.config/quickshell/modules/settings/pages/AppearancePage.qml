@@ -3,7 +3,7 @@
 // page index 0 of the ten-page layout). Icon theme, Font and Fastfetch
 // logo are now real inline SelectRows, populated from each script's
 // `--list` (Task 10) and applied via its `--set`, with a `busy` spinner
-// during the apply chain (the sprite regen alone costs ~250ms) so the
+// during the apply chain so the
 // wait reads as progress rather than nothing happening. Theme stays a
 // SelectRow over the palettes directory listing, never a hardcoded case
 // ladder (theme-switch.sh:13's own rule).
@@ -61,16 +61,7 @@ PageBase {
         Component.onCompleted: running = true
     }
 
-    // ── Current theme — plain-text state read, Probe.qml's own
-    //    `.text()` pattern (Probe.qml:110-124), never
-    //    ~/.cache/current-theme (a plausible-looking orphan). ────────────
-    FileView {
-        id: currentThemeFile
-        path: Quickshell.env("HOME") + "/.local/state/theme/current-theme"
-        watchChanges: true
-        onFileChanged: reload()
-    }
-    readonly property string currentThemeName: (currentThemeFile.text() || "").trim()
+    readonly property string currentThemeName: AppearanceStyle.paletteName
 
     // ── Apply — the script owns the write (D-03); this page writes
     //    nothing itself. Fixed argv, the theme name is never interpolated
@@ -91,19 +82,53 @@ PageBase {
         title: "Theme"
         icon: "palette"
 
+        NavRow {
+            label: "Desktop theme"
+            subtext: AppearanceStyle.manifest.name || "Atlas"
+            icon: "collections"
+            onActivated: AppearanceBackend.openAtelier("desktop")
+        }
+        InfoRow {
+            compact: true
+            label: "Interface font"
+            subtext: AppearanceStyle.bodyFamily !== AppearanceStyle.fonts.ui
+                ? AppearanceStyle.describeFont("body") + " (shell) · " + AppearanceStyle.describeFont("ui") + " (apps)"
+                : AppearanceStyle.describeFont("ui")
+        }
+        InfoRow {
+            visible: AppearanceStyle.desktop !== "atlas"
+            compact: true
+            label: "Terminal font"
+            subtext: AppearanceStyle.describeFont("mono")
+        }
+        SelectRow {
+            visible: AppearanceStyle.paper
+            label: "Paper stock"
+            model: [{value:"paper", display:"Paper"}, {value:"ink", display:"Ink"}]
+            currentValue: AppearanceStyle.ink ? "ink" : "paper"
+            onSelected: value => AppearanceStyle.apply("--palette", value)
+        }
+        InfoRow {
+            visible: AppearanceStyle.homeComputer || AppearanceStyle.paper
+            compact: true
+            label: "Display font"
+            subtext: AppearanceStyle.describeFont("heading")
+        }
         MaterialRow {
             label: "Window material"
         }
         SelectRow {
-            label: "Theme"
-            subtext: "Static palette or wallpaper-driven Material You"
+            label: "Color palettes"
+            subtext: "Fixed or wallpaper-based colors"
+            helpText: "A fixed palette keeps its colors when you change wallpaper. Material You builds a palette from the current wallpaper."
             model: root.themeOptions
             currentValue: root.currentThemeName
             onSelected: (value) => root.applyTheme(value)
         }
         ToggleRow {
             label: "Static artwork"
-            subtext: "Pause ambient forecast rotation and use still wallpaper previews"
+            subtext: "Pause decorative motion"
+            helpText: "Pauses forecast rotation and uses still images for wallpaper previews."
             checked: Prefs.getValue("appearance.staticArtwork")
             onToggled: value => Prefs.setValue("appearance.staticArtwork", value)
         }
@@ -113,8 +138,8 @@ PageBase {
         // terminal — this row exists so the operator knows both follow
         // the same theme switch, and where the border settings live.
         InfoRow {
-            label: "What Theme actually re-themes"
-            subtext: "Switching the theme also changes your window borders and gaps, the terminal, and GTK apps — not just this window. Border settings live in Window manager → Borders."
+            label: "Where palette colors appear"
+            subtext: "Shell, borders, terminals and GTK apps"
         }
     }
 
@@ -147,7 +172,10 @@ PageBase {
             watchChanges: true
             onFileChanged: reload()
         }
-        readonly property string fastfetchLogoName: (fastfetchLogoFile.text() || "").trim()
+        readonly property string fastfetchLogoName: {
+            const name = (fastfetchLogoFile.text() || "").trim();
+            return fastfetchLogoOptions.some(option => option.value === name) ? name : "arch";
+        }
 
         Timer {
             id: fastfetchLogoListWatchdog
@@ -198,8 +226,9 @@ PageBase {
             onSelected: (value) => AppearanceBackend.applyIconTheme(value)
         }
         SelectRow {
+            visible: AppearanceStyle.desktop === "atlas"
             label: "Font"
-            subtext: "Installed Nerd Fonts — 13 families, Mono/Propo spacing (M2: the third cut was a measured duplicate)"
+            subtext: "Atlas terminal font"
             model: AppearanceBackend.fontFamilies.map(function (f) { return { value: f.rawName, display: personalizationSection._fontRowDisplay(f) }; })
             currentValue: AppearanceBackend.activeFontRaw
             busy: AppearanceBackend.fontApplying
@@ -207,7 +236,7 @@ PageBase {
         }
         SelectRow {
             label: "Fastfetch logo"
-            subtext: "The logo the greeter draws — sprites, ASCII art, random, or none"
+            subtext: "Text artwork in the terminal greeting"
             model: personalizationSection.fastfetchLogoOptions
             currentValue: personalizationSection.fastfetchLogoName
             busy: personalizationSection.fastfetchLogoApplying
@@ -243,11 +272,13 @@ PageBase {
 
         SelectRow {
             label: "Dashboard layout"
+            visible: !AppearanceStyle.pixel
             // The bento grid is wider than the other two, so it pairs with
             // the Performance tab's "Caelestia cards" — picking one of the
             // two wide layouts on its own means the drawer changes width as
             // you cross between those tabs.
-            subtext: "Lanes and wide column fit the frame; bento is wider — pair it with Performance's bento"
+            subtext: "Layout of dashboard cards"
+            helpText: "Lanes and wide column fit the standard frame. Pair the wider Bento layout with the Bento performance view."
             model: drawerLayoutSection.dashLayoutOptions
             currentValue: Prefs.getValue("dashboard.layout.dash")
             onSelected: (value) => Prefs.setValue("dashboard.layout.dash", value)
@@ -259,7 +290,8 @@ PageBase {
             // layouts share the name deliberately — they are the matched
             // pair, and the value stays "cards" so an existing prefs.json
             // keeps resolving.
-            subtext: "Telemetry graphs history; bento is wider — pair it with the Dashboard's bento"
+            subtext: "Layout of performance readings"
+            helpText: "Telemetry graphs recent measurements. Pair the wider Bento view with the Bento dashboard."
             model: drawerLayoutSection.performanceLayoutOptions
             currentValue: Prefs.getValue("dashboard.layout.performance")
             onSelected: (value) => Prefs.setValue("dashboard.layout.performance", value)
@@ -294,7 +326,8 @@ PageBase {
 
         SelectRow {
             label: "Lock screen layout"
-            subtext: "Edge rail and split canvas leave the wallpaper sharp; the other three blur what was on screen"
+            subtext: "Layout of the lock screen"
+            helpText: "Edge rail and Split canvas keep the wallpaper sharp. The other layouts blur the previous screen."
             model: lockLayoutSection.lockLayoutOptions
             currentValue: Prefs.getValue("lock.layout")
             onSelected: (value) => Prefs.setValue("lock.layout", value)
@@ -326,7 +359,8 @@ PageBase {
 
         SelectRow {
             label: "Screensaver style"
-            subtext: "Appears with the screen dim after 5 minutes idle, and clears on any input. Off disables it entirely"
+            subtext: "After 5 minutes idle"
+            helpText: "The companion appears when the screen dims and clears on any input. Choose Off to disable it."
             model: screensaverSection.screensaverStyleOptions
             currentValue: Prefs.getValue("screensaver.style")
             onSelected: (value) => Prefs.setValue("screensaver.style", value)

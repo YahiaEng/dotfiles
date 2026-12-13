@@ -125,11 +125,10 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             color: Severity.back(root.rank)
 
-            Text {
+            ShellText {
                 anchors.centerIn: parent
-                font.family: Design.symbolFontFamily
                 font.pixelSize: Design.fontBody
-                text: Severity.glyph(root.rank)
+                symbol: Severity.glyph(root.rank)
                 color: Severity.fg(root.rank)
 
                 // A scan in progress is the one rank that earns motion —
@@ -154,7 +153,7 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
-            Text {
+            ShellText {
                 width: parent.width
                 text: root.title
                 font.pixelSize: Design.settingsFontRow
@@ -174,7 +173,7 @@ Item {
                     radius: 4
                     color: Qt.alpha(Colours.outline, 0.28)
 
-                    Text {
+                    ShellText {
                         id: domainText
                         anchors.centerIn: parent
                         text: root.domain.toUpperCase()
@@ -183,7 +182,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - (root.showDomain && root.domain.length > 0 ? domainText.implicitWidth + Design.spacingSm + Design.spacingXs : 0)
                     text: root.detail
@@ -220,7 +219,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     id: actionText
                     anchors.centerIn: parent
                     text: root._armed ? "Confirm" : root.actionLabel

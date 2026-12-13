@@ -85,9 +85,7 @@ PanelDialog {
     // T-15-02's whole mitigation: a literal array of double-quoted string
     // literals, assigned exactly once. Never appended to, never
     // interpolated, never joined into a string.
-    advancedCommand: ["pavucontrol"]
-    advancedAvailable: root.backend ? root.backend.advancedAvailable : true
-    advancedUnavailableReason: "pavucontrol is not installed"
+    advancedPage: "audio"
 
     // controlRowHeight mirrors MediaTab.qml's own constant (32px) — every
     // Slider in this file gets an explicit height matching its row, per
@@ -171,25 +169,24 @@ PanelDialog {
             width: parent.width
             spacing: root.spacingXs
 
-            Rectangle {
+            ShellTile {
                 id: collapsedRow
                 width: parent.width
                 height: root.controlRowHeight
-                radius: 7
+                radius: AppearanceStyle.controlRadius(7)
                 color: Colours.surface
 
-                Text {
+                ShellText {
                     id: leadingGlyph
                     anchors.left: parent.left
                     anchors.leftMargin: root.spacingSm
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: root.symbolFontFamily
                     font.pixelSize: root.iconSizeMd
-                    text: pickerRow.glyph
+                    symbol: pickerRow.glyph
                     color: Colours.onSurfaceVariant
                 }
 
-                Text {
+                ShellText {
                     id: deviceLabelText
                     anchors.left: leadingGlyph.right
                     anchors.leftMargin: root.spacingSm
@@ -203,14 +200,13 @@ PanelDialog {
                     color: Colours.onSurfaceVariant
                 }
 
-                Text {
+                ShellText {
                     id: chevronGlyph
                     anchors.right: parent.right
                     anchors.rightMargin: root.spacingSm
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: root.symbolFontFamily
                     font.pixelSize: root.iconSizeMd
-                    text: pickerRow._expanded ? "expand_less" : "expand_more"
+                    symbol: pickerRow._expanded ? "expand_less" : "expand_more"
                     color: Colours.onSurfaceVariant
                     visible: !pickerRow.isPending
                 }
@@ -229,14 +225,13 @@ PanelDialog {
                     height: root.iconSizeMd
                     visible: pickerRow.isPending
 
-                    Text {
+                    ShellText {
                         id: pendingGlyph
                         anchors.fill: parent
                         horizontalAlignment: Text.AlignHCenter
                         verticalAlignment: Text.AlignVCenter
-                        font.family: root.symbolFontFamily
                         font.pixelSize: root.iconSizeMd
-                        text: "sync"
+                        symbol: "sync"
                         color: Colours.primary
                         opacity: 0.4
 
@@ -307,17 +302,16 @@ PanelDialog {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: root.spacingSm
 
-                            Text {
+                            ShellText {
                                 width: root.iconSizeMd
                                 horizontalAlignment: Text.AlignHCenter
-                                font.family: root.symbolFontFamily
                                 font.pixelSize: root.iconSizeMd
-                                text: "check"
+                                symbol: "check"
                                 color: Colours.primary
                                 visible: candidateRow.isCurrent
                             }
 
-                            Text {
+                            ShellText {
                                 id: candidateLabelText
                                 width: parent.width - root.iconSizeMd - root.spacingSm
                                 elide: Text.ElideRight
@@ -349,7 +343,7 @@ PanelDialog {
             // silent revert. The next press on the collapsed row above
             // clears this (rowMouseArea.onClicked calls
             // backend.clearDeviceFailure()).
-            Text {
+            ShellText {
                 id: failedLabel
                 width: parent.width
                 visible: pickerRow.isFailed
@@ -363,9 +357,9 @@ PanelDialog {
     // ── The pinned control block — the declared focal point, never
     //    scrolls. Sized to its own children's implicitHeight; appListRegion
     //    below claims the remainder of the body viewport. ───────────────
-    Rectangle {
+    ShellTile {
         id: pinnedBlock
-        color: Colours.surfaceContainerHigh; radius: 12
+        color: Colours.surfaceContainerHigh; radius: AppearanceStyle.controlRadius(12)
         width: parent.width
         implicitHeight: pinnedColumn.implicitHeight + 24
         height: implicitHeight
@@ -406,12 +400,11 @@ PanelDialog {
                     height: root.controlRowHeight
                     spacing: root.spacingMd
 
-                    Text {
+                    ShellText {
                         id: muteGlyph
                         anchors.verticalCenter: parent.verticalCenter
-                        font.family: root.symbolFontFamily
                         font.pixelSize: root.iconSizeMd
-                        text: (root.backend && root.backend.masterMuted) ? "volume_off" : "volume_up"
+                        symbol: (root.backend && root.backend.masterMuted) ? "volume_off" : "volume_up"
                         color: (root.backend && root.backend.masterMuted) ? Colours.onSurfaceVariant : Colours.primary
 
                         MouseArea {
@@ -462,7 +455,7 @@ PanelDialog {
                             y: masterVolumeSlider.topPadding + masterVolumeSlider.availableHeight / 2 - height / 2
                             width: masterVolumeSlider.availableWidth
                             height: 8
-                            radius: 4
+                            radius: AppearanceStyle.controlRadius(4)
                             color: Colours.surfaceVariant
 
                             Rectangle {
@@ -477,7 +470,7 @@ PanelDialog {
                             y: masterVolumeSlider.topPadding + masterVolumeSlider.availableHeight / 2 - height / 2
                             width: 20
                             height: 20
-                            radius: 10
+                            radius: AppearanceStyle.controlRadius(10)
                             color: Colours.primary
                         }
                     }
@@ -496,14 +489,13 @@ PanelDialog {
                 spacing: root.spacingSm
                 visible: root.backend ? !root.backend.outputsPresent : false
 
-                Text {
+                ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    font.family: root.symbolFontFamily
                     font.pixelSize: root.iconSizeMd
-                    text: "speaker_group"
+                    symbol: "speaker_group"
                     color: root.stateColour("empty")
                 }
-                Text {
+                ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     font.pixelSize: root.fontBody
                     color: root.stateColour("empty")
@@ -558,7 +550,7 @@ PanelDialog {
                 //    INPUT side only — the output side has no residual to
                 //    disclose (it re-routes already-playing streams live).
                 //    Visible before the user is surprised, not after. ───
-                Text {
+                ShellText {
                     id: routeNoteText
                     width: parent.width
                     wrapMode: Text.WordWrap
@@ -574,12 +566,11 @@ PanelDialog {
                     height: root.controlRowHeight
                     spacing: root.spacingMd
 
-                    Text {
+                    ShellText {
                         id: micGlyph
                         anchors.verticalCenter: parent.verticalCenter
-                        font.family: root.symbolFontFamily
                         font.pixelSize: root.iconSizeMd
-                        text: (root.backend && root.backend.inputMuted) ? "mic_off" : "mic"
+                        symbol: (root.backend && root.backend.inputMuted) ? "mic_off" : "mic"
                         color: (root.backend && root.backend.inputMuted) ? Colours.onSurfaceVariant : Colours.primary
 
                         MouseArea {
@@ -616,7 +607,7 @@ PanelDialog {
                             y: inputLevelSlider.topPadding + inputLevelSlider.availableHeight / 2 - height / 2
                             width: inputLevelSlider.availableWidth
                             height: 4
-                            radius: 2
+                            radius: AppearanceStyle.controlRadius(2)
                             color: Colours.surfaceVariant
 
                             Rectangle {
@@ -631,7 +622,7 @@ PanelDialog {
                             y: inputLevelSlider.topPadding + inputLevelSlider.availableHeight / 2 - height / 2
                             width: 16
                             height: 16
-                            radius: 8
+                            radius: AppearanceStyle.controlRadius(8)
                             color: Colours.primary
                         }
                     }
@@ -679,7 +670,7 @@ PanelDialog {
             color: Colours.outlineVariant
         }
 
-        Text {
+        ShellText {
             text: "Application levels"
             font.pixelSize: 17
             font.weight: root.weightEmphasis
@@ -718,7 +709,7 @@ PanelDialog {
             readonly property real streamVolume: (streamRow.node && streamRow.node.audio) ? streamRow.node.audio.volume : 0
 
             width: appListRegion.width
-            height: 46; radius: 8; color: Colours.surfaceContainerHigh
+            height: 46; radius: AppearanceStyle.controlRadius(8); color: Colours.surfaceContainerHigh
 
             Row {
                 id: streamRowLayout
@@ -731,15 +722,14 @@ PanelDialog {
                 // 1. Icon-as-mute. The muted-speaker glyph in this icon
                 //    set IS the slashed form (D-15-13's slash treatment)
                 //    — no hand-drawn overlay is added on top of it.
-                Text {
+                ShellText {
                     id: streamIconGlyph
                     width: root.iconSizeMd
                     horizontalAlignment: Text.AlignHCenter
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: root.symbolFontFamily
                     font.pixelSize: root.iconSizeMd
                     readonly property string appIcon: root.backend?.streamIcon(streamRow.node) || ""
-                    text: streamRow.muted ? "volume_off" : streamLogo.status === Image.Ready ? "" : "volume_up"
+                    symbol: streamRow.muted ? "volume_off" : streamLogo.status === Image.Ready ? "" : "volume_up"
                     height: root.iconSizeMd
                     Image {
                         id: streamLogo; anchors.fill: parent
@@ -765,7 +755,7 @@ PanelDialog {
 
                 // 2. Application name — one line, elided, full name on
                 //    hover (E1 long-text locked contract).
-                Text {
+                ShellText {
                     id: streamLabelText
                     width: root.appRowLabelWidth
                     anchors.verticalCenter: parent.verticalCenter
@@ -809,7 +799,7 @@ PanelDialog {
                         y: streamVolumeSlider.topPadding + streamVolumeSlider.availableHeight / 2 - height / 2
                         width: streamVolumeSlider.availableWidth
                         height: 4
-                        radius: 2
+                        radius: AppearanceStyle.controlRadius(2)
                         color: Colours.surfaceVariant
 
                         Rectangle {
@@ -824,7 +814,7 @@ PanelDialog {
                         y: streamVolumeSlider.topPadding + streamVolumeSlider.availableHeight / 2 - height / 2
                         width: 16
                         height: 16
-                        radius: 8
+                        radius: AppearanceStyle.controlRadius(8)
                         color: streamRow.muted ? Colours.onSurfaceVariant : Colours.primary
                     }
                 }
@@ -878,14 +868,13 @@ PanelDialog {
             visible: appListRegion.nothingPlaying
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                font.family: root.symbolFontFamily
                 font.pixelSize: root.iconSizeMd
-                text: "music_off"
+                symbol: "music_off"
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.pixelSize: root.fontBody
                 color: root.stateColour("empty")
@@ -908,19 +897,22 @@ PanelDialog {
 
         Column {
             anchors.centerIn: parent
+            width: parent.width
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                font.family: root.symbolFontFamily
                 font.pixelSize: root.iconSizeMd
-                text: "sync_problem"
+                symbol: "sync_problem"
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 font.pixelSize: root.fontBody
                 color: root.stateColour("empty")
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
                 text: "Audio isn't available — PipeWire isn't running"
             }
         }

@@ -26,7 +26,7 @@ open = [
     { run = 'xdg-open "$@"', orphan = true, desc = "Open" },
 ]
 reveal = [
-    { run = 'thunar "$(dirname "$1")"', orphan = true, desc = "Reveal in Thunar" },
+    { run = '"$HOME/.config/hypr/scripts/reveal-in-file-manager" "$@"', orphan = true, desc = "Reveal in File Manager" },
 ]
 
 [open]

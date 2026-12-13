@@ -248,17 +248,16 @@ Item {
             // D-41 overturned for battery only — see the header.
             visible: root.batteryPresent
 
-            Text {
+            ShellText {
                 width: root.iconSizeMd
                 horizontalAlignment: Text.AlignHCenter
-                text: (root.hasReader && root.systemResources.batteryState === "populated")
+                symbol: (root.hasReader && root.systemResources.batteryState === "populated")
                     ? "battery_full" : "battery_unknown"
-                font.family: root.symbolFontFamily
                 font.pixelSize: root.iconSizeMd
                 color: Colours.outline
             }
 
-            Text {
+            ShellText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: {
                     if (!root.hasReader)
@@ -279,7 +278,7 @@ Item {
 
     // ── One graphed row: identity on the left, trace in the middle, live
     //    figures on the right ─────────────────────────────────────────────
-    component GraphRow: Rectangle {
+    component GraphRow: ShellTile {
         id: gr
 
         required property string label
@@ -316,16 +315,15 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: root.spacingXs
 
-                Text {
+                ShellText {
                     width: root.iconSizeMd
                     horizontalAlignment: Text.AlignHCenter
-                    text: gr.symbol
-                    font.family: root.symbolFontFamily
+                    symbol: gr.symbol
                     font.pixelSize: root.iconSizeMd
                     color: gr.accent
                 }
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: gr.label
                     font.pixelSize: root.fontBody
@@ -354,7 +352,7 @@ Item {
                 // reader with a buffer too short to draw is COLLECTING and
                 // will resolve itself; anything else is the reader's own
                 // empty/pending verdict and will not.
-                Text {
+                ShellText {
                     anchors.centerIn: parent
                     visible: !gr.populated || (gr.series ? gr.series.length : 0) < 2
                     text: gr.populated ? "Collecting…" : gr.emptyText
@@ -370,7 +368,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: root.spacingXs
 
-                Text {
+                ShellText {
                     width: parent.width
                     horizontalAlignment: Text.AlignRight
                     text: gr.populated ? gr.primaryText : "—"
@@ -379,7 +377,7 @@ Item {
                     color: gr.accent
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     horizontalAlignment: Text.AlignRight
                     visible: text.length > 0
@@ -393,7 +391,7 @@ Item {
     }
 
     // ── One slow-moving reading: number, bar, detail ────────────────────
-    component BarTile: Rectangle {
+    component BarTile: ShellTile {
         id: bt
 
         required property string label
@@ -417,7 +415,7 @@ Item {
                 width: parent.width
                 spacing: root.spacingXs
 
-                Text {
+                ShellText {
                     anchors.baseline: pctLabel.baseline
                     text: bt.label
                     font.pixelSize: root.fontLabel
@@ -427,8 +425,9 @@ Item {
 
                 Item { width: parent.width - 200; height: 1 }
 
-                Text {
+                ShellText {
                     id: pctLabel
+                    readout: true
                     text: bt.populated ? bt.valueText : "—"
                     font.pixelSize: root.fontBody
                     font.weight: root.weightEmphasis
@@ -444,7 +443,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: root.spacingSm
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
 
                 Rectangle {
@@ -461,9 +460,20 @@ Item {
                         }
                     }
                 }
+
+                Repeater {
+                    model: AppearanceStyle.pixel ? 9 : 0
+                    Rectangle {
+                        required property int index
+                        x: Math.round(parent.width * (index + 1) / 10)
+                        width: 2
+                        height: parent.height
+                        color: Colours.surfaceVariant
+                    }
+                }
             }
 
-            Text {
+            ShellText {
                 width: parent.width
                 elide: Text.ElideRight
                 text: bt.populated ? bt.detailText : "Unavailable"

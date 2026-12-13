@@ -13,7 +13,7 @@ Rectangle {
     implicitWidth: caption.implicitWidth + 16
     radius: 6
     color: Colours.surfaceVariant
-    Text {
+    ShellText {
         id: caption
         anchors.centerIn: parent
         text: action.label

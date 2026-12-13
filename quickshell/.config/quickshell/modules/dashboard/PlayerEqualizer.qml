@@ -7,6 +7,7 @@ import "../"
 Column {
     id: panel
     spacing: Design.spacingXs
+    readonly property bool compact: width < 370
     readonly property string helper: Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-eq"
     property var routing: ({
             streams: [],
@@ -95,76 +96,95 @@ Column {
     Component.onCompleted: refresh()
 
     Rectangle {
-        width: parent.width; height: 115; radius: 11
+        width: parent.width; height: panel.compact ? 222 : 115; radius: AppearanceStyle.controlRadius(11)
         color: Colours.surfaceContainerHigh
         Row {
             anchors.fill: parent; anchors.margins: 8; spacing: 2
             Column {
-                width: 30; height: parent.height
+                width: 30
+                spacing: 8
                 Repeater {
-                    model: ["+12", "0 dB", "−12"]
-                    ShellText { required property string modelData; height: 30; verticalAlignment: Text.AlignVCenter; text: modelData; font.pixelSize: 10; color: Colours.onSurfaceVariant }
+                    model: panel.compact ? 2 : 1
+                    Column {
+                        height: 99
+                        Repeater {
+                            model: ["+12", "0 dB", "−12"]
+                            ShellText { required property string modelData; height: 30; verticalAlignment: Text.AlignVCenter; text: modelData; font.pixelSize: 10; color: Colours.onSurfaceVariant }
+                        }
+                    }
                 }
             }
-            Repeater {
-                model: panel.frequencies
-                Column {
-                    id: band
-                    required property string modelData
-                    required property int index
-                    width: (parent.width - 50) / 10
-                    Slider {
-                        id: gain
-                        width: parent.width; height: 82; orientation: Qt.Vertical
-                        from: -12; to: 12; stepSize: 1; topPadding: 6; bottomPadding: 6
-                        enabled: panel.controlsSelectedRoute && !request.running
-                        Accessible.name: band.modelData + " Hz gain"
-                        value: panel.routing.gains[band.index] || 0
-                        function commit() {
-                            if (enabled && value !== panel.routing.gains[band.index])
-                                panel.apply(["band", String(band.index), String(value)])
-                        }
-                        onPressedChanged: if (!pressed) commit()
-                        Keys.onReleased: commit()
-                        background: Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: gain.topPadding; height: gain.availableHeight; width: 4; radius: 2
-                            color: Colours.outlineVariant
-                            Rectangle {
-                                width: parent.width; radius: 2
-                                y: Math.min(0.5, gain.visualPosition) * parent.height
-                                height: Math.abs(gain.visualPosition - 0.5) * parent.height
-                                color: Colours.primary
+            Grid {
+                id: bands
+                width: parent.width - 32
+                columns: panel.compact ? 5 : 10
+                columnSpacing: 2
+                rowSpacing: 8
+                Repeater {
+                    model: panel.frequencies
+                    Column {
+                        id: band
+                        required property string modelData
+                        required property int index
+                        width: (bands.width - (bands.columns - 1) * bands.columnSpacing) / bands.columns
+                        height: 99
+                        Slider {
+                            id: gain
+                            width: parent.width; height: 82; orientation: Qt.Vertical
+                            from: -12; to: 12; stepSize: 1; topPadding: 6; bottomPadding: 6
+                            enabled: panel.controlsSelectedRoute && !request.running
+                            Accessible.name: band.modelData + " Hz gain"
+                            value: panel.routing.gains[band.index] || 0
+                            function commit() {
+                                if (enabled && value !== panel.routing.gains[band.index])
+                                    panel.apply(["band", String(band.index), String(value)])
+                            }
+                            onPressedChanged: if (!pressed) commit()
+                            Keys.onReleased: commit()
+                            background: Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: gain.topPadding; height: gain.availableHeight; width: 4; radius: AppearanceStyle.controlRadius(2)
+                                color: Colours.outlineVariant
+                                Rectangle {
+                                    width: parent.width; radius: AppearanceStyle.controlRadius(2)
+                                    y: Math.min(0.5, gain.visualPosition) * parent.height
+                                    height: Math.abs(gain.visualPosition - 0.5) * parent.height
+                                    color: Colours.primary
+                                }
+                            }
+                            handle: Rectangle {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                y: gain.topPadding + gain.visualPosition * (gain.availableHeight - height)
+                                width: Math.min(22, gain.width - 2); height: 11; radius: AppearanceStyle.controlRadius(4)
+                                color: gain.enabled ? Colours.primary : Colours.onSurfaceVariant
+                                Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 1; color: Colours.surface }
+                            }
+                            ThemedToolTip {
+                                visible: gain.pressed
+                                text: gain.value + " dB"
+                                delay: 0
                             }
                         }
-                        handle: Rectangle {
-                            anchors.horizontalCenter: parent.horizontalCenter
-                            y: gain.topPadding + gain.visualPosition * (gain.availableHeight - height)
-                            width: Math.min(22, gain.width - 2); height: 11; radius: 4
-                            color: gain.enabled ? Colours.primary : Colours.onSurfaceVariant
-                            Rectangle { anchors.centerIn: parent; width: parent.width - 8; height: 1; color: Colours.surface }
+                        ShellText {
+                            anchors.horizontalCenter: parent.horizontalCenter; text: band.modelData
+                            color: Colours.onSurfaceVariant; font.pixelSize: 11
                         }
-                        ToolTip.visible: pressed; ToolTip.text: value + " dB"
-                    }
-                    ShellText {
-                        anchors.horizontalCenter: parent.horizontalCenter; text: band.modelData
-                        color: Colours.onSurfaceVariant; font.pixelSize: 11
                     }
                 }
             }
         }
     }
-    Row {
+    Flow {
         width: parent.width; spacing: 5
         AudioRoutePicker {
-            fieldLabel: "Playback stream"; width: (parent.width - 5) / 2
+            fieldLabel: "Playback stream"; width: panel.compact ? parent.width : (parent.width - 5) / 2
             model: panel.routing.streams; textRole: "name"; valueRole: "id"
             displayText: currentIndex < 0 ? "No playback stream" : currentText
             currentIndex: panel.routing.streams.findIndex(s => s.id === panel.selectedStream)
             onActivated: { panel.followPlayer = false; panel.selectedStream = currentValue; }
         }
         AudioRoutePicker {
-            fieldLabel: "Output device"; width: (parent.width - 5) / 2
+            fieldLabel: "Output device"; width: panel.compact ? parent.width : (parent.width - 5) / 2
             model: panel.routing.devices; textRole: "label"; valueRole: "name"
             displayText: currentIndex < 0 ? "No output device" : currentText
             currentIndex: panel.routing.devices.findIndex(s => s.name === panel.selectedOutput)

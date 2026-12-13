@@ -85,6 +85,8 @@ style = "bg:secondary fg:on_secondary"
 format = '[ $symbol $branch ]($style)'
 
 [git_status]
+# Use Git's status implementation for large worktrees such as a tracked home directory.
+use_git_executable = true
 style = "bg:secondary fg:on_secondary"
 format = '[$all_status$ahead_behind ]($style)'
 

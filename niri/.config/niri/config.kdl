@@ -10,6 +10,7 @@ input {
 
 // The theme engine writes this on theme apply. Niri watches the include.
 include optional=true "~/.local/state/theme/niri.kdl"
+include optional=true "~/.local/state/theme/niri-cursor.kdl"
 
 layout {
     gaps 10
@@ -50,6 +51,7 @@ spawn-at-startup "sh" "-c" "exec systemd-cat --identifier=niri-dotfiles \"$HOME/
 
 window-rule {
     match app-id=r#"^org\.quickshell$"#
+    match app-id=r#"^dev\.noctalia\.luciole-chooser$"#
     match app-id=r#"^blueman-manager$"#
     match app-id=r#"^org\.pulseaudio\.pavucontrol$"#
     open-floating true
@@ -61,8 +63,8 @@ window-rule {
 }
 
 binds {
-    Mod+Return { spawn "uwsm" "app" "--" "kitty.desktop"; }
-    Mod+E { spawn "uwsm" "app" "--" "thunar.desktop"; }
+    Mod+Return { spawn "atlas-terminal"; }
+    Mod+E { spawn "uwsm" "app" "--" "dev.noctalia.luciole.desktop"; }
     Mod+Q { close-window; }
     Mod+F { fullscreen-window; }
     Mod+Shift+F { maximize-column; }
@@ -141,6 +143,5 @@ binds {
     XF86MonBrightnessDown allow-when-locked=true { spawn "qs" "ipc" "call" "osd" "lower"; }
 }
 
-animations { slowdown 0.8; }
 include optional=true "~/.local/state/atlas-shell/niri-layout.kdl"
 include optional=true "~/.config/niri-local.kdl"

@@ -12,15 +12,35 @@ Shape {
     property color fill: BarRoles.shapeSurface
     property color rim: BarRoles.shapeRim
     property real lineWidth: 1
+    property string hudPart: ""
 
+    PixelFrame {
+        anchors.fill: parent
+        visible: AppearanceStyle.pixel
+        surface: root.hudPart ? Colours.surface : Qt.rgba(root.fill.r, root.fill.g, root.fill.b, 1)
+        light: root.hudPart === "start" ? Colours.secondary
+            : root.hudPart === "end" ? Colours.tertiary : root.rim === BarRoles.shapeRim ? Colours.primary : root.rim
+        shade: Qt.tint(Colours.surface, Qt.rgba(0, 0, 0, 0.35))
+        deepRim: true
+        stepSize: root.hudPart ? 3 : Math.min(3, Math.max(1, root.lineWidth + 1))
+    }
+    Rectangle {
+        visible: root.hudPart === "center"
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        width: Math.min(52, parent.width / 4)
+        height: 3
+        color: Colours.primary
+        anchors.bottomMargin: 2
+    }
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
         strokeWidth: -1
-        fillColor: root.fill
+        fillColor: AppearanceStyle.pixel ? "transparent" : root.fill
         PathSvg { path: BarShape.outline(root.width, root.height, root.vertical, root.corners, 0, false) }
     }
     ShapePath {
-        strokeWidth: root.rim.a > 0 ? root.lineWidth : -1
+        strokeWidth: !AppearanceStyle.pixel && root.rim.a > 0 ? root.lineWidth : -1
         strokeColor: root.rim
         fillColor: "transparent"
         PathSvg {

@@ -8,6 +8,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 
 - `Colours.qml`, `AppearanceStyle.qml`, and `Motion.qml` own the common palette, style, and motion interface. `Prefs.qml` owns persistent shell preferences.
 - `Compositor.qml` exposes per-session state. `AppLaunch.qml` and the shared launch helpers own process handoff.
+- `appearance/AtRailGrip.qml` handles sidebar drag geometry for Atelier and Settings.
 
 ## Local Contracts
 
@@ -29,4 +30,5 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 - [Atlas Settings](settings/AGENTS.md) covers `settings/`.
 - [Dashboard and live controls](dashboard/AGENTS.md) covers `dashboard/`.
 - [Notification inbox](centre/AGENTS.md) covers `centre/`.
+- [Notification delivery](notifications/AGENTS.md) covers `notifications/`.
 - [Session lock](lock/AGENTS.md) covers `lock/`.

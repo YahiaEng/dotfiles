@@ -25,6 +25,10 @@ Item {
     property string text: ""
     property bool active: false
     property string tipId: ""
+    property int delay: Design.tooltipDelayMs
+    property bool bottomBar: false
+    readonly property bool vertical: !bottomBar && BarEntryModel.isVertical
+    readonly property var hostWindow: QsWindow.window
 
     // Published ONCE when the dwell timer fires, never a live binding —
     // scene mapping does not re-evaluate when an ancestor moves, the same
@@ -33,32 +37,13 @@ Item {
     property real _publishedCentre: 0
     property bool _dwellElapsed: false
 
-    // ── Host clearance (2026-08-13) ───────────────────────────────────
-    // How far the tooltip must be pushed off the bar's edge to avoid
-    // covering the surface its own anchor lives in.
-    //
-    // In vertical orientation BarTooltip anchors right with a spacingXs
-    // gap, and that gap is measured from the RESERVED boundary — so a
-    // tooltip for a bar cell lands just clear of the bar, which is right.
-    // But a settings-axis cell lives in BarDrawer, a floating surface that
-    // extends 146px further left (its own margins.right 10 + width 136),
-    // so the same gap put the tooltip directly on top of the five options
-    // it was describing — the operator's "their placement is obstructing
-    // the view", measured as a tooltip at x 2448..2506 over a drawer at
-    // 2364..2500.
-    //
-    // The discriminator is `exclusiveZone`, not a name or a size: a host
-    // that RESERVES its space is already behind the boundary the tooltip
-    // measures from and needs no clearance, while a host that floats over
-    // the desktop must be stepped around. That keeps this correct for any
-    // future floating host without another special case here.
+    // The compositor clears bars with an exclusive zone. Floating hosts
+    // such as BarDrawer need an extra margin for their own extent.
     readonly property real _hostClearance: {
-        var win = QsWindow.window;
-        if (!win || !win.margins)
-            return 0;
-        if (win.exclusiveZone && win.exclusiveZone > 0)
-            return 0;
-        return win.margins.right + win.width;
+        const win = hostRoot.hostWindow;
+        if (!win?.margins || win.exclusiveZone > 0) return 0;
+        if (hostRoot.bottomBar) return win.margins.bottom + win.height;
+        return hostRoot.vertical ? win.margins.right + win.width : 0;
     }
 
     onActiveChanged: {
@@ -72,7 +57,7 @@ Item {
 
     Timer {
         id: dwellTimer
-        interval: Design.tooltipDelayMs
+        interval: hostRoot.delay
         repeat: false
         onTriggered: {
             if (!hostRoot.anchorItem)
@@ -104,7 +89,7 @@ Item {
             var win = QsWindow.window;
             var originX = (win && win.margins) ? win.margins.left : 0;
             var originY = (win && win.margins) ? win.margins.top : 0;
-            hostRoot._publishedCentre = BarEntryModel.isVertical ? (scenePos.y + originY) : (scenePos.x + originX);
+            hostRoot._publishedCentre = hostRoot.vertical ? (scenePos.y + originY) : (scenePos.x + originX);
             hostRoot._dwellElapsed = true;
         }
     }
@@ -116,11 +101,13 @@ Item {
     // mounts a surface at all.
     LazyLoader {
         id: tooltipLoader
-        active: hostRoot._dwellElapsed && hostRoot.active
+        active: hostRoot._dwellElapsed && hostRoot.active && !!hostRoot.hostWindow?.screen
 
         BarTooltip {
+            screen: hostRoot.hostWindow?.screen ?? null
             text: hostRoot.text
-            vertical: BarEntryModel.isVertical
+            vertical: hostRoot.vertical
+            bottomBar: hostRoot.bottomBar
             triggerCentre: hostRoot._publishedCentre
             tipId: hostRoot.tipId
             hostClearance: hostRoot._hostClearance

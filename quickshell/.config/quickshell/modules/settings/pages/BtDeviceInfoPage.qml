@@ -9,6 +9,7 @@
 // discovery/pairing inline, operator-verified, so only the genuinely
 // missing level (device info) is built here.
 import QtQuick
+import Quickshell.Io
 import ".."
 import "../common"
 import "../../"
@@ -22,6 +23,19 @@ PageBase {
 
     readonly property var device: root.sState.selectedBtDevice
     readonly property var bluetoothBackend: root.sState.bluetoothBackend
+    property bool canSendFiles: false
+
+    Process {
+        running: true
+        command: ["which", "blueman-sendto"]
+        onExited: code => root.canSendFiles = code === 0
+    }
+    Process {
+        id: fileSender
+        environment: AppLaunch.environment
+        command: root.device ? ["blueman-sendto", "--source", root.device.adapter?.adapterId ?? "hci0",
+            "--device", root.device.address] : []
+    }
 
     onDeviceChanged: if (!root.device)
         root.sState.closeSubPage()
@@ -75,9 +89,8 @@ PageBase {
 
         ShellText {
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.settingsIconSize
-            text: root.deviceGlyph(root.device)
+            symbol: root.deviceGlyph(root.device)
             color: Colours.onSurfaceVariant
         }
         ShellText {
@@ -86,6 +99,7 @@ PageBase {
             // attacker-controllable text arriving over the air.
             textFormat: Text.PlainText
             text: root.device ? root.device.deviceName : ""
+            fontRole: "heading"
             font.pixelSize: Design.settingsFontTitle
             font.weight: Design.weightEmphasis
             color: Colours.onSurface
@@ -103,6 +117,32 @@ PageBase {
         InfoRow {
             label: "Status"
             subtext: root._statusText
+        }
+        TextRow {
+            label: "Device name"
+            text: root.device?.name ?? ""
+            onCommitted: value => { if (root.device) root.device.name = value; }
+        }
+        ToggleRow {
+            label: "Trust device"
+            checked: root.device?.trusted ?? false
+            onToggled: value => { if (root.device) root.device.trusted = value; }
+        }
+        ToggleRow {
+            label: "Block device"
+            checked: root.device?.blocked ?? false
+            onToggled: value => { if (root.device) root.device.blocked = value; }
+        }
+        ToggleRow {
+            label: "Allow device to wake the computer"
+            checked: root.device?.wakeAllowed ?? false
+            onToggled: value => { if (root.device) root.device.wakeAllowed = value; }
+        }
+        NavRow {
+            visible: root.canSendFiles
+            enabled: !!root.device && !root.device.blocked
+            label: "Send files"
+            onActivated: fileSender.startDetached()
         }
         NavRow {
             // STATIC label (RowIndex's jump key is an exact label match) —

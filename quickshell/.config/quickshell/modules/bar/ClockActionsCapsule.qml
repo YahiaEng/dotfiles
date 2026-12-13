@@ -55,7 +55,9 @@ BarCapsule {
     // own module inside a surfaced group; here the capsule is bare and its
     // neighbours sit 16px away, so a 4px internal gap made the actions clump.
     // The operator reported the result as unevenly spaced.
-    contentGap: Design.spacingSm
+    readonly property bool narrowHud: AppearanceStyle.pixel
+    contentGap: narrowHud ? AppearanceStyle.questHudGap : Design.spacingSm
+    contentDirection: AppearanceStyle.pixel ? Qt.RightToLeft : Qt.LeftToRight
 
     readonly property string homeDir: Quickshell.env("HOME")
 
@@ -148,10 +150,12 @@ BarCapsule {
             // rationale; a 44px column has no room for 12 per side. Vertical
             // therefore reuses barCapsulePadding, the same token the height
             // already derives from, giving a symmetric inset that fits.
-            width: clockTriggerGrid.width + (clockActionsCapsule.vertical ? Design.barCapsulePadding * 2 : Design.spacingLg)
-            height: clockTriggerGrid.height + Design.barCapsulePadding * 2
-            radius: clockActionsCapsule.vertical ? width / 2 : height / 2
-            color: BarRoles.fillClock
+            width: clockTriggerGrid.width + (clockActionsCapsule.vertical || clockActionsCapsule.narrowHud ? Design.barCapsulePadding * 2 : Design.spacingLg)
+            height: AppearanceStyle.pixel ? 34 : clockTriggerGrid.height + Design.barCapsulePadding * 2
+            border.width: AppearanceStyle.pixel ? 1 : 0
+            border.color: Qt.alpha(Colours.primary, 0.65)
+            radius: AppearanceStyle.controlRadius(clockActionsCapsule.vertical ? width / 2 : height / 2)
+            color: AppearanceStyle.pixel ? AppearanceStyle.questFace(Colours.surface, Colours.primary, 0.13) : BarRoles.fillClock
             Behavior on color {
                 enabled: Motion.motionEnabled
                 ColorAnimation {
@@ -247,7 +251,7 @@ BarCapsule {
             // PopoutTrigger.qml[40]. Moving the Grid changes no dependency
             // edge at all — the pill still centres on the Grid, the Grid
             // still takes a constant x — so there is no cycle to create.
-            x: (clockActionsCapsule.vertical ? Design.barCapsulePadding * 2 : Design.spacingLg) / 2
+            x: (clockActionsCapsule.vertical || clockActionsCapsule.narrowHud ? Design.barCapsulePadding * 2 : Design.spacingLg) / 2
             // Place the pill at the trigger's origin so its painted bounds
             // match the cell Grid centres and the area that receives input.
             y: Design.barCapsulePadding
@@ -282,10 +286,9 @@ BarCapsule {
             // font into one pill would depend on font substitution to line up.
             ShellText {
                 id: clockGlyphText
-                text: "schedule"
-                font.family: Design.symbolFontFamily
+                symbol: "schedule"
                 font.pixelSize: Design.barGlyphSize
-                color: BarRoles.fillClockFg
+                color: AppearanceStyle.pixel ? Colours.primary : BarRoles.fillClockFg
                 verticalAlignment: Text.AlignVCenter
                 height: Design.barGlyphSize
             }
@@ -293,15 +296,16 @@ BarCapsule {
             // Line 1 in both orientations: the time itself.
             ShellText {
                 id: clockTimeText
-                font.pixelSize: Design.barBodySize
+                readout: true
+                font.pixelSize: AppearanceStyle.pixel ? 18 : Design.barBodySize
                 // weightBold — Athena's #clock rule is `font-weight: bold`
                 // (CSS 700 = Font.Bold). This was weightBody (Normal) with a
                 // comment explaining that no bold token existed; the token now
                 // exists (Design.qml), so the comment's premise is gone and the
                 // operator's "the font is lighter" is fixed at the source
                 // rather than approximated with DemiBold.
-                font.weight: Design.weightBold
-                color: BarRoles.fillClockFg
+                font.weight: AppearanceStyle.pixel ? Font.Medium : Design.weightBold
+                color: AppearanceStyle.pixel ? Colours.primary : BarRoles.fillClockFg
                 // MEASURED 2026-08-12: "HH:mm" at this size and weight renders
                 // 61.3px wide, against a barColumnWidth of 44. The whole
                 // capsule's content grid took that width and, being centred in
@@ -340,7 +344,7 @@ BarCapsule {
                 visible: clockActionsCapsule.vertical
                 font.pixelSize: Design.barBodySize
                 font.weight: Design.weightBody
-                color: BarRoles.fillClockFg
+                color: AppearanceStyle.pixel ? Colours.primary : BarRoles.fillClockFg
                 text: Qt.formatDateTime(barClock.date, "ddd")
             }
         }
@@ -376,7 +380,8 @@ BarCapsule {
         // "the notifications glyph is messed up", because badge (spacingMd 16)
         // and glyph (barGlyphSize 16) are the same size, so it covered the bell
         // exactly. Below-the-glyph covers nothing.
-        width: clockActionsCapsule.cellPitch + ((cellItem.badgeVisible && !clockActionsCapsule.vertical) ? badge.width + Design.spacingXs : 0)
+        width: AppearanceStyle.pixel ? AppearanceStyle.questHudCell
+            : clockActionsCapsule.cellPitch + ((cellItem.badgeVisible && !clockActionsCapsule.vertical) ? badge.width + Design.spacingXs : 0)
         height: clockActionsCapsule.cellPitch + ((cellItem.badgeVisible && clockActionsCapsule.vertical) ? badge.height + Design.spacingXs : 0)
 
         property string glyph: ""
@@ -419,7 +424,7 @@ BarCapsule {
         Rectangle {
             id: cellFillPill
             anchors.fill: parent
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             visible: cellItem.fillActive
             color: cellItem.fillColour
             Behavior on color {
@@ -442,10 +447,10 @@ BarCapsule {
             // Shifted along whichever axis the badge occupies, so the
             // glyph+count pair stays optically centred in the grown cell rather
             // than the glyph holding centre with the count hanging off the end.
-            anchors.horizontalCenterOffset: (cellItem.badgeVisible && !clockActionsCapsule.vertical) ? -(badge.width + Design.spacingXs) / 2 : 0
+            anchors.horizontalCenterOffset: !AppearanceStyle.pixel && cellItem.badgeVisible && !clockActionsCapsule.vertical
+                ? -(badge.width + Design.spacingXs) / 2 : 0
             anchors.verticalCenterOffset: (cellItem.badgeVisible && clockActionsCapsule.vertical) ? -(badge.height + Design.spacingXs) / 2 : 0
-            text: cellItem.glyph
-            font.family: Design.symbolFontFamily
+            symbol: cellItem.glyph
             font.pixelSize: Design.barGlyphSize
             font.variableAxes: clockActionsCapsule.fillAxisAvailable ? { "FILL": cellItem.filled ? 1 : 0 } : ({})
             color: cellItem.tint
@@ -458,10 +463,10 @@ BarCapsule {
             id: badge
             visible: cellItem.badgeVisible
             implicitWidth: Math.max(implicitHeight, badgeLabel.implicitWidth + Design.spacingXs)
-            implicitHeight: Design.spacingMd
+            implicitHeight: AppearanceStyle.pixel ? 11 : Design.spacingMd
             width: implicitWidth
             height: implicitHeight
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: BarRoles.accent
             // Beside the glyph horizontally, BELOW it vertically — never on top
             // of it, which is what anchors.top/right used to do and what laid a
@@ -489,14 +494,16 @@ BarCapsule {
             // centre OFFSETS read badge.width/height (a size, derived from
             // badgeLabel), while these read glyphText's resolved POSITION, and
             // a size never depends on a position here.
-            x: clockActionsCapsule.vertical ? (parent.width - width) / 2 : (glyphText.x + glyphText.width + Design.spacingXs)
-            y: clockActionsCapsule.vertical ? (glyphText.y + glyphText.height + Design.spacingXs) : (parent.height - height) / 2
+            x: AppearanceStyle.pixel ? parent.width - width
+                : clockActionsCapsule.vertical ? (parent.width - width) / 2 : (glyphText.x + glyphText.width + Design.spacingXs)
+            y: AppearanceStyle.pixel ? parent.height - height
+                : clockActionsCapsule.vertical ? (glyphText.y + glyphText.height + Design.spacingXs) : (parent.height - height) / 2
 
             ShellText {
                 id: badgeLabel
                 anchors.centerIn: parent
                 text: cellItem.badgeText
-                font.pixelSize: Design.barBodySize
+                font.pixelSize: AppearanceStyle.pixel ? 10 : Design.barBodySize
                 color: BarRoles.onAccent
             }
         }
@@ -834,7 +841,7 @@ BarCapsule {
         // Operator fix wave finding 3 — per-entry hiding, one resolution
         // point (BarEntryModel.entryVisible()); same Grid-exclusion
         // mechanism as clockPopoutTrigger above.
-        visible: BarEntryModel.entryVisible("gaming")
+        visible: !clockActionsCapsule.narrowHud && BarEntryModel.entryVisible("gaming")
         glyph: "sports_esports"
         label: "Gaming Mode"
         filled: clockActionsCapsule.gamingOn
@@ -925,7 +932,7 @@ BarCapsule {
     // The count lives in the tooltip.
     ActionCell {
         id: securityCell
-        visible: BarEntryModel.entryVisible("security")
+        visible: !clockActionsCapsule.narrowHud && BarEntryModel.entryVisible("security")
 
         // Glyph carries severity independently of colour, so the state
         // still reads for a colour-blind operator and on a theme where
@@ -1012,7 +1019,7 @@ BarCapsule {
         // point (BarEntryModel.entryVisible()); the "settings" entry is
         // this Item plus settingsTriggerCell below, both gated together
         // so hiding the row removes the trigger AND its expandable strip.
-        visible: BarEntryModel.entryVisible("settings")
+        visible: !clockActionsCapsule.narrowHud && BarEntryModel.entryVisible("settings")
         clip: true
         width: clockActionsCapsule.vertical ? 0 : (clockActionsCapsule.settingsExpanded ? clockActionsCapsule.expandedCrossExtent : 0)
         height: clockActionsCapsule.vertical ? 0 : clockActionsCapsule.cellPitch
@@ -1082,7 +1089,7 @@ BarCapsule {
         // Operator fix wave finding 3 — per-entry hiding, one resolution
         // point (BarEntryModel.entryVisible()); paired with
         // settingsStripHost above, same key.
-        visible: BarEntryModel.entryVisible("settings")
+        visible: !clockActionsCapsule.narrowHud && BarEntryModel.entryVisible("settings")
         glyph: BarStyle.glyph("settings", "settings")
         label: "Settings"
         filled: clockActionsCapsule.settingsExpanded
@@ -1172,8 +1179,11 @@ BarCapsule {
         // Super+Shift+Q (hypr/config/keybinds.lua:68) opens the identical
         // power menu, so hiding this bar entry removes no capability.
         visible: BarEntryModel.entryVisible("power")
-        glyph: BarStyle.glyph("power", "power_settings_new")
+        glyph: AppearanceStyle.pixel ? "power_settings_new" : BarStyle.glyph("power", "power_settings_new")
         label: "Power Menu"
+        Accessible.role: Accessible.Button
+        Accessible.name: label
+        Accessible.onPressAction: powerCell.clicked()
         // available intentionally left at ActionCell's own default — no
         // `powerAvailable`-shaped binding replaces the deleted probe
         // (D-20-23): an in-process surface has no "missing" state to
@@ -1191,7 +1201,7 @@ BarCapsule {
         // where the power menu is missing, would silently leave the bar with no
         // accent glyph at all.
         tint: BarRoles.accent
-        onClicked: PopoutController.requestPowerMenu()
+        onClicked: PopoutController.requestPowerMenu(QsWindow.window?.screen)
     }
 }
 

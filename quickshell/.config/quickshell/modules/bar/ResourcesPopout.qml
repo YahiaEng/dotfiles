@@ -101,10 +101,9 @@ SectionPopout {
                     id: rowGlyph
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd
                     textFormat: Text.PlainText
-                    text: resourceRow.glyph
+                    symbol: resourceRow.glyph
                     color: BarRoles.capsuleFg
                 }
                 ShellText {
@@ -142,7 +141,7 @@ SectionPopout {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: height / 2
+                    radius: AppearanceStyle.controlRadius(height / 2)
                     color: BarRoles.popoutSurfaceVariant
                 }
                 // Real value only — the fill spans the fraction. Both
@@ -151,7 +150,7 @@ SectionPopout {
                 Rectangle {
                     width: resourceRow.metricState === "populated" ? parent.width * Math.max(0, Math.min(1, resourceRow.fraction)) : 0
                     height: parent.height
-                    radius: height / 2
+                    radius: AppearanceStyle.controlRadius(height / 2)
                     color: BarRoles.accent
                 }
             }

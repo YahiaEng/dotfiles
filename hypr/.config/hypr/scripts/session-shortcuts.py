@@ -68,6 +68,8 @@ def describe(action, session):
         return "Atlas", names.get(command, command.removeprefix("launcher open ").capitalize())
     if args[0] == "spawn":
         command = " ".join(args[1:])
+        if args[1:] == ["atlas-terminal"]:
+            return "Applications", "Open terminal"
         if "bar-visibility.sh" in command:
             return "Atlas", "Toggle bar visibility"
         if len(args) > 4 and args[1:4] == ["uwsm", "app", "--"]:

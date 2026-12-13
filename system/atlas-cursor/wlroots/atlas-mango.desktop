@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Mango (Atlas cursor)
+Exec=uwsm start -e -D mango -- /usr/lib/atlas-cursor/mango
+TryExec=/usr/lib/atlas-cursor/mango
+Type=Application
+DesktopNames=mango

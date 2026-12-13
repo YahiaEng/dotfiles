@@ -216,6 +216,12 @@ PageBase {
         command: ["nm-connection-editor"]
     }
 
+    function openNetworkEditor(profileId) {
+        nmConnectionEditorProcess.command = profileId
+            ? ["nm-connection-editor", "--edit", profileId] : ["nm-connection-editor"];
+        nmConnectionEditorProcess.startDetached();
+    }
+
     // Bluetooth (page-level state, DeviceRow, and the whole "Bluetooth"
     // SettingsSection) moved to BluetoothPage.qml (quick task 260825-wj2
     // Task 4, D-8) — this page is Wi-Fi only from here down.
@@ -301,12 +307,11 @@ PageBase {
                     width: networkRow.hasStrength ? Design.iconSizeMd : 0
                     visible: networkRow.hasStrength
                     horizontalAlignment: Text.AlignHCenter
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd
                     // "network_wifi" — the same never-swapped ligature
                     // WifiPanel.qml's own strengthGlyph() header names;
                     // opacity carries the bucket.
-                    text: "network_wifi"
+                    symbol: "network_wifi"
                     opacity: networkRow.hasStrength ? networkRow.strengthGlyphOpacity : 1
                     color: Colours.onSurfaceVariant
                 }
@@ -349,9 +354,8 @@ PageBase {
                         ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: networkRow.isPendingRow
-                            font.family: Design.symbolFontFamily
                             font.pixelSize: Design.iconSizeMd
-                            text: "progress_activity"
+                            symbol: "progress_activity"
                             color: Colours.primary
                             opacity: 0.7
 
@@ -425,7 +429,7 @@ PageBase {
                 spacing: Design.spacingSm
                 visible: networkRow.isExpanded
 
-                TextField {
+                AtlasTextField {
                     renderType: Design.shellTextRenderType
                     id: passwordField
                     width: parent.width - connectAction.width - Design.spacingSm
@@ -567,12 +571,12 @@ PageBase {
         InfoRow {
             visible: !root.windowsWifi && !root.wifiHardwarePresent
             label: "Wi-Fi hardware is off"
-            subtext: "This device's Wi-Fi radio is switched off (airplane mode or a hardware switch) and can't be turned back on from here."
+            subtext: "Wi-Fi is blocked by airplane mode or a hardware switch."
         }
         NavRow {
             visible: root.windowsWifi
             label: "Open Windows Wi-Fi settings"
-            subtext: "Windows manages the network connection used by WSL."
+            subtext: "Network connectivity is managed by Windows."
             onActivated: Bar.WindowsConnectivity.openSettings("wifi")
         }
         InfoRow {
@@ -595,9 +599,8 @@ PageBase {
                 visible: root.wifiBackend && root.wifiBackend.scanning
 
                 ShellText {
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.settingsFontSub
-                    text: "sync"
+                    symbol: "sync"
                     color: Colours.onSurfaceVariant
 
                     RotationAnimation on rotation {
@@ -649,11 +652,17 @@ PageBase {
             visible: !root.windowsWifi
             label: "Advanced network settings"
             subtext: root._nmConnectionEditorAvailable
-                ? "Hidden networks and workplace (802.1X) logins need the full network editor."
-                : "nm-connection-editor is not installed — hidden and workplace networks can't be reached from here."
+                ? "VPN, hidden Wi-Fi and workplace connections"
+                : "NetworkManager editor is unavailable."
+            helpText: "The NetworkManager editor handles advanced options like VPN credentials, hidden Wi-Fi and workplace authentication. It requires nm-connection-editor."
             onActivated: if (root._nmConnectionEditorAvailable)
-                nmConnectionEditorProcess.startDetached()
+                root.openNetworkEditor("")
         }
     }
 
+    NetworkProfiles {
+        visible: !root.windowsWifi
+        fullEditorAvailable: root._nmConnectionEditorAvailable
+        onOpenEditor: profileId => root.openNetworkEditor(profileId)
+    }
 }

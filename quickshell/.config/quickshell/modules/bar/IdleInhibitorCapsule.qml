@@ -96,8 +96,7 @@ BarCapsule {
         ShellText {
             id: idleGlyph
             anchors.centerIn: parent
-            text: BarStyle.glyph("idle", "lightbulb")
-            font.family: Design.symbolFontFamily
+            symbol: BarStyle.glyph("idle", "lightbulb")
             font.pixelSize: Design.barGlyphSize
             font.variableAxes: idleInhibitorCapsule.fillAxisAvailable ? { "FILL": idleInhibitorCapsule.idleInhibited ? 1 : 0 } : ({})
             // F3 — onAccent, not accent, now that the capsule's own pill

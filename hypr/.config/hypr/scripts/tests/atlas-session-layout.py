@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shutil
 import subprocess
 import tempfile
 import time
@@ -22,7 +21,10 @@ profiles = {
 
 def check_session(session, home, env):
     def run(*args):
-        return subprocess.check_output(args, env=env, text=True, stderr=subprocess.STDOUT)
+        result = subprocess.run(args, env=env, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if result.returncode:
+            raise AssertionError(f"{args}: {result.stdout}")
+        return result.stdout
 
     config_name, fragment, socket, wallpaper = profiles[session]
     (home / ".config/systemd/user").mkdir(parents=True)
@@ -79,40 +81,42 @@ def check_session(session, home, env):
             assert f"bindn=SUPER+SHIFT,{digit},tag,{i}" in text.splitlines()
 
     validate()
-    defaults = {"spacing": "atlas", "borders": "off", "speed": "quick"}
+    defaults = {"spacing": "atlas", "borders": "off"}
     assert json.loads(run(helper, session)) == defaults
-    for style, (spacing, speed, borders) in zip(("atlas", "smooth", "elastic"), (("compact", "standard", "on"), ("spacious", "relaxed", "off"), ("atlas", "quick", "off")), strict=True):
-        extension = config.suffix
-        theme = home / ".local/state/theme"
-        theme.mkdir(parents=True, exist_ok=True)
-        filename = "niri.kdl" if session == "niri" else f"{session}-motion{extension}"
-        source = repo / f"theme-engine/.config/theme-engine/{session}-motion/{style}{extension}"
-        shutil.copyfile(source, theme / filename)
-        for key, value in (("spacing", spacing), ("speed", speed), ("borders", borders)):
-            run(helper, session, key, value)
-        assert json.loads(run(helper, session)) == dict(spacing=spacing, speed=speed, borders=borders)
+
+    theme = home / ".local/state/theme"
+    engine = repo / "theme-engine/.config/theme-engine"
+    for desktop in sorted(path.stem for path in (engine / "desktops").glob("*.json")):
+        stage = home / f"render-{desktop}"
+        stage.mkdir()
+        (stage / "selection.json").write_text(json.dumps({"desktop": desktop}))
+        run(
+            "bash", "-c",
+            'set -e; STATE_DIR="$1"; export ATLAS_APPEARANCE_PLAN="$2/selection.json"; '
+            'source "$3/lib/motion.sh"; theme_engine_render_motion_files "$2"; '
+            'python3 "$3/lib/workspace-motion.py" "$2$STATE_DIR"; '
+            'mkdir -p "$STATE_DIR"; cp "$2$STATE_DIR/"{niri.kdl,mango-motion.conf,umbriel-motion.toml,umbriel-workspace.glsl} "$STATE_DIR/"',
+            "render", theme, stage, engine,
+        )
         validate()
-        native = (home / ".local/state/atlas-shell" / fragment).read_text()
-        outer = {"atlas": 20, "compact": 12, "spacious": 28}[spacing]
-        duration = {"quick": 180, "standard": 250, "relaxed": 320}[speed]
-        border_width = 2 if borders == "on" else 0
-        if session == "umbriel":
-            values = tomllib.loads(native)
-            assert values["animation"]["duration_ms"] == duration
-            assert all(values["layout"]["gap"] + pad == outer for pad in values["layout"]["struts"].values())
-            assert values["appearance"]["border_width"] == border_width
-        elif session == "mango":
-            assert f"border_px={border_width}" in native.splitlines()
-            assert all(f"animation_duration_{effect}={duration}" in native.splitlines() for effect in ("move", "open", "tag"))
-            for axis in ("horizontal", "vertical"):
-                assert f"gap_outer_{axis}={outer}" in native.splitlines()
-        else:
-            slowdown = {"quick": 0.8, "standard": 1.0, "relaxed": 1.3}[speed]
-            assert f"slowdown {slowdown};" in native
-            assert f"border {{ {borders}; width 2; }}" in native
-            half = outer // 2
-            assert f"gaps {half}" in native
-            assert all(f"{edge} {half};" in native for edge in ("left", "right", "top", "bottom"))
+
+    # A saved fragment from the old control can still be read and updated.
+    path = home / ".local/state/atlas-shell" / fragment
+    path.parent.mkdir(parents=True, exist_ok=True)
+    legacy = {"mango": "animation_duration_tag=320",
+              "niri": "animations { slowdown 1.3; }",
+              "umbriel": "[animation]\nduration_ms = 320"}
+    prefix = "//" if session == "niri" else "#"
+    path.write_text(prefix + ' Atlas {"spacing":"spacious","borders":"on","speed":"relaxed"}\n'
+                    + legacy[session] + "\n")
+    assert json.loads(run(helper, session)) == dict(spacing="spacious", borders="on")
+    denied = subprocess.run([helper, session, "speed", "quick"], env=env, capture_output=True, text=True)
+    assert denied.returncode == 2 and "motion follows the desktop" in denied.stderr
+    assert legacy[session] in path.read_text()
+    run(helper, session, "spacing", "compact")
+    assert json.loads(run(helper, session)) == dict(spacing="compact", borders="on")
+    assert legacy[session] not in path.read_text()
+    validate()
 
 
 def live_overview():
@@ -172,4 +176,4 @@ if __name__ == "__main__":
                 home = Path(folder)
                 env = {"HOME": folder, "PATH": os.environ["PATH"], "XDG_CONFIG_HOME": str(home / ".config")}
                 check_session(session, home, env)
-                print(f"{session}: installation, overview binding, defaults and three native layouts passed")
+                print(f"{session}: installation, overview binding, all six motion profiles and layout migration passed")

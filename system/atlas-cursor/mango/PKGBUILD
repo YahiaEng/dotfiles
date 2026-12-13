@@ -1,0 +1,42 @@
+pkgname=atlas-cursor-mango
+pkgver=0.19.11
+pkgrel=1
+pkgdesc="Mango with Atlas cursor and workspace motion"
+arch=(x86_64)
+license=(MIT)
+depends=('atlas-cursor-wlroots=0.20.2' 'mangowm=0.19.11' uwsm)
+makedepends=(git meson ninja wayland-protocols wlroots0.20 cjson scenefx xcb-util-wm python)
+source=('git+https://github.com/mangowm/mango.git#commit=b6b19241a0821e63fad47ba2d20cb24fa6da942b'
+        workspace-motion.patch atlas-mango.desktop default.desktop stock.desktop workspace-motion.glsl)
+sha256sums=(SKIP b0a182eb37d8187d38b63089a2ae92c3289693dfbd8f78deb31beba3a724188d 8dc16f8ad70de457045ffadbb21b35460f03cbf6273e61d608492ad7c686a76c 52ec8a5d6c91da841b23ba6edc3c9a12505f093d149f9b0abb4280d32cad93f2 975f833c386dcf287100fb07dace0e852facf2216f7b54b8984aa9d776e833ea 16b4b6a6d787221def4a25ff23eb723c8d347b2aa42255d7594fe67132703578)
+
+prepare() {
+    cd mango
+    git apply "$srcdir/workspace-motion.patch"
+    python - "$srcdir/workspace-motion.glsl" > src/animation/atlas_workspace_shader.inc <<'PYSHADER'
+import json
+import sys
+from pathlib import Path
+
+for line in Path(sys.argv[1]).read_text().splitlines(keepends=True):
+    print(json.dumps(line))
+PYSHADER
+}
+
+build() {
+    arch-meson mango build
+    meson compile -C build -j "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" mango
+}
+
+package() {
+    install -Dm755 build/mango "$pkgdir/usr/lib/atlas-cursor/mango.bin"
+    cat > "$pkgdir/usr/lib/atlas-cursor/mango" <<'SH'
+#!/bin/sh
+exec /lib64/ld-linux-x86-64.so.2 --library-path /usr/lib/atlas-cursor /usr/lib/atlas-cursor/mango.bin "$@"
+SH
+    chmod 755 "$pkgdir/usr/lib/atlas-cursor/mango"
+    install -Dm644 atlas-mango.desktop -t "$pkgdir/usr/share/wayland-sessions"
+    install -Dm644 default.desktop "$pkgdir/usr/local/share/wayland-sessions/mango-atlas.desktop"
+    install -Dm644 stock.desktop "$pkgdir/usr/share/wayland-sessions/atlas-mango-stock.desktop"
+    install -Dm644 mango/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

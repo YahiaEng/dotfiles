@@ -32,7 +32,7 @@ Rectangle {
     // of 34 this is 17, and at the vertical barColumnWidth of 44 it is 22.
     // Generalising the expression rather than minting a second radius token is
     // what keeps one shape idiom across both orientations.
-    radius: vertical ? width / 2 : height / 2
+    radius: AppearanceStyle.pixel ? 2 : vertical ? width / 2 : height / 2
 
     // The quickshell-bar namespace inherits the ^quickshell-.* family blur
     // rule's ignore_alpha floor, so no fill on this surface may sit below
@@ -74,6 +74,7 @@ Rectangle {
     // Capsules whose upstream counterpart is tighter override this:
     // workspace buttons and the right-hand action glyphs both carry only a
     // 2px margin upstream, i.e. a 4px gap.
+    property int contentDirection: Qt.LeftToRight
     property int contentGap: Design.barCellGap
 
     color: !surfaced ? Qt.alpha(BarRoles.capsule, 0) : (hovered ? BarRoles.capsuleHover : BarRoles.capsule)
@@ -146,6 +147,7 @@ Rectangle {
         // The real fix belongs in MediaConnectivityCapsule's Readout, whose box
         // must reserve its stacked value's width in vertical.
         spacing: capsuleRoot.contentGap
+        layoutDirection: capsuleRoot.contentDirection
         rows: capsuleRoot.vertical ? -1 : 1
         columns: capsuleRoot.vertical ? 1 : -1
     }

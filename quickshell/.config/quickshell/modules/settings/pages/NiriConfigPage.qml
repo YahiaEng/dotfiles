@@ -33,6 +33,10 @@ PageBase {
             } catch (err) { page.layoutError = String(err); }
         }
     }
+    CursorControls {
+        visible: page.title === "Input"
+    }
+
     SettingsSection {
         visible: page.windowManager
         title: "Tiled windows"
@@ -40,7 +44,7 @@ PageBase {
         enabled: !layoutProcess.running
         SelectRow {
             label: "Window spacing"
-            subtext: "Clearance between tiled windows and the reserved bar or rail"
+            subtext: "Space between windows and bars"
             model: [{value:"compact", display:"Compact · 12 px"}, {value:"atlas", display:"Atlas · 20 px"},
                     {value:"spacious", display:"Spacious · 28 px"}]
             currentValue: page.layout.spacing ?? "atlas"
@@ -48,7 +52,7 @@ PageBase {
         }
         ToggleRow {
             label: "Window borders"
-            subtext: "Draw a two-pixel outline around tiled windows"
+            subtext: "Two-pixel outline on tiled windows"
             checked: page.layout.borders === "on"
             onToggled: value => page.configure("borders", value ? "on" : "off")
         }
@@ -57,35 +61,13 @@ PageBase {
         visible: page.windowManager
         title: "Workspace navigation"
         icon: "view_carousel"
-        SelectRow {
-            label: "Animation speed"
-            subtext: "Window movement and workspace transitions"
-            enabled: !layoutProcess.running
-            model: [{value:"quick", display:"Quick"}, {value:"standard", display:"Standard"},
-                    {value:"relaxed", display:"Relaxed"}]
-            currentValue: page.layout.speed ?? "quick"
-            onSelected: value => page.configure("speed", value)
-        }
         NavRow {
             label: "Workspace overview"
-            subtext: "Super+Tab · Switch workspaces or focus an open window"
+            subtext: "Super+Tab to see open windows"
             icon: "grid_view"
             onActivated: Quickshell.execDetached(["qs", "ipc", "call", "overview", "toggle"])
         }
         InfoRow { visible: page.layoutError !== ""; label: "Layout settings"; subtext: page.layoutError }
-    }
-
-    SettingsSection {
-        title: "Animation"
-        visible: page.windowManager
-        icon: "tune"
-        SelectRow {
-            label: "Animation style"
-            subtext: "Choose how windows open and workspaces move"
-            model: [{value: "atlas", display: "Atlas"}, {value: "smooth", display: "Smooth"}, {value: "elastic", display: "Elastic"}]
-            currentValue: Motion.motionStyle
-            onSelected: value => AppLaunch.execDetached([Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", value])
-        }
     }
 
     SettingsSection {
@@ -109,9 +91,9 @@ PageBase {
 
         NavRow {
             label: "Edit " + Compositor.sessionName + " settings"
-            subtext: "Open the current compositor configuration in Neovim"
+            subtext: "Open the configuration in Neovim"
             icon: "edit"
-            onActivated: AppLaunch.execDetached(["uwsm", "app", "--", "kitty", "-e", "nvim",
+            onActivated: AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", "nvim",
                 Quickshell.env("HOME") + (Compositor.isMango ? "/.config/mango/config.conf" : Compositor.isUmbriel ? "/.config/umbriel/config.toml" : "/.config/niri-local.kdl")])
         }
     }

@@ -142,6 +142,7 @@
 // revised Focus Treatment / Entrance Motion / New Tokens sections for the
 // design-contract side of this pass.
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
@@ -172,7 +173,13 @@ PanelWindow {
     // matching PanelDialog.qml's own handleEscape() idiom — no action is
     // taken, the menu just closes.
     function handleEscape() {
-        powerWindow.requestDismiss();
+        if (pendingIndex >= 0) {
+            InterfaceSounds.play("dismiss");
+            pendingIndex = -1;
+            ring.forceActiveFocus();
+        } else {
+            powerWindow.requestDismiss();
+        }
     }
 
     // ── Layer posture — full-output span so the scrim gives the click-
@@ -415,10 +422,19 @@ PanelWindow {
     // the exit cascade actually finishing, never fires while the surface
     // could still be mid-animation on screen. `closeAndRun()` itself is
     // now just the actionIndex >= 0 entry into the shared funnel below.
+    property int pendingIndex: -1
+
     function closeAndRun(index) {
         if (index < 0 || index >= powerWindow.actions.length)
             return;
-        powerWindow._beginDismiss(index);
+        if (index === 0) {
+            powerWindow._beginDismiss(index);
+            return;
+        }
+        if (pendingIndex >= 0 || _dismissing) return;
+        pendingIndex = index;
+        InterfaceSounds.play("click");
+        cancelButton.forceActiveFocus();
     }
 
     // ── The single dismissal funnel (third revision) — every route in
@@ -432,14 +448,19 @@ PanelWindow {
         if (powerWindow._dismissing)
             return;
         powerWindow._dismissing = true;
+        InterfaceSounds.play(actionIndex < 0 ? "dismiss" : "confirm");
         // No scrim ramp-down here — the compositor's own layersOut fade
         // takes the whole surface out as one image. Driving `scrim.opacity`
         // toward 0 would drag it back across the ignore_alpha threshold and
         // snap the background OUT of blur a frame before the surface goes,
         // the exit-side twin of the entrance pop. See the scrim block.
 
+        const paperSheet = AppearanceStyle.paper ? (pendingIndex < 0 ? ring : confirmationSheet) : null;
         function afterExit() {
-            powerWindow.entranceCascade.exitFinished.disconnect(afterExit);
+            if (paperSheet)
+                paperSheet.dismissed.disconnect(afterExit);
+            else
+                powerWindow.entranceCascade.exitFinished.disconnect(afterExit);
             if (actionIndex >= 0) {
                 // Bug 2 ordering, preserved and now animation-aware: the
                 // surface is only unmapped, and the action process only
@@ -453,8 +474,13 @@ PanelWindow {
             }
             powerWindow.dismissRequested();
         }
-        powerWindow.entranceCascade.exitFinished.connect(afterExit);
-        powerWindow.entranceCascade.runExit();
+        if (paperSheet) {
+            paperSheet.dismissed.connect(afterExit);
+            paperSheet.dismiss();
+        } else {
+            powerWindow.entranceCascade.exitFinished.connect(afterExit);
+            powerWindow.entranceCascade.runExit();
+        }
     }
 
     // startDetached() — NOT a lifetime-bound `running` assignment —
@@ -515,7 +541,9 @@ PanelWindow {
     //    chip bands below have no `ringPivot` of their own, so Cascade
     //    still falls back to its pre-existing translate-rise path for
     //    those two, exactly as before this revision. ─────────────────────
-    readonly property Cascade entranceCascade: Cascade { circularMotion: true }
+    readonly property bool actionGrid: AppearanceStyle.windows || AppearanceStyle.mac
+        || AppearanceStyle.homeComputer || AppearanceStyle.paper
+    readonly property Cascade entranceCascade: Cascade { circularMotion: !powerWindow.actionGrid }
 
     function _buildCascadeBands() {
         var bands = [];
@@ -618,24 +646,26 @@ PanelWindow {
         onCleared: powerWindow.requestDismiss()
     }
 
-    // Six actions around a centre label. Each action has its own frame and
-    // the ring's layout stays circular in every style.
-    Item {
+    // Both layouts share the action order and keyboard focus.
+    PaperScroll {
         id: ring
+        managed: true
+        visible: powerWindow.pendingIndex < 0
         anchors.centerIn: parent
-        implicitWidth: Design.sessionSurfaceDiameter
-        implicitHeight: Design.sessionSurfaceDiameter
+        implicitWidth: powerWindow.actionGrid ? Math.min(366, parent.width - 20) : Design.sessionSurfaceDiameter
+        implicitHeight: powerWindow.actionGrid ? 206 : Design.sessionSurfaceDiameter
         width: implicitWidth
         height: implicitHeight
         focus: true
+        readonly property real cellWidth: (width - 52) / 3
 
         Keys.onEscapePressed: powerWindow.handleEscape()
         Keys.onReturnPressed: powerWindow.closeAndRun(powerWindow.focusedIndex)
         Keys.onEnterPressed: powerWindow.closeAndRun(powerWindow.focusedIndex)
         Keys.onLeftPressed: powerWindow.rotateFocus(-1)
-        Keys.onUpPressed: powerWindow.rotateFocus(-1)
+        Keys.onUpPressed: powerWindow.rotateFocus(powerWindow.actionGrid ? -3 : -1)
         Keys.onRightPressed: powerWindow.rotateFocus(1)
-        Keys.onDownPressed: powerWindow.rotateFocus(1)
+        Keys.onDownPressed: powerWindow.rotateFocus(powerWindow.actionGrid ? 3 : 1)
         Keys.onPressed: (event) => {
             var letter = event.text.toLowerCase();
             for (var i = 0; i < powerWindow.actions.length; i++) {
@@ -666,7 +696,7 @@ PanelWindow {
             ring.forceActiveFocus();
             powerWindow.entranceCascade.bands = powerWindow._buildCascadeBands();
             powerWindow.entranceCascade.armed = true;
-            powerWindow.entranceCascade.run();
+            if (!AppearanceStyle.paper) powerWindow.entranceCascade.run();
             // No scrim ramp-in here — the compositor's layersIn fade brings
             // the whole surface up as one already-composited image, so the
             // dim arrives with it and never crosses the blur threshold
@@ -682,16 +712,40 @@ PanelWindow {
             console.log("power-menu: cascade armed bands=" + powerWindow.entranceCascade.bands.length + " staggerMs=" + Motion.staggerOffsetDuration + " motionEnabled=" + Motion.motionEnabled + " circularMotion=" + powerWindow.entranceCascade.circularMotion);
         }
 
-        // ── Centre label (D-20-21 revised) — the ONLY place any action's
-        //    name appears anywhere on this surface, replacing the retired
-        //    design's six simultaneously-visible per-tile labels. Updates
-        //    live as focus rotates. No background/chip of its own — sits
-        //    directly on the scrim. ────────────────────────────────────
-        Text {
+        Rectangle {
+            anchors.fill: parent
+            visible: powerWindow.actionGrid
+            radius: AppearanceStyle.mac ? 22 : AppearanceStyle.controlRadius(8)
+            color: AppearanceStyle.paper ? "transparent"
+                : AppearanceStyle.mac ? Qt.alpha(Colours.surfaceContainerHigh, 0.94) : Colours.surfaceContainer
+            border.width: AppearanceStyle.paper ? 0 : 1
+            border.color: Colours.outlineVariant
+            HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer }
+            PaperFrame { anchors.fill: parent; visible: AppearanceStyle.paper }
+        }
+        ShellText {
+            anchors { left: parent.left; leftMargin: 16; top: parent.top; topMargin: 12 }
+            visible: powerWindow.actionGrid
+            text: "Power"
+            heading: true
+            font.pixelSize: 22
+            color: Colours.onSurface
+        }
+        Label {
+            font.family: AppearanceStyle.bodyFamily
             id: centreLabel
+            visible: !powerWindow.actionGrid
             anchors.centerIn: parent
-            width: Design.sessionCentreLabelWidth
+            width: Math.min(Design.sessionCentreLabelWidth, implicitWidth)
             horizontalAlignment: Text.AlignHCenter
+            leftPadding: Design.spacingSm
+            rightPadding: Design.spacingSm
+            topPadding: Design.spacingXs
+            bottomPadding: Design.spacingXs
+            background: Rectangle {
+                radius: height / 2
+                color: Colours.surfaceContainerHigh
+            }
             text: powerWindow.actions[powerWindow.focusedIndex].label
             font.pixelSize: Design.fontBody
             font.weight: Design.weightEmphasis
@@ -705,13 +759,17 @@ PanelWindow {
 
             delegate: Item {
                 id: pill
-                width: Design.sessionPillDiameter
-                height: Design.sessionPillDiameter
+                width: powerWindow.actionGrid ? ring.cellWidth : Design.sessionPillDiameter
+                height: powerWindow.actionGrid ? 64 : Design.sessionPillDiameter
 
                 readonly property int pillIndex: index
                 readonly property real angleRad: pillIndex * 60 * Math.PI / 180
-                x: ring.width / 2 + Design.sessionRingRadius * Math.sin(angleRad) - width / 2
-                y: ring.height / 2 - Design.sessionRingRadius * Math.cos(angleRad) - height / 2
+                x: powerWindow.actionGrid ? 16 + (pillIndex % 3) * (width + 10)
+                    : ring.width / 2 + Design.sessionRingRadius * Math.sin(angleRad) - width / 2
+                y: powerWindow.actionGrid ? 48 + Math.floor(pillIndex / 3) * (height + 12)
+                    : ring.height / 2 - Design.sessionRingRadius * Math.cos(angleRad) - height / 2
+                readonly property real corner: !powerWindow.actionGrid ? width / 2
+                    : AppearanceStyle.mac ? 13 : AppearanceStyle.controlRadius(6)
 
                 // ── ringPivot (SECOND revision) — the ring's own centre,
                 //    expressed in THIS pill's local coordinate space (a
@@ -738,7 +796,7 @@ PanelWindow {
                 // hues. Scales about the pill's own centre (QML's default
                 // transformOrigin: Item.Center), so this never shifts the
                 // pill's own ring position.
-                scale: pill.isFocused ? Design.sessionFocusScale : 1.0
+                scale: pill.isFocused && !powerWindow.actionGrid ? Design.sessionFocusScale : 1.0
                 // quick-260821-swp (R-2): scale is spatial — retargeted
                 // onto spatial-move.
                 Behavior on scale {
@@ -780,10 +838,12 @@ PanelWindow {
                 Rectangle {
                     id: pillFill
                     anchors.fill: parent
-                    visible: !BarStyle.styled
-                    radius: width / 2
-                    color: Qt.rgba(powerWindow.surfaceColour.r, powerWindow.surfaceColour.g, powerWindow.surfaceColour.b,
-                                   pill.hovered ? 0.65 : Design.sessionPillFillOpacity)
+                    visible: !AppearanceStyle.pixel && !BarStyle.styled
+                    radius: pill.corner
+                    color: powerWindow.actionGrid ? (pill.isFocused ? Colours.primaryContainer : Colours.surfaceContainerHighest)
+                        : Qt.rgba(powerWindow.surfaceColour.r, powerWindow.surfaceColour.g, powerWindow.surfaceColour.b,
+                                   powerWindow.surfaceColour.hslLightness > 0.5 ? (pill.hovered ? 1 : 0.94) : (pill.hovered ? 0.65 : Design.sessionPillFillOpacity))
+                    HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; inset: pill.isFocused }
                 }
 
                 // Severity rim (NEW, SECOND revision) — the tier colour
@@ -801,8 +861,8 @@ PanelWindow {
                 Rectangle {
                     id: pillRim
                     anchors.fill: parent
-                    visible: !BarStyle.styled
-                    radius: width / 2
+                    visible: !AppearanceStyle.pixel && !BarStyle.styled
+                    radius: pill.corner
                     color: "transparent"
                     // Suppressed while focused (third revision follow-up,
                     // user-reported): the gradient focus ring below is
@@ -879,16 +939,16 @@ PanelWindow {
                     id: focusRing
                     anchors.fill: parent
                     anchors.margins: -Design.borderWidth / 2
-                    radius: width / 2
+                    radius: pill.corner
                     color: "transparent"
                     border.width: Design.borderWidth
-                    border.color: Colours.onSurface
-                    visible: !BarStyle.styled && pill.isFocused
+                    border.color: powerWindow.actionGrid ? Colours.primary : Colours.onSurface
+                    visible: !AppearanceStyle.pixel && !BarStyle.styled && pill.isFocused
                 }
 
                 Loader {
                     anchors.fill: parent
-                    active: BarStyle.styled
+                    active: AppearanceStyle.pixel || BarStyle.styled
                     sourceComponent: BarPlate {
                         fill: pill.hovered ? BarRoles.shapeRaised : BarRoles.shapeSurface
                         rim: pill.isFocused ? Colours.onSurface : BarRoles.shapeRim
@@ -907,12 +967,22 @@ PanelWindow {
                 // above) is where the colour story now lives. Only the
                 // pill's FILL is frosted; the icon glyph itself stays
                 // crisp at full opacity, unaffected by this revision.
-                Text {
-                    anchors.centerIn: parent
-                    text: modelData.glyph
-                    font.family: Design.symbolFontFamily
-                    font.pixelSize: Design.sessionTileIconSize
+                ShellText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.verticalCenterOffset: powerWindow.actionGrid ? -10 : 0
+                    symbol: modelData.glyph
+                    font.pixelSize: powerWindow.actionGrid ? 24 : Design.sessionTileIconSize
                     color: pill.fillRole
+                }
+                ShellText {
+                    visible: powerWindow.actionGrid
+                    anchors { bottom: parent.bottom; bottomMargin: 8; left: parent.left; right: parent.right }
+                    horizontalAlignment: Text.AlignHCenter
+                    text: modelData.label
+                    font.pixelSize: 13
+                    elide: Text.ElideRight
+                    color: pill.isFocused ? Colours.onPrimaryContainer : Colours.onSurface
                 }
 
                 // THIRD REVISION, item 3 (bug fix) — hover now moves focus.
@@ -963,6 +1033,55 @@ PanelWindow {
         }
     }
 
+    PaperScroll {
+        id: confirmationSheet
+        anchors.centerIn: parent
+        visible: powerWindow.pendingIndex >= 0
+        managed: true
+        width: confirmation.implicitWidth + 40
+        height: confirmation.implicitHeight + 36
+        Rectangle {
+            anchors.fill: parent
+            visible: !AppearanceStyle.paper
+            radius: AppearanceStyle.controlRadius(16)
+            color: Colours.surfaceContainerHigh
+            border.color: Colours.outline
+        }
+        QuestFrame { anchors.fill: parent; visible: AppearanceStyle.pixel }
+        HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer }
+        PaperFrame { anchors.fill: parent; visible: AppearanceStyle.paper }
+        Keys.onEscapePressed: powerWindow.handleEscape()
+        Column {
+            id: confirmation
+            anchors.centerIn: parent
+            spacing: 14
+            ShellText {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: (powerWindow.actions[powerWindow.pendingIndex]?.label ?? "") + "?"
+                color: Colours.onSurface
+                fontRole: "heading"
+                font.pixelSize: Design.fontHeading
+                font.weight: Font.DemiBold
+            }
+            Row {
+                spacing: 8
+                AtlasButton {
+                    id: cancelButton
+                    text: "Cancel"
+                    activationSound: ""
+                    onClicked: powerWindow.handleEscape()
+                    Keys.onReturnPressed: click()
+                }
+                AtlasButton {
+                    text: powerWindow.actions[powerWindow.pendingIndex]?.label ?? ""
+                    activationSound: ""
+                    onClicked: powerWindow._beginDismiss(powerWindow.pendingIndex)
+                    Keys.onReturnPressed: click()
+                }
+            }
+        }
+    }
+
     // ── QPOWER-03 warning chip (Phase 20 Plan 07, D-20-27..30 revised for
     //    the ring) — a standalone frosted chip, NOT a fourth kind of pill
     //    and NOT on the ring itself, positioned Design.spacingLg (24px)
@@ -997,33 +1116,32 @@ PanelWindow {
     //    convention being DELIBERATELY NOT applied here — the user has
     //    legitimate reason to press through a warning, and a stuck
     //    detector must never be able to lock them out of powering their
-    //    own machine down. There is no "Are you sure?" confirmation
-    //    anywhere on this surface, warned or not (D-20-28's own rule
-    //    extends to copy).
+    //    own machine down. Confirmation is available regardless of detector state.
     Item {
         id: warningChip
         visible: powerWindow.warningActive
         anchors.top: ring.bottom
         anchors.topMargin: Design.spacingLg
         anchors.horizontalCenter: ring.horizontalCenter
-        width: Math.min(Design.sessionSurfaceDiameter, warningColumn.implicitWidth + Design.spacingMd * 2)
+        width: Math.min(parent.width - Design.spacingMd * 2, Design.sessionSurfaceDiameter)
         height: warningColumn.implicitHeight + Design.spacingMd * 2
 
         Rectangle {
             anchors.fill: parent
-            visible: !BarStyle.styled
+            visible: !AppearanceStyle.pixel && !BarStyle.styled
             radius: Design.popoutCornerRadius
             color: Qt.rgba(powerWindow.surfaceColour.r, powerWindow.surfaceColour.g, powerWindow.surfaceColour.b, powerWindow.panelSurfaceOpacity)
         }
 
         Loader {
             anchors.fill: parent
-            active: BarStyle.styled && warningChip.visible
+            active: (AppearanceStyle.pixel || BarStyle.styled) && warningChip.visible
             sourceComponent: BarPlate {}
         }
 
         Column {
             id: warningColumn
+            width: warningChip.width - Design.spacingMd * 2
             anchors.centerIn: parent
             spacing: Design.spacingSm
 
@@ -1036,21 +1154,24 @@ PanelWindow {
                 model: powerWindow.activeWarnings
 
                 delegate: Row {
+                    width: warningColumn.width
                     spacing: Design.spacingSm
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
-                        font.family: Design.symbolFontFamily
+                        id: warningIcon
                         font.pixelSize: Design.iconSizeMd
-                        text: "warning"
+                        symbol: "warning"
                         color: BarRoles.warn
                     }
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         font.pixelSize: Design.fontBody
                         font.weight: Design.weightBody
                         lineHeight: powerWindow.lineHeightNormal
                         color: BarRoles.onWarn
+                        width: parent.width - warningIcon.width - parent.spacing
+                        wrapMode: Text.Wrap
                         text: modelData
                     }
                 }

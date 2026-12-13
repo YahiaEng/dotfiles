@@ -39,3 +39,5 @@ TextRow 1.0 TextRow.qml
 # focusable denominator or its settings-index-check row count.
 WallpaperTile 1.0 WallpaperTile.qml
 MaterialRow 1.0 MaterialRow.qml
+SettingsFileChooser 1.0 SettingsFileChooser.qml
+SettingsLabel 1.0 SettingsLabel.qml

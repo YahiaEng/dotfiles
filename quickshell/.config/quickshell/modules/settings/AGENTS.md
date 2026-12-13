@@ -12,10 +12,12 @@ Own the **Super+,** settings window, page navigation, search, and integrated sys
 
 - Keep system controls such as audio, networking, and Bluetooth integrated with their existing providers. Preserve available controls when reorganizing pages.
 - Use a consistent, practical default window size across the desktop styles. Keep row descriptions brief and put extra detail behind the shared themed help tooltip.
+- Open at 1200×800 logical pixels when the display has room. Keep the saved sidebar width across windows and themes, clamp it to leave room for the page, and keep single-pane navigation on narrow windows.
+- Size the Sections button from its themed text and icon. Keep the label and icon centered and use the icon-only control on narrow pages.
 
 ## Work Guidance
 
-- Exercise **Super+,**, search, and direct action links. Preserve keyboard navigation and narrow-window usability.
+- Exercise **Super+,**, search, direct action links, and the sidebar divider. Preserve keyboard navigation and narrow-window usability.
 
 ## Verification
 

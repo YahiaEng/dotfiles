@@ -92,7 +92,10 @@ Item {
         currentIndex: -1
         model: folderModel
 
-        Keys.onEscapePressed: view.currentIndex = -1
+        Keys.onEscapePressed: event => {
+            event.accepted = view.currentIndex >= 0;
+            if (event.accepted) view.currentIndex = -1;
+        }
         Keys.onReturnPressed: root._activate()
         Keys.onEnterPressed: root._activate()
 
@@ -151,17 +154,16 @@ Item {
                         source: cell.isImage ? ("file://" + cell.filePath) : ""
                     }
 
-                    Text {
+                    ShellText {
                         anchors.centerIn: parent
                         visible: !cell.isImage
-                        font.family: Design.symbolFontFamily
                         font.pixelSize: 56
                         color: cell.fileIsDir ? Colours.primary : Colours.onSurfaceVariant
-                        text: cell.fileIsDir ? "folder" : root.picker.glyphForSuffix(cell.fileSuffix)
+                        symbol: cell.fileIsDir ? "folder" : root.picker.glyphForSuffix(cell.fileSuffix)
                     }
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: cell.fileName
                     color: Colours.onSurface
@@ -198,14 +200,13 @@ Item {
         visible: folderModel.count === 0
         spacing: Design.spacingSm
 
-        Text {
+        ShellText {
             anchors.horizontalCenter: parent.horizontalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: 64
             color: Colours.outline
-            text: "scan_delete"
+            symbol: "scan_delete"
         }
-        Text {
+        ShellText {
             anchors.horizontalCenter: parent.horizontalCenter
             text: "This folder is empty"
             color: Colours.outline

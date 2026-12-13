@@ -1,0 +1,34 @@
+pkgname=atlas-cursor-umbriel
+pkgver=0.1.0.r1755.a01c6b6
+pkgrel=2
+pkgdesc="Umbriel with Atlas cursor and workspace motion"
+arch=(x86_64)
+license=(MIT)
+depends=('atlas-cursor-wlroots=0.20.2' umbriel-git uwsm)
+makedepends=(git meson ninja wayland-protocols wlroots0.20 nlohmann-json tomlplusplus)
+source=('git+https://github.com/noctalia-dev/umbriel.git#commit=a01c6b6d0366aa7de3b0ad50076e81e56b34ee40'
+        workspace-motion.patch atlas-umbriel.desktop default.desktop stock.desktop)
+sha256sums=(SKIP 728cf686c1a4db0095a0901ed7166e3091498655a1e26211cf6a3a791be3ed08 4ce6dfdfc8bed1b5af5fec10845720ec17802060ee184491a921a1c8675efe89 ac46a2259f23ad8459491005efa3106801f9f0edf3de9c94be8fcd9fa591002a 4d26b5789c11f30249a76ec96bd2007f592a3c294d7566234e5672ec7d40a9fa)
+
+prepare() {
+    cd umbriel
+    git apply "$srcdir/workspace-motion.patch"
+}
+
+build() {
+    arch-meson umbriel build -Db_ndebug=true -Dtests=disabled -Dharness=disabled
+    meson compile -C build -j "${CMAKE_BUILD_PARALLEL_LEVEL:-4}" umbriel
+}
+
+package() {
+    install -Dm755 build/umbriel "$pkgdir/usr/lib/atlas-cursor/umbriel.bin"
+    cat > "$pkgdir/usr/lib/atlas-cursor/umbriel" <<'SH'
+#!/bin/sh
+exec /lib64/ld-linux-x86-64.so.2 --library-path /usr/lib/atlas-cursor /usr/lib/atlas-cursor/umbriel.bin "$@"
+SH
+    chmod 755 "$pkgdir/usr/lib/atlas-cursor/umbriel"
+    install -Dm644 atlas-umbriel.desktop -t "$pkgdir/usr/share/wayland-sessions"
+    install -Dm644 default.desktop "$pkgdir/usr/local/share/wayland-sessions/umbriel-atlas.desktop"
+    install -Dm644 stock.desktop "$pkgdir/usr/share/wayland-sessions/atlas-umbriel-stock.desktop"
+    install -Dm644 umbriel/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

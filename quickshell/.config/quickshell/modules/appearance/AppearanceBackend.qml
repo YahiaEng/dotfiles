@@ -529,27 +529,8 @@ Singleton {
         watchChanges: true
         onFileChanged: reload()
     }
-    // Fallback source when font-choice is absent or empty — the exact
-    // field AppearancePage read before this backend existed, so the
-    // displayed value can never go blank during the changeover.
-    FileView {
-        id: kittyFontFile
-        path: Quickshell.env("HOME") + "/.local/state/theme/kitty-font.conf"
-        watchChanges: true
-        onFileChanged: reload()
-    }
-    readonly property string activeFontRaw: {
-        var v = (fontChoiceFile.text() || "").trim();
-        if (v.length > 0)
-            return v;
-        var lines = (kittyFontFile.text() || "").split("\n");
-        for (var i = 0; i < lines.length; ++i) {
-            var m = lines[i].match(/^font_family\s+(.+)$/);
-            if (m)
-                return m[1].trim();
-        }
-        return "";
-    }
+    readonly property string activeFontRaw: AppearanceStyle.selection.profile?.fonts?.mono
+        || fontChoiceFile.text().trim() || AppearanceStyle.monoFamily
 
     function refreshFonts(): void {
         if (!fontsProc.running) {
@@ -720,9 +701,6 @@ Singleton {
         root.installLog = next;
     }
 
-    function _terminal() {
-        return Prefs.getValue("apps.terminal");
-    }
 
     // Ported from icon-theme-picker.sh's own `parse_search_output`
     // grammar verbatim: a `repo/pkgname version [markers]` header line
@@ -1011,7 +989,7 @@ Singleton {
             //    asks.
             var pmArgs = [root._aurHelper, "-S", "--needed", name];
             root.logLine("info", "Handing off to a terminal: " + pmArgs.join(" "));
-            AppLaunch.execDetached([root._terminal(), "-e"].concat(pmArgs));
+            AppLaunch.execDetached([AppLaunch.terminalLauncher, "--"].concat(pmArgs));
             root.transactionLaunched("install-icon-theme");
         }
     }
@@ -1258,13 +1236,13 @@ Singleton {
             if (plan.active)
                 root.logLine("warn", "Removing the ACTIVE " + kind + " (" + plan.target + ") — the desktop falls back once it is gone.");
             root.logLine("info", "Handing off to a terminal: " + root._aurHelper + " -Rs " + plan.packages.join(" "));
-            AppLaunch.execDetached([root._terminal(), "-e", root._aurHelper, "-Rs"].concat(plan.packages));
+            AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", root._aurHelper, "-Rs"].concat(plan.packages));
             root.transactionLaunched(plan.forFonts ? "uninstall-font" : "uninstall-icon-theme");
         } else if (plan.kind === "userdir") {
             if (plan.active)
                 root.logLine("warn", "Deleting the ACTIVE " + kind + "'s user-dir copy (" + plan.target + ") — the desktop falls back once it is gone.");
             root.logLine("info", "Handing off to a terminal: rm -rvI " + plan.path);
-            AppLaunch.execDetached([root._terminal(), "-e", "rm", "-rvI", plan.path]);
+            AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", "rm", "-rvI", plan.path]);
             root.transactionLaunched(plan.forFonts ? "uninstall-font" : "uninstall-icon-theme");
         }
         root.uninstallPlan = null;

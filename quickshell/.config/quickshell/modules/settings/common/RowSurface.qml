@@ -28,6 +28,7 @@
 // verbatim, so the default matches every existing call site byte-for-byte.
 import QtQuick
 import "../../"
+import "../../dashboard"
 
 Rectangle {
     id: root
@@ -48,11 +49,33 @@ Rectangle {
     property color accent: Colours.primary
     property real cornerRadius: 7
 
-    radius: root.cornerRadius
-    color: root.pressed ? Qt.alpha(Colours.onSurface, 0.13) : Qt.alpha(Colours.surfaceContainerHigh, Prefs.getValue("appearance.windowMaterial") === "liquid-glass" ? 0.73 : 1)
+    radius: AppearanceStyle.controlRadius(root.cornerRadius)
+    Rectangle {
+        visible: AppearanceStyle.paper
+        anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+        height: 1
+        color: root.focused ? Colours.primary : Colours.outline
+    }
+    HomeBevel {
+        anchors.fill: parent
+        visible: AppearanceStyle.homeComputer
+        face: root.focused || root.hovered ? Colours.surfaceContainerHighest : Colours.surface
+        inset: root.pressed
+        focused: root.focused
+    }
+    ShellTile {
+        anchors.fill: parent
+        visible: AppearanceStyle.pixel
+        color: root.pressed || root.focused || root.hovered
+            ? AppearanceStyle.questFace(AppearanceStyle.questWell, root.accent, root.pressed ? 0.28 : 0.16)
+            : AppearanceStyle.questHeader
+        accent: root.focused || root.hovered ? root.accent : AppearanceStyle.questSeam
+    }
+    color: AppearanceStyle.pixel ? "transparent" : root.pressed ? Qt.alpha(Colours.onSurface, 0.13)
+        : Qt.alpha(Colours.surfaceContainerHigh, Prefs.getValue("appearance.windowMaterial") === "liquid-glass" ? 0.73 : 1)
     // No `Behavior on color` — press must be instantaneous, not a fade.
 
-    border.width: 1
+    border.width: AppearanceStyle.pixel ? 0 : 1
     border.color: (root.focused || root.hovered) ? root.accent : Qt.alpha(root.accent, 0)
 
     Behavior on border.color {

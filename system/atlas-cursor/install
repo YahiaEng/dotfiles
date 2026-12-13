@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Build the pinned renderer alongside the Arch compositor.
+set -euo pipefail
+root=$(cd "$(dirname "$0")" && pwd)
+target=${1:?usage: install hyprland|niri|mango|umbriel}
+case $target in
+    hyprland|niri) recipes=("$target") ;;
+    mango|umbriel) recipes=(wlroots "$target") ;;
+    *) exit 2 ;;
+esac
+if [[ $target == hyprland && $(systemd-detect-virt || true) == wsl ]]; then
+    export ATLAS_CURSOR_WSL=1
+fi
+
+cache=${XDG_CACHE_HOME:-$HOME/.cache}
+mkdir -p "$cache"
+work=$(mktemp -d "$cache/atlas-compositor-build.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+export CMAKE_BUILD_PARALLEL_LEVEL=${CMAKE_BUILD_PARALLEL_LEVEL:-4}
+export CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-4}
+mkdir -p "$work/tmp"
+export TMPDIR="$work/tmp"
+archives=()
+for recipe in "${recipes[@]}"; do
+    mkdir "$work/$recipe"
+    cp -L "$root/$recipe/"* "$work/$recipe/"
+    (
+        cd "$work/$recipe"
+        source PKGBUILD
+        mapfile -t missing < <(pacman -T "${makedepends[@]}")
+        if (( ${#missing[@]} )); then
+            sudo pacman -S --needed "${missing[@]}"
+        fi
+        # The wlroots private library and its consumer are installed together.
+        export PKGDEST="$work/$recipe"
+        makepkg --nodeps
+    )
+    mapfile -t built < <(find "$work/$recipe" -maxdepth 1 -type f -name '*.pkg.tar.*' ! -name '*.sig' ! -name '*-debug-*.pkg.tar.*')
+    (( ${#built[@]} > 0 ))
+    archives+=("${built[@]}")
+done
+sudo pacman -U --needed "${archives[@]}"

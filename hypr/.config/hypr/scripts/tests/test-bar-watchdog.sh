@@ -133,11 +133,7 @@ export PATH="$BIN_DIR:$PATH"
 export SYSTEMCTL_LOG_FILE="$SYSTEMCTL_LOG"
 export XDG_RUNTIME_DIR="$TMP"
 export HYPRLAND_INSTANCE_SIGNATURE="$FAKE_SIG"
-# Global debounce compression for every case except E (which sets its own
-# tighter override to demonstrate the harness controls it independently)
-# — otherwise every case would need to hold its fixture connection open
-# for the shipped 3.0s default, making this harness needlessly slow. This
-# is a test-methodology choice, not a behavior under test.
+# Give the event server and assertions a predictable debounce.
 export BAR_WATCHDOG_DEBOUNCE_SEC=0.4
 
 # start_fixture SPACING SETTLE event1 [event2 ...]
@@ -338,6 +334,47 @@ echo "-- Case J: fallback output only --"
 sed -i 's/"DP-1"/"FALLBACK"/' "$BIN_DIR/hyprctl"
 run_watchdog "" 0.3 0.8 "monitorremoved>>DP-1"
 check "Case J: watchdog leaves the shell alone until a real output returns" "$([[ ! -s "$SYSTEMCTL_LOG" ]] && echo 0 || echo 1)"
+
+echo ""
+echo "-- Case K: misplaced panel on the second output while locked --"
+export REMOUNT_LOG="$TMP/remount.log"
+cat > "$BIN_DIR/hyprctl" <<'SHIM'
+#!/usr/bin/env bash
+y=480
+[[ -s "$REMOUNT_LOG" ]] && y=1088
+printf '{"DP-1":{"levels":{"2":[{"namespace":"quickshell-bar","x":12,"y":8,"w":1896,"h":56}]}},"DP-2":{"levels":{"2":[{"namespace":"quickshell-bar","x":1932,"y":%d,"w":1256,"h":56}]}}}\n' "$y"
+SHIM
+cat > "$BIN_DIR/qs" <<'SHIM'
+#!/usr/bin/env bash
+case "$5" in
+    surfacePlan)
+        printf '%s\n' '[{"output":"DP-1","x":0,"y":0,"width":1920,"height":1080,"panels":[["quickshell-bar","top"]]},{"output":"DP-2","x":1920,"y":1080,"width":1280,"height":800,"panels":[["quickshell-bar","top"]]}]'
+        ;;
+    remount)
+        printf '%s\n' "$6" >> "$REMOUNT_LOG"
+        printf '%s\n' true
+        ;;
+esac
+SHIM
+chmod +x "$BIN_DIR/qs" "$BIN_DIR/hyprctl"
+: > "$SYSTEMCTL_LOG"
+printf '%s\n' locked > "$SOCK_DIR/quickshell-lock.state"
+run_watchdog "" 0.15 1.2 "monitoradded>>DP-2"
+check "Case K: only the misplaced output is remounted" "$([[ "$(cat "$REMOUNT_LOG" 2>/dev/null)" == DP-2 ]] && echo 0 || echo 1)"
+check "Case K: placement is rechecked and the secure lock is preserved" "$(grep -q 'bar surface present' <<<"$RUN_OUT" && [[ ! -s "$SYSTEMCTL_LOG" ]] && echo 0 || echo 1)"
+
+echo ""
+echo "-- Case L: unlock without a monitor event --"
+: > "$REMOUNT_LOG"
+(
+    sleep 0.4
+    printf '%s\n' unlocked > "$SOCK_DIR/lock-state.new"
+    mv "$SOCK_DIR/lock-state.new" "$SOCK_DIR/quickshell-lock.state"
+) &
+unlock_writer=$!
+run_watchdog "" 0.15 1.9
+wait "$unlock_writer"
+check "Case L: authenticated unlock rechecks placement without a monitor event" "$([[ "$(cat "$REMOUNT_LOG")" == DP-2 ]] && grep -q 'bar surface present' <<<"$RUN_OUT" && [[ ! -s "$SYSTEMCTL_LOG" ]] && echo 0 || echo 1)"
 
 echo ""
 echo "Summary: ${PASS} passed, ${FAIL} failed"

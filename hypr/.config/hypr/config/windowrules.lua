@@ -71,6 +71,11 @@ hl.window_rule({
 hl.window_rule({ match = { class = [[^(nm-applet)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(nm-connection-editor)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(xdg-desktop-portal-gtk)$]] }, float = true })
+hl.window_rule({
+    match = { class = [[^dev\.noctalia\.luciole-chooser$]] },
+    float = true,
+    center = true,
+})
 hl.window_rule({ match = { class = [[^(org\.gnome\.Calculator)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(org\.gnome\.Settings)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(imv)$]] }, float = true })
@@ -168,12 +173,14 @@ hl.window_rule({
 -- windows at the end-of-phase human verification.
 
 -- Start ordinary terminals tiled even when another window covers the workspace.
+local opaqueTerminal = require("lib.tokens").get().opaque_terminal
 hl.window_rule({
-    match = { class = [[^(kitty)$]] },
+    match = { class = [[^(kitty|foot)$]] },
     fullscreen_state = "0 0",
-    opacity = "0.88 0.85",
 })
-hl.window_rule({ match = { class = [[^(yazi-fm)$]] }, opacity = "0.92 0.90" })
+-- Foot applies themed background opacity itself and keeps its text opaque.
+hl.window_rule({ match = { class = [[^(kitty)$]] }, opacity = opaqueTerminal and "1 override" or "0.88 0.85" })
+hl.window_rule({ match = { class = [[^(yazi-fm)$]] }, opacity = opaqueTerminal and "1 override" or "0.92 0.90" })
 hl.window_rule({ match = { class = [[^(thunar)$]] }, opacity = "0.90 0.88" })
 hl.window_rule({ match = { class = [[^(code-url-handler)$]] }, opacity = "0.90 0.88" })
 hl.window_rule({ match = { class = [[^(Code)$]] }, opacity = "0.90 0.88" })
@@ -503,7 +510,8 @@ hl.layer_rule({ match = { namespace = "quickshell-desktop-switcher" }, animation
 -- layer rule as a style-only override; timing rides animations.lua's
 -- token-driven layersIn/layersOut leaves, the same as every sibling row.
 hl.layer_rule({ match = { namespace = "quickshell-notif-popups" }, animation = "slide" })
-hl.layer_rule({ match = { namespace = "quickshell-notif-centre" }, animation = "slide" })
+hl.layer_rule({ match = { namespace = "quickshell-notif-centre" }, animation = "fade" })
+hl.layer_rule({ match = { namespace = "atlas-program-cabinet" }, no_anim = true })
 hl.layer_rule({ match = { namespace = "quickshell-notif-toast" }, animation = "slide" })
 
 -- ── notification-family ignore_alpha override (GATE-02 gap-closure,

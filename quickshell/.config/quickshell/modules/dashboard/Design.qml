@@ -111,10 +111,10 @@ Singleton {
     // the theme pipeline does not generate one), so radius and gap have to
     // do the separation work that a third container tint would normally do.
     // Compressing the steps would quietly give that up.
-    readonly property int roundingSm: 18
-    readonly property int roundingMd: 28
-    readonly property int roundingLg: 42
-    readonly property int roundingXl: 56
+    readonly property int roundingSm: AppearanceStyle.pixel ? 2 : 18
+    readonly property int roundingMd: AppearanceStyle.pixel ? 2 : 28
+    readonly property int roundingLg: AppearanceStyle.pixel ? 2 : 42
+    readonly property int roundingXl: AppearanceStyle.pixel ? 2 : 56
     // A radius large enough that any cell this shell draws resolves to a
     // pill/circle. Not `Number.POSITIVE_INFINITY`: that reaches Rectangle's
     // `radius` as a non-finite double and the corner is dropped entirely.
@@ -125,24 +125,9 @@ Singleton {
 
     // ── Typography — 14-UI-SPEC.md "## Typography" ──────────────────────
     readonly property int fontDisplay: 32
-    // ── Font FAMILY is deliberately NOT a token here (decided 2026-08-14)
-    //    Every Text in this shell inherits Qt's default family, which since
-    //    the round-10 icon fix (`QT_QPA_PLATFORMTHEME=gtk3` in uwsm/env)
-    //    resolves to the GTK font from gsettings. That is the CHOSEN
-    //    behaviour, confirmed by the user when the side effect was surfaced:
-    //    it makes this repo's own `font-switcher.sh` re-font the bar,
-    //    notifications and centre in the same stroke it re-fonts GTK apps,
-    //    which is the project's core value ("one switch re-themes the entire
-    //    desktop") applied to typography.
-    //
-    //    So: do NOT add a `fontFamily` token here to "fix" the shell looking
-    //    different after a font switch — that is the feature. Pinning a
-    //    family would decouple the shell from font-switcher.sh and silently
-    //    reintroduce the split this decision closed. Sizes stay tokenised
-    //    below; only the family is delegated.
-    readonly property int fontHeading: 20
-    readonly property int fontBody: 16
-    readonly property int fontLabel: 12
+    readonly property int fontHeading: AppearanceStyle.pixel ? 24 : 20
+    readonly property int fontBody: AppearanceStyle.pixel ? 18 : 16
+    readonly property int fontLabel: AppearanceStyle.pixel ? 14 : 12
 
     // ── Settings-window type scale (quick task 260825-v3u round 3) ───────
     // The settings window's CONTENT PANE reads one step larger than the
@@ -170,8 +155,8 @@ Singleton {
     // distance-field workaround active, including on output scale changes.
     readonly property int shellTextRenderType: Quickshell.env("QML_DISABLE_DISTANCEFIELD") === "1"
         ? Text.CurveRendering : Text.QtRendering
-    readonly property int settingsFontRow: 15
-    readonly property int settingsFontSub: 12
+    readonly property int settingsFontRow: AppearanceStyle.pixel || AppearanceStyle.homeComputer ? 18 : 15
+    readonly property int settingsFontSub: AppearanceStyle.pixel ? 16 : AppearanceStyle.homeComputer ? 15 : 12
 
     // Icon size for the settings window, scaled in step with the type above
     // (24 * 18/16 = 27, rounded to an even 28). Round 3 raised the content
@@ -202,7 +187,7 @@ Singleton {
     readonly property int weightBold: Font.Bold
     readonly property int weightBody: Font.Normal
 
-    readonly property string symbolFontFamily: "Material Symbols Rounded"
+    readonly property string symbolFontFamily: AppearanceStyle.symbolFamily
 
     // ── Tooltip delay — see the header note above for provenance ────────
     readonly property int tooltipDelayMs: 400
@@ -230,10 +215,10 @@ Singleton {
     //    the retired bar's layout it replaces (D-18-38, RETIRE-02/18-20).
     //    No future token may cite this exemption — it is a one-time
     //    parity requirement, not a precedent.
-    readonly property int barHeight: 42
+    readonly property int barHeight: AppearanceStyle.pixel ? 48 : 42
     readonly property int barEdgeMargin: 6
     readonly property int barSideMargin: 10
-    readonly property int barCapsuleRadius: barHeight / 2
+    readonly property int barCapsuleRadius: AppearanceStyle.pixel ? 2 : barHeight / 2
 
     // ── Bar-scoped type/padding parity tokens (Phase 18.1 gap closure) ───
     //    GATE-02 failed partly because the bar rendered "unmistakably
@@ -251,8 +236,8 @@ Singleton {
     //    same one-time retired-bar-parity exemption and are equally not a
     //    precedent — they exist to match a stylesheet this bar had to
     //    replace without visibly downgrading it.
-    readonly property int barGlyphSize: 16
-    readonly property int barBodySize: 13
+    readonly property int barGlyphSize: AppearanceStyle.pixel ? 24 : 16
+    readonly property int barBodySize: AppearanceStyle.pixel ? 16 : 13
     readonly property int barCapsulePadding: 6
 
     //    Athena's capsules also carry `margin: 4px 5px`
@@ -451,7 +436,7 @@ Singleton {
     readonly property int popoutDwellMs: 400
     readonly property int popoutDismissGraceMs: 200
     readonly property int popoutHeaderHeight: 48
-    readonly property int popoutCornerRadius: 20
+    readonly property int popoutCornerRadius: AppearanceStyle.pixel ? 2 : AppearanceStyle.windows ? 8 : 20
     readonly property int popoutMinWidth: 300
     readonly property int popoutMaxWidth: 360
 
@@ -498,6 +483,7 @@ Singleton {
     //    instruction, so no later Phase 19 plan needs to reopen this file
     //    for a token addition.
     readonly property int notifSurfaceWidth: 430
+    readonly property int notifPopupWidth: 340
     // ── OSD tokens (Phase 20 Plan 03, QOSD-01/QOSD-04) — provenance:
     //    20-UI-SPEC.md "## New Tokens". Declared here, adjacent to
     //    notifSurfaceWidth/notifToastDurationMs, since the OSD is their
@@ -562,7 +548,7 @@ Singleton {
     // size as `width * fraction / cols`.
     readonly property real saverArtWidthFraction: 0.62
 
-    readonly property int notifImageSize: 42
+    readonly property int notifImageSize: 30
     readonly property int notifBadgeSize: 20
     // Reuses the rim's own stroke weight rather than inventing a fourth
     // line-weight value on this surface (D-19-09).
@@ -816,7 +802,7 @@ Singleton {
     //    exemptions barEdgeMargin/barSideMargin above carry for their own
     //    one-time retired-bar-parity reasons. A taste value, deliberately
     //    re-tunable — see AttachedCorner.qml's own reversibility note.
-    readonly property int attachedCornerRadius: 24
+    readonly property int attachedCornerRadius: AppearanceStyle.pixel ? 2 : 24
 
     // ── EdgeBar tokens (quick task 260823-9ak, Task 3, R1/R8) — all four
     //    on the repo's 4px grid, all four operator-tunable taste values.

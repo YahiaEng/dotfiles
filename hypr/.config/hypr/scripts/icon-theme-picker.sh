@@ -32,6 +32,15 @@ set -euo pipefail
 
 ICON_STATE="$HOME/.local/state/theme/icon-theme"
 CURRENT_THEME_FILE="$HOME/.local/state/theme/current-theme"
+USER_ICONS="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
+
+_resolve_theme() {
+    if [[ "$1" == Atlas-Desktop ]]; then
+        printf 'Atlas-Files-%s\n' "$(jq -r '.desktop // "atlas"' "$HOME/.local/state/theme/appearance.json" 2>/dev/null || echo atlas)"
+    else
+        printf '%s\n' "$1"
+    fi
+}
 
 # ── The whole surface this script offers now (quick-260821-6z1 Task 10,
 #    R-6; interactive half retired in quick task 260828-ah9, D-03) —
@@ -46,7 +55,8 @@ CURRENT_THEME_FILE="$HOME/.local/state/theme/current-theme"
 _list_installed_icon_themes() {
     local base dir name idx dirs_line
     declare -A seen
-    for base in /usr/share/icons "$HOME/.local/share/icons"; do
+    [[ ! -f "$USER_ICONS/Atlas-Files-atlas/index.theme" ]] || printf '%s\n' Atlas-Desktop
+    for base in /usr/share/icons "$USER_ICONS"; do
         [[ -d "$base" ]] || continue
         for dir in "$base"/*/; do
             [[ -d "$dir" ]] || continue
@@ -180,8 +190,9 @@ case "${1:-}" in
         THEME="${2:-}"
         SIZE="${3:-22}"
         [[ -n "$THEME" ]] || { echo "icon-theme-picker.sh --preview: theme name required" >&2; exit 1; }
+        THEME=$(_resolve_theme "$THEME")
         THEME_DIR=""
-        for base in /usr/share/icons "$HOME/.local/share/icons"; do
+        for base in "$USER_ICONS" /usr/share/icons; do
             if [[ -d "$base/$THEME" ]]; then
                 THEME_DIR="$base/$THEME"
                 break
@@ -222,8 +233,9 @@ case "${1:-}" in
         THEME="${2:-}"
         SIZE="${3:-22}"
         [[ -n "$THEME" ]] || { echo "icon-theme-picker.sh --preview-diff: theme name required" >&2; exit 1; }
+        THEME=$(_resolve_theme "$THEME")
         THEME_DIR=""
-        for base in /usr/share/icons "$HOME/.local/share/icons"; do
+        for base in "$USER_ICONS" /usr/share/icons; do
             if [[ -d "$base/$THEME" ]]; then
                 THEME_DIR="$base/$THEME"
                 break

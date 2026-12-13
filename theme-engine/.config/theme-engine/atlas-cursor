@@ -1,0 +1,62 @@
+#!/usr/bin/env python3
+"""Render the shared cursor selection or update an independent preference."""
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent / "cursor"))
+from artwork import ALIASES, LOOPS, SIZES, STYLES, frame_count, hotspot
+from render import publish
+
+state = Path.home()/".local/state/theme"
+defaults = dict(style="facet", size=32, tilt=True, animate=True)
+
+def preferences():
+    try:
+        data = json.loads((state/"cursor.json").read_text())
+    except FileNotFoundError:
+        return defaults.copy()
+    return {k: data.get(k, v) for k, v in defaults.items()}
+
+def validate(data):
+    if data.get("style") not in [style.lower() for style in STYLES]:
+        raise ValueError("unknown Atlas cursor style")
+    if data.get("size") not in SIZES or type(data.get("size")) is not int or any(type(data.get(k)) is not bool for k in ("tilt", "animate")):
+        raise ValueError("invalid Atlas cursor preferences")
+    return data
+
+def stage(directory, prefs):
+    accent = json.loads((directory/"palette.json").read_text())["primary"]
+    if not re.fullmatch("#[a-fA-F0-9]{6}", accent):
+        raise ValueError("invalid cursor accent")
+    theme = publish(prefs, accent)
+    size = prefs["size"]
+    env = {"XCURSOR_THEME":theme, "XCURSOR_SIZE":size, "HYPRCURSOR_THEME":theme, "HYPRCURSOR_SIZE":size, "ATLAS_CURSOR_TILT":int(prefs["tilt"])}
+    (directory/"cursor.env").write_text("".join(f"export {key}={value}\n" for key,value in env.items()))
+    shapes = {name: {"hot": hotspot(name), "frames": frame_count(name), "loop": name in LOOPS}
+              for name in ALIASES}
+    (directory/"cursor.json").write_text(json.dumps(prefs | {"theme": theme, "shapes": shapes, "styles": STYLES}))
+    (directory/"mango-cursor.conf").write_text(f"cursor_theme={theme}\ncursor_size={size}\n")
+    (directory/"umbriel-cursor.toml").write_text(f'[input.cursor]\ntheme = "{theme}"\nsize = {size}\n')
+    (directory/"niri-cursor.kdl").write_text(f'cursor {{\n    xcursor-theme "{theme}"\n    xcursor-size {size}\n}}\n')
+
+parser = argparse.ArgumentParser()
+subs = parser.add_subparsers(dest="action", required=True)
+subs.add_parser("stage").add_argument("directory", type=Path)
+change = subs.add_parser("set")
+change.add_argument("key", choices=defaults)
+change.add_argument("value")
+args = parser.parse_args()
+if args.action == "stage":
+    change = json.loads(os.environ.get("ATLAS_CURSOR_CHANGE", "{}"))
+    stage(args.directory, validate(preferences() | change))
+else:
+    value = args.value if args.key == "style" and args.value in [s.lower() for s in STYLES] else json.loads(args.value)
+    validate(defaults | {args.key: value})
+    apply = Path(__file__).resolve().with_name("theme-apply")
+    os.execve(apply, [str(apply), "--current"], os.environ | {
+        "ATLAS_CURSOR_CHANGE": json.dumps({args.key: value})})

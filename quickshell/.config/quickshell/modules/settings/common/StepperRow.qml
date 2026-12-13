@@ -33,6 +33,7 @@ Control {
     // `label` is dynamic (e.g. a Repeater over live data).
     property string indexLabel: root.label
     property string subtext: ""
+    property string helpText: ""
     property real value: 0
     property real from: 0
     property real to: 99
@@ -43,6 +44,7 @@ Control {
     // element in the consuming page.
     property string valueSuffix: ""
     signal moved(value: real)
+    onMoved: InterfaceSounds.play("tick")
 
     // Two-pane keyboard focus — see Pages.qml's header for the full
     // design; ToggleRow.qml's own header has the geometry-stability
@@ -120,11 +122,9 @@ Control {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
-            ShellText {
+            SettingsLabel {
                 text: root.label
-                font.pixelSize: Design.settingsFontRow
-                color: Colours.onSurface
-                elide: Text.ElideRight
+                helpText: root.helpText
                 width: parent.width
             }
             ShellText {
@@ -146,7 +146,7 @@ Control {
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: pillContent.implicitWidth + Design.spacingLg * 2
             implicitHeight: 36
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: Colours.surfaceVariant
             border.width: 1
             border.color: Colours.outline

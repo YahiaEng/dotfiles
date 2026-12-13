@@ -1,0 +1,23 @@
+pkgname=atlas-cursor-wlroots
+pkgver=0.20.2
+pkgrel=1
+pkgdesc="Private wlroots cursor renderer for Atlas compositor sessions"
+arch=(x86_64)
+license=(MIT)
+depends=("wlroots0.20=$pkgver")
+makedepends=(git meson ninja wlroots0.20 wayland-protocols xcb-util-errors glslang hwdata)
+source=("git+https://gitlab.freedesktop.org/wlroots/wlroots.git#commit=d783533489e1f75d6886c2ab5c5960090ef268f8"
+        cursor.patch)
+sha256sums=(SKIP a5b19b26bac1d957e8f9314a99103bd29ba455f315d9eaf642a223c88f05171d)
+prepare() {
+    cd wlroots
+    git apply "$srcdir/cursor.patch"
+}
+build() {
+    arch-meson wlroots build -Dexamples=false
+    meson compile -C build -j "${CMAKE_BUILD_PARALLEL_LEVEL:-4}"
+}
+package() {
+    install -Dm755 build/libwlroots-0.20.so -t "$pkgdir/usr/lib/atlas-cursor"
+    install -Dm644 wlroots/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}

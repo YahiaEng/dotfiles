@@ -139,7 +139,9 @@ Item {
         return outer + " " + inner;
     }
 
+    PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: "transparent" }
     Shape {
+        visible: !AppearanceStyle.pixel
         anchors.fill: parent
         // Analytic antialiasing — this is the property that fixes the
         // pixelated corners the mask-based implementation could not.
@@ -187,7 +189,7 @@ Item {
     // BezierSpline would NOT produce uniform rotation. The period — the part
     // that actually has to match Hyprland — still comes from the token.
     NumberAnimation on angle {
-        running: Motion.motionEnabled && root.active && root.visible && !!root.Window.window?.visible
+        running: !AppearanceStyle.pixel && Motion.motionEnabled && root.active && root.visible && !!root.Window.window?.visible
         from: 0
         to: 360
         duration: Motion.borderRotateDuration

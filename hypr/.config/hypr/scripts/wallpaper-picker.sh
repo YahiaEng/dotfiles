@@ -149,6 +149,7 @@ _confirm_and_apply() {
         SEL_IS_LIVE=1
     fi
 
+    local image="$FULL_PATH"
     if [[ "$SEL_IS_LIVE" == "1" ]]; then
         # Live selection (D-06/17-02 handoff (b)): current.jpg must point at
         # the extracted FRAME, never the source video — awww cannot play
@@ -162,26 +163,18 @@ _confirm_and_apply() {
             SEL_OFFSET="$(theme_engine_wallpaper_frame_offset "$SEL_THEME" "$SEL_REMAINDER")"
             theme_engine_wallpaper_extract_frame "$FULL_PATH" "$SEL_FRAME" "$SEL_OFFSET" || true
         fi
-        if [[ -s "$SEL_FRAME" ]]; then
-            ln -sfr "$SEL_FRAME" "$CURRENT_LINK"
-            # awww owns the static-image path (D-04) — the frame, never the
-            # video, which awww cannot play.
-            awww img "$SEL_FRAME" \
-                --transition-type center \
-                --transition-duration 2 \
-                --transition-fps 165
-        else
-            echo "wallpaper-picker: no frame could be extracted for $SELECTED — lock-screen pointer left unchanged" >&2
+        if [[ ! -s "$SEL_FRAME" ]]; then
+            echo "Could not extract a still image from the selected video" >&2
+            return 1
         fi
-    else
-        ln -sfr "$FULL_PATH" "$CURRENT_LINK"
-
-        # Final animated set (in case live preview didn't fire)
-        awww img "$FULL_PATH" \
-            --transition-type center \
-            --transition-duration 2 \
-            --transition-fps 165
+        image="$SEL_FRAME"
     fi
+
+    if ! awww img "$image" --transition-type center --transition-duration 2 --transition-fps 165; then
+        echo "Could not display the selected wallpaper" >&2
+        return 1
+    fi
+    ln -sfr "$image" "$CURRENT_LINK"
 
     # ── Post-selection branching (D-05/D-11/D-20/D-21) ───
     # In dynamic mode, wallpaper and palette must always match — re-run the
@@ -307,12 +300,11 @@ _list_wallpapers() {
     } | sort
 }
 
-# Resolve both local stills and Stow links. Live picks use their recorded source.
+# Resolve stills, stowed files, and the video that owns an extracted frame.
 _active_relpath() {
-    local wallpaper_dir_real frame_dir_real current_theme active_target
+    local wallpaper_dir_real frame_dir_real active_target
     wallpaper_dir_real=$(readlink -f "$WALLPAPER_DIR" 2>/dev/null || echo "$WALLPAPER_DIR")
     frame_dir_real=$(readlink -f "${FRAME_DIR:-$HOME/.local/state/theme/wallpaper-frames}" 2>/dev/null || echo "${FRAME_DIR:-$HOME/.local/state/theme/wallpaper-frames}")
-    current_theme=$(cat "$STATE_FILE" 2>/dev/null || echo "")
 
     [[ -f "$CURRENT_LINK" ]] || return 0
     active_target=$(readlink -f "$CURRENT_LINK" 2>/dev/null || echo "")
@@ -322,15 +314,16 @@ _active_relpath() {
         printf '%s\n' "${active_target#"$wallpaper_dir_real"/}"
         return 0
     fi
-    if [[ -n "$frame_dir_real" && "$active_target" == "$frame_dir_real"/* && -n "$current_theme" ]]; then
-        if [[ -f "$LAST_WALLPAPER_DIR/$current_theme" ]]; then
-            local recorded
-            recorded=$(head -n1 "$LAST_WALLPAPER_DIR/$current_theme" 2>/dev/null || true)
-            if [[ -n "$recorded" ]] && declare -F theme_engine_wallpaper_is_live_ref >/dev/null 2>&1 \
-                && theme_engine_wallpaper_is_live_ref "$recorded" \
-                && [[ -f "$WALLPAPER_DIR/$current_theme/$recorded" ]]; then
-                printf '%s\n' "$current_theme/$recorded"
-            fi
+    if [[ -n "$frame_dir_real" && "$active_target" == "$frame_dir_real"/*/*.png ]]; then
+        local frame theme recorded
+        frame="${active_target#"$frame_dir_real"/}"
+        theme="${frame%%/*}"
+        recorded="live/${frame#*/}"
+        recorded="${recorded%.png}"
+        if declare -F theme_engine_wallpaper_is_live_ref >/dev/null 2>&1 \
+            && theme_engine_wallpaper_is_live_ref "$recorded" \
+            && [[ -f "$WALLPAPER_DIR/$theme/$recorded" ]]; then
+            printf '%s\n' "$theme/$recorded"
         fi
         return 0
     fi
@@ -409,7 +402,7 @@ case "${1:-}" in
             [[ "$_entry" == "$REL" ]] && { VALID=1; break; }
         done < <(_list_wallpapers)
         [[ "$VALID" -eq 1 ]] \
-            || { echo "wallpaper-picker.sh --set: '$REL' did not resolve to an enumerated wallpaper" >&2; exit 1; }
+            || { echo "The selected wallpaper is no longer available" >&2; exit 1; }
         _confirm_and_apply "$REL"
         exit 0
         ;;
@@ -662,13 +655,13 @@ LINES=${FZF_PREVIEW_LINES:-20}
 IMG_LINES=$((LINES - 2))
 [[ $IMG_LINES -lt 1 ]] && IMG_LINES=1
 
-if [[ -n "$KITTY_WINDOW_ID" ]] && command -v kitten &>/dev/null; then
+if [[ -n "${KITTY_WINDOW_ID:-}" ]] && command -v kitten &>/dev/null; then
     # Primary: kitty graphics protocol via kitten icat (verbatim fzf
     # upstream pattern — RESEARCH.md Pattern 4).
     kitten icat --clear --transfer-mode=memory --unicode-placeholder \
         --stdin=no --place="${COLS}x${IMG_LINES}@0x0" "$RENDER_FILE" 2>/dev/null \
         | sed '$d' | sed $'$s/$/\e[m/'
-elif command -v chafa &>/dev/null && chafa --help 2>/dev/null | grep -q 'kitty'; then
+elif [[ -n "${KITTY_WINDOW_ID:-}" ]] && command -v chafa &>/dev/null; then
     # Fallback 1: chafa's own kitty-graphics-protocol output format — same
     # pixel-perfect protocol, different tool.
     chafa --format=kitty --size="${COLS}x${IMG_LINES}" \
@@ -676,7 +669,7 @@ elif command -v chafa &>/dev/null && chafa --help 2>/dev/null | grep -q 'kitty';
           "$RENDER_FILE" 2>/dev/null
 else
     # Fallback 2 (last resort): character-block-art rendering.
-    chafa --size="${COLS}x${IMG_LINES}" \
+    chafa --format=symbols --size="${COLS}x${IMG_LINES}" \
           --animate=off \
           --center=on \
           --color-space=din99d \

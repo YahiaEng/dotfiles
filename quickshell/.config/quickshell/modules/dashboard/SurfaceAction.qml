@@ -15,12 +15,19 @@ ToolButton {
     padding: 0
     opacity: enabled ? 1 : 0.56
     readonly property color ink: emphasized ? Colours.onPrimary : Colours.onSurface
-    background: Rectangle {
+    background: ShellTile {
         radius: height / 2
         color: control.emphasized ? Colours.primary : control.hovered || control.down
             ? Colours.surfaceContainerHighest : Qt.alpha(Colours.onSurface, 0.08)
-        border.width: control.visualFocus ? 2 : 0
-        border.color: Colours.primary
+        accent: control.emphasized ? Colours.onPrimary : control.visualFocus ? Colours.primary : Colours.outline
+        Rectangle {
+            anchors.fill: parent
+            visible: control.visualFocus && !AppearanceStyle.pixel
+            radius: AppearanceStyle.controlRadius(height / 2)
+            color: "transparent"
+            border.width: 2
+            border.color: Colours.primary
+        }
     }
     contentItem: Item {
         Row {
@@ -30,8 +37,7 @@ ToolButton {
             ShellText {
                 visible: !!text
                 anchors.verticalCenter: parent.verticalCenter
-                text: control.glyph
-                font.family: Design.symbolFontFamily
+                symbol: control.glyph
                 font.pixelSize: 18
                 color: control.ink
             }

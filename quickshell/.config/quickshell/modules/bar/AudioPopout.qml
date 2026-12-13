@@ -87,10 +87,9 @@ SectionPopout {
         ShellText {
             id: audioMuteGlyph
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
             textFormat: Text.PlainText
-            text: (root.audioBackend && root.audioBackend.masterMuted) ? "volume_off" : "volume_up"
+            symbol: (root.audioBackend && root.audioBackend.masterMuted) ? "volume_off" : "volume_up"
             color: (root.audioBackend && root.audioBackend.masterMuted) ? BarRoles.capsuleFg : BarRoles.accent
 
             // F2 (quick task 260812-69w) — deliberately LEFT AS a standalone
@@ -149,7 +148,7 @@ SectionPopout {
                 y: audioVolumeSlider.topPadding + audioVolumeSlider.availableHeight / 2 - height / 2
                 width: audioVolumeSlider.availableWidth
                 height: 8
-                radius: 4
+                radius: AppearanceStyle.controlRadius(4)
                 color: BarRoles.popoutSurfaceVariant
 
                 Rectangle {
@@ -164,7 +163,7 @@ SectionPopout {
                 y: audioVolumeSlider.topPadding + audioVolumeSlider.availableHeight / 2 - height / 2
                 width: 20
                 height: 20
-                radius: 10
+                radius: AppearanceStyle.controlRadius(10)
                 color: BarRoles.accent
             }
         }
@@ -186,7 +185,7 @@ SectionPopout {
                 required property var modelData
                 width: parent.width
                 height: Design.iconSizeMd + Design.spacingSm * 2
-                radius: Design.spacingSm
+                radius: AppearanceStyle.controlRadius(Design.spacingSm)
                 color: sinkMouseArea.containsMouse ? BarRoles.popoutSurfaceVariant : "transparent"
 
                 ShellText {

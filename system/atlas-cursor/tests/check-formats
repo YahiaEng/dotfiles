@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+engine=$(realpath "$here/../../../theme-engine/.config/theme-engine")
+work=$(mktemp -d)
+trap 'rm -rf -- "$work"' EXIT
+export HOME="$work/home" XDG_DATA_HOME="$work/data" XCURSOR_PATH="$work/data/icons:/usr/share/icons"
+mkdir -p "$HOME"
+printf '{"primary":"#7fbbb3"}\n' > "$work/palette.json"
+cc "$here/formats.c" $(pkg-config --cflags --libs xcursor hyprcursor cairo) -o "$work/formats"
+
+for size in 24 28 32 40 48 64; do
+    ATLAS_CURSOR_CHANGE="{\"size\":$size}" "$engine/atlas-cursor" stage "$work"
+    theme=$(jq -er .theme "$work/cursor.json")
+    mapfile -t shapes < <(jq -r '.shapes | keys[]' "$work/cursor.json")
+    for pixels in "$size" "$((size * 5 / 4))" "$((size * 2))"; do
+        "$work/formats" "$theme" "$pixels" "${shapes[@]}" atlas-enter-pointer atlas-enter-grabbing atlas-enter-copy atlas-enter-move atlas-enter-not-allowed
+    done
+    echo "Both formats matched at $size logical pixels, 100%, 125% and 200%."
+done
+
+for switches in '{"tilt":false}' '{"animate":false}' '{"tilt":false,"animate":false}'; do
+    ATLAS_CURSOR_CHANGE="$switches" "$engine/atlas-cursor" stage "$work"
+    theme=$(jq -er .theme "$work/cursor.json")
+    cursors="$XDG_DATA_HOME/icons/$theme/cursors"
+    if jq -e .tilt "$work/cursor.json" >/dev/null; then
+        test -s "$cursors/atlas-lean-default"
+    else
+        test ! -e "$cursors/atlas-lean-default"
+    fi
+    if jq -e .animate "$work/cursor.json" >/dev/null; then
+        test -s "$cursors/atlas-enter-grabbing"
+    else
+        test ! -e "$cursors/atlas-enter-grabbing"
+        python - "$cursors" <<'PY'
+from pathlib import Path
+import struct, sys
+for name in ("wait", "progress", "pointer", "grabbing", "copy", "move", "not-allowed"):
+    data = (Path(sys.argv[1]) / name).read_bytes()
+    entries, = struct.unpack_from("<I", data, 12)
+    sizes = [struct.unpack_from("<I", data, 20 + 12*i)[0] for i in range(entries)]
+    assert len(sizes) == len(set(sizes)), name
+PY
+    fi
+done
+echo "Both motion preferences passed independently and together."
+
+styles=(facet comet pixel nib halo windows macos home-computer)
+for style in "${styles[@]}"; do
+    ATLAS_CURSOR_CHANGE=$(jq -cn --arg style "$style" '{style:$style}') "$engine/atlas-cursor" stage "$work"
+    theme=$(jq -er .theme "$work/cursor.json")
+    "$work/formats" "$theme" 32 "${shapes[@]}" atlas-enter-pointer atlas-enter-grabbing
+    for shape in default text wait grabbing not-allowed ew-resize; do
+        cp "$XDG_DATA_HOME/icons/$theme/preview/$shape-0.svg" "$work/$style-$shape.svg"
+    done
+done
+for shape in default text wait grabbing not-allowed ew-resize; do
+    files=()
+    for style in facet pixel nib windows macos home-computer; do files+=("$work/$style-$shape.svg"); done
+    [[ $(sha256sum "${files[@]}" | cut -d' ' -f1 | sort -u | wc -l) -eq ${#files[@]} ]]
+done
+echo "All cursor styles produced matching formats. The desktop defaults use distinct pointer, text, busy, drag, forbidden and resize assets."

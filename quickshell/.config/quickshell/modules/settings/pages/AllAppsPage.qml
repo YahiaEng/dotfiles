@@ -88,7 +88,7 @@ PageBase {
         InfoRow {
             visible: root._apps.length === 0
             label: "No apps found"
-            subtext: "No installed, non-hidden desktop entries were found on this host."
+            subtext: "No visible desktop apps found."
         }
     }
 }

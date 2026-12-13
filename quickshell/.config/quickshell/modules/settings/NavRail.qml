@@ -30,17 +30,41 @@ Item {
 
     signal destinationChosen()
     property var folded: ({})
+    function isFolded(category) {
+        const collapsedByDefault = category === "system" || category === "shell";
+        return folded[category] ?? (collapsedByDefault && PageRegistry.groupFor(sState.currentPageIdx) !== category);
+    }
     function fold(category) {
         const next = Object.assign({}, folded);
-        next[category] = !next[category];
+        next[category] = !isFolded(category);
         folded = next;
+    }
+    function movePage(delta) {
+        const pages = PageRegistry.navigationPages;
+        const index = pages.findIndex(page => page.pageIdx === sState.currentPageIdx);
+        const next = pages[index + delta];
+        if (next)
+            sState.goToPage(next.pageIdx);
+    }
+    function revealCurrentPage() {
+        if (sState.searchText.length > 0) return;
+        const index = PageRegistry.navigationPages.findIndex(page => page.pageIdx === sState.currentPageIdx);
+        const item = pageRows.itemAt(index);
+        if (!item) return;
+        if (item.y < flick.contentY)
+            flick.contentY = item.y;
+        else if (item.y + item.height > flick.contentY + flick.height)
+            flick.contentY = item.y + item.height - flick.height;
     }
     property var searchOrigin: null
     function chooseResult(index) {
         const result = sState.searchResults[index];
         if (!result) return;
-        searchOrigin = {query: sState.searchText, index, page: sState.currentPageIdx, scroll: flick.contentY};
+        InterfaceSounds.play("click");
+        searchOrigin = {query: sState.searchText, index, page: sState.currentPageIdx, scroll: flick.contentY, folded: root.folded};
         sState.selectSearchResult(result);
+        const category = PageRegistry.groupFor(sState.currentPageIdx);
+        if (isFolded(category)) fold(category);
         destinationChosen();
     }
     function returnToResults() {
@@ -48,6 +72,7 @@ Item {
         if (!origin) return;
         searchOrigin = null;
         sState.goToPage(origin.page);
+        folded = origin.folded;
         sState.searchText = origin.query;
         selectedResult = Math.min(origin.index, sState.searchResults.length - 1);
         focusSearch();
@@ -67,10 +92,33 @@ Item {
     readonly property bool glass: Prefs.getValue("appearance.windowMaterial") === "liquid-glass"
     Rectangle {
         anchors.fill: parent
-        anchors.margins: root.glass ? 5 : 0
-        radius: root.glass ? 18 : 0
-        color: Qt.alpha(Colours.surface, root.glass ? 0.45 : 1)
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper
+        anchors.margins: root.glass && AppearanceStyle.desktop !== "macos" ? 5 : 0
+        radius: root.glass && AppearanceStyle.desktop !== "macos" ? 18 : 0
+        color: AppearanceStyle.windows ? Colours.surfaceContainerLow : AppearanceStyle.mac
+            ? Qt.alpha(Colours.surfaceContainerHigh, root.glass ? 0.8 : 1)
+            : Qt.alpha(Colours.surface, root.glass ? 0.45 : 1)
         GlassRim { anchors.fill: parent; visible: root.glass; cornerRadius: parent.radius }
+    }
+    Rectangle {
+        anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
+        width: 1
+        visible: AppearanceStyle.mac || AppearanceStyle.paper
+        color: Colours.outlineVariant
+    }
+
+    HomeBevel {
+        anchors.fill: parent
+        visible: AppearanceStyle.homeComputer
+        face: Colours.surfaceContainerHigh
+        inset: true
+    }
+
+    ShellTile {
+        anchors.fill: parent
+        visible: AppearanceStyle.pixel
+        color: AppearanceStyle.questHeader
+        accent: AppearanceStyle.questSeam
     }
 
     Column {
@@ -79,18 +127,7 @@ Item {
         anchors.margins: Design.spacingSm
         spacing: Design.spacingSm
 
-        ShellText {
-            id: railTitle
-            width: parent.width
-            leftPadding: 8
-            topPadding: 8
-            bottomPadding: 8
-            text: "Settings"
-            font.pixelSize: 23
-            font.weight: Font.DemiBold
-            color: Colours.onSurface
-        }
-        TextField {
+        AtlasTextField {
             renderType: Design.shellTextRenderType
             id: searchField
             width: parent.width
@@ -105,9 +142,8 @@ Item {
                 if (event.accepted) root.selectedResult = Math.max(0, root.selectedResult - 1);
             }
             onAccepted: root.chooseResult(root.selectedResult)
-            font.pixelSize: 16
+            font.pixelSize: Design.settingsFontRow
             color: Colours.onSurface
-            placeholderTextColor: Colours.onSurfaceVariant
             leftPadding: Design.spacingMd
             rightPadding: Design.spacingMd
             topPadding: Design.spacingSm
@@ -119,10 +155,18 @@ Item {
             // anchored against `searchField`'s own geometry.
             background: Rectangle {
                 implicitHeight: 34
-                radius: 7
-                color: Colours.surfaceVariant
+                HomeBevel {
+                    anchors.fill: parent
+                    visible: AppearanceStyle.homeComputer
+                    face: Colours.surface
+                    inset: true
+                    focused: searchField.activeFocus
+                }
+                radius: AppearanceStyle.controlRadius(7)
+                color: AppearanceStyle.pixel ? AppearanceStyle.questWell : Colours.surfaceVariant
                 border.width: 1
-                border.color: Colours.outline
+                border.color: AppearanceStyle.pixel
+                    ? (searchField.activeFocus ? Colours.primary : AppearanceStyle.questSeam) : Colours.outline
 
                 Behavior on color {
                     enabled: Motion.motionEnabled
@@ -162,8 +206,9 @@ Item {
         Connections {
             target: root.sState
             function onCurrentPageIdxChanged() {
-                const category = PageRegistry.pages[root.sState.currentPageIdx]?.category;
+                const category = PageRegistry.groupFor(root.sState.currentPageIdx);
                 if (root.folded[category]) root.fold(category);
+                Qt.callLater(root.revealCurrentPage);
             }
             function onSearchTextChanged() {
                 if (searchField.text !== root.sState.searchText)
@@ -182,7 +227,7 @@ Item {
         Item {
             id: flickHost
             width: parent.width
-            height: parent.height - searchField.height - railTitle.height - 2 * railColumn.spacing
+            height: Math.max(0, parent.height - searchField.height - railColumn.spacing)
 
         Flickable {
             id: flick
@@ -214,7 +259,8 @@ Item {
                 spacing: 1
 
                 Repeater {
-                    model: PageRegistry.pages
+                    id: pageRows
+                    model: PageRegistry.navigationPages
 
                     // ROLE-01/260828-nav: the delegate is an Item WRAPPER, not
                     // the row Rectangle itself, purely so a category boundary
@@ -228,37 +274,65 @@ Item {
                         required property var modelData
                         required property int index
 
-                        readonly property bool isCurrentPage: root.sState.currentPageIdx === index
-                        readonly property bool isCategoryStart: index === 0 || PageRegistry.pages[index - 1].category !== modelData.category
-                        readonly property bool isCategoryEnd: index === PageRegistry.pages.length - 1 || PageRegistry.pages[index + 1].category !== modelData.category
+                        readonly property bool isCurrentPage: root.sState.currentPageIdx === modelData.pageIdx
+                        readonly property bool isCategoryStart: index === 0 || PageRegistry.navigationPages[index - 1].group !== modelData.group
+                        readonly property bool showGroup: isCategoryStart && modelData.group.length > 0
+                        readonly property bool isCategoryEnd: index === PageRegistry.navigationPages.length - 1 || PageRegistry.navigationPages[index + 1].group !== modelData.group
 
                         width: pageColumn.width
-                        height: (root.folded[modelData.category] ? 0 : navItem.height) + (isCategoryStart ? groupLabel.implicitHeight + 2 * Design.spacingSm : 0)
+                        height: (root.isFolded(modelData.group) ? 0 : navItem.height) + (showGroup ? groupLabel.implicitHeight + Design.spacingSm + 4 : 0)
 
-                        ShellText {
+                        AtlasButton {
                             id: groupLabel
-                            visible: navSlot.isCategoryStart
-                            anchors.left: parent.left
-                            anchors.leftMargin: 8
+                            visible: navSlot.showGroup
+                            width: parent.width
+                            implicitHeight: 26
                             anchors.top: parent.top
                             anchors.topMargin: Design.spacingSm
-                            text: PageRegistry.categoryLabels[navSlot.modelData.category]
-                            width: parent.width - 12
-                            elide: Text.ElideRight
-                            font.pixelSize: 13
-                            font.capitalization: Font.AllUppercase
-                            font.letterSpacing: 0.5
-                            font.weight: Design.weightEmphasis
-                            color: Colours.onSurfaceVariant
-                            Accessible.role: Accessible.Button
+                            text: PageRegistry.categoryLabels[navSlot.modelData.group] || ""
                             Accessible.name: text
-                            Accessible.onPressAction: root.fold(navSlot.modelData.category)
-                            TapHandler { onTapped: root.fold(navSlot.modelData.category) }
+                            Accessible.expandable: true
+                            Accessible.expanded: !root.isFolded(navSlot.modelData.group)
+                            onClicked: root.fold(navSlot.modelData.group)
+                            Keys.onReturnPressed: click()
+                            contentItem: Row {
+                                spacing: 4
+                                ShellText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    symbol: root.isFolded(navSlot.modelData.group) ? "chevron_right" : "expand_more"
+                                    font.pixelSize: 18
+                                    color: Colours.onSurfaceVariant
+                                }
+                                ShellText {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: Math.max(0, parent.width - 22)
+                                    text: groupLabel.text
+                                    fontRole: "heading"
+                                    elide: Text.ElideRight
+                                    font.pixelSize: 13
+                                    font.weight: Design.weightEmphasis
+                                    color: Colours.onSurfaceVariant
+                                }
+                            }
+                            background: Rectangle {
+                                radius: AppearanceStyle.controlRadius(7)
+                                color: groupLabel.hovered || groupLabel.visualFocus ? Colours.surfaceContainerHighest
+                                    : AppearanceStyle.windows ? Colours.surfaceContainer : "transparent"
+                                HomeBevel {
+                                    anchors.fill: parent
+                                    visible: AppearanceStyle.homeComputer
+                                    face: Colours.surfaceContainerHighest
+                                    inset: groupLabel.down
+                                    focused: groupLabel.visualFocus
+                                }
+                                border.width: groupLabel.visualFocus ? 2 : 0
+                                border.color: Colours.primary
+                            }
                         }
 
                     Rectangle {
                         id: navItem
-                        visible: !root.folded[navSlot.modelData.category]
+                        visible: !root.isFolded(navSlot.modelData.group)
 
                         readonly property bool isCurrentPage: navSlot.isCurrentPage
                         readonly property bool isCategoryStart: navSlot.isCategoryStart
@@ -267,30 +341,53 @@ Item {
 
                         anchors.bottom: parent.bottom
                         width: parent.width
-                        // 56 -> 72: the row carries two lines of text now
-                        // (label + description) at the settings scale, where
-                        // it used to carry one at the shell scale.
-                        height: 42
+                        height: 33
                         // Was `Qt.alpha(Colours.secondaryContainer, 0)` for
                         // every unselected row — i.e. fully transparent, which
                         // is why the corner-radius grouping below has been
                         // invisible since it was written: a radius needs a fill
                         // to be seen. The tonal ladder that makes a real filled
                         // pill possible only arrived in quick task 260828-u0r.
-                        color: isCurrentPage ? Qt.alpha(Colours.secondaryContainer, root.glass ? 0.78 : 1)
+                        color: isCurrentPage ? (AppearanceStyle.paper ? "transparent"
+                            : Qt.alpha(Colours.secondaryContainer, root.glass ? 0.78 : 1))
                              : navMouseArea.containsMouse ? Colours.surfaceContainerHighest
                              : "transparent"
 
+                        PaperFrame {
+                            id: navFold
+                            anchors.fill: parent
+                            visible: AppearanceStyle.paper && navItem.isCurrentPage
+                            folded: true
+                            foldSize: 10
+                            face: Colours.primary
+                            edge: Colours.primary
+                            textureOpacity: 0.22
+                        }
                         GlassRim {
                             anchors.fill: parent
-                            visible: root.glass && navItem.isCurrentPage
+                            visible: root.glass && navItem.isCurrentPage && !AppearanceStyle.homeComputer
                             cornerRadius: parent.topLeftRadius
                             intensity: 0.72
                         }
-                        topLeftRadius: root.glass ? height / 2 : 7
+                        HomeBevel {
+                            anchors.fill: parent
+                            visible: AppearanceStyle.homeComputer && (navItem.isCurrentPage || navMouseArea.containsMouse)
+                            face: navItem.isCurrentPage ? Colours.secondaryContainer : Colours.surfaceContainerHighest
+                            inset: navItem.isCurrentPage
+                        }
+                        readonly property color selectedInk: AppearanceStyle.paper ? Colours.onPrimary : Colours.onSecondaryContainer
+                        topLeftRadius: AppearanceStyle.controlRadius(AppearanceStyle.mac ? 8 : root.glass ? height / 2 : 7)
                         topRightRadius: navItem.topLeftRadius
                         bottomLeftRadius: navItem.topLeftRadius
                         bottomRightRadius: navItem.bottomLeftRadius
+                        Rectangle {
+                            visible: AppearanceStyle.windows && navItem.isCurrentPage
+                            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                            width: 3
+                            height: 19
+                            radius: 1
+                            color: Colours.primary
+                        }
 
                         // quick-260821-swp (R-2): corner radius is spatial
                         // (shape) — retargeted onto spatial-move.
@@ -319,23 +416,12 @@ Item {
                             }
                         }
 
-                        // ── icon + label + description (quick task
-                        //    260825-v3u round 4) ─────────────────────────
-                        // `description` has been in PageRegistry since the
-                        // window was built, but it only ever surfaced as a
-                        // HOVER TOOLTIP. Caelestia's nav row shows it inline
-                        // under the label (navpane/NavLocations.qml), and at
-                        // a 597px rail carrying one short label per row there
-                        // was a lot of nothing to the right of "Audio". The
-                        // tooltip that used to carry this text is removed
-                        // rather than kept alongside — the same string in two
-                        // places, one of which you have to hover to find.
                         Row {
                             id: navRow
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.leftMargin: 8
-                            anchors.rightMargin: 5
+                            anchors.rightMargin: navFold.visible ? Math.max(5, navFold.foldClearance) : 5
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 7
 
@@ -350,7 +436,7 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 20
                                 height: width
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 color: "transparent"
 
                                 Behavior on color {
@@ -362,40 +448,28 @@ Item {
                                     }
                                 }
 
+                                HomeIcon {
+                                    anchors.fill: parent
+                                    visible: AppearanceStyle.homeComputer
+                                    glyph: navItem.modelData.icon
+                                }
                                 ShellText {
                                     id: navIcon
+                                    visible: !AppearanceStyle.homeComputer
                                     anchors.centerIn: parent
-                                    font.family: Design.symbolFontFamily
                                     font.pixelSize: 22
-                                    text: navItem.modelData.icon
-                                    color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurfaceVariant
+                                    symbol: navItem.modelData.icon
+                                    color: navItem.isCurrentPage ? navItem.selectedInk : Colours.onSurfaceVariant
                                 }
                             }
-                            Column {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
-                                // Explicit width so both lines can elide: a
-                                // Row gives its children their implicit width,
-                                // under which `elide` never fires and a long
-                                // description would push past the rail edge.
                                 width: Math.max(0, navRow.width - navIconChip.width - navRow.spacing)
-                                spacing: 0
-
-                                ShellText {
-                                    text: navItem.modelData.label
-                                    font.pixelSize: 16
-                                    font.weight: navItem.isCurrentPage ? Design.weightEmphasis : Design.weightBody
-                                    color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurface
-                                    elide: Text.ElideRight
-                                    width: parent.width
-                                }
-                                ShellText {
-                                    visible: false
-                                    text: navItem.modelData.description
-                                    font.pixelSize: Design.settingsFontSub
-                                    color: navItem.isCurrentPage ? Colours.onSecondaryContainer : Colours.onSurfaceVariant
-                                    elide: Text.ElideRight
-                                    width: parent.width
-                                }
+                                text: navItem.modelData.label
+                                font.pixelSize: Design.settingsFontRow
+                                font.weight: navItem.isCurrentPage ? Design.weightEmphasis : Design.weightBody
+                                color: navItem.isCurrentPage ? navItem.selectedInk : Colours.onSurface
+                                elide: Text.ElideRight
                             }
                         }
 
@@ -403,7 +477,7 @@ Item {
                             id: navMouseArea
                             anchors.fill: parent
                             hoverEnabled: true
-                            onClicked: { root.sState.goToPage(navSlot.index); root.destinationChosen(); }
+                            onClicked: { InterfaceSounds.play("click"); root.sState.goToPage(navSlot.modelData.pageIdx); root.destinationChosen(); }
                         }
 
                     }
@@ -429,7 +503,7 @@ Item {
 
                         width: searchColumn.width
                         height: 56
-                        radius: 12
+                        radius: AppearanceStyle.controlRadius(12)
                         color: "transparent"
                         border.width: 2
                         border.color: resultHover.containsMouse || (searchField.activeFocus && index === root.selectedResult) ? Colours.primary : Qt.alpha(Colours.primary, 0)
@@ -453,13 +527,15 @@ Item {
 
                             ShellText {
                                 text: resultItem.modelData.label
-                                font.pixelSize: 16
+                                font.pixelSize: Design.settingsFontRow
                                 color: Colours.onSurface
                                 elide: Text.ElideRight
                                 width: parent.width
                             }
                             ShellText {
-                                text: (PageRegistry.pages[resultItem.modelData.pageIdx] ? PageRegistry.pages[resultItem.modelData.pageIdx].label : "")
+                                text: resultItem.modelData.destination
+                                    ? PageRegistry.categoryLabels[PageRegistry.groupFor(resultItem.modelData.pageIdx)] || "Settings"
+                                    : PageRegistry.pages[resultItem.modelData.pageIdx].label + " · " + resultItem.modelData.section
                                 font.pixelSize: Design.settingsFontSub
                                 color: Colours.onSurfaceVariant
                                 elide: Text.ElideRight

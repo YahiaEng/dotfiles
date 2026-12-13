@@ -724,9 +724,6 @@ Singleton {
     // name that has passed `_NAME_RE`. Nothing is concatenated into a
     // command line and no shell is invoked.
 
-    function _terminal() {
-        return Prefs.getValue("apps.terminal");
-    }
 
     function _validNames(names) {
         if (!names || names.length === 0)
@@ -740,7 +737,7 @@ Singleton {
     function upgradeAll(): bool {
         if (root.dbLocked)
             return false;
-        AppLaunch.execDetached([root._terminal(), "-e", "paru", "-Syu"]);
+        AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", "paru", "-Syu"]);
         root.transactionLaunched("upgrade");
         return true;
     }
@@ -754,7 +751,7 @@ Singleton {
         // then installs one package against a system that has not been
         // upgraded. `--needed` turns a stale-database hit into a skip
         // rather than a same-version reinstall.
-        AppLaunch.execDetached([root._terminal(), "-e", "paru", "-S", "--needed"].concat(safe));
+        AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", "paru", "-S", "--needed"].concat(safe));
         root.transactionLaunched("install");
         return true;
     }
@@ -765,7 +762,7 @@ Singleton {
             return false;
         // `-Rs`, matching previewRemoval above exactly — see its comment
         // for why this is not `-Rns`.
-        AppLaunch.execDetached([root._terminal(), "-e", "paru", "-Rs"].concat(safe));
+        AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", "paru", "-Rs"].concat(safe));
         root.transactionLaunched("remove");
         root.queueClear();
         return true;
@@ -775,7 +772,7 @@ Singleton {
         var safe = root._validNames(names);
         if (!safe || root.dbLocked)
             return false;
-        AppLaunch.execDetached([root._terminal(), "-e", "paru", "-D", "--asexplicit"].concat(safe));
+        AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", "paru", "-D", "--asexplicit"].concat(safe));
         root.transactionLaunched("mark");
         return true;
     }

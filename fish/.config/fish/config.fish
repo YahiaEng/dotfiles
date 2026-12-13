@@ -45,17 +45,25 @@ set -gx LIBVIRT_DEFAULT_URI qemu:///system
 # ── PATH ─────────────────────────────────────────────
 fish_add_path -g $HOME/.cargo/bin $HOME/.local/bin $BUN_INSTALL/bin $HOME/.spicetify
 
-# ── Plugin bootstrap ──
-# On a fresh system, install fisher + the plugins pinned in fish_plugins
-if status is-interactive; and not test -e $__fish_config_dir/functions/fisher.fish
-    curl -fsSL https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | source
-
-    if test $pipestatus[1] -eq 0
-        fisher update
-    end
-end
-
 if status is-interactive
+    # A fresh shell can accept input while Fisher installs plugins for later shells.
+    if not test -e "$__fish_config_dir/functions/fisher.fish"
+        set -l bootstrap_cache "$XDG_CACHE_HOME/atlas-shell"
+        if command mkdir -p -- "$bootstrap_cache"
+            command flock --nonblock "$bootstrap_cache/fisher.lock" fish --no-config -c '
+                if not test -e "$__fish_config_dir/functions/fisher.fish"
+                    set -l installer (command curl -fsSL --connect-timeout 3 --max-time 15 \
+                        https://raw.githubusercontent.com/jorgebucaran/fisher/main/functions/fisher.fish | string collect)
+                    if test $pipestatus[1] -eq 0; and test -n "$installer"
+                        printf "%s\n" "$installer" | source
+                        functions -q fisher; and fisher update
+                    end
+                end
+            ' >> "$bootstrap_cache/fisher.log" 2>&1 &
+            disown $last_pid
+        end
+    end
+
     # ── Node tooling activation ───────
     if not set -q nvm_current_version; and functions -q nvm
         and test -d $nvm_data/$nvm_default_version
@@ -85,7 +93,7 @@ if status is-interactive
         if not set -q STARSHIP_CONFIG; and test -r "$HOME/.local/state/theme/starship-prompt.toml"
             set -gx STARSHIP_CONFIG "$HOME/.local/state/theme/starship-prompt.toml"
         end
-        starship init fish | source
+        starship init fish --print-full-init | source
     end
 
     __fastfetch_setup_greeting

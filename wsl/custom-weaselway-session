@@ -7,4 +7,9 @@ export DONT_PROMPT_WSL_INSTALL=1
 
 # The seat's PAM session can give Hyprland CAP_WAKE_ALARM. Bubblewrap
 # rejects inherited capabilities, which breaks GTK image loaders.
-exec setpriv --ambient-caps=-all --inh-caps=-all Hyprland "$@"
+compositor=Hyprland
+if [ -x /usr/lib/atlas-cursor-wsl/Hyprland ] && [ "${ATLAS_STOCK_COMPOSITOR:-0}" != 1 ]; then
+    compositor=/usr/lib/atlas-cursor-wsl/Hyprland
+fi
+[ ! -r "$HOME/.local/state/theme/cursor.env" ] || . "$HOME/.local/state/theme/cursor.env"
+exec setpriv --ambient-caps=-all --inh-caps=-all "$compositor" "$@"

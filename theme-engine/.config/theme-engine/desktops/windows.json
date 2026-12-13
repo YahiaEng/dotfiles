@@ -1,0 +1,39 @@
+{
+  "id": "windows",
+  "name": "Windows",
+  "fonts": {
+    "ui": "Carlito",
+    "mono": "CaskaydiaCove Nerd Font Mono",
+    "heading": "Carlito",
+    "readout": "CaskaydiaCove Nerd Font Mono",
+    "symbol": "Material Symbols Sharp"
+  },
+  "layout": "taskbar",
+  "bar": "taskbar",
+  "launcher": "start",
+  "panel": "quick-settings",
+  "palette": "everfrost",
+  "wallpaper": "1-tree-tops.jpg",
+  "cursors": [
+    "windows"
+  ],
+  "sounds": [
+    "windows"
+  ],
+  "cornerRadius": 8,
+  "shapes": [
+    "taskbar"
+  ],
+  "materials": [
+    "blur",
+    "liquid-glass"
+  ],
+  "orientations": [
+    "horizontal"
+  ],
+  "autoHideOptions": [
+    false,
+    true
+  ],
+  "prompt": "windows"
+}

@@ -1,57 +1,54 @@
 #!/usr/bin/env bash
-# Resolve and render the active animation preset for Hyprland, Quickshell
-# and GTK. The selected style is independent of the color theme.
-MOTION_STATE_DIR="$HOME/.local/state/theme"
-MOTION_STYLE_FILE="$MOTION_STATE_DIR/motion-style"
-MOTION_DEFAULT_STYLE="atlas"
-MOTION_JSON="$HOME/.config/theme-engine/motion.json"
+# Resolve the motion profile from the active desktop.
+MOTION_JSON="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)/motion.json"
 
-# Hyprland animation speeds are in deciseconds and capped at 100.
+# Hyprland measures animation durations in deciseconds.
 MOTION_HYPR_SPEED_DIVISOR_DS=100
 MOTION_HYPR_MAX_SPEED=100.00
 
-theme_engine_seed_motion_style() {
-    if [[ -f "$MOTION_STYLE_FILE" ]]; then
-        return 0
+theme_engine_read_motion_desktop() {
+    if [[ -s "${ATLAS_APPEARANCE_PLAN:-}" ]]; then
+        jq -er .desktop "$ATLAS_APPEARANCE_PLAN"
+    elif [[ -s "$HOME/.local/state/theme/appearance.json" ]]; then
+        jq -er '.desktop // "atlas"' "$HOME/.local/state/theme/appearance.json"
+    else
+        printf '%s\n' atlas
     fi
-    mkdir -p "$(dirname "$MOTION_STYLE_FILE")" || return 1
-    local temp
-    temp="$(mktemp "$MOTION_STYLE_FILE.XXXXXX")" || return 1
-    printf '%s\n' "$MOTION_DEFAULT_STYLE" > "$temp" && mv -n "$temp" "$MOTION_STYLE_FILE"
-    local status=$?
-    if [[ -f "$temp" ]]; then
-        rm -f "$temp"
-    fi
-    return "$status"
 }
 
-# Resolve saved and CLI style names to one of the current presets.
-theme_engine_resolve_motion_style() {
-    jq -er --arg style "$1" '
-        (.legacy_styles[$style] // $style) as $key
-        | select(.styles | has($key))
-        | $key
-    ' "$MOTION_JSON" 2>/dev/null
-}
-
-theme_engine_read_motion_style() {
-    local saved
-    saved="$(cat "$MOTION_STYLE_FILE" 2>/dev/null || true)"
-    theme_engine_resolve_motion_style "$saved" || printf '%s\n' "$MOTION_DEFAULT_STYLE"
-}
-
-# Merge shared easing and semantic overrides. The preset owns the entire
+# Merge shared durations, easings and semantic overrides. The desktop owns the entire
 # Hyprland override table so omitted nodes inherit from their parent.
 theme_engine_build_effective_motion_json() {
     local out_path="$1"
     local style="$2"
     jq --arg style "$style" '
         . as $m
-        | ($m.styles[$style] // {}) as $ov
+        | ($m.profiles[$style] // error("unknown desktop profile: " + $style)) as $ov
         | $m
-        | .easings = ($m.easings + ($ov.easings // {}))
-        | .semantic = ($m.semantic + ($ov.semantic // {}))
-        | .hypr_leaves = ($ov.hypr_leaves // {})
+        | .durations = ($m.durations + $ov.durations + {workspace: $ov.workspace.duration_ms})
+        | .workspace = $ov.workspace
+        | .window = $ov.window
+        | .shell_steps = $ov.shell_steps
+        | .panel_travel = $ov.panel_travel
+        | .panel_scale = $ov.panel_scale
+        | .easings += ({
+            "spatial-in": ($ov.panel_curve // $ov.curve),
+            "spatial-out": ($ov.panel_curve // $ov.curve),
+            "spatial-move": $ov.curve,
+            "effects": $ov.curve, "window-open": $ov.curve, "window-close": $ov.curve,
+            "window-move": $ov.curve, "workspace": $ov.workspace.fallback_curve
+          })
+        | ($ov.window | if .style == "popin" then "popin " + (.scale | tostring) + "%"
+                        elif .style == "none" then "fade" else .style end) as $window_style
+        | .hypr_leaves += ({
+            "windows_in": {curve: "window-open", style: $window_style},
+            "windows_out": {curve: "window-close", style: $window_style},
+            "workspaces": {curve: "workspace", style: $ov.workspace.fallback_style}
+          })
+        | if $ov.window.style == "none" then
+            .hypr_leaves |= with_entries(if (.key | test("^(windows|fade)(_|$)"))
+                 then .value.enabled = false else . end)
+          else . end
     ' "$MOTION_JSON" > "$out_path"
 }
 
@@ -158,22 +155,6 @@ theme_engine_validate_motion_values() {
         return 1
     fi
 
-    local bad_overrides
-    bad_overrides="$(jq -r '
-        (.easings | keys) as $easing_keys
-        | (.semantic | keys) as $semantic_keys
-        | .styles | to_entries[]
-        | .key as $style | .value
-        | (
-            (((.easings // {}) | keys) - $easing_keys | map("\($style).easings.\(.)"))
-            + (((.semantic // {}) | keys) - $semantic_keys | map("\($style).semantic.\(.)"))
-          )[]
-    ' "$MOTION_JSON")" || return 1
-    if [[ -n "$bad_overrides" ]]; then
-        echo "motion.sh: style overrides unknown shared tokens: $bad_overrides" >&2
-        return 1
-    fi
-
     local bad_leaves
     bad_leaves="$(jq -r '
         .easings as $easings | .semantic as $semantic
@@ -195,12 +176,12 @@ theme_engine_validate_motion_values() {
     return 0
 }
 
-# Render the active preset to a staging directory after validating its tokens.
+# Render the active desktop profile to a staging directory after validating its tokens.
 theme_engine_render_motion_files() {
     local tmp="$1"
     local style floor_ms
 
-    style="$(theme_engine_read_motion_style)"
+    style="$(theme_engine_read_motion_desktop)" || return 1
 
     if [[ ! -s "$MOTION_JSON" ]] || ! jq -e . "$MOTION_JSON" >/dev/null 2>&1; then
         echo "motion.sh: $MOTION_JSON is missing, empty, or not valid JSON" >&2
@@ -226,7 +207,7 @@ theme_engine_render_motion_files() {
     # breath it runs, so it fires exactly once, for THIS function's return,
     # and never again.
     trap 'rm -f "$motion_eff"; trap - RETURN' RETURN
-    theme_engine_build_effective_motion_json "$motion_eff" "$style"
+    theme_engine_build_effective_motion_json "$motion_eff" "$style" || return 1
 
     theme_engine_validate_motion_values "$motion_eff" "$style" || return 1
     floor_ms="$(jq -r '.floor_ms' "$motion_eff")"
@@ -339,7 +320,12 @@ theme_engine_render_motion_files() {
         $src[0] as $m
         | $m.durations as $D | $m.easings as $E
         | {
-            motion_style: $style,
+            desktop: $style,
+            workspace: $m.workspace,
+            window: $m.window,
+            shell_steps: $m.shell_steps,
+            panel_travel: $m.panel_travel,
+            panel_scale: $m.panel_scale,
             motion_enabled: true,
             floor_ms: $floor,
             semantic: ($m.semantic | with_entries(
@@ -364,7 +350,7 @@ theme_engine_render_motion_files() {
                   }
               ))
           }
-    ' > "$out_dir/motion.json"
+    ' > "$out_dir/motion.json" || return 1
 
     # ── 4. GTK3 target: a sass PARTIAL (leading underscore — D-01/T-13-06).
     #    GTK3 3.24.52 has no CSS custom-property mechanism at all, so unlike
@@ -525,7 +511,7 @@ theme_engine_render_hypr_tokens() {
         echo "        hypr_leaves = {"
         jq -r '
             .hypr_leaves | to_entries | sort_by(.key)[]
-            | (.value | to_entries | map(select(.key == "curve" or .key == "speed_key" or .key == "style") | "\(.key) = \(.value | @json)") | join(", ")) as $fields
+            | (.value | to_entries | map(select(.key == "curve" or .key == "speed_key" or .key == "style" or .key == "enabled") | "\(.key) = \(.value | @json)") | join(", ")) as $fields
             | "            [\(.key | @json)] = { \($fields) },"
         ' "$motion_eff"
         echo "        },"

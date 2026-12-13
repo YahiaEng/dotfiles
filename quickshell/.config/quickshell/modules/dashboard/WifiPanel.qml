@@ -40,34 +40,7 @@ PanelDialog {
     panelGlyph: "wifi"
     namespaceSuffix: "wifi-panel"
 
-    // T-15-02's mitigation, same discipline as AudioPanel.qml's
-    // advancedCommand: a literal array of double-quoted string literals,
-    // assigned exactly once. Never appended to, never interpolated, never
-    // joined into a string, never handed to a shell interpreter.
-    advancedCommand: ["nm-connection-editor"]
-    advancedAvailable: root._nmConnectionEditorAvailable
-    advancedUnavailableReason: "nm-connection-editor is not installed"
-
-    // ── D-15-22 availability probe — the same mechanism AudioBackend.qml
-    //    built for pavucontrol (a fully literal fixed argv, zero
-    //    interpolated elements, started once, fail OPEN so a probe that
-    //    cannot run at all never hides a working button). Housed in the
-    //    PANEL file rather than WifiBackend.qml because that file is
-    //    deliberately subprocess-free (RESEARCH Pitfall 1's networking
-    //    surface has no CLI dependency at all) — this probe is generic
-    //    host-binary detection, not a networking read, so it does not
-    //    belong on the networking adapter. ───────────────────────────────
-    property bool _nmConnectionEditorAvailable: true
-
-    Process {
-        id: nmConnectionEditorProbe
-        command: ["which", "nm-connection-editor"]
-        onExited: function (exitCode, exitStatus) {
-            if (exitCode !== 0)
-                root._nmConnectionEditorAvailable = false;
-        }
-    }
-    Component.onCompleted: nmConnectionEditorProbe.running = true
+    advancedPage: "network"
 
     // ── D-15-26 branch selection — unfixable checked first so it always
     //    wins when both would otherwise apply. Both backend reads are
@@ -574,21 +547,20 @@ PanelDialog {
             anchors.centerIn: parent
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "wifi_off"
-                font.family: root.symbolFontFamily
+                symbol: "wifi_off"
                 font.pixelSize: root.iconSizeMd
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Wi-Fi is off"
                 font.pixelSize: root.fontHeading
                 font.weight: root.weightEmphasis
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Turned off by a hardware switch"
                 font.pixelSize: root.fontBody
@@ -610,21 +582,20 @@ PanelDialog {
             anchors.centerIn: parent
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "wifi_off"
-                font.family: root.symbolFontFamily
+                symbol: "wifi_off"
                 font.pixelSize: root.iconSizeMd
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Wi-Fi is off"
                 font.pixelSize: root.fontHeading
                 font.weight: root.weightEmphasis
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Turn on Wi-Fi to see nearby networks"
                 font.pixelSize: root.fontBody
@@ -644,10 +615,10 @@ PanelDialog {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: height / 2
+                    radius: AppearanceStyle.controlRadius(height / 2)
                     color: Colours.primary
                 }
-                Text {
+                ShellText {
                     id: enableLabel
                     anchors.centerIn: parent
                     text: "Enable"
@@ -681,7 +652,7 @@ PanelDialog {
             height: 1
             color: Colours.outlineVariant
         }
-        Text {
+        ShellText {
             text: parent.label
             font.pixelSize: root.fontLabel
             font.weight: root.weightEmphasis
@@ -764,7 +735,7 @@ PanelDialog {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: root.spacingXs
+                    radius: AppearanceStyle.controlRadius(root.spacingXs)
                     color: networkRow.emphasized ? Colours.surfaceVariant : "transparent"
                 }
 
@@ -781,7 +752,7 @@ PanelDialog {
                     onClicked: root.handleRowPress(networkRow.network)
                 }
 
-                Text {
+                ShellText {
                     id: strengthIcon
                     anchors.left: parent.left
                     anchors.leftMargin: root.spacingSm
@@ -789,19 +760,18 @@ PanelDialog {
                     width: networkRow.hasStrength ? root.iconSizeMd : 0
                     visible: networkRow.hasStrength
                     horizontalAlignment: Text.AlignHCenter
-                    font.family: root.symbolFontFamily
                     font.pixelSize: root.iconSizeMd
                     // "network_wifi" — verified present in the installed Material
                     // Symbols Rounded font's `post` table, the SAME ligature
                     // rendered at every bucket (see strengthGlyph()'s own header
                     // note for why opacity carries the bucket instead of a second
                     // glyph name).
-                    text: "network_wifi"
+                    symbol: "network_wifi"
                     opacity: networkRow.hasStrength ? networkRow.strengthGlyphOpacity : 1
                     color: Colours.onSurfaceVariant
                 }
 
-                Text {
+                ShellText {
                     id: ssidText
                     anchors.left: strengthIcon.right
                     anchors.leftMargin: root.spacingSm
@@ -829,27 +799,9 @@ PanelDialog {
                         hoverEnabled: true
                         onClicked: root.handleRowPress(networkRow.network)
                     }
-                    // A standalone `ToolTip` (not the attached-property
-                    // shorthand) so its own content item's text format can
-                    // be pinned explicitly — the tooltip is where the full,
-                    // unelided SSID lands, making it the highest-value
-                    // target for T-19-26's mitigation. Mirrors
-                    // BluetoothPanel.qml's `nameTooltip` idiom character for
-                    // character.
-                    ToolTip {
-                        id: ssidTooltip
+                    ThemedToolTip {
                         visible: ssidHoverArea.containsMouse
-                        delay: Design.tooltipDelayMs
                         text: ssidText.text
-                        contentItem: Text {
-                            text: ssidTooltip.text
-                            textFormat: Text.PlainText
-                            color: Colours.onSurface
-                        }
-                        background: Rectangle {
-                            color: Colours.surfaceVariant
-                            radius: root.spacingXs
-                        }
                     }
                 }
 
@@ -875,13 +827,12 @@ PanelDialog {
                         // duration+easing pair), reused rather than a new
                         // spinner primitive (UI-SPEC Color table: `pending`
                         // reuses this pattern).
-                        Text {
+                        ShellText {
                             id: pendingGlyph
                             anchors.verticalCenter: parent.verticalCenter
                             visible: networkRow.isPendingRow
-                            font.family: root.symbolFontFamily
                             font.pixelSize: root.iconSizeMd
-                            text: "sync"
+                            symbol: "sync"
                             color: Colours.primary
                             opacity: 0.4
 
@@ -913,7 +864,7 @@ PanelDialog {
                         // NOT error-toned (UI-SPEC: Destructive is reserved
                         // for Forget and the failed-state text alone; an
                         // ordinary reversible action stays `Colours.primary`).
-                        Text {
+                        ShellText {
                             id: verbText
                             anchors.verticalCenter: parent.verticalCenter
                             visible: !networkRow.isPendingRow
@@ -929,7 +880,7 @@ PanelDialog {
 
                         // The real Cancel (UI-SPEC E4 `loading`, NEW locked
                         // contract) — not a silent watchdog alone.
-                        Text {
+                        ShellText {
                             id: cancelText
                             anchors.verticalCenter: parent.verticalCenter
                             visible: networkRow.isPendingRow
@@ -951,7 +902,7 @@ PanelDialog {
                         height: 1
                     }
 
-                    Text {
+                    ShellText {
                         id: forgetText
                         anchors.verticalCenter: parent.verticalCenter
                         visible: networkRow.forgetEligible
@@ -975,7 +926,7 @@ PanelDialog {
             //    `connectWithSettings` is fenced out by D-15-17 as
             //    Advanced's job. Static, never expands, the row's press
             //    does nothing (handleRowPress() early-returns above). ────
-            Text {
+            ShellText {
                 id: enterpriseNote
                 width: parent.width
                 visible: networkRow.kind === "enterprise"
@@ -992,14 +943,14 @@ PanelDialog {
                 spacing: root.spacingSm
                 visible: networkRow.isExpanded
 
-                TextField {
+                AtlasTextField {
                     id: passwordField
                     width: parent.width - connectAction.width - root.spacingSm
                     height: root.controlRowHeight
                     echoMode: TextInput.Password
                     color: Colours.onSurface
                     background: Rectangle {
-                        radius: root.spacingXs
+                        radius: AppearanceStyle.controlRadius(root.spacingXs)
                         color: Colours.surfaceVariant
                     }
                     // First stage of two-stage Escape (D-15-14): consumed
@@ -1030,11 +981,11 @@ PanelDialog {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: height / 2
+                        radius: AppearanceStyle.controlRadius(height / 2)
                         color: Colours.primary
                         opacity: connectAction.enabledNow ? 1 : 0.38
                     }
-                    Text {
+                    ShellText {
                         id: connectLabel
                         anchors.centerIn: parent
                         text: "Connect"
@@ -1060,7 +1011,7 @@ PanelDialog {
             // ── Row-scoped failure (D-15-09) — renders whether or not the
             //    password row is expanded; the field (if open) stays open
             //    and empty for the correction. ───────────────────────────
-            Text {
+            ShellText {
                 id: rowFailureText
                 width: parent.width
                 visible: networkRow.isFailedRow
@@ -1079,7 +1030,7 @@ PanelDialog {
                 visible: networkRow.isConfirmingForget
                 spacing: root.spacingSm
 
-                Text {
+                ShellText {
                     id: forgetConfirmLabel
                     width: parent.width - forgetConfirmYes.implicitWidth - forgetConfirmNo.implicitWidth - root.spacingSm * 2
                     // Explicit plain-text pin (T-19-26) — the SSID embedded
@@ -1092,7 +1043,7 @@ PanelDialog {
                     color: Colours.onSurface
                     wrapMode: Text.WordWrap
                 }
-                Text {
+                ShellText {
                     id: forgetConfirmYes
                     text: "Forget"
                     font.pixelSize: root.fontLabel
@@ -1107,7 +1058,7 @@ PanelDialog {
                         }
                     }
                 }
-                Text {
+                ShellText {
                     id: forgetConfirmNo
                     text: "Cancel"
                     font.pixelSize: root.fontLabel
@@ -1161,14 +1112,14 @@ PanelDialog {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: height / 2
+                        radius: AppearanceStyle.controlRadius(height / 2)
                         color: Colours.surfaceVariant
                     }
 
                     Rectangle {
                         id: progressSegment
                         height: parent.height
-                        radius: height / 2
+                        radius: AppearanceStyle.controlRadius(height / 2)
                         color: Colours.primary
                         // At `off` motion scale the SequentialAnimation
                         // below never runs (Motion.motionEnabled false) —
@@ -1224,12 +1175,11 @@ PanelDialog {
                 // growing 4.5s later as new APs are discovered — see
                 // 15-05-SUMMARY.md Task 1). Stays available regardless of
                 // whether a scan is currently in flight.
-                Text {
+                ShellText {
                     id: refreshControl
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "refresh"
-                    font.family: root.symbolFontFamily
+                    symbol: "refresh"
                     font.pixelSize: root.iconSizeMd
                     // G-15-1 RC2b: accent while a rescan is in flight, the
                     // existing muted role otherwise. Deliberately NOT
@@ -1293,7 +1243,7 @@ PanelDialog {
                 // I connected to right now" first by construction. No
                 // GroupHeader above it — it directly follows the progress
                 // line, the top of this list.
-                Text {
+                ShellText {
                     id: connectedLabel
                     text: "Connected"
                     visible: root.backend ? !!root.backend.currentNetwork : false
@@ -1349,7 +1299,7 @@ PanelDialog {
 
                 // Idle — a single accent-toned label acting as the entry
                 // point, nothing more.
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !root.hiddenFormOpen
                     text: "Join a hidden network"
@@ -1369,7 +1319,7 @@ PanelDialog {
                     visible: root.hiddenFormOpen
                     spacing: root.spacingSm
 
-                    TextField {
+                    AtlasTextField {
                         id: hiddenSsidField
                         width: parent.width - hiddenAction.width - root.spacingSm
                         height: root.controlRowHeight
@@ -1389,7 +1339,7 @@ PanelDialog {
                         // field — reused verbatim so the two read as one
                         // control family.
                         background: Rectangle {
-                            radius: root.spacingXs
+                            radius: AppearanceStyle.controlRadius(root.spacingXs)
                             color: Colours.surfaceVariant
                         }
                         onTextChanged: {
@@ -1422,11 +1372,11 @@ PanelDialog {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: height / 2
+                            radius: AppearanceStyle.controlRadius(height / 2)
                             color: root.hiddenProbing ? Colours.surfaceVariant : Colours.primary
                             opacity: (root.hiddenProbing || hiddenAction.enabledNow) ? 1 : 0.38
                         }
-                        Text {
+                        ShellText {
                             id: hiddenActionLabel
                             anchors.centerIn: parent
                             // No minimum length and no character-class
@@ -1468,7 +1418,7 @@ PanelDialog {
 
             // Form-scoped failure copy — never row-scoped, because there
             // is no row to scope it to until the handoff succeeds.
-            Text {
+            ShellText {
                 visible: root.hiddenFailedText.length > 0
                 width: parent.width
                 text: root.hiddenFailedText
@@ -1491,7 +1441,7 @@ PanelDialog {
                     ? (!root.backend.currentNetwork && root.backend.savedNetworks.length === 0 && root.backend.otherNetworks.length === 0)
                     : false
 
-                Text {
+                ShellText {
                     id: zeroResultText
                     anchors.centerIn: parent
                     text: "No networks found"

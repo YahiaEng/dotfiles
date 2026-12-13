@@ -8,11 +8,14 @@ Render and publish one desktop appearance across Atlas Shell and its apps.
 
 - `.config/theme-engine/theme-apply` owns appearance application. `desktops/`, `palettes/`, and `presets/` declare the catalog. `contract.json` lists outputs.
 - The engine delegates rendering and publication to `lib/` and cursor artwork to `cursor/`.
+- `file-icons/` holds the reference sprites and credits for the six Atlas file icon themes. `lib/luciole_theme.py` owns the published themes and their lookup names.
+- `.config/theme-engine/zen-first-run` provisions the first Zen profile with the native transparency preferences, the generated chrome link, and signed Zen Internet with the Atlas layout defaults.
 
 ## Local Contracts
 
 - Keep static palettes and wallpaper-derived Material You on the same generation pipeline. Runtime output lives under `~/.local/state/theme/`.
 - Update the stowed template or generator for durable fixes. Update the output contract when adding or relocating a generated artifact.
+- Run Zen's setup against an empty profile root. Preserve existing profiles and use the regular signed addon and browser storage API.
 
 ## Work Guidance
 

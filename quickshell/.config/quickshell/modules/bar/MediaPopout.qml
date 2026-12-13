@@ -342,8 +342,7 @@ SectionPopout {
                     anchors.centerIn: parent
                     visible: artImage.status !== Image.Ready
                     textFormat: Text.PlainText
-                    text: "music_note"
-                    font.family: Design.symbolFontFamily
+                    symbol: "music_note"
                     font.pixelSize: Design.iconSizeMd
                     color: BarRoles.capsuleFg
                 }
@@ -395,7 +394,7 @@ SectionPopout {
 
         Rectangle {
             anchors.fill: parent
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: BarRoles.popoutSurfaceVariant
         }
         Rectangle {
@@ -403,7 +402,7 @@ SectionPopout {
                 ? parent.width * Math.max(0, Math.min(1, root.mediaBackend.positionSeconds / root.mediaBackend.lengthSeconds))
                 : 0
             height: parent.height
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: BarRoles.accent
         }
     }
@@ -446,15 +445,14 @@ SectionPopout {
 
             Rectangle {
                 anchors.fill: parent
-                radius: width / 2
+                radius: AppearanceStyle.controlRadius(width / 2)
                 color: BarRoles.popoutSurfaceVariant
             }
             ShellText {
                 id: prevGlyph
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: "skip_previous"
-                font.family: Design.symbolFontFamily
+                symbol: "skip_previous"
                 font.pixelSize: Design.iconSizeMd - 4
                 color: BarRoles.capsuleFg
             }
@@ -475,15 +473,14 @@ SectionPopout {
 
             Rectangle {
                 anchors.fill: parent
-                radius: width / 2
+                radius: AppearanceStyle.controlRadius(width / 2)
                 color: BarRoles.accent
             }
             ShellText {
                 id: playPauseGlyph
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: (root.mediaBackend && root.mediaBackend.playing) ? "pause" : "play_arrow"
-                font.family: Design.symbolFontFamily
+                symbol: (root.mediaBackend && root.mediaBackend.playing) ? "pause" : "play_arrow"
                 font.pixelSize: Design.iconSizeMd
                 color: BarRoles.onAccent
             }
@@ -508,15 +505,14 @@ SectionPopout {
 
             Rectangle {
                 anchors.fill: parent
-                radius: width / 2
+                radius: AppearanceStyle.controlRadius(width / 2)
                 color: BarRoles.popoutSurfaceVariant
             }
             ShellText {
                 id: nextGlyph
                 anchors.centerIn: parent
                 textFormat: Text.PlainText
-                text: "skip_next"
-                font.family: Design.symbolFontFamily
+                symbol: "skip_next"
                 font.pixelSize: Design.iconSizeMd - 4
                 color: BarRoles.capsuleFg
             }

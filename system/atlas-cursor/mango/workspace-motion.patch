@@ -1,0 +1,552 @@
+diff --git a/include/mango/animation/atlas_workspace.h b/include/mango/animation/atlas_workspace.h
+new file mode 100644
+index 0000000..8478c1c
+--- /dev/null
++++ b/include/mango/animation/atlas_workspace.h
+@@ -0,0 +1,10 @@
++#ifndef MANGO_ATLAS_WORKSPACE_H
++#define MANGO_ATLAS_WORKSPACE_H
++
++#include "mango/common/types.h"
++
++bool atlas_workspace_begin(Monitor *monitor, int direction);
++void atlas_workspace_frame(Monitor *monitor);
++void atlas_workspace_reset(Monitor *monitor);
++
++#endif
+diff --git a/include/mango/manage/monitor.h b/include/mango/manage/monitor.h
+index 0431ac0..4818961 100644
+--- a/include/mango/manage/monitor.h
++++ b/include/mango/manage/monitor.h
+@@ -30,6 +30,7 @@ struct wsov_state;
+ #endif
+ 
+ struct Monitor {
++	struct atlas_workspace_motion *atlas_motion;
+ 	struct wl_list link;
+ 	struct wlr_output *wlr_output;
+ 	struct wlr_scene_output *scene_output;
+diff --git a/src/animation/atlas_workspace.c b/src/animation/atlas_workspace.c
+new file mode 100644
+index 0000000..4377ed5
+--- /dev/null
++++ b/src/animation/atlas_workspace.c
+@@ -0,0 +1,439 @@
++#include "mango/animation/atlas_workspace.h"
++#include "mango/workspace_overview/workspace_overview_internal.h"
++
++#include <cjson/cJSON.h>
++#include <time.h>
++#include <wlr/types/wlr_alpha_modifier_v1.h>
++#include <wlr/util/log.h>
++
++struct atlas_workspace_motion {
++	struct wlr_buffer *outgoing, *incoming, *result[2];
++	struct wlr_scene_buffer *surface;
++	struct wlr_box geometry;
++	struct wlr_renderer *renderer;
++	float scale;
++	int width, height;
++	int effect, duration, direction;
++	double start;
++};
++
++static const char vertex[] =
++	"attribute vec2 corner;\n"
++	"void main() { gl_Position = vec4(corner, 0.0, 1.0); }\n";
++
++static const char fragment[] =
++	"precision highp float;\n"
++	"uniform sampler2D fromTex, toTex;\n"
++	"uniform vec2 logicalSize, physicalSize;\n"
++	"uniform int effect;\n"
++	"uniform float timeline, direction;\n"
++	"vec4 atlasOutgoing(vec2 uv) { return texture2D(fromTex, uv); }\n"
++	"vec4 atlasIncoming(vec2 uv) { return texture2D(toTex, uv); }\n"
++#include "atlas_workspace_shader.inc"
++	"void main() {\n"
++	"    vec2 uv = gl_FragCoord.xy / physicalSize;\n"
++	"    gl_FragColor = atlasWorkspace(effect, uv, logicalSize, timeline, "
++	"direction);\n"
++	"}\n";
++
++static GLuint compile(GLenum type, const char *source) {
++	GLuint shader = glCreateShader(type);
++	glShaderSource(shader, 1, &source, NULL);
++	glCompileShader(shader);
++	GLint ok = 0;
++	glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
++	if (!ok) {
++		char message[512] = {0};
++		glGetShaderInfoLog(shader, sizeof(message), NULL, message);
++		wlr_log(WLR_ERROR, "Atlas workspace shader: %s", message);
++		glDeleteShader(shader);
++		return 0;
++	}
++	return shader;
++}
++
++static GLuint motion_program(void) {
++	static struct wlr_renderer *last_renderer;
++	static GLuint program;
++	if (last_renderer == server.renderer)
++		return program;
++	last_renderer = server.renderer;
++	program = 0;
++	GLuint vert = compile(GL_VERTEX_SHADER, vertex);
++	GLuint frag = compile(GL_FRAGMENT_SHADER, fragment);
++	if (vert && frag) {
++		program = glCreateProgram();
++		glAttachShader(program, vert);
++		glAttachShader(program, frag);
++		glBindAttribLocation(program, 0, "corner");
++		glLinkProgram(program);
++		GLint linked = 0;
++		glGetProgramiv(program, GL_LINK_STATUS, &linked);
++		if (!linked) {
++			char message[512] = {0};
++			glGetProgramInfoLog(program, sizeof(message), NULL, message);
++			wlr_log(WLR_ERROR, "Atlas workspace shader link: %s", message);
++			glDeleteProgram(program);
++			program = 0;
++		}
++	}
++	glDeleteShader(vert);
++	glDeleteShader(frag);
++	return program;
++}
++
++static bool load_motion(struct atlas_workspace_motion *motion) {
++	const char *home = getenv("HOME");
++	if (!home)
++		return false;
++	char path[PATH_MAX];
++	int len = snprintf(path, sizeof(path),
++					   "%s/.local/state/theme/appearance.json", home);
++	if (len < 0 || len >= (int)sizeof(path))
++		return false;
++	FILE *file = fopen(path, "r");
++	if (!file)
++		return false;
++	char *data = calloc(1, 256 * 1024);
++	if (!data) {
++		fclose(file);
++		return false;
++	}
++	size_t size = fread(data, 1, 256 * 1024 - 1, file);
++	bool complete = feof(file);
++	fclose(file);
++	cJSON *root = complete ? cJSON_ParseWithLength(data, size) : NULL;
++	free(data);
++	const cJSON *workspace = cJSON_GetObjectItemCaseSensitive(
++		cJSON_GetObjectItemCaseSensitive(root, "motion"), "workspace");
++	const cJSON *effect = cJSON_GetObjectItemCaseSensitive(workspace, "effect");
++	const cJSON *duration =
++		cJSON_GetObjectItemCaseSensitive(workspace, "duration_ms");
++	static const char *const effects[] = {"split",	"push",	 "glide",
++										  "redraw", "sheet", "tiles"};
++	motion->effect = -1;
++	if (cJSON_IsString(effect))
++		for (unsigned i = 0; i < sizeof(effects) / sizeof(effects[0]); ++i)
++			if (strcmp(effect->valuestring, effects[i]) == 0)
++				motion->effect = i;
++	motion->duration = cJSON_IsNumber(duration) ? duration->valueint : 0;
++	cJSON_Delete(root);
++	return motion->effect >= 0 && motion->duration > 0 &&
++		   motion->duration <= 1000;
++}
++
++static double now_ms(void) {
++	struct timespec now;
++	clock_gettime(CLOCK_MONOTONIC, &now);
++	return now.tv_sec * 1000.0 + now.tv_nsec / 1000000.0;
++}
++
++static struct wlr_box scaled_box(struct atlas_workspace_motion *motion, int x,
++								 int y, int width, int height) {
++	x -= motion->geometry.x;
++	y -= motion->geometry.y;
++	int left = lround(x * motion->scale);
++	int top = lround(y * motion->scale);
++	return (struct wlr_box){
++		left,
++		top,
++		lround((x + width) * motion->scale) - left,
++		lround((y + height) * motion->scale) - top,
++	};
++}
++
++static bool render_node(struct wlr_scene_node *node, int x, int y,
++						struct atlas_workspace_motion *motion,
++						struct wlr_render_pass *pass,
++						struct wsov_render_resources *resources) {
++	if (!node->enabled)
++		return true;
++	x += node->x;
++	y += node->y;
++
++	if (node->type == WLR_SCENE_NODE_TREE) {
++		struct wlr_scene_node *child;
++		struct wlr_scene_tree *tree = wlr_scene_tree_from_node(node);
++		wl_list_for_each(child, &tree->children,
++						 link) if (!render_node(child, x, y, motion, pass,
++												resources)) return false;
++	} else if (node->type == WLR_SCENE_NODE_RECT) {
++		struct wlr_scene_rect *rect = wlr_scene_rect_from_node(node);
++		wsov_add_rect(pass, scaled_box(motion, x, y, rect->width, rect->height),
++					  rect->color, WLR_RENDER_BLEND_MODE_PREMULTIPLIED);
++	} else if (node->type == WLR_SCENE_NODE_BUFFER) {
++		struct wlr_scene_buffer *node_buffer = wlr_scene_buffer_from_node(node);
++		if (!node_buffer->buffer || node_buffer == motion->surface)
++			return true;
++		int width = node_buffer->dst_width ?: node_buffer->buffer->width;
++		int height = node_buffer->dst_height ?: node_buffer->buffer->height;
++		struct wlr_box dest = scaled_box(motion, x, y, width, height);
++		struct wlr_box clip = {0, 0, motion->width, motion->height};
++		if (!wlr_box_intersection(&clip, &clip, &dest))
++			return true;
++		struct wlr_scene_surface *scene_surface =
++			wlr_scene_surface_try_from_buffer(node_buffer);
++		struct wlr_texture *texture = node_buffer->WLR_PRIVATE.texture;
++		if (!texture && scene_surface && scene_surface->surface->buffer)
++			texture = scene_surface->surface->buffer->texture;
++		if (!texture) {
++			texture =
++				wlr_texture_from_buffer(server.renderer, node_buffer->buffer);
++			if (!texture)
++				return false;
++			if (!wsov_retain_texture(resources, texture, true)) {
++				wlr_texture_destroy(texture);
++				return false;
++			}
++			wsov_rebind_pass(resources);
++		}
++		struct wlr_linux_drm_syncobj_surface_v1_state *sync =
++			scene_surface ? wlr_linux_drm_syncobj_v1_get_surface_state(
++								scene_surface->surface)
++						  : NULL;
++		struct wlr_color_primaries primaries;
++		wlr_color_primaries_from_named(&primaries, node_buffer->primaries);
++		wlr_render_pass_add_texture(
++			pass, &(struct wlr_render_texture_options){
++					  .texture = texture,
++					  .src_box = node_buffer->src_box,
++					  .dst_box = dest,
++					  .transform = node_buffer->transform,
++					  .alpha = &node_buffer->opacity,
++					  .filter_mode = node_buffer->filter_mode,
++					  .blend_mode = WLR_RENDER_BLEND_MODE_PREMULTIPLIED,
++					  .transfer_function = node_buffer->transfer_function,
++					  .primaries = scene_surface ? &primaries : NULL,
++					  .color_encoding = node_buffer->color_encoding,
++					  .color_range = node_buffer->color_range,
++					  .wait_timeline = sync ? sync->acquire_timeline : NULL,
++					  .wait_point = sync ? sync->acquire_point : 0,
++				  });
++	}
++	return true;
++}
++
++static bool capture(struct atlas_workspace_motion *motion,
++					struct wlr_buffer *target) {
++	struct wlr_render_pass *pass =
++		wlr_renderer_begin_buffer_pass(server.renderer, target, NULL);
++	if (!pass)
++		return false;
++	struct wsov_render_resources resources = {.target = target};
++	wsov_add_rect(pass, (struct wlr_box){0, 0, motion->width, motion->height},
++				  config.rootcolor, WLR_RENDER_BLEND_MODE_NONE);
++	const int layers[] = {LyrBg,	   LyrBottom, LyrTile,
++						  LyrMaximize, LyrFloat,  LyrFullscreen};
++	bool ok = true;
++	for (unsigned i = 0; ok && i < sizeof(layers) / sizeof(layers[0]); ++i)
++		ok = render_node(&server.layers[layers[i]]->node, 0, 0, motion, pass,
++						 &resources);
++	bool submitted = wlr_render_pass_submit(pass);
++	wsov_release_textures(&resources);
++	return ok && submitted;
++}
++
++static bool composite(struct atlas_workspace_motion *motion,
++					  struct wlr_buffer *target, float progress) {
++	struct wlr_texture *from =
++		wlr_texture_from_buffer(server.renderer, motion->outgoing);
++	struct wlr_texture *to =
++		wlr_texture_from_buffer(server.renderer, motion->incoming);
++	bool ok = false;
++	if (!from || !to)
++		goto end;
++
++	struct wlr_render_pass *pass =
++		wlr_renderer_begin_buffer_pass(server.renderer, target, NULL);
++	if (!pass)
++		goto end;
++	GLuint program = motion_program();
++	struct fx_texture_attribs outgoing, incoming;
++	fx_texture_get_attribs(from, &outgoing);
++	fx_texture_get_attribs(to, &incoming);
++	struct wsov_render_resources resources = {.target = target};
++	wsov_rebind_pass(&resources);
++	if (program && outgoing.target == GL_TEXTURE_2D &&
++		incoming.target == GL_TEXTURE_2D) {
++		static const float vertices[] = {-1, -1, 3, -1, -1, 3};
++		GLuint buffer = 0;
++		glGenBuffers(1, &buffer);
++		glBindBuffer(GL_ARRAY_BUFFER, buffer);
++		glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices,
++					 GL_STREAM_DRAW);
++		glDisable(GL_BLEND);
++		glDisable(GL_SCISSOR_TEST);
++		glViewport(0, 0, motion->width, motion->height);
++		glUseProgram(program);
++		glActiveTexture(GL_TEXTURE0);
++		glBindTexture(GL_TEXTURE_2D, outgoing.tex);
++		glActiveTexture(GL_TEXTURE1);
++		glBindTexture(GL_TEXTURE_2D, incoming.tex);
++		for (int unit = 0; unit < 2; ++unit) {
++			glActiveTexture(GL_TEXTURE0 + unit);
++			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
++			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
++			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
++			glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
++		}
++		glUniform1i(glGetUniformLocation(program, "fromTex"), 0);
++		glUniform1i(glGetUniformLocation(program, "toTex"), 1);
++		glUniform2f(glGetUniformLocation(program, "logicalSize"),
++					motion->geometry.width, motion->geometry.height);
++		glUniform2f(glGetUniformLocation(program, "physicalSize"),
++					motion->width, motion->height);
++		glUniform1i(glGetUniformLocation(program, "effect"), motion->effect);
++		glUniform1f(glGetUniformLocation(program, "timeline"), progress);
++		glUniform1f(glGetUniformLocation(program, "direction"),
++					motion->direction);
++		glEnableVertexAttribArray(0);
++		glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, NULL);
++		glDrawArrays(GL_TRIANGLES, 0, 3);
++		glDisableVertexAttribArray(0);
++		glActiveTexture(GL_TEXTURE1);
++		glBindTexture(GL_TEXTURE_2D, 0);
++		glActiveTexture(GL_TEXTURE0);
++		glBindTexture(GL_TEXTURE_2D, 0);
++		glBindBuffer(GL_ARRAY_BUFFER, 0);
++		glDeleteBuffers(1, &buffer);
++		glUseProgram(0);
++		ok = true;
++	}
++	ok = wlr_render_pass_submit(pass) && ok;
++end:
++	wlr_texture_destroy(from);
++	wlr_texture_destroy(to);
++	return ok;
++}
++
++void atlas_workspace_reset(Monitor *monitor) {
++	struct atlas_workspace_motion *motion = monitor->atlas_motion;
++	if (!motion)
++		return;
++	monitor->atlas_motion = NULL;
++	if (motion->surface)
++		wlr_scene_node_destroy(&motion->surface->node);
++	if (motion->outgoing)
++		wlr_buffer_unlock(motion->outgoing);
++	if (motion->incoming)
++		wlr_buffer_drop(motion->incoming);
++	for (unsigned i = 0; i < 2; ++i)
++		if (motion->result[i])
++			wlr_buffer_drop(motion->result[i]);
++	free(motion);
++}
++
++static bool ignores_pointer(struct wlr_scene_buffer *buffer, double *x,
++							double *y) {
++	return false;
++}
++
++bool atlas_workspace_begin(Monitor *monitor, int direction) {
++	struct atlas_workspace_motion profile = {0};
++	if (!config.animations || server.session_locked ||
++		!monitor->wlr_output->enabled || monitor->isoverview ||
++		monitor->is_ws_overview || !load_motion(&profile))
++		return false;
++
++	float scale = monitor->wlr_output->scale;
++	struct wlr_box geometry = monitor->m;
++	int width = lround(geometry.width * scale);
++	int height = lround(geometry.height * scale);
++	struct atlas_workspace_motion *previous = monitor->atlas_motion;
++	struct wlr_buffer *displayed = NULL;
++	if (previous && previous->renderer == server.renderer &&
++		previous->surface->buffer && previous->width == width &&
++		previous->height == height)
++		displayed = wlr_buffer_lock(previous->surface->buffer);
++	atlas_workspace_reset(monitor);
++
++	struct atlas_workspace_motion *motion = calloc(1, sizeof(*motion));
++	if (!motion) {
++		if (displayed)
++			wlr_buffer_unlock(displayed);
++		return false;
++	}
++	*motion = profile;
++	monitor->atlas_motion = motion;
++	motion->geometry = geometry;
++	motion->renderer = server.renderer;
++	motion->scale = scale;
++	motion->width = width;
++	motion->height = height;
++	motion->direction = direction;
++	motion->outgoing = displayed;
++	if (!motion->outgoing) {
++		struct wlr_buffer *buffer = wsov_create_buffer(width, height);
++		if (!buffer)
++			goto fail;
++		motion->outgoing = wlr_buffer_lock(buffer);
++		wlr_buffer_drop(buffer);
++		if (!capture(motion, motion->outgoing))
++			goto fail;
++	}
++	motion->incoming = wsov_create_buffer(width, height);
++	if (!motion->incoming)
++		goto fail;
++	motion->surface = wlr_scene_buffer_create(server.layers[LyrTop], NULL);
++	if (!motion->surface)
++		goto fail;
++	wlr_scene_node_lower_to_bottom(&motion->surface->node);
++	motion->surface->point_accepts_input = ignores_pointer;
++	wlr_scene_node_set_position(&motion->surface->node, geometry.x, geometry.y);
++	wlr_scene_buffer_set_dest_size(motion->surface, geometry.width,
++								   geometry.height);
++	motion->start = now_ms();
++	wlr_output_schedule_frame(monitor->wlr_output);
++	return true;
++
++fail:
++	wlr_log(WLR_ERROR, "Atlas workspace capture failed, using native motion");
++	atlas_workspace_reset(monitor);
++	return false;
++}
++
++void atlas_workspace_frame(Monitor *monitor) {
++	struct atlas_workspace_motion *motion = monitor->atlas_motion;
++	if (!motion)
++		return;
++	double progress = (now_ms() - motion->start) / motion->duration;
++	if (progress >= 1 || server.session_locked || !config.animations ||
++		monitor->isoverview || monitor->is_ws_overview ||
++		motion->renderer != server.renderer ||
++		motion->scale != monitor->wlr_output->scale ||
++		memcmp(&motion->geometry, &monitor->m, sizeof(monitor->m)) != 0) {
++		atlas_workspace_reset(monitor);
++		return;
++	}
++	const int slot =
++		motion->surface->buffer == motion->result[0] && motion->result[0] ? 1
++																		  : 0;
++	if (motion->result[slot] && motion->result[slot]->n_locks != 0) {
++		wlr_buffer_drop(motion->result[slot]);
++		motion->result[slot] = NULL;
++	}
++	if (!motion->result[slot])
++		motion->result[slot] =
++			wsov_create_buffer(motion->width, motion->height);
++	if (!motion->result[slot] || !capture(motion, motion->incoming) ||
++		!composite(motion, motion->result[slot], progress)) {
++		wlr_log(
++			WLR_ERROR,
++			"Atlas workspace renderer failed, completing the native switch");
++		atlas_workspace_reset(monitor);
++		return;
++	}
++	// An incoming fullscreen stays above the top layer in the native stack.
++	Client *focused = client_focus_top(monitor);
++	struct wlr_scene_tree *layer =
++		server
++			.layers[focused && focused->isfullscreen ? LyrFullscreen : LyrTop];
++	if (motion->surface->node.parent != layer)
++		wlr_scene_node_reparent(&motion->surface->node, layer);
++	if (layer == server.layers[LyrTop])
++		wlr_scene_node_lower_to_bottom(&motion->surface->node);
++	else
++		wlr_scene_node_raise_to_top(&motion->surface->node);
++	wlr_scene_buffer_set_buffer(motion->surface, motion->result[slot]);
++	wlr_output_schedule_frame(monitor->wlr_output);
++}
+diff --git a/src/manage/client.c b/src/manage/client.c
+index 1a54f2c..76b918e 100644
+--- a/src/manage/client.c
++++ b/src/manage/client.c
+@@ -1,3 +1,4 @@
++#include "mango/animation/atlas_workspace.h"
+ #include "mango/manage/client.h"
+ #include "mango/animation/client.h"
+ #include "mango/manage/drag_drop.h"
+@@ -3262,6 +3263,16 @@ void client_view_on_monitor(const Arg *arg, bool want_animation, Monitor *m,
+ 		return;
+ 	}
+ 
++	uint32_t from_tags = m->tagset[m->seltags];
++	uint32_t to_tags = arg->ui == UINT32_MAX ? m->tagset[m->seltags ^ 1] : arg->ui & TAGMASK;
++	if (want_animation && from_tags != to_tags && from_tags && to_tags &&
++	    !(from_tags & (from_tags - 1)) && !(to_tags & (to_tags - 1)) &&
++	    !(arg->ui != UINT32_MAX && (arg->ui & TAG0_MASK)) &&
++	    !(from_tags & TAG0_MASK) && atlas_workspace_begin(m, to_tags > from_tags ? 1 : -1))
++		want_animation = false;
++	else if (from_tags != to_tags)
++		atlas_workspace_reset(m);
++
+ 	if (arg->ui == UINT32_MAX) {
+ 		if (m->tagset[0] != m->tagset[1]) {
+ 			m->pertag->prevtag = get_tags_first_tag_num(m->tagset[m->seltags]);
+diff --git a/src/manage/misc.c b/src/manage/misc.c
+index e7042a2..a285696 100644
+--- a/src/manage/misc.c
++++ b/src/manage/misc.c
+@@ -1,3 +1,4 @@
++#include "mango/animation/atlas_workspace.h"
+ #include "mango/manage/misc.h"
+ #include "mango/common/log.h"
+ #include "mango/common/scene_node.h"
+@@ -580,6 +581,9 @@ void handle_new_session_lock(struct wl_listener *listener, void *data) {
+ 	lock->scene = wlr_scene_tree_create(server.layers[LyrBlock]);
+ 	server.current_lock = lock->lock = session_lock;
+ 	server.session_locked = 1;
++	Monitor *monitor;
++	wl_list_for_each(monitor, &server.monitors, link)
++		atlas_workspace_reset(monitor);
+ 
+ 	LISTEN(&session_lock->events.new_surface, &lock->new_surface,
+ 		   handle_session_lock_new_surface);
+diff --git a/src/manage/monitor.c b/src/manage/monitor.c
+index e90f11b..978a052 100644
+--- a/src/manage/monitor.c
++++ b/src/manage/monitor.c
+@@ -1,3 +1,4 @@
++#include "mango/animation/atlas_workspace.h"
+ #include "mango/manage/monitor.h"
+ #include "mango/animation/client.h"
+ #include "mango/animation/common.h"
+@@ -918,6 +919,7 @@ void handle_output_destroy(struct wl_listener *listener, void *data) {
+ 	/* Disconnect the output from the scene before restoring visibility for
+ 	 * workspace overview. Otherwise, revealing clients can send enter events
+ 	 * to an output that is already being destroyed. */
++	atlas_workspace_reset(m);
+ 	wlr_scene_output_destroy(m->scene_output);
+ 	m->scene_output = NULL;
+ 
+@@ -1462,6 +1464,7 @@ void handle_output_frame(struct wl_listener *listener, void *data) {
+ 	if (workspace_overview_is_active())
+ 		workspace_overview_prepare_output_frame(m);
+ 
++	atlas_workspace_frame(m);
+ 	mango_scene_output_commit(m->scene_output, &m->pending);
+ 
+ skip:
+@@ -1519,6 +1522,8 @@ static void do_renderer_recreate(void *data) {
+ 	struct Monitor *m = NULL;
+ 
+ 	server.recreate_renderer_source = NULL;
++	wl_list_for_each(m, &server.monitors, link)
++		atlas_workspace_reset(m);
+ 
+ 	if (!(server.renderer = fx_renderer_create(server.backend)))
+ 		die("couldn't recreate renderer");

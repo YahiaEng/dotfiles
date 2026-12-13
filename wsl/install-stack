@@ -47,11 +47,15 @@ if ! command -v wslpath >/dev/null || [[ ! -x /mnt/c/Windows/System32/WindowsPow
     echo 'Weaselway needs WSLg, Windows interop and the Windows C: drive mounted at /mnt/c.' >&2
     exit 1
 fi
-# Save the baseline before pacman runs so an interrupted upgrade can
-# restore the patched packages on the next run.
+# Record installed patched versions before pacman runs. Provision or repair
+# the stack after the package upgrade has selected the final versions.
 mkdir -p "$state_dir"
 exec 9>"$state_dir/dotfiles-install.lock"
 flock 9
+if [[ "${1:-}" == --remember ]]; then
+    if [[ ! -e "$versions_file" ]] && stack_current; then record_versions; fi
+    exit 0
+fi
 if [[ "${1:-}" != --refresh ]] && stack_current; then
     if [[ ! -e "$versions_file" ]]; then
         record_versions

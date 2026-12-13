@@ -148,10 +148,11 @@ Singleton {
         AboutPage {}
     }
 
-    // Index-locked to PageRegistry.pages, in the identical order documented
-    // there: [Appearance, Wallpaper, Bar, Audio, Network, Connected
-    // devices, Display, Input, Window manager, Notifications, Session,
-    // Apps, Services, Language & region, Updates, About].
+    readonly property Component overviewComp: Component {
+        OverviewPage {}
+    }
+
+    // Index-locked to PageRegistry.pages.
     readonly property list<Component> comps: [
         appearanceComp,
         wallpaperComp,
@@ -171,7 +172,8 @@ Singleton {
         packagesComp,
         virtualizationComp,
         checkpointsComp,
-        aboutComp
+        aboutComp,
+        overviewComp
     ]
 
     // Index-locked to `comps` above (and therefore to `PageRegistry.pages`
@@ -198,7 +200,8 @@ Singleton {
         "packages",
         "virtualization",
         "checkpoints",
-        "about"
+        "about",
+        "overview"
     ]
 
     Component.onCompleted: {

@@ -336,12 +336,11 @@ Item {
         anchors.fill: parent
         visible: root.captureState === "pending"
 
-        Text {
+        ShellText {
             id: pendingGlyph
             anchors.centerIn: parent
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
-            text: "progress_activity"
+            symbol: "progress_activity"
             color: root.stateColour("pending")
 
             // The same corrected ambient loop-period token the wifi scan
@@ -429,17 +428,16 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     id: previewGlyph
                     anchors.centerIn: parent
                     visible: appIcon.status !== Image.Ready
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd
-                    text: root.captureEnabled ? "visibility_off" : "web_asset"
+                    symbol: root.captureEnabled ? "visibility_off" : "web_asset"
                     color: root.captureEnabled ? root.stateColour("failed") : Colours.onSurfaceVariant
                 }
             }
-            Text {
+            ShellText {
                 id: identityTitle
                 visible: identityCard.canShowTitle
                 width: parent.width
@@ -453,7 +451,7 @@ Item {
                 font.pixelSize: Design.fontBody
                 color: Colours.onSurface
             }
-            Text {
+            ShellText {
                 id: failedReason
                 visible: identityCard.canShowReason
                 width: parent.width

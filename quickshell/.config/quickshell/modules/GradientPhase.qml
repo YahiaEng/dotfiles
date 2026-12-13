@@ -38,16 +38,27 @@ Singleton {
     // Only the slow accent sweep is sampled. Panel transitions and pointer
     // feedback keep using the display's native animation clock.
     property real phase: 0
+    property bool suspended: false
+    property var consumers: []
+
+    function setVisible(surface, visible) {
+        const registered = consumers.includes(surface);
+        if (registered === visible)
+            return;
+        consumers = visible ? consumers.concat(surface) : consumers.filter(item => item !== surface);
+    }
+
     ElapsedTimer { id: elapsed }
     Timer {
+        property real startPhase: 0
         interval: Quickshell.env("QUICKSHELL_SOFTWARE_RENDERING") === "1" ? 50 : 33
         repeat: true
         running: Motion.motionEnabled && Motion.borderRotateDuration > 0
-            && Prefs.getValue("bar.layout") === "rails" && Prefs.getValue("edgeBar.style") !== "off"
-        onRunningChanged: {
+            && !root.suspended && root.consumers.length > 0
+        onRunningChanged: if (running) {
+            startPhase = root.phase;
             elapsed.restartMs();
-            root.phase = 0;
         }
-        onTriggered: root.phase = (elapsed.elapsedMs() % Motion.borderRotateDuration) / Motion.borderRotateDuration
+        onTriggered: root.phase = (startPhase + elapsed.elapsedMs() / Motion.borderRotateDuration) % 1
     }
 }

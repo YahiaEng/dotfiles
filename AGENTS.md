@@ -79,8 +79,10 @@ Default section order:
 - This checkout serves physical Arch and Arch WSL2 with Weaselway. Hyprland is the default session. Mango, Niri, and Umbriel are optional native sessions.
 - Inspect `git status --short` first and preserve existing edits. Scope commits to the requested changes.
 - `install.sh` and `stow.sh` own shared onboarding. Run `./install.sh --plan` to inspect platform selection without sudo. Edit configuration in its Stow package and keep generated and host-local state outside Git.
+- Stow initializes the first Zen profile when Zen is installed and configures the Atlas notification hook for Codex. Existing Zen profiles and explicit Codex notification commands take precedence.
 - Keep preset and wallpaper-derived theming on the shared pipeline. The theme engine stages and commits its output under `~/.local/state/theme/`.
 - DOX owns active project instructions. The historical GSD records remain in `.planning/`. When a task is accepted, record the outcome, evidence, and open checks in the relevant verification record.
+- At each completed task or milestone, update the relevant DOX and verification records, then commit and push the verified project changes.
 - `.agents/skills/` is the canonical project skill library. `CLAUDE.md` imports this rail for Claude compatibility, and `.claude/` carries Claude-specific configuration and links to the shared skills.
 - For smaller app packages outside the index, use this rail for Stow ownership and the theme engine’s contract for generated appearance.
 

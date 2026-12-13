@@ -1,0 +1,194 @@
+#!/usr/bin/env python3
+"""Provision Zen's first Atlas profile with the signed Zen Internet addon."""
+import configparser
+import hashlib
+import json
+import os
+from pathlib import Path
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from urllib.request import urlopen
+
+ADDON_ID = "{91aa3897-2634-4a8a-9092-279db23a7689}"
+ADDON_URL = "https://addons.mozilla.org/firefox/downloads/file/4854703/zen_internet-3.2.0.xpi"
+ADDON_HASH = "78410e877277913f19bdcdf8ca138e08dff758fd8b9ed99d67c52681e581fd19"
+DEFAULTS = {
+    "toolkit.legacyUserProfileCustomizations.stylesheets": True,
+    "zen.widget.linux.transparency": True,
+    "browser.tabs.allow_transparent_browser": True,
+}
+
+
+class Marionette:
+    def __init__(self, connection):
+        self.connection = connection
+        self.stream = connection.makefile("rb")
+        self.sequence = 0
+        self.receive()
+        self.call("WebDriver:NewSession", {"capabilities": {"alwaysMatch": {}}})
+
+    def receive(self):
+        length = bytearray()
+        while (byte := self.stream.read(1)) != b":":
+            if not byte:
+                raise EOFError("Zen closed its setup connection")
+            length.extend(byte)
+        return json.loads(self.stream.read(int(length)))
+
+    def call(self, command, params=None):
+        self.sequence += 1
+        payload = json.dumps([0, self.sequence, command, params or {}]).encode()
+        self.connection.sendall(str(len(payload)).encode() + b":" + payload)
+        _, _, error, result = self.receive()
+        if error:
+            raise RuntimeError(f"{command}: {error['message']}")
+        return result
+
+    def script(self, code, *args, asynchronous=False):
+        method = "ExecuteAsyncScript" if asynchronous else "ExecuteScript"
+        return self.call("WebDriver:" + method, {"script": code, "args": list(args)})["value"]
+
+
+def configure_addon(browser, addon):
+    installed = browser.call("Addon:Install", {"path": str(addon), "temporary": False})
+    if installed["value"] != ADDON_ID:
+        raise RuntimeError("Zen Internet addon ID did not match")
+    browser.call("Marionette:SetContext", {"value": "chrome"})
+    url = browser.script("""
+        const { ExtensionParent } = ChromeUtils.importESModule("resource://gre/modules/ExtensionParent.sys.mjs");
+        const extension = ExtensionParent.GlobalManager.getExtension(arguments[0]);
+        return extension?.baseURI.resolve("data-viewer/data-viewer.html");
+        """, ADDON_ID)
+    if not url:
+        raise RuntimeError("Zen Internet did not start")
+    browser.call("Marionette:SetContext", {"value": "content"})
+    browser.call("WebDriver:Navigate", {"url": url})
+    verified = browser.script("""
+        const done = arguments[arguments.length - 1];
+        (async () => {
+            const key = "transparentZenSettings";
+            const selected = {
+                enableStyling: true, forceStyling: false, disableHover: true, disableFooter: true
+            };
+            const current = await browser.storage.local.get(key);
+            await browser.storage.local.set({ [key]: { ...current[key], ...selected } });
+            const stored = (await browser.storage.local.get(key))[key];
+            return Object.entries(selected).every(([name, value]) => stored[name] === value);
+        })().then(done, () => done(false));
+        """, asynchronous=True)
+    if not verified:
+        raise RuntimeError("Zen Internet settings did not save")
+    browser.call("WebDriver:Navigate", {"url": "about:blank"})
+
+
+def write_preferences(path, values):
+    path.write_text("".join(f"user_pref({json.dumps(key)}, {json.dumps(value)});\n"
+                            for key, value in values.items()))
+
+
+def seed(staging):
+    settings = staging / "config"
+    browser_root = settings / "zen"
+    env = os.environ | {
+        "HOME": str(staging), "XDG_CONFIG_HOME": str(settings),
+        "XDG_CACHE_HOME": str(staging / "cache"), "XDG_DATA_HOME": str(staging / "data"),
+        "MOZ_HEADLESS": "1", "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1",
+    }
+    addon = staging / "zen-internet.xpi"
+    with urlopen(ADDON_URL, timeout=20) as response:
+        data = response.read(16 * 1024 * 1024)
+    if hashlib.sha256(data).hexdigest() != ADDON_HASH:
+        raise RuntimeError("Zen Internet download did not match its pinned hash")
+    addon.write_bytes(data)
+    with (staging / "zen.log").open("w") as log:
+        subprocess.run(["zen-browser", "--no-remote", "-CreateProfile", "Atlas"],
+                       env=env, stdout=log, stderr=log, check=True, timeout=20)
+        profiles = configparser.ConfigParser(interpolation=None)
+        profiles.read(browser_root / "profiles.ini")
+        profile = browser_root / profiles["Profile0"]["Path"]
+        user_js = profile / "user.js"
+        with socket.socket() as port:
+            port.bind(("127.0.0.1", 0))
+            number = port.getsockname()[1]
+        write_preferences(user_js, DEFAULTS | {
+            "marionette.port": number,
+            "browser.shell.checkDefaultBrowser": False,
+            "browser.aboutwelcome.enabled": False,
+            "zen.welcome-screen.seen": True,
+        })
+        process = subprocess.Popen(
+            ["zen-browser", "--no-remote", "-P", "Atlas", "--marionette", "about:blank"],
+            env=env, stdout=log, stderr=log)
+        try:
+            for _ in range(140):
+                try:
+                    connection = socket.create_connection(("127.0.0.1", number), timeout=0.2)
+                    break
+                except OSError:
+                    if process.poll() is not None:
+                        raise RuntimeError("Zen exited during initial setup") from None
+                    time.sleep(0.1)
+            else:
+                raise RuntimeError("Zen did not start its setup connection")
+            with connection:
+                connection.settimeout(30)
+                browser = Marionette(connection)
+                configure_addon(browser, addon)
+                browser.call("Marionette:Quit", {"flags": ["eAttemptQuit"]})
+                browser.stream.close()
+            if process.wait(timeout=20):
+                raise RuntimeError("Zen returned an error while saving the initial profile")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+    write_preferences(user_js, DEFAULTS)
+    prefs = profile / "prefs.js"
+    temporary = ("marionette.", "browser.shell.checkDefaultBrowser",
+                 "browser.aboutwelcome.enabled", "zen.welcome-screen.seen")
+    lines = [line for line in prefs.read_text().splitlines(keepends=True)
+             if not line.startswith(tuple(f'user_pref("{key}' for key in temporary))]
+    prefs.write_text("".join(lines))
+    (profile / "sessionstore.jsonlz4").unlink(missing_ok=True)
+    if (profile / "sessionstore-backups").is_dir():
+        shutil.rmtree(profile / "sessionstore-backups")
+    return profile
+
+
+def main():
+    home = Path.home()
+    config = Path(os.environ.get("XDG_CONFIG_HOME") or home / ".config")
+    dest = config / "zen"
+    if has_files(dest) or has_files(home / ".zen"):
+        return
+    config.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".atlas-zen-", dir=config) as temporary:
+        profile = seed(Path(temporary))
+        chrome = profile / "chrome"
+        chrome.mkdir(exist_ok=True)
+        (chrome / "userChrome.css").symlink_to(home / ".local/state/theme/zen-userchrome.css")
+        if has_files(dest):
+            return
+        profile.parent.rename(dest)
+    print("  Initialized the Atlas Zen profile and Zen Internet defaults.")
+
+
+def has_files(path):
+    return path.is_symlink() or (path.exists() and (not path.is_dir() or any(path.iterdir())))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, EOFError, ValueError, RuntimeError, KeyError, subprocess.SubprocessError) as error:
+        print(f"Zen first run: {error}", file=sys.stderr)
+        sys.exit(1)

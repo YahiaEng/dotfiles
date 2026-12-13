@@ -101,6 +101,7 @@ if [[ -n "$EXTRA_SESSION" ]]; then
     fi
     if "$PLAN_ONLY"; then
         printf 'Environment: Native Arch\nSession: %s\nPacman: %s\nAUR: %s\n' "$EXTRA_SESSION" "${packages[*]}" "${aur[*]}"
+        echo "Build the pinned Atlas compositor for $EXTRA_SESSION."
         exit 0
     fi
     [[ -x "$HOME/.config/hypr/scripts/atlas-session-start" ]] || { echo 'Install and stow the shared desktop first.' >&2; exit 1; }
@@ -118,6 +119,7 @@ if [[ -n "$EXTRA_SESSION" ]]; then
     stow --no-folding --restow --dir "$REPO_DIR" --target "$HOME" "$EXTRA_SESSION"
     sudo install -Dm644 "$REPO_DIR/system/usr/share/wayland-sessions/$EXTRA_SESSION-atlas.desktop" \
         "/usr/share/wayland-sessions/$EXTRA_SESSION-atlas.desktop"
+    "$REPO_DIR/system/atlas-cursor/install" "$EXTRA_SESSION"
     systemctl --user daemon-reload
     exit 0
 fi
@@ -134,7 +136,7 @@ if "$NIRI_ONLY"; then
     niri_packages=(niri xwayland-satellite xdg-desktop-portal-gnome swayidle python-gobject)
     if "$PLAN_ONLY"; then
         printf 'Environment: Native Arch\nPacman: %s\n' "${niri_packages[*]}"
-        echo 'Link the Niri dotfiles and install the Niri (dotfiles, UWSM) login session.'
+        echo 'Link the Niri dotfiles and install the Atlas and stock recovery login sessions.'
         exit 0
     fi
     if (( EUID == 0 )) || ! grep -qx 'ID=arch' /etc/os-release || [[ "$(uname -m)" != x86_64 ]]; then
@@ -153,7 +155,8 @@ if "$NIRI_ONLY"; then
     sudo install -Dm644 "$REPO_DIR/system/usr/share/wayland-sessions/niri-dotfiles.desktop" \
         /usr/share/wayland-sessions/niri-dotfiles.desktop
     systemctl --user daemon-reload
-    echo 'Select Niri (dotfiles, UWSM) at login, or run uwsm start -e -D niri -- niri --session from a TTY.'
+    "$REPO_DIR/system/atlas-cursor/install" niri
+    echo 'Select Niri (dotfiles, UWSM) at login.'
     exit 0
 fi
 
@@ -193,6 +196,7 @@ PACMAN_PKGS=(
 
     # Terminal
     kitty
+    foot
 
     # Shell — both interactive (via kitty.conf) and login. Was fish-for-kitty
     # with zsh as the login shell under D-08/D-12; zsh was removed from repo
@@ -265,15 +269,10 @@ PACMAN_PKGS=(
     fzf
     chafa
     imagemagick
-    # python-pillow: fastfetch-sprites.py's Pillow dependency (quick task
-    # 260818-srl). Official `extra`-repo pacman package, confirmed via
-    # `pacman -Si python-pillow` before this line was added — not AUR, no
-    # build recipe (T-srl-04). Without it a fresh install silently gets
-    # ASCII-only fastfetch logos forever, with no diagnostic (the fish
-    # selector degrades gracefully to themed ASCII when a sprite GIF is
-    # missing, per its own T-srl-01 validation — but the sprite feature
-    # itself would never work).
     python-pillow
+    python-cairo
+    librsvg
+    xorg-xrdb
     python-recurring-ical-events
     jq
     psmisc
@@ -328,17 +327,22 @@ PACMAN_PKGS=(
     upower
 
     # Fonts
+    adwaita-fonts
+    inter-font
     otf-firamono-nerd
     ttf-firacode-nerd
+    ttf-carlito
+    ttf-liberation
     noto-fonts
     noto-fonts-emoji
     noto-fonts-cjk
+    inter-font
+    ttf-ibm-plex
     otf-font-awesome
 
     # File manager
-    thunar
-    thunar-archive-plugin
-    thunar-volman
+    luciole
+    python-tomlkit
     tumbler
     gvfs
     gvfs-mtp
@@ -357,6 +361,7 @@ PACMAN_PKGS=(
     # Qt Wayland
     qt5-wayland
     qt6-wayland
+    kvantum
 
     # Qt image format plugins — REQUIRED for .webp wallpapers to render in
     # the Quickshell shell. Without it qt6-base ships only gif/ico/jpeg/svg
@@ -668,49 +673,6 @@ AUR_PKGS=(
     # wallpaper in ~/Pictures/Wallpapers/<theme>/live/ has nothing to play
     # it without this binary; libmpv arrives transitively.
     mpvpaper
-
-    # Cursor theme, hyprcursor half (D-32, package half — Phase 17 plan
-    # 04). Hard dependency: verify_packages() covers it automatically via
-    # the VERIFY_PKGS union below, same as every other AUR entry in this
-    # array. Legitimacy audit (17-RESEARCH.md §"Package Legitimacy
-    # Audit"): verdict OK, AUR first submitted 2024-03-14, last modified
-    # 2024-03-24, 7 votes, upstream github.com/ndom91/rose-pine-hyprcursor,
-    # already installed and verified on the reference host at
-    # v0.3.2.r0.d2c0e680-1. Consumed by env.lua's HYPRCURSOR_THEME
-    # (plan 05, option-c) — the pin and this entry must be removed
-    # together or not at all, out of the criterion-3 cut sweep's scope
-    # (17-06, D-38).
-    rose-pine-hyprcursor
-
-    # Cursor theme, XCursor half (D-32, option-c — Phase 17 plan 05, human
-    # package-legitimacy checkpoint approved). Provides the XCursor-format
-    # sibling of rose-pine-hyprcursor directly above — both are the same
-    # BreezeX-remixed-to-Rose-Pine shape family (rose-pine-hyprcursor's
-    # own manifest.hl description names this), so native Wayland clients
-    # (via HYPRCURSOR_THEME) and XWayland/GTK clients (via XCURSOR_THEME
-    # and gtk-cursor-theme-name) render matching shapes and colors instead
-    # of two unrelated themes. Legitimacy audit (live, this session): AUR
-    # first submitted 2024-01-11, last modified 2024-01-12, 9 votes/1.38
-    # popularity, maintainer That1Calculator, not out-of-date; upstream
-    # github.com/rose-pine/cursors (renamed from .../cursor — GitHub's own
-    # repo-rename redirect, confirmed via the numeric repo ID, not a
-    # hijack), 184 stars, pushed 2026-06-24, not archived. PKGBUILD read
-    # line by line: downloads two pinned-sha256 upstream release assets
-    # and copies them verbatim into /usr/share/icons — no build step. The
-    # pinned sha256 was independently re-derived from the real upstream
-    # asset and matched exactly. Installed directory names are
-    # BreezeX-RosePine-Linux and BreezeX-RosePineDawn-Linux — NOT the
-    # package name; verified present on disk before this entry landed.
-    # Only the -Linux (dark) variant is consumed anywhere in this repo —
-    # the -Dawn (light) variant is NOT wired to theme mode (see
-    # generate.sh's own D-07 note: cursor is a mode-orthogonal axis
-    # already, matching font/icon-theme's existing pattern; wiring a
-    # light-mode cursor swap is a new capability this plan does not add).
-    # Replaces bibata-cursor-theme (D-32 supersedes it; nothing in this
-    # repo names Bibata-Modern-Classic any more after plan 05 — removed
-    # from AUR_PKGS in the same commit as this addition, not left as dead
-    # weight).
-    rose-pine-cursor
 )
 
 # These optional icons are shared by full native and WSL installs.
@@ -1417,6 +1379,9 @@ if "$PLAN_ONLY"; then
     if ! "$GAMING_ONLY"; then
         echo "Checkpoints: create a protected baseline and enable pre-transaction snapshots and daily cleanup."
     fi
+    if ! "$CORE_ONLY" && ! "$GAMING_ONLY"; then
+        echo "Build the pinned Hyprland Atlas session alongside the stock recovery session."
+    fi
     if [[ "$PLATFORM" == wsl ]]; then
         if ! "$CORE_ONLY"; then
             if "$REPO_DIR/wsl/install-stack" --check; then
@@ -1455,7 +1420,7 @@ fi
 enable_multilib
 
 if [[ "$PLATFORM" == wsl ]] && ! "$CORE_ONLY"; then
-    "$REPO_DIR/wsl/install-stack"
+    "$REPO_DIR/wsl/install-stack" --remember
 fi
 
 if "$GAMING_ONLY"; then
@@ -1470,6 +1435,7 @@ else
     section_core_rice
     section_security
     if ! "$CORE_ONLY"; then
+        "$REPO_DIR/system/atlas-cursor/install" hyprland
         if [[ "$PLATFORM" == wsl ]]; then
             section_wsl
         else
@@ -1492,5 +1458,5 @@ if [[ "$PLATFORM" == wsl ]]; then
         echo "Open Arch Linux (Hyprland) from the Windows Start menu."
     fi
 elif ! "$CORE_ONLY" && ! "$GAMING_ONLY"; then
-    echo "Select Hyprland (uwsm-managed) in your display manager or run uwsm start hyprland-uwsm.desktop from a TTY."
+    echo "Select Hyprland (Atlas cursor) in your display manager. Hyprland (uwsm-managed) starts the stock compositor."
 fi

@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="A handheld RPG refinement study for the existing Pixel Quest desktop."
+    />
+    <title>Pixel Quest — Refinement Study</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23222d25' d='M3 0h18v3h3v18h-3v3H3v-3H0V3h3z'/%3E%3Cpath fill='%23efd283' d='M9 4h6v5h5v6h-5v5H9v-5H4V9h5z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="icons.js"></script>
+    <script defer src="study.js"></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <a class="brand" href="#top"
+        ><span class="quest-mark" aria-hidden="true"></span> Pixel Quest
+        <span class="brand-detail">Atlas Shell</span></a
+      >
+      <nav aria-label="Page sections">
+        <a href="#prototype">Compare</a><a href="#details">Details</a
+        ><a href="#wallpapers">Wallpapers</a>
+      </nav>
+    </header>
+    <main id="top" class="wrap">
+      <section class="intro" aria-labelledby="title">
+        <div>
+          <p class="eyebrow">Desktop refinement study</p>
+          <h1 id="title">Pixel Quest</h1>
+        </div>
+        <p>
+          Refine the desktop around the feel of a handheld RPG. Three stepped
+          HUD sections, a tiled bottom rail, and dialogue-style panels stay the
+          foundation. Larger type, purpose-drawn status glyphs, and stronger
+          selected states carry the detail.
+        </p>
+      </section>
+
+      <article
+        class="prototype"
+        id="prototype"
+        aria-labelledby="prototype-title"
+      >
+        <header class="prototype-header">
+          <div>
+            <p class="eyebrow">Same desktop, two passes</p>
+            <h2 id="prototype-title">HUD &amp; edge rail</h2>
+          </div>
+          <div class="view-options">
+            <div
+              class="segmented"
+              id="version-picker"
+              role="group"
+              aria-label="Desktop version"
+            >
+              <button type="button" data-version="current" aria-pressed="false">
+                Current capture
+              </button>
+              <button type="button" data-version="refined" aria-pressed="true">
+                Refined prototype
+              </button>
+            </div>
+            <button type="button" id="wide-view" aria-pressed="false">
+              Expand
+            </button>
+          </div>
+        </header>
+        <div
+          class="surface-picker"
+          id="surface-picker"
+          role="group"
+          aria-label="Desktop surfaces"
+        ></div>
+        <div
+          id="stage"
+          class="stage"
+          tabindex="0"
+          aria-label="Pixel Quest desktop preview"
+        ></div>
+        <footer class="prototype-footer">
+          <div>
+            <strong id="surface-title">Desktop</strong>
+            <p id="surface-note"></p>
+          </div>
+          <div
+            class="segmented wallpaper-picker"
+            id="wallpaper-picker"
+            role="group"
+            aria-label="Prototype wallpaper"
+          >
+            <button type="button" data-wallpaper="dark" aria-pressed="true">
+              Dusk
+            </button>
+            <button type="button" data-wallpaper="light" aria-pressed="false">
+              Daylight
+            </button>
+          </div>
+        </footer>
+      </article>
+
+      <section class="details" id="details" aria-labelledby="details-title">
+        <header class="section-intro">
+          <div>
+            <p class="eyebrow">Controls at scale</p>
+            <h2 id="details-title">The small details do the work.</h2>
+          </div>
+          <p>
+            Pixel Quest gets its own frame, device symbols, and selection
+            language. The chrome stays crisp when the wallpaper is busy and the
+            controls have room to breathe.
+          </p>
+        </header>
+        <div class="specimens">
+          <article class="spec">
+            <p class="eyebrow">Status glyphs / 24 px</p>
+            <div class="icon-grid" id="icon-grid"></div>
+            <div class="clock-spec">
+              <div id="clock-chip"></div>
+              <div>
+                <b>Clock and update badge</b>
+                <p>
+                  Clock digits sit beside a separate face. The update count has
+                  space beside its download tray.
+                </p>
+              </div>
+            </div>
+          </article>
+          <article class="spec type-spec">
+            <p class="eyebrow">Handheld type / mixed case</p>
+            <div class="type-title">
+              <span>Field Journal</span><small>24 px / bold</small>
+            </div>
+            <div class="type-body">
+              <span>Connected to Camp Wi-Fi</span><small>18 px / body</small>
+            </div>
+            <div class="type-label">
+              <span>System updates ready</span><small>16 px / controls</small>
+            </div>
+            <div class="type-data">
+              <span>21:48 &nbsp; 68%</span><small>18 px / fixed width</small>
+            </div>
+            <p>
+              Pixeloid Sans gives menu text a handheld voice. IBM Plex Mono
+              keeps time and measurements aligned.
+            </p>
+          </article>
+        </div>
+        <div class="design-notes">
+          <article>
+            <h3>Keep the three HUD sections</h3>
+            <p>
+              Resources, workspaces, and system controls keep their own
+              positions. Numbered workspace keys have a recessed rim and a
+              filled selected state.
+            </p>
+          </article>
+          <article>
+            <h3>Make focus easy to follow</h3>
+            <p>
+              A square-cornered selector and a small triangle mark the active
+              menu entry. The launcher opens on categories and keeps search
+              within reach.
+            </p>
+          </article>
+          <article>
+            <h3>Give each control its own space</h3>
+            <p>
+              Wi-Fi, Ethernet, sound, updates, notifications, and time stay
+              separate in the HUD. Their popouts repeat the same glyphs with
+              written states.
+            </p>
+          </article>
+        </div>
+      </section>
+
+      <section
+        class="wallpapers"
+        id="wallpapers"
+        aria-labelledby="wallpaper-title"
+      >
+        <header class="section-intro">
+          <div>
+            <p class="eyebrow">Community artwork · 5120 × 2880</p>
+            <h2 id="wallpaper-title">Arborealis</h2>
+          </div>
+          <p>
+            chjones shared both landscape versions in the KDE Plasma wallpaper
+            competition. The current captures and the refined prototype use the
+            same dusk backdrop for comparison.
+            <a
+              href="https://discuss.kde.org/t/arborealis-wallpaper-submission/4145"
+              >Original submission</a
+            >
+          </p>
+        </header>
+        <div class="wallpaper-grid">
+          <figure>
+            <img
+              src="assets/arborealis-dark.png"
+              alt="Pixel-art forest at dusk from the Arborealis series"
+              width="5120"
+              height="2880"
+              loading="lazy"
+            />
+            <figcaption>
+              <strong>Dusk</strong
+              ><a href="assets/arborealis-dark.png" download
+                >Download original PNG</a
+              >
+            </figcaption>
+          </figure>
+          <figure>
+            <img
+              src="assets/arborealis-light.png"
+              alt="Pixel-art forest in daylight from the Arborealis series"
+              width="5120"
+              height="2880"
+              loading="lazy"
+            />
+            <figcaption>
+              <strong>Daylight</strong
+              ><a href="assets/arborealis-light.png" download
+                >Download original PNG</a
+              >
+            </figcaption>
+          </figure>
+        </div>
+        <p class="credit">
+          Arborealis by chjones ·
+          <a href="https://creativecommons.org/licenses/by-sa/4.0/"
+            >CC BY-SA 4.0</a
+          >
+          ·
+          <a
+            href="https://discuss.kde.org/t/wallpaper-competition-announcement/3773"
+            >KDE competition terms</a
+          >
+        </p>
+      </section>
+    </main>
+    <footer class="site-footer wrap">
+      <span>Pixel Quest · Atlas Shell</span
+      ><span>Current shell captures and an interactive design prototype</span
+      ><a href="#top">Back to top</a>
+    </footer>
+  </body>
+</html>

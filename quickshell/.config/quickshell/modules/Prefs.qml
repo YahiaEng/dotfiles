@@ -36,6 +36,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "bar"
+import "bar/questTerrain.js" as QuestTerrain
 
 Singleton {
     id: root
@@ -72,6 +73,9 @@ Singleton {
         // six per-capsule visibility toggles, consumed at
         // BarEntryModel.capsulesForZone()'s own single filter point.
         "bar.autoHideOnIdle",
+        "bar.rpgBottomBar",
+        "bar.questRailDesign",
+        "bar.animateBottomBar",
         "bar.shape",
         "bar.capsules.launcher",
         "bar.capsules.workspaces",
@@ -295,6 +299,8 @@ Singleton {
         "sound.volume",
         "quick.controls",
         "desktop.widgets",
+        "desktop.cabinetPins",
+        "desktop.paperNotes",
         "weather.pin",
         "weather.corners",
         "appearance.staticArtwork",
@@ -320,7 +326,8 @@ Singleton {
         // Catalogue rail. Same clamp shape as `packages.sidebarWidth`.
         "appearance.iconsRailWidth",
         "appearance.fontsRailWidth",
-        "appearance.catalogueLeftWidth"
+        "appearance.catalogueLeftWidth",
+        "settings.sidebarWidth"
     ]
 
     // Hardcoded default per allowlisted key, keyed by the identical dotted
@@ -335,14 +342,17 @@ Singleton {
         "osd.hideDelayMs": 1200,
         "input.showAllDevices": false,
         "bar.autoHideOnIdle": true,
+        "bar.rpgBottomBar": false,
+        "bar.questRailDesign": "canopy-road",
+        "bar.animateBottomBar": false,
         "bar.shape": "pacman",
         "bar.capsules.launcher": true,
         "bar.capsules.workspaces": true,
         "bar.capsules.idleInhibitor": true,
         "bar.capsules.systemTray": true,
         "bar.tray.iconTint": "desaturate",
-        "notifs.popupTimeoutMs": 5000,
-        "notifs.lowPriorityTimeoutMs": 3000,
+        "notifs.popupTimeoutMs": 10000,
+        "notifs.lowPriorityTimeoutMs": 5000,
         "notifs.position": "top-right",
         "osd.position": "bottom",
         "focus.session": {},
@@ -393,7 +403,7 @@ Singleton {
         // and the two literals every measured consumer already hardcoded.
         "launcher.favouriteApps": ([]),
         "launcher.hiddenApps": ([]),
-        "apps.terminal": "kitty",
+        "apps.terminal": "foot",
         "apps.audio": "pavucontrol",
         // Quick task 260825-wj2 Task 6 — the four literals each consumer
         // already hardcoded, so an install that never opens Services
@@ -464,6 +474,8 @@ Singleton {
         "sound.volume": 0.5,
         "quick.controls": ["gaming", "dnd", "dark", "volume", "wifi", "bluetooth"],
         "desktop.widgets": {},
+        "desktop.cabinetPins": {},
+        "desktop.paperNotes": {},
         "weather.pin": false,
         "weather.corners": {},
         "appearance.staticArtwork": false,
@@ -484,7 +496,8 @@ Singleton {
         // (210px) rounded to this shell's spacing grid.
         "appearance.iconsRailWidth": 220,
         "appearance.fontsRailWidth": 220,
-        "appearance.catalogueLeftWidth": 420
+        "appearance.catalogueLeftWidth": 420,
+        "settings.sidebarWidth": 0
     })
 
     // ── Helper functions — ALL declared here, above the FileView and
@@ -538,6 +551,12 @@ Singleton {
     // instead of a truthiness test, so a genuinely-stored `false` is
     // returned as `false`, never silently replaced by a truthy default.
     function getValue(path) {
+        if (path === "bar.layout" && AppearanceStyle.manifest.layout) return AppearanceStyle.manifest.layout;
+        const options = AppearanceStyle.selection.desktops?.[AppearanceStyle.desktop];
+        if (path === "bar.autohideDock" && options?.autoHide !== undefined) return options.autoHide;
+        if (path === "bar.shape" && options?.shape) return options.shape;
+        if (path === "appearance.windowMaterial" && options?.material) return options.material;
+        if (path === "sound.profile" && AppearanceStyle.selection.sound) return AppearanceStyle.selection.sound;
         var def = root._defaults.hasOwnProperty(path) ? root._defaults[path] : undefined;
         var v = root._lookup(root._data, path);
         if (v === undefined)
@@ -551,23 +570,36 @@ Singleton {
     }
 
     function validDesktopPreference(path, value) {
+        if (path === "bar.questRailDesign")
+            return QuestTerrain.designs.some(design => design.value === value);
         if (path === "focus.session") {
             if (!value || Array.isArray(value) || typeof value !== "object") return false;
             const keys = Object.keys(value);
             return !keys.length || (keys.length === 1 && ["deadline","remainder"].includes(keys[0])
                 && Number.isSafeInteger(value[keys[0]]) && value[keys[0]] > 0);
         }
+        if (path === "desktop.cabinetPins")
+            return value && typeof value === "object" && !Array.isArray(value)
+                && Object.entries(value).every(([workspace, apps]) => /^[1-9][0-9]*$/.test(workspace)
+                    && Array.isArray(apps) && apps.every(id => typeof id === "string" && id.length > 0)
+                    && new Set(apps).size === apps.length);
+        if (path === "desktop.paperNotes")
+            return value && typeof value === "object" && !Array.isArray(value)
+                && Object.entries(value).every(([workspace, notes]) => /^(?:[^/]+\/)?[1-9][0-9]*$/.test(workspace)
+                    && Array.isArray(notes) && notes.length <= 12
+                    && notes.every(note => note && typeof note.title === "string" && note.title.length <= 64
+                        && typeof note.text === "string" && note.text.length <= 660 && typeof note.pinned === "boolean"));
         if (path === "desktop.widgets") {
             const record = obj => obj && typeof obj === "object" && !Array.isArray(obj);
             return record(value) && Object.values(value).every(display => record(display) && Object.entries(display).every(([id, card]) =>
-                ["weather", "clock", "media", "calendar", "uptime", "dial", "landscape", "atlas", "rain", "terrain", "train"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
+                ["weather", "clock", "media", "calendar", "uptime", "dial", "landscape", "atlas", "rain", "terrain", "train", "monitor", "focus", "skyline"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
                     key === "enabled" || key === "large" ? typeof v === "boolean" :
                     key === "width" || key === "height" ? Number.isFinite(v) && v > 0 :
                     (key === "x" || key === "y") && Number.isFinite(v) && v >= 0 && v <= 1)));
         }
         if (path === "quick.controls") return Array.isArray(value) && value.length <= 7
             && new Set(value).size === value.length && value.every(id => ["gaming","dnd","dark","volume","wifi","bluetooth","output"].includes(id));
-        if (path === "sound.profile") return ["atlas", "felt", "prism", "oxygen", "yaru"].includes(value);
+        if (path === "sound.profile") return (AppearanceStyle.manifest.sounds || ["atlas", "felt", "prism", "oxygen", "yaru"]).includes(value);
         if (path === "sound.volume") return Number.isFinite(value) && value >= 0 && value <= 1;
         if (path === "bar.layout") return ["rails", "taskbar", "dock"].includes(value);
         if (path === "wallpaper.favorites" || path === "bar.hiddenDockApps") return Array.isArray(value) && value.every(entry => typeof entry === "string");
@@ -611,14 +643,29 @@ Singleton {
             console.warn("Prefs: refusing to set " + path + " — expected " + typeof def + ", got " + typeof value + " (" + JSON.stringify(value) + ")");
             return false;
         }
+        if (path === "bar.shape" && AppearanceStyle.desktop !== "atlas")
+            return AppearanceStyle.refuse("Bar shape belongs to Atlas");
+        const setting = {"bar.shape": "shape", "appearance.windowMaterial": "material", "sound.profile": "sound"}[path];
+        if (setting && !AppearanceStyle.permits(setting, value)) return false;
         if (!validDesktopPreference(path, value)) return false;
-        if (path === "appearance.windowMaterial" && !validWindowMaterial(value))
-            return false;
-        if (path === "bar.shape" && !BarStyle.supports(value))
-            return false;
-        if (!root._loaded) {
-            console.warn("Prefs: refusing to set before initial load has settled: " + path);
-            return false;
+        if (path === "bar.layout") {
+            const owners = AppearanceStyle.catalog.filter(spec => spec.layout === value).map(spec => spec.name);
+            return AppearanceStyle.refuse("This layout belongs to " + owners.join(" and "));
+        }
+        if (path.startsWith("edgeBar.") && AppearanceStyle.desktop !== "atlas")
+            return AppearanceStyle.refuse("Edge bar settings belong to Atlas");
+        if (!root._loaded) return false;
+        if (path === "bar.autohideDock") {
+            if (!["windows", "macos"].includes(AppearanceStyle.desktop))
+                return AppearanceStyle.refuse("Bottom bar auto-hide belongs to Windows and macOS");
+            if (AppearanceStyle.busy) return false;
+            AppearanceStyle.apply("--autohide", String(value));
+            return true;
+        }
+        if (setting) {
+            if (AppearanceStyle.busy) return false;
+            AppearanceStyle.apply("--" + setting, value);
+            return true;
         }
         root._data = root._setPath(root._data, path.split("."), value);
         root._persist();
@@ -712,6 +759,19 @@ Singleton {
         prefsFile.setText(JSON.stringify(out, null, 2));
     }
 
+    // Recover the terminal choice used by older XDG-aware launchers.
+    FileView {
+        id: legacyTerminalPrefs
+        path: {
+            const state = Quickshell.env("XDG_STATE_HOME");
+            const legacy = state ? state.replace(/\/+$/, "") + "/quickshell/prefs.json" : "";
+            return legacy !== prefsFile.path ? legacy : "";
+        }
+        preload: false
+        blockLoading: true
+        printErrors: false
+    }
+
     FileView {
         id: prefsFile
         path: Quickshell.env("HOME") + "/.local/state/quickshell/prefs.json"
@@ -724,8 +784,15 @@ Singleton {
             // error (WeatherBackend.qml's own cache-miss framing) — every
             // `getValue()` call returns its hardcoded default until the
             // first real write.
-            root._loaded = true;
             root._data = {};
+            if (error === FileViewError.FileNotFound && legacyTerminalPrefs.path) {
+                try {
+                    const terminal = JSON.parse(legacyTerminalPrefs.text())?.apps?.terminal;
+                    if (typeof terminal === "string" && terminal.length > 0)
+                        root._data = { apps: { terminal } };
+                } catch (_) {}
+            }
+            root._loaded = true;
         }
         onSaveFailed: (error) => {
             console.log("Prefs: state write failed: " + error);

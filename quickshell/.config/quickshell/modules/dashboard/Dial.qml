@@ -52,7 +52,7 @@ Item {
     readonly property string _symbolFontFamily: Design.symbolFontFamily
     // Runtime capability read, not a design token — stays local (see
     // header note above).
-    readonly property string _defaultFontFamily: Qt.application.font.family
+    readonly property string _defaultFontFamily: AppearanceStyle.bodyFamily
 
     // ── Public API ───────────────────────────────────────────────────────
     // What the arc sweeps to, 0..1. A `Behavior` below makes every change
@@ -196,6 +196,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         width: root.diameter
         height: root.diameter
+        visible: !AppearanceStyle.pixel
         preferredRendererType: Shape.CurveRenderer
 
         // The track — a full sweep, always drawn in every D-41 state so
@@ -268,14 +269,47 @@ Item {
         }
     }
 
+    ShellTile {
+        anchors.fill: dialShape
+        anchors.margins: 2
+        visible: AppearanceStyle.pixel
+        color: Colours.surfaceContainerHigh
+        accent: root.accentColor
+
+        Row {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: Math.max(5, root.diameter * 0.11)
+            height: Math.max(4, root.ringThickness * 0.5)
+            spacing: 2
+            Repeater {
+                model: 8
+                Rectangle {
+                    required property int index
+                    width: (parent.width - 7 * parent.spacing) / 8
+                    height: parent.height
+                    color: root.trackColor
+
+                    Rectangle {
+                        width: Math.round(parent.width * Math.max(0, Math.min(1, root.value * 8 - parent.index)))
+                        height: parent.height
+                        color: root.accentColor
+                    }
+                }
+            }
+        }
+    }
+
     // ── Centre content — populated/pending/empty (D-41) ─────────────────
     // Populated: the caller's own `valueText`, heading size, demi-bold, on-
     // surface. Pending: a quiet em-dash — the slot keeps its exact size and
     // position so nothing shifts when real data lands. Empty: the caller's
     // `emptySymbol` Material Symbol ligature in place of a value.
-    Text {
+    ShellText {
         id: centerText
         anchors.centerIn: dialShape
+        anchors.verticalCenterOffset: AppearanceStyle.pixel ? -root.ringThickness * 0.4 : 0
         text: root.widgetState === "populated" ? root.valueText
             : root.widgetState === "pending" ? "—" : root.emptySymbol
         font.family: root.widgetState === "empty" ? root._symbolFontFamily : root._defaultFontFamily
@@ -314,17 +348,16 @@ Item {
         visible: height > 0
         spacing: root._spacingXs / 2
 
-        Text {
+        ShellText {
             visible: root.icon !== ""
             height: parent.height
             verticalAlignment: Text.AlignVCenter
-            text: root.icon
-            font.family: root._symbolFontFamily
+            symbol: root.icon
             font.pixelSize: root._fontLabel
             color: root.accentColor
         }
 
-        Text {
+        ShellText {
             height: parent.height
             verticalAlignment: Text.AlignVCenter
             // Empty replaces the caption with the caller's own quiet copy
@@ -337,7 +370,7 @@ Item {
         }
     }
 
-    Text {
+    ShellText {
         id: detailLine
         anchors.top: captionLine.bottom
         anchors.horizontalCenter: parent.horizontalCenter

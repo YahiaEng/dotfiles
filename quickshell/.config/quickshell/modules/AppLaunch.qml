@@ -5,6 +5,8 @@ import Quickshell
 import Quickshell.Io
 
 Singleton {
+    readonly property string terminalLauncher: Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-terminal"
+
     readonly property bool softwareRendering: Quickshell.env("QUICKSHELL_SOFTWARE_RENDERING") === "1"
 
     readonly property bool managedAllocator: Quickshell.env("QUICKSHELL_MANAGED_ALLOCATOR") === "1"

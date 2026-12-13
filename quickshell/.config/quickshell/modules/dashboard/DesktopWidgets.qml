@@ -9,6 +9,9 @@ PanelWindow {
     id: desktop
     required property var weather
     required property var media
+    required property var resources
+    property bool monitorVisible: false
+    property string selection: ""
     property bool editing: false
     readonly property var catalog: [
         { id: "clock", label: "Clock", glyph: "schedule", x: 0, y: 0 },
@@ -19,7 +22,10 @@ PanelWindow {
         { id: "dial", label: "Analog clock", glyph: "watch", x: 1, y: .5 },
         { id: "atlas", label: "Atlas", glyph: "public", x: .18, y: .65 },
         { id: "terrain", label: "Wire terrain", glyph: "grid_4x4", x: .35, y: .25 },
-        { id: "train", label: "Steam train", glyph: "train", x: .4, y: .8 },
+        { id: "monitor", label: "System monitor", glyph: "monitor_heart", x: .1, y: .3 },
+        { id: "focus", label: "Focus timer", glyph: "timer", x: .5, y: .5 },
+        { id: "skyline", label: "Day–night skyline", glyph: "location_city", x: .7, y: .7 },
+        { id: "train", label: "Pixel railway", glyph: "train", x: .4, y: .8 },
         { id: "rain", label: "Glyph rain", glyph: "terminal", x: .77, y: .32 },
         { id: "landscape", label: "Alpine print", glyph: "landscape", x: .5, y: .65 }
     ]
@@ -33,6 +39,7 @@ PanelWindow {
     WlrLayershell.layer: editing ? WlrLayer.Overlay : WlrLayer.Bottom
     WlrLayershell.keyboardFocus: editing ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
     function addWidget(kind) {
+        selection = kind;
         const index = catalog.findIndex(entry => entry.id === kind);
         const pending = slots.itemAt(index);
         if (!pending || pending.active) return;
@@ -129,8 +136,8 @@ PanelWindow {
                 id: slot
                 required property var modelData
                 readonly property string kind: modelData.id
-                readonly property bool printFace: ["atlas", "rain", "terrain", "train", "landscape"].includes(kind)
-                readonly property bool animated: ["rain", "terrain", "train"].includes(kind)
+                readonly property bool printFace: ["atlas", "rain", "terrain", "train", "skyline", "landscape"].includes(kind)
+                readonly property bool animated: ["rain", "terrain", "train", "skyline"].includes(kind)
                 property bool placing: false
                 active: desktop.visible && (placing || DesktopLayout.enabled(desktop.screen, kind))
                 readonly property var saved: DesktopLayout.state(desktop.screen, kind)
@@ -142,16 +149,26 @@ PanelWindow {
                 height: live?.height ?? Math.min(canvas.height, saved.height || item?.implicitHeight || 120)
                 x: live?.x ?? Math.round(fractionX * (canvas.width - width))
                 y: live?.y ?? Math.round(fractionY * (canvas.height - height))
+                Binding {
+                    target: desktop
+                    property: "monitorVisible"
+                    when: slot.kind === "monitor"
+                    value: slot.active && (desktop.editing || !Compositor.coversDesktopCard(desktop.screen,
+                        canvas.width, canvas.height, slot.x, slot.y, slot.width, slot.height))
+                }
                 sourceComponent: Rectangle {
                     id: card
                     property bool expanded: false
+                    readonly property bool selected: desktop.editing && desktop.selection === slot.kind
+                    clip: true
                     implicitHeight: slot.animated ? 156 : content.implicitHeight + 16
                     color: "transparent"
-                    border.width: desktop.editing ? 1 : 0
+                    border.width: selected ? 2 : desktop.editing ? 1 : 0
                     border.color: Qt.alpha(Colours.primary, .65)
                     readonly property bool animateArt: !Prefs.getValue("appearance.staticArtwork") && Motion.motionEnabled
                         && (desktop.editing || !Compositor.coversDesktopCard(desktop.screen, canvas.width, canvas.height,
                             slot.x, slot.y, slot.width, slot.height))
+                    PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: Colours.surfaceContainerLow; light: card.selected ? Colours.primary : Colours.outline; z: -1 }
                     // Keep animated damage local to this widget in a placed layout.
                     // During editing the same scene follows the pointer inside the overlay.
                     Loader {
@@ -176,115 +193,153 @@ PanelWindow {
                         }
                     }
                     HoverHandler { enabled: !desktop.editing; cursorShape: Qt.ArrowCursor }
-                    Column {
-                        id: content
+                    Flickable {
+                        id: viewport
                         visible: !slot.animated
-                        width: slot.printFace ? 300 : 215
-                        scale: Math.min(card.width / width, card.height / Math.max(1, implicitHeight))
-                        anchors.centerIn: parent
-                        transformOrigin: Item.Center
-                        spacing: 9
-                        Loader {
-                            width: parent.width
-                            sourceComponent: {
-                                switch (slot.kind) {
-                                case "clock": return clockBody;
-                                case "weather": return weatherBody;
-                                case "media": return musicBody;
-                                case "calendar": return calendarBody;
-                                case "uptime": return uptimeBody;
-                                case "rain": case "terrain": case "train": return null;
-                                case "atlas": case "landscape": return printBody;
-                                default: return artBody;
-                                }
-                            }
-                            Component { id: calendarBody; WidgetCalendar {} }
-                            Component { id: uptimeBody; WidgetUptime {} }
-                            Component { id: artBody; WidgetArt {} }
-                            Component {
-                                id: printBody
-                                Column {
-                                    spacing: 6
-                                    Image {
-                                        width: parent.width
-                                        height: width * (slot.kind === "atlas" ? 230 / 480 : 210 / 480)
-                                        source: Qt.resolvedUrl("../../assets/widgets/" + (slot.kind === "atlas" ? "atlas.svg" : "alpine.svg"))
-                                        sourceSize.width: 960
-                                        layer.enabled: true
-                                        layer.effect: MultiEffect { colorization: 1; colorizationColor: Colours.primary }
-                                        fillMode: Image.PreserveAspectFit
-                                    }
-
-                                }
-                            }
-                        }
-                        Component {
-                            id: clockBody
-                            Column {
-                                SystemClock { id: clock; precision: SystemClock.Minutes }
-                                ShellText { text: Qt.formatTime(clock.date, Qt.locale().timeFormat(Locale.ShortFormat)); font.family: "monospace"; font.weight: Font.Light; font.pixelSize: 40; color: Colours.primary }
-                                ShellText { text: Qt.formatDate(clock.date, "dddd, d MMMM"); color: Colours.onSurfaceVariant }
-                            }
-                        }
-                        Component {
-                            id: weatherBody
-                            Column {
-                                spacing: 4
-                                Row {
-                                    spacing: 10
-                                    ShellText {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: desktop.weather.current?.symbol || "cloud"
-                                        font.family: Design.symbolFontFamily; font.pixelSize: 36; color: Colours.tertiary
-                                    }
-                                    ShellText {
-                                        text: desktop.weather.current ? desktop.weather.formatTemperature(desktop.weather.current.temperature) : "—"
-                                        color: Colours.onSurface; font.pixelSize: 35
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        contentWidth: width
+                        contentHeight: Math.max(height, content.implicitHeight)
+                        interactive: !desktop.editing && contentHeight > height
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+                        Column {
+                            id: content
+                            visible: !slot.animated
+                            width: viewport.width
+                            y: Math.max(0, (viewport.height - implicitHeight) / 2)
+                            spacing: 9
+                            Loader {
+                                width: parent.width
+                                sourceComponent: {
+                                    switch (slot.kind) {
+                                    case "clock": return clockBody;
+                                    case "weather": return weatherBody;
+                                    case "media": return musicBody;
+                                    case "calendar": return calendarBody;
+                                    case "uptime": return uptimeBody;
+                                    case "focus": return focusBody;
+                                    case "monitor": return monitorBody;
+                                    case "skyline": case "rain": case "terrain": case "train": return null;
+                                    case "atlas": case "landscape": return printBody;
+                                    default: return artBody;
                                     }
                                 }
-                                SurfaceAction {
-                                    text: desktop.weather.current?.label || "Forecast unavailable"
-                                    glyph: card.expanded ? "expand_less" : "expand_more"
-                                    hint: "Hourly forecast"
-                                    onClicked: card.expanded = !card.expanded
-                                }
-                                Repeater {
-                                    model: card.expanded ? desktop.weather.hourlyWindow.slice(0, 4) : []
-                                    ShellText { required property var modelData; text: desktop.weather.formatHourLabel(modelData.time) + "   " + desktop.weather.formatTemperature(modelData.temperature) + "   " + modelData.label; color: Colours.onSurface }
-                                }
-                                ShellText {
-                                    visible: card.expanded; width: parent.width; wrapMode: Text.Wrap
-                                    text: desktop.weather.hasPayload ? (desktop.weather.isStale ? "Cached · " : "") + "Updated " + desktop.weather.formatAge(desktop.weather.ageMs) + " ago" : "Waiting for weather data"
-                                    color: Colours.onSurfaceVariant
-                                }
-                            }
-                        }
-                        Component {
-                            id: musicBody
-                            Column {
-                                Row {
-                                    width: parent.width; spacing: 9
-                                    Rectangle {
-                                        width: 54; height: 54; radius: 8
-                                        color: Colours.primaryContainer; clip: true
-                                        ShellText { anchors.centerIn: parent; text: "album"; font.family: Design.symbolFontFamily; font.pixelSize: 31; color: Colours.primary }
-                                        Image {
-                                            anchors.fill: parent; fillMode: Image.PreserveAspectCrop
-                                            sourceSize: Qt.size(128,128); asynchronous: true
-                                            source: desktop.media.artPath ? "file://" + desktop.media.artPath : ""
+                                Component {
+                                    id: focusBody
+                                    Column {
+                                        ShellText {
+                                            text: FocusSession.active ? FocusSession.display : "Focus"
+                                            font.pixelSize: Math.min(42, parent.width / 6)
+                                            color: Colours.primary
+                                        }
+                                        Row {
+                                            SurfaceAction { text: !FocusSession.active ? "Start 25 min" : FocusSession.paused ? "Resume" : "Pause"; onClicked: FocusSession.active ? FocusSession.togglePause() : FocusSession.start(25 * 60000) }
+                                            SurfaceAction { visible: FocusSession.active; text: "End"; onClicked: FocusSession.finish() }
                                         }
                                     }
+                                }
+                                Component {
+                                    id: monitorBody
                                     Column {
-                                        width: parent.width - 63; anchors.verticalCenter: parent.verticalCenter
-                                        ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.activePlayer ? desktop.media.displayTitle : "No active player"; color: Colours.onSurface; font.pixelSize: 16; font.weight: Font.DemiBold }
-                                        ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.displayArtist; color: Colours.onSurfaceVariant; visible: !!text }
+                                        ShellText { font.pixelSize: Math.min(26, Math.max(16, parent.width / 14)); text: "CPU   " + (desktop.resources.cpuState === "populated" ? Math.round(desktop.resources.cpuFraction * 100) + "%" : "—"); color: Colours.primary }
+                                        ShellText { font.pixelSize: Math.min(26, Math.max(16, parent.width / 14)); text: "Memory   " + (desktop.resources.memoryState === "populated" ? Math.round(desktop.resources.memoryFraction * 100) + "%" : "—"); color: Colours.secondary }
+                                        Sparkline {
+                                            visible: parent.width >= 240 && (!slot.saved.height || card.height >= 96)
+                                            width: parent.width; height: 36
+                                            values: desktop.resources.cpuHistory
+                                            secondaryValues: desktop.resources.memoryHistory
+                                        }
                                     }
                                 }
-                                Row {
+                                Component { id: calendarBody; WidgetCalendar {} }
+                                Component { id: uptimeBody; WidgetUptime {} }
+                                Component { id: artBody; WidgetArt { implicitHeight: Math.max(48, (slot.live?.height || slot.saved.height || 160) - 16) } }
+                                Component {
+                                    id: printBody
+                                    Column {
+                                        spacing: 6
+                                        Image {
+                                            width: parent.width
+                                            height: width * (slot.kind === "atlas" ? 230 / 480 : 210 / 480)
+                                            source: Qt.resolvedUrl("../../assets/widgets/" + (slot.kind === "atlas" ? "atlas.svg" : "alpine.svg"))
+                                            sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+                                            layer.enabled: true
+                                            layer.effect: MultiEffect { colorization: 1; colorizationColor: Colours.primary }
+                                            fillMode: Image.PreserveAspectFit
+                                        }
+
+                                    }
+                                }
+                            }
+                            Component {
+                                id: clockBody
+                                Column {
+                                    SystemClock { id: clock; precision: SystemClock.Minutes }
+                                    ShellText { text: Qt.formatTime(clock.date, Qt.locale().timeFormat(Locale.ShortFormat)); readout: true; font.weight: Font.Light; font.pixelSize: Math.max(24, Math.min(80, parent.width / 5.5, (slot.live?.height || slot.saved.height || 120) * .53)); color: Colours.primary }
+                                    ShellText { text: Qt.formatDate(clock.date, "dddd, d MMMM"); color: Colours.onSurfaceVariant }
+                                }
+                            }
+                            Component {
+                                id: weatherBody
+                                Column {
                                     spacing: 4
-                                    SurfaceAction { glyph: "skip_previous"; hint: "Previous track"; enabled: desktop.media.canGoPrevious; onClicked: desktop.media.previousTrack() }
-                                    SurfaceAction { glyph: desktop.media.playing ? "pause" : "play_arrow"; hint: desktop.media.playing ? "Pause" : "Play"; enabled: desktop.media.canTogglePlaying; onClicked: desktop.media.playPause() }
-                                    SurfaceAction { glyph: "skip_next"; hint: "Next track"; enabled: desktop.media.canGoNext; onClicked: desktop.media.nextTrack() }
+                                    Row {
+                                        spacing: 10
+                                        ShellText {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: desktop.weather.current?.symbol || "cloud"
+                                            font.family: Design.symbolFontFamily; font.pixelSize: 36; color: Colours.tertiary
+                                        }
+                                        ShellText {
+                                            text: desktop.weather.current ? desktop.weather.formatTemperature(desktop.weather.current.temperature) : "—"
+                                            color: Colours.onSurface; font.pixelSize: 35
+                                        }
+                                    }
+                                    SurfaceAction {
+                                        text: desktop.weather.current?.label || "Forecast unavailable"
+                                        glyph: card.expanded ? "expand_less" : "expand_more"
+                                        hint: "Hourly forecast"
+                                        onClicked: card.expanded = !card.expanded
+                                    }
+                                    Repeater {
+                                        model: card.expanded ? desktop.weather.hourlyWindow.slice(0, 4) : []
+                                        ShellText { required property var modelData; text: desktop.weather.formatHourLabel(modelData.time) + "   " + desktop.weather.formatTemperature(modelData.temperature) + "   " + modelData.label; color: Colours.onSurface }
+                                    }
+                                    ShellText {
+                                        visible: card.expanded; width: parent.width; wrapMode: Text.Wrap
+                                        text: desktop.weather.hasPayload ? (desktop.weather.isStale ? "Cached · " : "") + "Updated " + desktop.weather.formatAge(desktop.weather.ageMs) + " ago" : "Waiting for weather data"
+                                        color: Colours.onSurfaceVariant
+                                    }
+                                }
+                            }
+                            Component {
+                                id: musicBody
+                                Column {
+                                    Row {
+                                        width: parent.width; spacing: 9
+                                        Rectangle {
+                                            width: 54; height: 54; radius: 8
+                                            color: Colours.primaryContainer; clip: true
+                                            ShellText { anchors.centerIn: parent; symbol: "album"; font.pixelSize: 31; color: Colours.primary }
+                                            Image {
+                                                anchors.fill: parent; fillMode: Image.PreserveAspectCrop
+                                                sourceSize: Qt.size(128,128); asynchronous: true
+                                                source: desktop.media.artPath ? "file://" + desktop.media.artPath : ""
+                                            }
+                                        }
+                                        Column {
+                                            width: parent.width - 63; anchors.verticalCenter: parent.verticalCenter
+                                            ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.activePlayer ? desktop.media.displayTitle : "No active player"; color: Colours.onSurface; font.pixelSize: 16; font.weight: Font.DemiBold }
+                                            ShellText { width: parent.width; elide: Text.ElideRight; text: desktop.media.displayArtist; color: Colours.onSurfaceVariant; visible: !!text }
+                                        }
+                                    }
+                                    Row {
+                                        spacing: 4
+                                        SurfaceAction { glyph: "skip_previous"; hint: "Previous track"; enabled: desktop.media.canGoPrevious; onClicked: desktop.media.previousTrack() }
+                                        SurfaceAction { glyph: desktop.media.playing ? "pause" : "play_arrow"; hint: desktop.media.playing ? "Pause" : "Play"; enabled: desktop.media.canTogglePlaying; onClicked: desktop.media.playPause() }
+                                        SurfaceAction { glyph: "skip_next"; hint: "Next track"; enabled: desktop.media.canGoNext; onClicked: desktop.media.nextTrack() }
+                                    }
                                 }
                             }
                         }
@@ -302,7 +357,7 @@ PanelWindow {
                             return (x < 12 ? 1 : x > width - 12 ? 2 : 0)
                                 | (y < 12 ? 4 : y > height - 12 ? 8 : 0);
                         }
-                        readonly property int hoverEdges: pressed ? edges : hit(mouseX, mouseY)
+                        readonly property int hoverEdges: pressed ? edges : card.selected ? hit(mouseX, mouseY) : 0
                         cursorShape: !visible || (!containsMouse && !pressed) ? Qt.ArrowCursor
                             : hoverEdges === 5 || hoverEdges === 10 ? Qt.SizeFDiagCursor
                             : hoverEdges === 6 || hoverEdges === 9 ? Qt.SizeBDiagCursor
@@ -313,7 +368,8 @@ PanelWindow {
                             return clamp(desktop.grid ? Math.round(value / 24) * 24 : Math.round(value), 0, limit);
                         }
                         onPressed: e => {
-                            edges = hit(e.x, e.y);
+                            edges = card.selected ? hit(e.x, e.y) : 0;
+                            desktop.selection = slot.kind;
                             origin = mapToItem(canvas, e.x, e.y);
                             initial = Qt.rect(slot.x, slot.y, slot.width, slot.height);
                             desktop.manipulating = true;
@@ -358,15 +414,20 @@ PanelWindow {
                         onCanceled: { slot.live = null; desktop.manipulating = false; }
                     }
                     SurfaceAction {
-                        visible: desktop.editing
+                        visible: card.selected
                         anchors { top: parent.top; right: parent.right; margins: 13 }
                         glyph: "remove"; activationSound: "dismiss"; hint: "Remove " + slot.modelData.label
                         onClicked: DesktopLayout.update(desktop.screen, slot.kind, {enabled: false})
                     }
-                    Rectangle {
-                        visible: desktop.editing
-                        width: 7; height: 7; radius: 2; color: Colours.primary
-                        anchors { bottom: parent.bottom; right: parent.right; margins: 5 }
+                    Repeater {
+                        model: card.selected ? 8 : 0
+                        Rectangle {
+                            required property int index
+                            width: 6; height: 6; radius: 2
+                            color: Colours.primary
+                            x: [0,.5,1,1,1,.5,0,0][index] * (card.width - width)
+                            y: [0,0,0,.5,1,1,1,.5][index] * (card.height - height)
+                        }
                     }
                 }
             }

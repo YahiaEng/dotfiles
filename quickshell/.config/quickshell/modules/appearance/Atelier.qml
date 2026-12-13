@@ -85,6 +85,8 @@ LazyLoader {
         //    this formula seeds on a first run. ─────────────────────────
         readonly property int _screenHeight: (win.screen && win.screen.height > 0) ? win.screen.height : 1080
         readonly property int _screenWidth: (win.screen && win.screen.width > 0) ? win.screen.width : 1920
+        readonly property int heightLimit: Math.max(1, win._screenHeight
+            - (AppearanceStyle.pixel && win._screenWidth < 800 ? 188 : 80))
         readonly property real _heightMult: 0.7
         readonly property real _aspectRatio: 16 / 9
         readonly property int _defaultHeight: Math.max(520, Math.round(win._screenHeight * win._heightMult))
@@ -101,12 +103,12 @@ LazyLoader {
         property int atelierWidth: {
             var stored = Prefs.getValue("appearance.atelierWidth");
             var v = stored > 0 ? stored : win._defaultWidth;
-            return Math.max(760, Math.min(win._screenWidth, Math.round(v)));
+            return Math.min(win._screenWidth - 16, Math.max(760, Math.round(v)));
         }
         property int atelierHeight: {
             var stored = Prefs.getValue("appearance.atelierHeight");
             var v = stored > 0 ? stored : win._defaultHeight;
-            return Math.max(480, Math.min(win._screenHeight, Math.round(v)));
+            return Math.min(win.heightLimit, Math.max(480, Math.round(v)));
         }
 
         // Called from `onWidthChanged`/`onHeightChanged` below — every
@@ -154,8 +156,8 @@ LazyLoader {
 
         implicitHeight: win.atelierHeight
         implicitWidth: win.atelierWidth
-        minimumSize.width: 760
-        minimumSize.height: 480
+        minimumSize.width: Math.min(760, win._screenWidth - 16)
+        minimumSize.height: Math.min(480, win.heightLimit)
 
         onWidthChanged: win._persistSize()
         onHeightChanged: win._persistSize()
@@ -193,7 +195,7 @@ LazyLoader {
         Rectangle {
             id: background
             anchors.fill: parent
-            color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
+            color: AppearanceStyle.pixel ? Colours.surface : Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
 
             AtlasWindowGlass { id: glass; anchors.fill: parent }
 
@@ -275,19 +277,20 @@ LazyLoader {
                     color: Colours.outlineVariant
                 }
 
-                Text {
+                ShellText {
                     id: headerTitle
                     anchors.left: parent.left
                     anchors.leftMargin: Design.spacingMd
                     anchors.verticalCenter: parent.verticalCenter
                     text: "Appearance"
+                    fontRole: "heading"
                     font.pixelSize: Design.settingsFontRow
                     font.bold: true
                     color: Colours.onSurface
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                ShellText {
                     id: headerSub
                     anchors.right: parent.right
                     anchors.rightMargin: Design.spacingMd
@@ -330,6 +333,7 @@ LazyLoader {
                     height: parent.height - tabBar.height - Design.spacingMd
                     sourceComponent: {
                         switch (win.tab) {
+                        case "desktop": return desktopComponent;
                         case "fonts":
                             return fontsComponent;
                         case "catalogue":
@@ -340,6 +344,8 @@ LazyLoader {
                     }
                 }
             }
+
+            Component { id: desktopComponent; AtDesktopTab {} }
 
             Component {
                 id: iconsComponent

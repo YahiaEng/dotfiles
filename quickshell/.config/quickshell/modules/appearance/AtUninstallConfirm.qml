@@ -58,9 +58,10 @@ Item {
             anchors.margins: Design.spacingLg
             spacing: Design.spacingMd
 
-            Text {
+            ShellText {
                 width: parent.width
                 text: root.plan ? ("Uninstall " + (root.plan.forFonts ? "font" : "icon theme") + " — " + root.plan.target) : ""
+                fontRole: "heading"
                 font.pixelSize: Design.fontHeading
                 font.bold: true
                 color: Colours.onSurface
@@ -69,7 +70,7 @@ Item {
             }
 
             // ── Resolving ──────────────────────────────────────────────
-            Text {
+            ShellText {
                 width: parent.width
                 visible: root.plan && root.plan.kind === "resolving"
                 text: "Resolving what owns this…"
@@ -85,7 +86,7 @@ Item {
                 visible: root.plan && root.plan.kind === "packages"
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: root.plan && root.plan.packages && root.plan.packages.length > 1 ? ("This removes " + root.plan.packages.length + " packages:") : "This removes one package:"
                     color: Colours.onSurfaceVariant
@@ -97,7 +98,7 @@ Item {
                 Repeater {
                     model: root.plan && root.plan.packages ? root.plan.packages : []
 
-                    delegate: Text {
+                    delegate: ShellText {
                         required property string modelData
                         width: parent.width
                         text: "• " + modelData
@@ -110,7 +111,7 @@ Item {
 
             // ── Unowned — a real user-dir file/directory, deleted
             //    directly rather than through a package manager. ────────
-            Text {
+            ShellText {
                 width: parent.width
                 visible: root.plan && root.plan.kind === "userdir"
                 text: "This is not a package — it is a user-directory copy that will be deleted directly:\n" + (root.plan ? root.plan.path : "")
@@ -121,7 +122,7 @@ Item {
             }
 
             // ── Missing / error ────────────────────────────────────────
-            Text {
+            ShellText {
                 width: parent.width
                 visible: root.plan && root.plan.kind === "missing"
                 text: "That " + (root.plan && root.plan.forFonts ? "font" : "theme") + " could not be found any more — nothing to remove."
@@ -131,7 +132,7 @@ Item {
                 textFormat: Text.PlainText
             }
 
-            Text {
+            ShellText {
                 width: parent.width
                 visible: root.plan && root.plan.kind === "error"
                 text: root.plan ? root.plan.message : ""
@@ -142,7 +143,7 @@ Item {
             }
 
             // Never delete the active theme/font without saying so.
-            Text {
+            ShellText {
                 width: parent.width
                 visible: root.plan && root.plan.active === true
                 text: "This is the ACTIVE " + (root.plan && root.plan.forFonts ? "font" : "icon theme") + " — the desktop falls back once it is gone."

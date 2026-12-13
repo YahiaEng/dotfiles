@@ -1,152 +1,223 @@
 #!/usr/bin/env bash
-# ╔══════════════════════════════════════════════════════╗
-# ║              THEME-APPLY (D-01/D-02)                 ║
-# ║  Single entrypoint: renders + reloads for BOTH static ║
-# ║  presets and Material You, atomically (D-14).         ║
-# ╚══════════════════════════════════════════════════════╝
-#
-# Usage: theme-apply <materialyou|catppuccin|dracula|gruvbox|nord|rosepine|tokyonight>
-#
-# The native QML launcher's Style > Theme picker, wallpaper picker, and
-# login init (theme-init.sh) are thin callers of this script — they only
-# pass a name.
-
+# Render and publish a complete appearance while holding the theme lock.
 set -euo pipefail
 
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
-ENGINE_DIR="$SCRIPT_DIR"
+ENGINE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &>/dev/null && pwd)"
 LIB_DIR="$ENGINE_DIR/lib"
 PALETTES_DIR="$ENGINE_DIR/palettes"
 STATE_DIR="$HOME/.local/state/theme"
 
-# shellcheck source=lib/generate.sh
 source "$LIB_DIR/generate.sh"
-# shellcheck source=lib/commit.sh
 source "$LIB_DIR/commit.sh"
-# shellcheck source=lib/gtk.sh
 source "$LIB_DIR/gtk.sh"
-# shellcheck source=lib/wallpaper.sh
 source "$LIB_DIR/wallpaper.sh"
-# shellcheck source=lib/reload.sh
 source "$LIB_DIR/reload.sh"
-# shellcheck source=lib/fastfetch.sh
-source "$LIB_DIR/fastfetch.sh"
 
 usage() {
-    echo "Usage: theme-apply <materialyou|materialyou-light|preset-name> [live-wallpaper-abs-path]" >&2
-    echo "Available presets:" >&2
-    for f in "$PALETTES_DIR"/*.json; do
-        [[ -f "$f" ]] && echo "  - $(basename "$f" .json)" >&2
-    done
+    printf '%s\n'         "Usage: theme-apply PALETTE [LIVE-WALLPAPER] | --palette PALETTE | --desktop DESKTOP"         "       theme-apply --preset pixel-quest | --style STYLE | --sound PROFILE | --font FAMILY"         "       theme-apply --shape SHAPE | --material MATERIAL | --orientation ORIENTATION"         "       theme-apply --autohide true|false | --cursor STYLE | --current | --resume | --restore" >&2
 }
 
-if [[ $# -lt 1 || $# -gt 2 ]]; then
-    usage
+request=${1:-}
+if [[ "$request" == --motion ]]; then
+    echo 'theme-apply: motion follows the desktop. Select one in Appearance or run theme-apply --desktop DESKTOP.' >&2
+    exit 2
+fi
+case "$request" in
+    --resume|--restore|--current) [[ $# == 1 ]] ;;
+    --*|'') [[ $# == 2 ]] ;;
+    *) [[ $# -le 2 ]] ;;
+esac || { usage; exit 1; }
+
+mkdir -p "$STATE_DIR/../atlas-shell"
+# A publishing subprocess inherits this lock, so it cannot outlive the lock
+# if the invoking shell is killed. Runtime reloads run with the descriptor closed.
+exec 9>"$STATE_DIR/../atlas-shell/theme-apply.lock"
+flock -x 9
+exec 10>"$STATE_DIR/../atlas-shell/layout.lock"
+flock -x 10
+unset ATLAS_APPEARANCE_PLAN
+had_pending=false
+if [[ -d "$STATE_DIR/../atlas-shell/theme-transaction" ]]; then had_pending=true; fi
+recovery_status=0
+theme_engine_recover || recovery_status=$?
+if "$had_pending" && (( recovery_status == 0 || recovery_status == 2 )); then
+    THEME_RELOAD_ALL=1 theme_engine_reload /dev/null 9>&- 10>&- || true
+fi
+if (( recovery_status != 0 )); then exit "$recovery_status"; fi
+
+TMP_DIR="$(mktemp -d "${STATE_DIR%/*}/.theme-render.XXXXXXXX")"
+changed="$TMP_DIR/changed"
+publication_started=false
+reload_started=false
+finish_apply() {
+    local result=$?
+    trap - EXIT HUP INT TERM
+    if (( result != 0 )) && "$publication_started"; then
+        local recovery_status=0
+        theme_engine_recover || recovery_status=$?
+        if "$reload_started" && (( recovery_status == 0 || recovery_status == 2 )); then
+            THEME_RELOAD_ALL=1 theme_engine_reload "$changed" 9>&- 10>&- || true
+        fi
+    fi
+    rm -rf "$TMP_DIR"
+    exit "$result"
+}
+trap finish_apply EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+export ATLAS_APPEARANCE_PLAN="$TMP_DIR/selection.json"
+cursor_change=${ATLAS_CURSOR_CHANGE:-'{}'}
+case "$request" in
+    --current)
+        cursor_style=$(jq -r '.style // empty' <<<"$cursor_change")
+        if [[ -n "$cursor_style" ]]; then
+            python3 "$LIB_DIR/appearance.py" --cursor "$cursor_style" > "$ATLAS_APPEARANCE_PLAN"
+        else
+            python3 "$LIB_DIR/appearance.py" --resume > "$ATLAS_APPEARANCE_PLAN"
+        fi
+        ;;
+    --*) python3 "$LIB_DIR/appearance.py" "$@" > "$ATLAS_APPEARANCE_PLAN" ;;
+    *) python3 "$LIB_DIR/appearance.py" --palette "$request" > "$ATLAS_APPEARANCE_PLAN" ;;
+esac
+name=$(jq -er .palette "$ATLAS_APPEARANCE_PLAN")
+if [[ ! "$name" =~ ^[a-z0-9-]+$ ]] ||
+    [[ "$name" != materialyou && "$name" != materialyou-light && ! -f "$PALETTES_DIR/$name.json" ]]; then
+    echo "theme-apply: unknown palette '$name'" >&2
     exit 1
 fi
+export ATLAS_CURSOR_CHANGE
+ATLAS_CURSOR_CHANGE=$(jq -c --argjson change "$cursor_change" '$change + {style: .cursor}' "$ATLAS_APPEARANCE_PLAN")
 
-NAME="$1"
-# CR-01: optional explicit live-wallpaper ref, forwarded verbatim to
-# theme_engine_wallpaper_sync_owner's call site below — never a second
-# owner-declaration path (D-21). Only the wallpaper picker's Material You
-# branch passes this; every other caller (theme-init.sh, the launcher's
-# Style > Theme picker, a plain theme switch) still passes exactly one
-# argument and gets the pre-existing no-ref fallback behaviour untouched.
+staged="$TMP_DIR$STATE_DIR"
+mkdir -p "$staged"
+apply_wallpaper=true
+switching=false
+live_ref=""
+case "$request" in
+    --sound|--material|--shape|--orientation|--autohide|--font|--current|--cursor)
+        apply_wallpaper=false ;;
+    --resume|--desktop|--preset|--restore|--style)
+        switching=true ;;
+    --palette|[a-z]*)
+        if jq -e .preserveWallpaper "$ATLAS_APPEARANCE_PLAN" >/dev/null; then
+            switching=true
+        elif [[ "$request" != --* ]]; then
+            live_ref=${2:-}
+        fi
+        ;;
+esac
 
-# Security Domain V5 — validate the argument against the ACTUAL palette
-# filenames before it is ever interpolated into a filesystem path. Reject
-# unknown names outright rather than building "$PALETTES_DIR/$NAME.json"
-# from unvalidated input.
-if [[ "$NAME" != "materialyou" && "$NAME" != "materialyou-light" ]]; then
-    if [[ ! -f "$PALETTES_DIR/$NAME.json" ]]; then
-        notify-send -a "Theme Switcher" "Error" \
-            "Unknown theme: ${NAME}. Desktop left unchanged." \
-            -i dialog-error -t 5000 2>/dev/null || true
-        echo "theme-apply: unknown theme '$NAME'" >&2
-        usage
-        exit 1
+if "$apply_wallpaper"; then
+    remembered="$staged/last-wallpaper/$name"
+    mkdir -p "${remembered%/*}"
+    if [[ -f "$LAST_WALLPAPER_DIR/$name" ]]; then
+        cp -p "$LAST_WALLPAPER_DIR/$name" "$remembered"
+    fi
+    if "$switching"; then
+        selected=$(jq -r .wallpaper "$ATLAS_APPEARANCE_PLAN")
+        recorded=$(jq -r .remembered "$ATLAS_APPEARANCE_PLAN")
+        live_ref=$(jq -r .live "$ATLAS_APPEARANCE_PLAN")
+        if [[ -n "$recorded" ]]; then printf '%s\n' "$recorded" > "$remembered"; else rm -f "$remembered"; fi
+        if [[ -n "$selected" ]]; then
+            ln -s "$selected" "$staged/current.jpg"
+        fi
+    fi
+    if [[ ! -L "$staged/current.jpg" ]]; then
+        (
+            unset WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS
+            CURRENT_WALLPAPER_LINK="$staged/current.jpg"
+            LAST_WALLPAPER_DIR="$staged/last-wallpaper"
+            if [[ "$name" == materialyou || "$name" == materialyou-light ]]; then
+                [[ -s "$WALLPAPER_LINK" ]] || theme_engine_wallpaper_frame_repair "$name"
+            else
+                default_still=""
+                if [[ "$name" == paper ]]; then
+                    default_still=$(jq -r '.wallpaper // empty' "$ENGINE_DIR/desktops/paper.json")
+                fi
+                theme_engine_wallpaper_autoset "$name" "$default_still"
+            fi
+        )
+    fi
+    if [[ -s "$staged/current.jpg" ]]; then
+        WALLPAPER_LINK="$staged/current.jpg"
+    fi
+    if [[ ! -e "$remembered" && -e "$LAST_WALLPAPER_DIR/$name" ]]; then
+        touch "$TMP_DIR/remove-wallpaper-memory"
     fi
 fi
 
-TMP_DIR="$(mktemp -d)"
-trap 'rm -rf "$TMP_DIR"' EXIT
-
-# D-08: repair-on-missing guard, deliberately placed BEFORE generate — not
-# stylistic. generate.sh:54 resolves the active-wallpaper pointer as the
-# Material You palette source; a wiped state directory repaired AFTER
-# generate would render a palette derived from a stale or dangling
-# pointer with nothing reporting it. Best-effort (|| true): must never
-# abort a render.
-theme_engine_wallpaper_frame_repair "$NAME" || true
-
-if ! theme_engine_generate "$NAME" "$TMP_DIR"; then
-    ERROR_LOG="$STATE_DIR/.last-render-error.log"
-    ERROR_SUMMARY="Theme render failed. Desktop left unchanged."
-    if [[ -f "$ERROR_LOG" ]]; then
-        # Truncate + sanitize before it ever reaches notify-send — full
-        # detail stays in the log file only (Security Domain: notification
-        # content injection).
-        ERROR_SUMMARY=$(head -c 200 "$ERROR_LOG" | tr -d '\000-\011\013\014\016-\037')
+partial=false
+case "$request" in
+    --sound|--current|--cursor|--font)
+        if [[ -s "$STATE_DIR/palette.json" && -s "$STATE_DIR/motion.json" &&
+              -s "$STATE_DIR/mode" && -s "$STATE_DIR/cursor.json" && -s "$STATE_DIR/vscodium.json" ]] &&
+           jq -e --slurpfile target "$ATLAS_APPEARANCE_PLAN" '
+            .profile.fonts and .colors and .motion and .cursor and
+            .motion.desktop == $target[0].desktop and
+            .desktop == $target[0].desktop and .paletteName == $target[0].palette
+           ' "$STATE_DIR/appearance.json" >/dev/null 2>&1; then
+            partial=true
+        fi
+        ;;
+esac
+render_appearance() {
+    if "$partial"; then
+        theme_engine_generate_preferences "$TMP_DIR" "$request"
+    else
+        theme_engine_generate "$name" "$TMP_DIR"
     fi
-    notify-send -a "Theme Switcher" "Error" \
-        "${ERROR_SUMMARY}" \
-        -i dialog-error -t 5000 2>/dev/null || true
-    echo "theme-apply: render failed for '$NAME' — desktop left unchanged" >&2
+}
+if ! render_appearance; then
+    error="Theme render failed. The previous theme is still active."
+    if [[ -s "$GENERATE_LOG" ]]; then
+        error=$(head -c 200 "$GENERATE_LOG" | tr -d '\000-\011\013\014\016-\037')
+    fi
+    notify-send -a "Theme Switcher" "Error" "$error" -i dialog-error -t 5000 2>/dev/null || true
+    echo "theme-apply: render failed for '$name'" >&2
     exit 1
 fi
 
-# Only reached on a fully successful render — atomic commit (D-14).
-theme_engine_commit "$NAME" "$TMP_DIR"
+printf '%s\n' "$name" > "$staged/current-theme"
+if [[ "$request" == --font ]]; then
+    jq -er .fontChoice "$ATLAS_APPEARANCE_PLAN" > "$staged/font-choice"
+fi
+if [[ -L "$staged/current.jpg" ]]; then
+    target=$(readlink -f "$staged/current.jpg")
+    ln -sfT "$(realpath -m --relative-to="$STATE_DIR" "$target")" "$staged/current.jpg"
+fi
 
-# Fastfetch sprite regen (quick task 260818-srl) — MUST run after commit,
-# not before: the generator reads palette.json from the LIVE state dir
-# ($STATE_DIR), not the tmp render tree, so it needs the just-committed
-# palette already in place. Bounded to the single active sprite (T-srl-03)
-# and best-effort (|| true) — a generator failure must never fail or stall
-# a theme switch; the previous GIF (in the old palette) is a strictly
-# better failure mode than none at all. Placed before reload for the same
-# reason wallpaper autoset below is: the desktop should land colours and
-# (if the picked logo is a sprite) its freshly-regenerated frames together,
-# not colours now and a stale-palette sprite until the next shell opens.
-theme_engine_fastfetch_regen || true
-
-# Static-preset wallpaper auto-set (D-11/D-12) — after commit succeeds,
-# before reload, so the desktop lands wallpaper + colors together. No-op
-# for both Material You names; a failed render never reaches this line.
-theme_engine_wallpaper_autoset "$NAME"
-
-# D-21: the single owner-declaration path — login, theme switch and a
-# manual picker pick all reach the live-wallpaper owner through this ONE
-# function and no other call site. Placed AFTER autoset (autoset is what
-# may have just changed the recorded choice — D-13's dead-entry fallback
-# clears it, and the recorded value is what sync_owner reads) and BEFORE
-# reload (so the desktop lands wallpaper, colours and player together).
-# Deliberately NOT nested inside theme_engine_wallpaper_autoset's own
-# body: autoset returns early for both Material You names, so a call
-# nested inside it would silently never run in dynamic mode — exactly
-# the login-only-style breakage D-21 exists to prevent.
-#
-# CR-01: when the caller supplied an explicit ref (Material You live
-# pick — autoset is a no-op for both Material You names and never
-# records one), forward it here instead of letting sync_owner fall back
-# to last-wallpaper/$NAME, which is never written for either Material
-# You name and would otherwise always resolve to `clear`.
-if [[ $# -ge 2 ]]; then
-    theme_engine_wallpaper_sync_owner "$NAME" "$2" || true
+old_appearance=$(jq -c '{sound, style}' "$STATE_DIR/appearance.json" 2>/dev/null || echo '{}')
+new_appearance=$(jq -c '{sound, style}' "$staged/appearance.json")
+theme_widget_changed=$(jq -nr --argjson old "$old_appearance" --argjson new "$new_appearance" 'select($old.style != $new.style) | "yes"')
+theme_sound_changed=$(jq -nr --argjson old "$old_appearance" --argjson new "$new_appearance" 'select($old.sound != $new.sound) | "yes"')
+publication_started=true
+theme_engine_commit "$name" "$TMP_DIR" "$request" "$partial" > "$changed"
+reload_started=true
+if [[ "$request" == --resume ]]; then
+    THEME_RELOAD_ALL=1 theme_engine_reload "$changed" 9>&- 10>&-
 else
-    theme_engine_wallpaper_sync_owner "$NAME" || true
+    theme_engine_reload "$changed" 9>&- 10>&-
 fi
+theme_engine_commit_finished
+publication_started=false
 
-# Single reload owner (D-04) — runs once, only after commit succeeds.
-theme_engine_reload
+if "$apply_wallpaper"; then
+    if [[ -n "${WAYLAND_DISPLAY:-}" && -s "$CURRENT_WALLPAPER_LINK" ]] &&
+        { grep -Fxq "$CURRENT_WALLPAPER_LINK" "$changed" || [[ "$request" == --resume ]]; }; then
+        awww img "$CURRENT_WALLPAPER_LINK" --transition-type none >/dev/null 2>&1 || true
+    fi
+    if [[ -n "$live_ref" ]]; then
+        theme_engine_wallpaper_sync_owner "$name" "$live_ref" || true
+    else
+        theme_engine_wallpaper_sync_owner "$name" || true
+    fi
+fi 9>&- 10>&-
+flock -u 9
+exec 9>&- 10>&-
 
-# THEME_APPLY_QUIET suppresses only this SUCCESS toast, never the error
-# ones above. Sub-switchers that call theme-apply purely to RE-RENDER the
-# current theme (motion-switch.sh changing the animation style, for example)
-# set it: without it, changing an animation style pops "Theme Applied —
-# Switched to <colour theme>", reporting a colour-theme switch that never
-# happened. A real theme switch leaves it unset and still notifies.
-if [[ "${THEME_APPLY_QUIET:-0}" != "1" ]]; then
-    notify-send -a "Theme Switcher" "Theme Applied" "Switched to ${NAME}" \
+if [[ "${THEME_APPLY_QUIET:-0}" != 1 && "$request" != --* ]]; then
+    notify-send -a "Theme Switcher" "Theme Applied" "Switched to ${name}" \
         -i preferences-desktop-theme -t 3000 2>/dev/null || true
 fi

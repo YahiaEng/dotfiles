@@ -82,7 +82,7 @@ Item {
         Prefs.setValue("appearance.iconsRailWidth", clamped);
     }
 
-    Text {
+    ShellText {
         anchors.centerIn: parent
         visible: root._themes.length === 0
         text: AppearanceBackend.iconThemesProbed ? "No icon themes found" : "Loading icon themes…"
@@ -185,7 +185,7 @@ Item {
                         anchors.margins: Design.spacingSm
                         spacing: Design.spacingXs
 
-                        Text {
+                        ShellText {
                             width: parent.width - covLabel.implicitWidth - Design.spacingXs
                             // The APPLIED theme keeps its accent label
                             // colour regardless of selection-for-viewing —
@@ -198,7 +198,7 @@ Item {
                             textFormat: Text.PlainText
                         }
 
-                        Text {
+                        ShellText {
                             id: covLabel
                             text: railRow._coverage + "/" + railRow._rows.length
                             color: railRow.selected ? Colours.onPrimaryContainer : Colours.onSurfaceVariant
@@ -231,10 +231,18 @@ Item {
         }
 
         // ── Right pane — the selected theme's detail + compare. ────────
-        Column {
-            id: detail
+        Flickable {
+            id: detailViewport
             width: parent.width - rail.width - grip.width
             height: parent.height
+            clip: true
+            contentHeight: detail.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+        }
+        Column {
+            id: detail
+            parent: detailViewport.contentItem
+            width: detailViewport.width
             padding: Design.spacingMd
             spacing: Design.spacingMd
 
@@ -329,17 +337,18 @@ Item {
                 width: detail.width - detail.padding * 2
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     width: parent.width - coverageSummary.implicitWidth - Design.spacingSm
                     text: root._effectiveSelected
                     color: Colours.onSurface
+                    fontRole: "heading"
                     font.pixelSize: Design.fontHeading
                     font.bold: true
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                ShellText {
                     id: coverageSummary
                     anchors.verticalCenter: parent.verticalCenter
                     text: detail._coverage + "/" + detail._rows.length + " probes"
@@ -349,7 +358,7 @@ Item {
                 }
             }
 
-            Text {
+            ShellText {
                 width: detail.width - detail.padding * 2
                 text: "22px — every theme in this shell is previewed here, never at 48px (M1: three of eight are identical at 48)"
                 color: Colours.outline
@@ -413,7 +422,7 @@ Item {
                 visible: detail.compareOn && root._baseline.length > 0
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     text: detail._diffCount > 0 ? (detail._diffCount + " of " + detail._pairs.length + " differ from " + root._baseline) : (detail._pairs.length + " of " + detail._pairs.length + " identical to " + root._baseline)
                     color: Colours.onSurfaceVariant
                     font.pixelSize: Design.fontLabel
@@ -435,7 +444,7 @@ Item {
                             height: 40
                             spacing: Design.spacingSm
 
-                            Text {
+                            ShellText {
                                 width: 120
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: pairRow.modelData.probe
@@ -498,7 +507,7 @@ Item {
                                 }
                             }
 
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: pairRow.modelData.differs ? "differs" : "identical"
                                 color: pairRow.modelData.differs ? Colours.primary : Colours.outline
@@ -527,7 +536,7 @@ Item {
                 visible: detail._diffRows.length > 0
                 spacing: Design.spacingXs
 
-                Text {
+                ShellText {
                     text: "Distinguishing probes — " + detail._diffAvailable + " of " + detail._diffRows.length + " available for " + root._effectiveSelected
                     color: Colours.outline
                     font.pixelSize: Design.fontLabel
@@ -549,7 +558,7 @@ Item {
                             height: 36
                             spacing: Design.spacingSm
 
-                            Text {
+                            ShellText {
                                 width: 150
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: diffRow.modelData.probe

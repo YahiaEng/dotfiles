@@ -18,6 +18,7 @@
 # forever (the object is never constructed). Colours.qml/Motion.qml each
 # carry a matching `pragma Singleton` line for the same reason.
 module qs.modules
+QuestFrame 1.0 QuestFrame.qml
 singleton InterfaceSounds 1.0 InterfaceSounds.qml
 AtlasWindowGlass 1.0 AtlasWindowGlass.qml
 GlassRim 1.0 GlassRim.qml
@@ -26,6 +27,7 @@ singleton Colours 1.0 Colours.qml
 singleton Motion 1.0 Motion.qml
 singleton AppLaunch 1.0 AppLaunch.qml
 singleton Compositor 1.0 Compositor.qml
+CompositorFeed 1.0 CompositorFeed.qml
 # One shared scrolling-accent clock (quick task 260824-ns3). Both the edge
 # bar strips and the Continuous weld in Bar.qml read it, so a moving gradient
 # cannot drift between two surfaces that must join without a seam.
@@ -66,6 +68,7 @@ singleton CavaService 1.0 CavaService.qml
 # call site owns its own instance, the same shape as Bar/Dashboard/
 # Overview above.
 ThemedToolTip 1.0 ThemedToolTip.qml
+TooltipFrame 1.0 TooltipFrame.qml
 # ThemedScrollBar (quick task 260828-nav) — the shared scroll indicator.
 # Registered here rather than in settings/'s own manifest for exactly the
 # cross-tree reason ThemedToolTip is: censused 39 files carrying a
@@ -85,9 +88,29 @@ ThemedScrollBar 1.0 ThemedScrollBar.qml
 EdgeBar 1.0 EdgeBar.qml
 AtlasPalette 1.0 AtlasPalette.qml
 AtlasButton 1.0 AtlasButton.qml
+AtlasTextField 1.0 AtlasTextField.qml
+AtlasTextInput 1.0 AtlasTextInput.qml
+AtlasMenu 1.0 AtlasMenu.qml
 
 SurfaceFocusGrab 1.0 SurfaceFocusGrab.qml
 singleton Privacy 1.0 Privacy.qml
 singleton Agenda 1.0 Agenda.qml
 singleton FocusSession 1.0 FocusSession.qml
 singleton RecorderState 1.0 RecorderState.qml
+
+singleton AppearanceStyle 1.0 AppearanceStyle.qml
+singleton ThemeSnapshot 1.0 ThemeSnapshot.qml
+singleton WallpaperLibrary 1.0 WallpaperLibrary.qml
+PixelFrame 1.0 PixelFrame.qml
+HomeBevel 1.0 HomeBevel.qml
+HomeTitle 1.0 HomeTitle.qml
+HomeIcon 1.0 HomeIcon.qml
+singleton HomeComputer 1.0 HomeComputer.qml
+HomeOverview 1.0 HomeOverview.qml
+PaperFrame 1.0 PaperFrame.qml
+PaperCoil 1.0 PaperCoil.qml
+PaperScroll 1.0 PaperScroll.qml
+PaperTitle 1.0 PaperTitle.qml
+singleton PaperNotes 1.0 PaperNotes.qml
+PaperDesktop 1.0 PaperDesktop.qml
+PaperNoteEditor 1.0 PaperNoteEditor.qml

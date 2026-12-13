@@ -18,31 +18,7 @@ import "../../session"
 PageBase {
     id: root
 
-    title: "Session"
-
-    SettingsSection {
-        title: "Login screen"
-        icon: "desktop_windows"
-        visible: !Compositor.isWeaselway
-        NavRow {
-            label: "Use this appearance at login"
-            subtext: "Install the Atlas SDDM greeter with the current wallpaper and accent"
-            onActivated: AppLaunch.execDetached(["uwsm", "app", "--", "kitty", "--hold", "--", Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-greeter", "--appearance"])
-        }
-    }
-
-    SettingsSection {
-        visible: !Compositor.isWeaselway && (Compositor.externalWorkspaces || Compositor.alternateSessionInstalled)
-        title: "Compositor"
-        icon: "view_quilt"
-
-        NavRow {
-            label: "Switch compositor"
-            subtext: "Using " + Compositor.sessionName + ". Log out to choose another installed session."
-            icon: "swap_horiz"
-            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "power", "showLogout"])
-        }
-    }
+    title: "Session & power"
 
     SettingsSection {
         visible: Compositor.externalWorkspaces
@@ -51,7 +27,7 @@ PageBase {
 
         InfoRow {
             label: "Idle lock"
-            subtext: "Locks after 10 minutes of inactivity or before sleep."
+            subtext: "Locks after 10 minutes idle or before sleep."
         }
     }
 
@@ -217,35 +193,11 @@ PageBase {
             color: Colours.error
         }
 
-        // Kitty-only argv, made conditional (quick-260826-1n9 Task 6,
-        // D-7) — `--class`/`--title`/`-o background_opacity=0.85`/`-o
-        // font_size=11` are kitty spellings. Before this task the Apps
-        // picker's model was decorative (it stored a desktop-entry id no
-        // consumer could exec), so this Process always launched a REAL
-        // kitty regardless of what the picker showed; now that the
-        // picker can genuinely change the terminal, those four kitty-only
-        // pairs are appended only when the configured terminal's
-        // basename is "kitty" — otherwise the argv falls back to
-        // `<term> -e <editor> <file>`, the near-universal spelling the
-        // other two terminal-launching call sites (SystemCapsule.qml,
-        // UpdatesPage.qml) already rely on. Deliberately NOT a
-        // per-terminal flag matrix: this host has exactly one terminal
-        // family installed (measured — AppsPage.qml's own Terminal model
-        // is built from exactly two desktop entries, both kitty), so a
-        // matrix would be unverifiable code.
         function _editorArgv() {
-            var term = Prefs.getValue("apps.terminal");
-            var editor = Quickshell.env("EDITOR") || "nvim";
-            var file = Quickshell.env("HOME") + "/.local/state/hypr/idle-overrides.conf";
-            var basename = term.split("/").pop();
-            if (basename === "kitty")
-                return ["uwsm", "app", "--", term,
-                    "--class", "idle-overrides-editor",
-                    "--title", "Idle & Lock Overrides",
-                    "-o", "background_opacity=0.85",
-                    "-o", "font_size=11",
-                    "--", editor, file];
-            return ["uwsm", "app", "--", term, "-e", editor, file];
+            const editor = Quickshell.env("EDITOR") || "nvim";
+            const file = Quickshell.env("HOME") + "/.local/state/hypr/idle-overrides.conf";
+            return [AppLaunch.terminalLauncher, "--app-id", "idle-overrides-editor",
+                "--title", "Idle & Lock Overrides", "--compact", "--", editor, file];
         }
 
         // Fixed argv launcher, `Process.startDetached()` (not
@@ -261,11 +213,60 @@ PageBase {
 
         NavRow {
             label: "Open in editor"
-            subtext: "Open the idle settings file directly, for anything the rows above don't cover"
+            subtext: "Edit advanced idle rules"
+            helpText: "Opens the idle configuration in your terminal editor."
             onActivated: {
                 editorProc.startDetached();
                 root.sState.close();
             }
+        }
+    }
+
+    SettingsSection {
+        title: "Login screen"
+        icon: "desktop_windows"
+        visible: !Compositor.isWeaselway
+        NavRow {
+            label: "Use this appearance at login"
+            subtext: "Apply Atlas to the login screen"
+            helpText: "Installs the Atlas SDDM greeter and uses the current wallpaper and accent."
+            onActivated: AppLaunch.execDetached([AppLaunch.terminalLauncher, "--hold", "--", Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-greeter", "--appearance"])
+        }
+    }
+
+    // ── Power-menu behaviour (Task 12, D-01 bundle 3) ───────────────────
+    SettingsSection {
+        title: "Power menu"
+        icon: "power_settings_new"
+
+        ToggleRow {
+            label: "Warn when busy"
+            subtext: "Warn during package installs and updates"
+            helpText: "Shows a warning before a power action if a package transaction or download is in progress."
+            checked: Prefs.getValue("session.warnWhenBusy")
+            onToggled: (value) => Prefs.setValue("session.warnWhenBusy", value)
+        }
+        SelectRow {
+            label: "Default focused action"
+            subtext: "First focused power menu action"
+            model: PowerActions.actions.map(function (a) { return { value: a.label, display: a.label }; })
+            currentValue: Prefs.getValue("session.defaultAction")
+            onSelected: (value) => Prefs.setValue("session.defaultAction", value)
+        }
+    }
+
+    SettingsSection {
+        visible: !Compositor.isWeaselway && (Compositor.externalWorkspaces || Compositor.alternateSessionInstalled)
+        title: "Compositor"
+        icon: "view_quilt"
+
+        NavRow {
+            label: "Switch compositor"
+            helpText: "Opens the logout confirmation. Select the desired installed compositor at the login screen."
+            subtext: "Current session: " + Compositor.sessionName
+            icon: "swap_horiz"
+            activationSound: ""
+            onActivated: Quickshell.execDetached(["qs", "ipc", "call", "power", "showLogout"])
         }
     }
 
@@ -310,7 +311,7 @@ PageBase {
 
         ToggleRow {
             label: "Gaming mode"
-            subtext: "Disables idle timeouts and notification popups while gaming"
+            subtext: "Pause idle actions and popups while gaming"
             checked: ToggleState.gamingState
             enabled: !gamingSection.applying
             opacity: gamingSection.applying ? 0.6 : 1
@@ -392,6 +393,7 @@ PageBase {
         }
         SelectRow {
             label: "Recording codec"
+            helpText: "Auto lets the recorder choose. Select a codec to override it for new recordings when your hardware supports it."
             subtext: "Video codec for new recordings"
             model: [
                 { value: "auto", display: "Auto" },
@@ -406,7 +408,8 @@ PageBase {
         }
         SelectRow {
             label: "Recording audio"
-            subtext: "Skips the interactive picker unless set to Ask"
+            subtext: "Audio source for new recordings"
+            helpText: "Choose Ask to pick audio when recording starts. Desktop audio captures system playback. Desktop + mic adds the microphone."
             model: [
                 { value: "ask", display: "Ask every time" },
                 { value: "silent", display: "Silent (no audio)" },
@@ -419,26 +422,6 @@ PageBase {
         InfoRow {
             label: "Recording status"
             subtext: recordingSection.statusValue === "recording" ? "Currently recording" : "Idle — not recording"
-        }
-    }
-
-    // ── Power-menu behaviour (Task 12, D-01 bundle 3) ───────────────────
-    SettingsSection {
-        title: "Power menu"
-        icon: "power_settings_new"
-
-        ToggleRow {
-            label: "Warn when busy"
-            subtext: "Show a warning if a package manager transaction or download is in progress"
-            checked: Prefs.getValue("session.warnWhenBusy")
-            onToggled: (value) => Prefs.setValue("session.warnWhenBusy", value)
-        }
-        SelectRow {
-            label: "Default focused action"
-            subtext: "Which power-menu action is focused when it opens"
-            model: PowerActions.actions.map(function (a) { return { value: a.label, display: a.label }; })
-            currentValue: Prefs.getValue("session.defaultAction")
-            onSelected: (value) => Prefs.setValue("session.defaultAction", value)
         }
     }
 
@@ -500,5 +483,4 @@ PageBase {
             label: "Bar watchdog"
             subtext: servicesSection._humanStatus(servicesSection.watchdogStatus) + " (quickshell-bar-watchdog.service)"
         }
-    }
-}
+    }}

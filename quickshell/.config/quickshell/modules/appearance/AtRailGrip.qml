@@ -24,6 +24,7 @@ Item {
     property int startWidth: 0
 
     signal dragged(int proposedWidth)
+    signal dragFinished()
 
     width: 6
 
@@ -31,7 +32,8 @@ Item {
         anchors.centerIn: parent
         width: 2
         height: parent.height
-        color: gripArea.containsMouse || gripArea.pressed ? Colours.primary : Qt.alpha(Colours.outline, 0.35)
+        color: gripArea.containsMouse || gripArea.pressed || grip.activeFocus
+            ? Colours.primary : Qt.alpha(Colours.outline, 0.35)
 
         Behavior on color {
             enabled: Motion.motionEnabled
@@ -63,5 +65,7 @@ Item {
             var sceneX = gripArea.mapToItem(null, mouse.x, 0).x;
             grip.dragged(gripArea.pressWidth + (sceneX - gripArea.pressSceneX));
         }
+        onReleased: grip.dragFinished()
+        onCanceled: grip.dragFinished()
     }
 }

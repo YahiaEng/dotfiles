@@ -22,6 +22,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import "../"
 import "../osd"
+import "../dashboard"
 
 Item {
     id: root
@@ -59,7 +60,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 2
 
-        Text {
+        ShellText {
             id: errorText
 
             anchors.horizontalCenter: parent.horizontalCenter
@@ -96,7 +97,7 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             id: capsText
 
             anchors.horizontalCenter: parent.horizontalCenter

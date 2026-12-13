@@ -197,14 +197,13 @@ Item {
                             Layout.fillWidth: true
                             spacing: root.cqw * 0.5
 
-                            Text {
-                                text: weatherCol.current && weatherCol.current.symbol ? weatherCol.current.symbol : "help"
-                                font.family: Design.symbolFontFamily
+                            ShellText {
+                                symbol: weatherCol.current && weatherCol.current.symbol ? weatherCol.current.symbol : "help"
                                 font.pixelSize: root.cqw * 2.0
                                 color: Colours.tertiary
                             }
 
-                            Text {
+                            ShellText {
                                 text: weatherCol.current ? Math.round(weatherCol.current.temperature) + "°" : qsTr("—")
                                 color: Colours.onSurface
                                 font.pixelSize: root.cqw * 2.0
@@ -213,7 +212,7 @@ Item {
 
                             Item { Layout.fillWidth: true }
                         }
-                        Text {
+                        ShellText {
                             text: weatherCol.current ? weatherCol.current.label : qsTr("Weather unavailable")
                             color: Colours.onSurfaceVariant
                             font.pixelSize: root.cqw * 0.72
@@ -233,18 +232,18 @@ Item {
                         anchors.margins: 16
                         spacing: 6
 
-                        Text {
+                        ShellText {
                             text: qsTr("Arch Linux")
                             color: Colours.primary
                             font.pixelSize: root.cqw * 0.72
                             font.bold: true
                         }
-                        Text {
+                        ShellText {
                             text: qsTr("WM: Hyprland")
                             color: Colours.onSurfaceVariant
                             font.pixelSize: root.cqw * 0.66
                         }
-                        Text {
+                        ShellText {
                             text: qsTr("Shell: %1").arg(Quickshell.env("SHELL") || "fish")
                             color: Colours.onSurfaceVariant
                             font.pixelSize: root.cqw * 0.66
@@ -388,7 +387,7 @@ Item {
                             }
 
                             // Fallback when there is no art (or none yet).
-                            Text {
+                            ShellText {
                                 anchors.centerIn: parent
                                 visible: art.status !== Image.Ready
                                 text: "\u266a"
@@ -398,7 +397,7 @@ Item {
                             }
                         }
 
-                        Text {
+                        ShellText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: mediaTile.hasPlayer ? root.mediaBackend.displayTitle : qsTr("Nothing playing")
@@ -407,7 +406,7 @@ Item {
                             font.bold: true
                         }
 
-                        Text {
+                        ShellText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             visible: mediaTile.hasPlayer
@@ -511,7 +510,7 @@ Item {
                     precision: SystemClock.Hours
                 }
 
-                Text {
+                ShellText {
                     Layout.alignment: Qt.AlignHCenter
                     text: Qt.formatDateTime(dateClock.date, "dddd • d MMM").toUpperCase()
                     color: Colours.onSurface
@@ -588,11 +587,10 @@ Item {
                         visible: faceImage.status === Image.Ready
                     }
 
-                    Text {
+                    ShellText {
                         anchors.centerIn: parent
                         visible: faceImage.status !== Image.Ready
-                        text: "person"
-                        font.family: Design.symbolFontFamily
+                        symbol: "person"
                         font.pixelSize: parent.avatarSize * 0.5
                         color: Colours.onSurfaceVariant
                     }
@@ -699,13 +697,13 @@ Item {
 
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    Text {
+                                    ShellText {
                                         text: modelData.label
                                         color: Colours.onSurfaceVariant
                                         font.pixelSize: root.cqw * 0.62
                                     }
                                     Item { Layout.fillWidth: true }
-                                    Text {
+                                    ShellText {
                                         text: Math.round(modelData.frac * 100) + "%"
                                         color: Colours.onSurface
                                         font.pixelSize: root.cqw * 0.62
@@ -740,7 +738,7 @@ Item {
                         anchors.margins: 16
                         spacing: 8
 
-                        Text {
+                        ShellText {
                             text: qsTr("Notifications")
                             color: Colours.onSurfaceVariant
                             font.pixelSize: root.cqw * 0.66
@@ -774,7 +772,7 @@ Item {
                                     anchors.rightMargin: 10
                                     spacing: 1
 
-                                    Text {
+                                    ShellText {
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                         text: modelData.appName || qsTr("Notification")
@@ -782,7 +780,7 @@ Item {
                                         font.pixelSize: root.cqw * 0.62
                                         font.bold: true
                                     }
-                                    Text {
+                                    ShellText {
                                         Layout.fillWidth: true
                                         elide: Text.ElideRight
                                         text: modelData.summary || ""
@@ -793,7 +791,7 @@ Item {
                             }
                         }
 
-                        Text {
+                        ShellText {
                             visible: NotifServer.history.length === 0
                             text: qsTr("No notifications")
                             color: Colours.onSurfaceVariant

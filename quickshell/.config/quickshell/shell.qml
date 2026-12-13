@@ -53,19 +53,31 @@ import "modules/appearance"
 ShellRoot {
     id: root
 
+    Binding {
+        target: GradientPhase
+        property: "suspended"
+        value: lockInstance.lock.locked && !lockInstance.unlocking
+    }
+
+    // Qt exposes a placeholder while Hyprland has no real Wayland output.
+    // Creating a panel on it can leave the panel detached when the display returns.
+    readonly property var desktopScreens: Quickshell.screens.filter(screen => screen.name && screen.name !== "FALLBACK")
     // Weaselway assigns the chosen main display to its first virtual output.
     readonly property var mainScreen: Quickshell.env("DONT_PROMPT_WSL_INSTALL") === "1"
-        ? Quickshell.screens.find(screen => screen.name === "Virtual-1") ?? null
+        ? desktopScreens.find(screen => screen.name === "Virtual-1") ?? null
         : null
-    readonly property var primaryBarScreen: mainScreen || Quickshell.screens[0] || null
-    readonly property var additionalScreens: primaryBarScreen
-        ? Quickshell.screens.filter(screen => screen !== primaryBarScreen && (!Compositor.isWeaselway || /^Virtual-[2-4]$/.test(screen.name))) : []
+    readonly property var primaryBarScreen: mainScreen || desktopScreens[0] || null
+    property var remountingBars: []
+    readonly property var barScreens: desktopScreens.filter(screen =>
+        !remountingBars.includes(screen.name)
+        && (!Compositor.isWeaselway || screen === primaryBarScreen || /^Virtual-[1-4]$/.test(screen.name)))
     property var dashboardScreen: focusedMenuScreen()
     property var launcherScreen: focusedMenuScreen()
 
-    function focusedMenuScreen() {
-        if (Compositor.isWeaselway) return mainScreen;
-        return Quickshell.screens.find(output => output.name === Compositor.keyboardOutputName) ?? primaryBarScreen;
+    function focusedMenuScreen(preferred) {
+        if (preferred && desktopScreens.includes(preferred)) return preferred;
+        if (Compositor.isWeaselway) return mainScreen ?? primaryBarScreen;
+        return desktopScreens.find(output => output.name === Compositor.keyboardOutputName) ?? primaryBarScreen;
     }
 
     // Umbriel's subscription can still describe the previous focus after
@@ -100,46 +112,46 @@ ShellRoot {
     property string panelOutputName: ""
     property string settingsOutputName: ""
 
+    // A compositor can destroy a layer surface before Qt migrates its screen.
+    // Remap the existing window and retain its output binding and view state.
+    function recoverLayer(window, outputName, fallback, place, visibility) {
+        if (!window || !outputName || Quickshell.screens.some(screen => screen.name === outputName))
+            return;
+        window.transferringOutput = true;
+        window.visible = false;
+        place(fallback);
+        window.visible = visibility ? Qt.binding(visibility) : true;
+        Qt.callLater(() => { if (window) window.transferringOutput = false; });
+    }
+
     function recoverOutputs() {
-        const screens = Quickshell.screens;
+        const screens = desktopScreens;
         if (calendarScreen && !screens.includes(calendarScreen)) calendarScreen = null;
+        if (cabinetScreen && !screens.includes(cabinetScreen)) cabinetScreen = null;
+        if (paperNoteScreen && !screens.includes(paperNoteScreen)) paperNoteScreen = null;
         if (!screens.length) return;
         const fallback = focusedMenuScreen() ?? screens[0];
         const missing = name => name && !screens.some(screen => screen.name === name);
-        // A compositor can destroy a layer surface on unplug even after Qt
-        // has assigned its window a surviving screen. Remap the same window
-        // to retain the player, search text and expanded inbox groups.
-        function remap(window) {
-            if (!window) return;
-            window.transferringOutput = true;
-            window.visible = false;
-            window.screen = fallback;
-            window.visible = true;
-            Qt.callLater(() => { if (window) window.transferringOutput = false; });
-        }
         if (overviewLoader.active && !screens.includes(overviewScreen))
             overviewScreen = fallback;
-        if (dashboardLoader.active && missing(dashboardOutputName)) {
-            dashboardScreen = fallback;
-            dashboardOutputName = fallback.name;
-            remap(dashboardLoader.item);
-        }
-        if (launcherLoader.active && missing(launcherOutputName)) {
-            launcherScreen = fallback;
-            launcherOutputName = fallback.name;
-            remap(launcherLoader.item);
-        }
-        if (missing(panelOutputName)) {
-            panelScreen = fallback;
-            panelOutputName = fallback.name;
-            for (const loader of [audioPanelLoader, wifiPanelLoader, bluetoothPanelLoader])
-                if (loader.active) remap(loader.item);
-        }
-        if (NotifServer.centreOpen && missing(notifCentreInstance.hostOutputName)) {
-            notifCentreInstance.hostOutputName = fallback.name;
-            remap(notifCentreInstance);
-            notifCentreInstance.visible = Qt.binding(() => notifCentreInstance.offsetScale < 1);
-        }
+        recoverLayer(dashboardLoader.item, dashboardOutputName, fallback, output => {
+            dashboardScreen = output;
+            dashboardOutputName = output.name;
+        });
+        recoverLayer(launcherLoader.item, launcherOutputName, fallback, output => {
+            launcherScreen = output;
+            launcherOutputName = output.name;
+        });
+        const panel = [audioPanelLoader, wifiPanelLoader, bluetoothPanelLoader].find(loader => loader.active)?.item;
+        recoverLayer(panel, panelOutputName, fallback, output => {
+            panelScreen = output;
+            panelOutputName = output.name;
+        });
+        if (NotifServer.centreOpen)
+            recoverLayer(notifCentreInstance, notifCentreInstance.hostOutputName, fallback, output => {
+                notifCentreInstance.screen = output;
+                notifCentreInstance.hostOutputName = output.name;
+            }, () => notifCentreInstance.offsetScale < 1);
         const settings = settingsLoader.item;
         if (settings && missing(settingsOutputName)) {
             settingsOutputName = fallback.name;
@@ -207,7 +219,7 @@ ShellRoot {
         }
     }
     readonly property string desktopLayout: Prefs.getValue("bar.layout")
-    readonly property string edgeBarStyle: desktopLayout !== "rails" ? "off" : root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
+    readonly property string edgeBarStyle: AppearanceStyle.pixel ? "off" : desktopLayout !== "rails" ? "off" : root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
     // Answers "is any rail present at all" — NEVER "is the style non-off"
     // reasoned about at a call site. Launcher.qml's direction branch reads
     // ONLY this predicate, per Q2b — the load-bearing detail that keeps a
@@ -310,7 +322,7 @@ ShellRoot {
     //    not only while some other surface is open (this plan's own
     //    key_links). Its own ListView content — empty by default — is
     //    what keeps it visually inert until a real notification exists.
-    NotifPopupStack { screen: root.mainScreen }
+    NotifPopupStack { id: notifStack; screen: root.primaryBarScreen }
 
     // ── Notification centre (Phase 19 Plan 06, D-19-14, QNOTIF-06) — the
     //    third top-level frame in this shell, mounted unconditionally like
@@ -344,7 +356,7 @@ ShellRoot {
 
     Connections {
         target: NotifServer
-        function onCentreOpenChanged() { if (NotifServer.centreOpen) root.dismissTaskbarPopouts("notifications"); }
+        function onCentreOpenChanged() { if (NotifServer.centreOpen) root.dismissPopouts("notifications"); }
         function onInboxRequested(output) { notifCentreInstance.toggle(output ?? root.focusedMenuScreen()); }
     }
 
@@ -358,7 +370,17 @@ ShellRoot {
     Binding {
         target: NotifServer
         property: "fullscreenBlocking"
-        value: root.fullscreenBlocking
+        value: Compositor.fullscreenOn(notifStack.screen)
+    }
+    Binding {
+        target: NotifServer
+        property: "desktopUnavailable"
+        value: lockInstance.sessionLocked || root.desktopScreens.length === 0
+    }
+    Binding {
+        target: NotifServer
+        property: "historyVisible"
+        value: notifCentreInstance.historyVisible
     }
 
     // ── Do-not-disturb toast (Phase 19 Plan 05, Task 3, D-19-36) — one
@@ -377,21 +399,21 @@ ShellRoot {
     Toast {
         id: dndToast
 
-        Text {
-            font.family: Design.symbolFontFamily
+        ShellText {
             font.pixelSize: Design.iconSizeMd
-            text: root.dndToastGlyph
+            symbol: root.dndToastGlyph
             color: BarRoles.notifSurfaceFg
         }
         Column {
             spacing: Design.spacingXs
-            Text {
+            ShellText {
                 text: root.dndToastHeading
+                heading: true
                 font.pixelSize: Design.fontBody
                 font.weight: Design.weightEmphasis
                 color: BarRoles.notifSurfaceFg
             }
-            Text {
+            ShellText {
                 text: root.dndToastBody
                 font.pixelSize: Design.fontLabel
                 color: BarRoles.notifSurfaceFg
@@ -669,20 +691,24 @@ ShellRoot {
         // later summon that does not set it therefore starts false by
         // construction. There is no list of callers to keep in sync.
         onActiveChanged: if (dashboardLoader.active) {
+            root.dismissPopouts("dashboard");
             // Keep the chosen output until this surface closes.
             root.dashboardScreen = root.dashboardScreen;
             root.dashboardOutputName = root.dashboardScreen?.name ?? "";
         } else {
             root.dashboardHoverSummoned = false;
+            root.paperDashboardButton = null;
             root.dashboardScreen = Qt.binding(() => root.focusedMenuScreen());
         }
 
         Dashboard {
             screen: root.dashboardScreen
+            paperButton: root.paperDashboardButton
             initialTabIndex: root.dashboardTabIndex
             hostBar: root.dashboardScreen ? PopoutController.barForScreen(root.dashboardScreen) : barInstance
             edgeBarPanelsAttach: root.edgeBarPanelsAttach
             hoverSummoned: root.dashboardHoverSummoned
+            questRail: root.questRailFor(screen)
             mediaBackend: mediaBackendInstance
             weatherBackend: weatherBackendInstance
             systemResources: systemResourcesInstance
@@ -697,7 +723,15 @@ ShellRoot {
             // 15-07 — the ONLY place panelRequested becomes a summon. No
             // guard, no loader lookup here: openPanel() below owns both,
             // exactly once (Flagged Assumption 2's resolution).
-            onPanelRequested: (name) => root.openPanel(name, root.dashboardScreen)
+            onPanelRequested: (name) => {
+                const output = root.dashboardScreen;
+                if (name === "quest-inbox" || name === "quest-controls")
+                    root._dismissLoader(dashboardLoader);
+                if (name === "quest-inbox")
+                    notifCentreInstance.toggle(output);
+                else
+                    root.openPanel(name, output);
+            }
         }
     }
 
@@ -716,7 +750,7 @@ ShellRoot {
         // Widened by Phase 18 Plan 05's bar always-on charge — see the
         // named comment block beside audioTruthNeeded below for the full
         // reasoning; the same charge applies here.
-        drawerOpen: dashboardLoader.active || barInstance.requiresMedia || secondaryBars.instances.some(bar => bar.requiresMedia)
+        drawerOpen: dashboardLoader.active || monitorBars.instances.some(bar => bar.requiresMedia)
     }
 
     // ── In-process lock screen (quick task 260827-833, LOCK-01) ──────────
@@ -772,12 +806,13 @@ ShellRoot {
 
     Variants {
         id: forecastCards
-        model: Quickshell.screens
+        model: AppearanceStyle.paper ? [] : Quickshell.screens
         DesktopWidgets {
             required property var modelData
             screen: modelData
             visible: !lockInstance.lock.locked && !Compositor.fullscreenOn(modelData) && DesktopLayout.editingOutput !== modelData.name
             weather: weatherBackendInstance
+            resources: systemResourcesInstance
             media: mediaBackendInstance
         }
     }
@@ -791,6 +826,7 @@ ShellRoot {
             screen: widgetEditor.output
             editing: true
             weather: weatherBackendInstance
+            resources: systemResourcesInstance
             media: mediaBackendInstance
         }
     }
@@ -830,31 +866,14 @@ ShellRoot {
     SystemResources {
         id: systemResourcesInstance
         drawerOpen: (dashboardLoader.active && !!dashboardLoader.item?.showsResourceMetrics)
+            || widgetEditor.item?.monitorVisible === true
+            || forecastCards.instances.some(item => item.visible && item.monitorVisible)
             || PopoutController.openSection === "resources"
-            || (root.desktopLayout === "rails" && (barInstance.showsResourceMetrics
-                || secondaryBars.instances.some(bar => bar.showsResourceMetrics)))
-            || (lockInstance.lock.locked && barInstance.requiresResources)
+            || monitorBars.instances.some(bar => bar.showsResourceMetrics
+                || (lockInstance.lock.locked && bar.requiresResources))
     }
 
-    // ── QML bar (Phase 18 Plan 01 tracer, QBAR-01; wired up in full by
-    //    Plan 05, QBAR-02) ────────────────────────────────────────────────
-    // Mounted unconditionally, a direct ShellRoot child and sibling of the
-    // backend instances above — deliberately the FIRST surface in this
-    // file NOT behind a LazyLoader, NOT behind a GlobalShortcut, and NOT
-    // behind an IpcHandler, with no `active` property at all. Every prior
-    // surface here follows a summon-on-demand shape; this is the phase's
-    // named inversion of that shape (Bar.qml's own header comment repeats
-    // the same reasoning). The bar's visibility control arrives in 18-15
-    // as a `bar` IPC handler, not as a loader toggle.
-    //
-    // The five backend handles are bound in once here — the same
-    // mount-backends-at-the-root-once shape this file's own comment above
-    // (MediaBackend/WeatherBackend/SystemResources) already established —
-    // so wave 3 (18-08..18-11) inherits live backend access without any
-    // of them touching this file. onPanelRequested routes through the
-    // single guarded summon path (openPanel(), reused verbatim, never
-    // reimplemented); onDashboardRequested mirrors the dashboard's own
-    // existing summon shape (set the tab index, then activate the loader).
+    // Each real output owns its bar and its layer-shell lifetime.
     component OutputBar: Bar {
         id: outputBar
         readonly property bool showsResourceMetrics: barRendered && requiresResources
@@ -895,12 +914,6 @@ ShellRoot {
             root.dashboardTabIndex = tabIndex;
             dashboardLoader.active = true;
         }
-        // Phase 20 Plan 06 Task 2 (QPOWER-01/D-20-22) — the bar's
-        // `powerCell` relays through PopoutController -> Bar.qml's third
-        // summon seam (see both files' own comments) to reach this one
-        // verb, the same `togglePowerMenu()` the keybind and the QML menu
-        // already call.
-        onPowerMenuRequested: root.togglePowerMenu()
         // Operator request (2026-08-21): the bar's settings glyph reaches
         // the same `openSettings()` verb Super+comma and the QML menu
         // already call — never a second summon path.
@@ -908,10 +921,7 @@ ShellRoot {
         onDashboardDwellTriggered: root.hoverDashboard(outputBar.screen)
     }
 
-    OutputBar {
-        id: barInstance
-        screen: root.primaryBarScreen
-    }
+    readonly property var barInstance: monitorBars.instances.find(bar => bar.screen === primaryBarScreen) ?? null
 
     Binding {
         target: PopoutController
@@ -922,12 +932,12 @@ ShellRoot {
     Binding {
         target: PopoutController
         property: "otherBars"
-        value: secondaryBars.instances
+        value: monitorBars.instances.filter(bar => bar !== root.barInstance)
     }
 
     Variants {
-        id: secondaryBars
-        model: root.additionalScreens
+        id: monitorBars
+        model: root.desktopLayout === "rails" ? root.barScreens : []
         OutputBar {
             required property var modelData
             screen: modelData
@@ -1079,22 +1089,309 @@ ShellRoot {
     readonly property bool edgeBarRightRail: root.edgeBarMergedTop || root.edgeBarDetachedContinuous
     readonly property bool outerBarRailCovered: BarStyle.styled && root.barVisibilityState !== "hidden-hard"
 
+    property var controlScreen: null
+    Variants {
+        model: BarStyle.mac ? root.barScreens : []
+        MacMenuBar {
+            required property var modelData
+            muted: audioBackendInstance.masterMuted
+            screen: modelData
+            visible: !Compositor.fullscreenOn(modelData) && root.barVisibilityState !== "hidden-hard"
+            onControlsRequested: { root.dismissPopouts("controls"); root.controlScreen = modelData; }
+            onSearchRequested: { root.launcherScreen = modelData; launcherMenuShortcut._toggleMenu(LauncherState.modeApps); }
+            onSettingsRequested: root.openSettings()
+            onInboxRequested: { notifCentreInstance.screen = modelData; notifCentreInstance.open(); }
+        }
+    }
+    LazyLoader {
+        active: !!root.controlScreen && BarStyle.bottomBar && Quickshell.screens.includes(root.controlScreen)
+            && !Compositor.fullscreenOn(root.controlScreen)
+        DesktopControls {
+            screen: root.controlScreen
+            audio: audioBackendInstance
+            onDismissRequested: root.controlScreen = null
+            onSettingsRequested: { root.controlScreen = null; root.openSettings(); }
+            onPanelRequested: name => { const output = root.controlScreen; root.controlScreen = null; root.openPanel(name, output); }
+        }
+    }
     property var calendarScreen: null
-    onDesktopLayoutChanged: if (desktopLayout !== "taskbar") calendarScreen = null
-    readonly property bool taskbarPopoutOpen: calendarScreen !== null || launcherLoader.active
-        || audioPanelLoader.active || wifiPanelLoader.active || bluetoothPanelLoader.active || NotifServer.centreOpen
+    // The open cabinet owns one output. Empty workspaces host the desktop copy.
+    property var cabinetScreen: null
+    property real homeCabinetAnchorX: 0
+    property real homeCalendarAnchorX: 0
+    property real homeLauncherAnchorX: 0
+    property real homeOverviewAnchorX: 0
+    property real homePanelAnchorX: 0
+    readonly property string homeMenuMode: BarStyle.bottomBar && !AppearanceStyle.homeComputer
+        ? LauncherState.modeApps : LauncherState.modeMenu
 
-    function dismissTaskbarPopouts(keep) {
-        if (!BarStyle.windows) return;
-        if (keep !== "calendar") calendarScreen = null;
-        if (keep !== "launcher") launcherLoader.active = false;
-        if (keep !== "panel") closeAllPanels(false);
-        if (keep !== "notifications" && NotifServer.centreOpen) notifCentreInstance.close();
-        if (keep !== "overview") overviewLoader.active = false;
+    function openCabinet(output, anchorX) {
+        if (!AppearanceStyle.homeComputer || lockInstance.lock.locked || !output || Compositor.fullscreenOn(output))
+            return;
+        if (cabinetScreen === output) {
+            cabinetLoader.item?.close();
+            return;
+        }
+        dismissPopouts("cabinet");
+        homeCabinetAnchorX = anchorX ?? output.width / 2;
+        cabinetScreen = output;
     }
 
     Variants {
-        model: BarStyle.bottomBar ? Quickshell.screens : []
+        model: AppearanceStyle.homeComputer ? Quickshell.screens : []
+        CabinetSurface {
+            required property var modelData
+            screen: modelData
+            visible: !lockInstance.lock.locked && !Compositor.fullscreenOn(modelData)
+                && root.cabinetScreen !== modelData && DesktopLayout.editingOutput !== modelData.name
+                && !root.homeOutsideDismissOpen && !launcherLoader.active && !overviewLoader.active
+                && !dashboardLoader.active && !powerMenuLoader.active && root.controlScreen === null
+                && HomeComputer.windowsFor(HomeComputer.active(modelData), modelData).length === 0
+        }
+    }
+    LazyLoader {
+        id: cabinetLoader
+        active: AppearanceStyle.homeComputer && root.cabinetScreen !== null && !lockInstance.lock.locked
+            && !Compositor.fullscreenOn(root.cabinetScreen)
+        onActiveChanged: if (!active) root.cabinetScreen = null
+        CabinetSurface {
+            screen: root.cabinetScreen
+            homeAnchorX: root.homeCabinetAnchorX
+            opened: true
+            onDismissRequested: root.cabinetScreen = null
+        }
+    }
+    IpcHandler {
+        target: "cabinet"
+        function toggle(): void { root.openCabinet(root.focusedMenuScreen()); }
+    }
+
+    Variants {
+        id: homeTaskbars
+        model: AppearanceStyle.homeComputer ? root.barScreens : []
+        HomeTaskbar {
+            required property var modelData
+            screen: modelData
+            // The secure lock covers this layer. Keep it ready behind the lock.
+            visible: !Compositor.fullscreenOn(modelData)
+                && root.barVisibilityState !== "hidden-hard"
+            cabinetOpen: root.cabinetScreen === screen
+            calendarOpen: root.calendarScreen === screen
+            calendarAnchorX: root.homeCalendarAnchorX
+            muted: audioBackendInstance.masterMuted
+            networkAvailable: wifiBackendInstance.wifiEnabled
+            bluetoothEnabled: bluetoothBackendInstance.adapterEnabled
+            dismissBehindPopout: !lockInstance.lock.locked && root.homeOutsideDismissOpen
+            dismissOnBar: root.homeOutsideDismissOpen || overviewLoader.active || root.cabinetScreen !== null || launcherLoader.active
+            onDismissRequested: root.dismissPopouts()
+            onMenuRequested: anchorX => {
+                root.launcherScreen = screen;
+                root.homeLauncherAnchorX = anchorX;
+                launcherMenuShortcut._toggleMenu(LauncherState.modeMenu);
+            }
+            onCabinetRequested: anchorX => root.openCabinet(screen, anchorX)
+            onOverviewRequested: anchorX => root.toggleOverview(screen, null, anchorX)
+            onCalendarRequested: anchorX => {
+                root.dismissPopouts("calendar");
+                root.homeCalendarAnchorX = anchorX;
+                root.calendarScreen = screen;
+            }
+            onCalendarDismissed: if (root.calendarScreen === screen) root.calendarScreen = null
+            onNotificationsRequested: anchorX => notifCentreInstance.toggle(screen, null, anchorX)
+            onPanelRequested: (name, anchorX) => root.openPanel(name, screen, undefined, null, anchorX)
+        }
+    }
+    property var paperNoteScreen: null
+    property Item paperNoteButton: null
+    property bool paperNoteFromMargin: false
+    property Item paperDashboardButton: null
+    property Item paperLauncherButton: null
+    property Item paperOverviewButton: null
+    property Item paperSettingsButton: null
+    property Item paperCalendarButton: null
+    property Item paperPanelButton: null
+    property int paperNoteWorkspace: 0
+    property int paperNoteIndex: 0
+    readonly property Item paperActiveButton: {
+        if (launcherLoader.active) return paperLauncherButton;
+        if (paperNoteScreen) return paperNoteButton;
+        if (overviewLoader.active) return paperOverviewButton;
+        if (dashboardLoader.active) return paperDashboardButton;
+        if (settingsLoader.active && paperSettingsButton) return paperSettingsButton;
+        if (calendarScreen) return paperCalendarButton;
+        if (NotifServer.centreOpen) return notifCentreInstance.paperButton;
+        return _openTopPanel ? paperPanelButton : null;
+    }
+
+    function openPaperNote(output, index, button, fromMargin) {
+        if (!AppearanceStyle.paper || !output || lockInstance.lock.locked || Compositor.fullscreenOn(output)) return;
+        const workspace = HomeComputer.active(output);
+        if (workspace <= 0) return;
+        root.dismissPopouts("notes");
+        root.paperNoteWorkspace = workspace;
+        root.paperNoteIndex = index;
+        root.paperNoteButton = button ?? null;
+        root.paperNoteFromMargin = fromMargin ?? false;
+        root.paperNoteScreen = output;
+    }
+
+    IpcHandler {
+        target: "paperNotes"
+        function open(): void { root.openPaperNote(root.focusedMenuScreen(), 0); }
+    }
+
+    Variants {
+        model: AppearanceStyle.paper ? root.desktopScreens : []
+        PaperDesktop {
+            required property var modelData
+            screen: modelData
+            visible: !lockInstance.lock.locked && !Compositor.fullscreenOn(modelData)
+                && DesktopLayout.editingOutput !== modelData.name
+            onNoteRequested: index => root.openPaperNote(screen, index, null, true)
+        }
+    }
+    LazyLoader {
+        id: paperNoteLoader
+        active: AppearanceStyle.paper && !!root.paperNoteScreen && !lockInstance.lock.locked
+            && root.paperNoteWorkspace === HomeComputer.active(root.paperNoteScreen)
+        onActiveChanged: if (!active) Qt.callLater(() => { if (!active) root.paperNoteScreen = null; })
+        PaperNoteEditor {
+            screen: root.paperNoteScreen
+            paperButton: root.paperNoteButton
+            fromMargin: root.paperNoteFromMargin
+            workspace: root.paperNoteWorkspace
+            noteIndex: root.paperNoteIndex
+            onDismissRequested: root.paperNoteScreen = null
+        }
+    }
+    Variants {
+        model: AppearanceStyle.paper ? root.barScreens : []
+        PaperBar {
+            required property var modelData
+            screen: modelData
+            activeButton: root.paperActiveButton
+            visible: !Compositor.fullscreenOn(modelData) && root.barVisibilityState !== "hidden-hard"
+            onRequested: (name, button) => {
+                const opensLauncher = name === "menu" || name === "apps";
+                if (!opensLauncher) launcherLoader.active = false;
+                if (name !== "notes") root.paperNoteScreen = null;
+                if (name !== "overview") overviewLoader.active = false;
+                if (name !== "dashboard") dashboardLoader.active = false;
+                if (name !== "settings" && root.paperSettingsButton) settingsLoader.active = false;
+                if (name !== "calendar") root.calendarScreen = null;
+                if (name !== "inbox" && NotifServer.centreOpen) notifCentreInstance.close();
+                if (!root.panelLoaderFor(name)) root.closeAllPanels(false);
+                switch (name) {
+                case "menu":
+                case "apps":
+                    if (launcherLoader.active && root.paperLauncherButton === button) {
+                        root._dismissLoader(launcherLoader);
+                    } else {
+                        launcherLoader.active = false;
+                        root.launcherScreen = screen;
+                        root.paperLauncherButton = button;
+                        LauncherState.pendingMode = name === "menu" ? LauncherState.modeMenu : LauncherState.modeApps;
+                        launcherLoader.active = true;
+                    }
+                    break;
+                case "notes":
+                    if (root.paperNoteScreen === screen && root.paperNoteButton === button)
+                        paperNoteLoader.item?.close();
+                    else {
+                        root.paperNoteScreen = null;
+                        root.openPaperNote(screen, 0, button);
+                    }
+                    break;
+                case "overview":
+                    root.toggleOverview(screen, button);
+                    break;
+                case "dashboard":
+                    if (dashboardLoader.active && root.paperDashboardButton === button) root._dismissLoader(dashboardLoader);
+                    else {
+                        root.dashboardScreen = screen;
+                        root.dashboardOutputName = screen.name;
+                        root.paperDashboardButton = button;
+                        root.dashboardTabIndex = 0;
+                        dashboardLoader.active = true;
+                    }
+                    break;
+                case "settings":
+                    root.openSettings(button);
+                    break;
+                case "calendar":
+                    if (root.calendarScreen === screen) paperCalendarLoader.item?.close();
+                    else {
+                        root.paperCalendarButton = button;
+                        root.calendarScreen = screen;
+                    }
+                    break;
+                case "inbox":
+                    notifCentreInstance.toggle(screen, button);
+                    break;
+                default:
+                    root.openPanel(name, screen, undefined, button);
+                }
+            }
+        }
+    }
+    LazyLoader {
+        id: paperCalendarLoader
+        active: AppearanceStyle.paper && !!root.calendarScreen && !lockInstance.lock.locked
+        TaskbarCalendar {
+            screen: root.calendarScreen
+            paperButton: root.paperCalendarButton
+            today: paperClock.date
+            onDismissRequested: root.calendarScreen = null
+            onNotificationsRequested: {
+                const output = screen;
+                root.calendarScreen = null;
+                notifCentreInstance.toggle(output);
+            }
+        }
+    }
+    SystemClock { id: paperClock; precision: SystemClock.Minutes }
+
+    onDesktopLayoutChanged: { controlScreen = null; calendarScreen = null; paperNoteScreen = null; }
+    readonly property bool homeOutsideDismissOpen: calendarScreen !== null || NotifServer.centreOpen
+        || wifiPanelLoader.active || audioPanelLoader.active || bluetoothPanelLoader.active || osdInstance.toastActive
+    readonly property bool taskbarPopoutOpen: calendarScreen !== null || launcherLoader.active
+        || audioPanelLoader.active || wifiPanelLoader.active || bluetoothPanelLoader.active || NotifServer.centreOpen
+
+    // Replacing a popout releases its focus and input region before the next one opens.
+    function dismissPopouts(keep) {
+        if (keep !== "calendar") calendarScreen = null;
+        if (keep !== "cabinet") cabinetScreen = null;
+        if (keep !== "launcher" && launcherLoader.active) finishLauncher();
+        if (keep !== "panel") closeAllPanels(false);
+        if (keep !== "notifications" && (NotifServer.centreOpen || notifCentreInstance.visible))
+            notifCentreInstance.close(true);
+        if (keep !== "overview") overviewLoader.active = false;
+        if (keep !== "dashboard") dashboardLoader.active = false;
+        if (keep !== "notes") paperNoteScreen = null;
+        if (keep !== "controls") controlScreen = null;
+        if (keep !== "power") powerMenuLoader.active = false;
+        if (keep !== "bar") PopoutController.closeNow();
+        if (keep !== "settings" && paperSettingsButton) settingsLoader.active = false;
+        if (AppearanceStyle.homeComputer && osdInstance.toastActive) osdInstance.hide();
+    }
+
+    Connections {
+        target: PopoutController
+        function onOpenSectionChanged() {
+            if (PopoutController.openSection) root.dismissPopouts("bar");
+        }
+        function onPowerMenuRequested(screen) { root.togglePowerMenu("", screen); }
+    }
+
+    function finishLauncher() {
+        const command = launcherLoader.item?.afterDismissCommand;
+        launcherLoader.active = false;
+        if (command) Qt.callLater(() => Quickshell.execDetached(command));
+    }
+
+    Variants {
+        id: desktopDocks
+        model: BarStyle.bottomBar && !AppearanceStyle.homeComputer ? root.barScreens : []
         AtlasDock {
             required property var modelData
             screen: modelData
@@ -1102,33 +1399,34 @@ ShellRoot {
             // Keeping the surface mapped avoids a Mango remap during unlock.
             visible: !Compositor.fullscreenOn(modelData)
                 && (root.barVisibilityState !== "hidden-hard" || root.fullscreenBlocking)
+            bluetoothEnabled: bluetoothBackendInstance.adapterEnabled
             taskbar: BarStyle.windows
             idleHidden: root.barVisibilityState === "hidden-idle"
             popoutOpen: taskbar && root.taskbarPopoutOpen
             calendarOpen: taskbar && root.calendarScreen === modelData
-            onDismissRequested: root.dismissTaskbarPopouts()
+            onDismissRequested: root.dismissPopouts()
             onCalendarRequested: {
-                root.dismissTaskbarPopouts("calendar");
+                root.dismissPopouts("calendar");
                 root.calendarScreen = calendarOpen ? null : modelData;
             }
             onLauncherRequested: {
-                root.dismissTaskbarPopouts("launcher");
+                root.dismissPopouts("launcher");
                 root.launcherScreen = modelData;
                 launcherMenuShortcut._toggleMenu(LauncherState.modeApps);
             }
             onRecentRequested: inset => {
-                root.dismissTaskbarPopouts("notifications");
+                root.dismissPopouts("notifications");
                 if (taskbar && NotifServer.centreOpen && notifCentreInstance.recent && notifCentreInstance.screen === modelData)
                     notifCentreInstance.close();
                 else notifCentreInstance.showRecent(modelData, inset);
             }
             onNotificationsRequested: {
-                root.dismissTaskbarPopouts("notifications");
+                root.dismissPopouts("notifications");
                 notifCentreInstance.screen = modelData;
                 notifCentreInstance.open();
             }
-            onOverviewRequested: { root.dismissTaskbarPopouts("overview"); root.toggleOverview(modelData); }
-            onAudioRequested: root.openPanel("audio", modelData)
+            onOverviewRequested: { root.dismissPopouts("overview"); root.toggleOverview(modelData); }
+            onAudioRequested: { root.dismissPopouts("controls"); root.controlScreen = modelData; }
             onSettingsRequested: root.openSettings()
         }
     }
@@ -1136,6 +1434,7 @@ ShellRoot {
     component OutputEdges: Scope {
         id: outputEdges
         property var outputScreen: null
+        readonly property var questRail: questRailLoader.item
         readonly property bool railsPresent: root.edgeBarRailPresent && root._edgeBarMountArmed
         readonly property var outputBar: outputScreen ? PopoutController.barForScreen(outputScreen) : barInstance
         readonly property real barReservation: outputBar?.zoneReserved
@@ -1144,6 +1443,40 @@ ShellRoot {
             ? barReservation : 0
         readonly property bool rightCoversBarEdge: root.outerBarRailCovered && BarEntryModel.isVertical
         readonly property bool outerBrackets: BarStyle.styled && root.edgeBarStyle === "brackets"
+
+        LazyLoader {
+            id: questRailLoader
+            active: !!outputEdges.outputScreen && AppearanceStyle.pixel
+                && root.barVisibilityState === "visible" && !Compositor.fullscreenOn(outputEdges.outputScreen)
+            QuestEdgeRail {
+                screen: outputEdges.outputScreen
+                animationAllowed: !lockInstance.sessionLocked && !screensaverInstance.active
+                appsOpen: launcherLoader.active && root.launcherScreen === outputEdges.outputScreen
+                    && LauncherState.mode === LauncherState.modeApps
+                dashboardOpen: dashboardLoader.active && root.dashboardScreen === outputEdges.outputScreen
+                onAppsRequested: {
+                    dashboardLoader.active = false;
+                    if (launcherLoader.active && root.launcherScreen === outputEdges.outputScreen
+                        && LauncherState.mode === LauncherState.modeApps) {
+                        root._dismissLoader(launcherLoader);
+                        return;
+                    }
+                    if (launcherLoader.active && root.launcherScreen !== outputEdges.outputScreen)
+                        launcherLoader.active = false;
+                    root.openLauncher(LauncherState.modeApps, outputEdges.outputScreen);
+                }
+                onDashboardRequested: {
+                    launcherLoader.active = false;
+                    if (dashboardLoader.active && root.dashboardScreen !== outputEdges.outputScreen)
+                        dashboardLoader.active = false;
+                    if (!dashboardLoader.active) {
+                        root.dashboardScreen = outputEdges.outputScreen;
+                        root.dashboardOutputName = outputEdges.outputScreen.name;
+                    }
+                    dashboardShortcut.toggle();
+                }
+            }
+        }
 
         LazyLoader {
             active: outputEdges.railsPresent && !root.edgeBarMergedTop
@@ -1216,14 +1549,19 @@ ShellRoot {
         }
     }
 
-    OutputEdges { outputScreen: root.primaryBarScreen }
-
     Variants {
-        model: root.additionalScreens
+        id: monitorEdges
+        model: root.barScreens
         OutputEdges {
             required property var modelData
             outputScreen: modelData
         }
+    }
+
+    function questRailFor(output) {
+        if (!output || !AppearanceStyle.pixel)
+            return null;
+        return monitorEdges.instances.find(edges => edges.outputScreen === output)?.questRail ?? null;
     }
 
     // ── Audio panel (Phase 15 Plan 02 tracer, PANEL-02/PANEL-06) ─────────
@@ -1232,12 +1570,38 @@ ShellRoot {
     // `active`, so the backend's `PwObjectTracker` — and therefore all
     // PipeWire polling — tracks zero nodes while the panel is dismissed.
     LazyLoader {
+        id: questControlsLoader
+        active: false
+
+        QuestQuickSettings {
+            screen: root.panelScreen
+            audioBackend: audioBackendInstance
+            wifiBackend: wifiBackendInstance
+            onDismissFinished: questControlsLoader.active = false
+            onPanelRequested: name => {
+                const output = root.panelScreen;
+                if (name === "ethernet") {
+                    questControlsLoader.active = false;
+                    PopoutController.selectBar(PopoutController.barForScreen(output), true);
+                    PopoutController.pin("ethernet");
+                } else {
+                    root.openPanel(name, output);
+                }
+            }
+        }
+    }
+
+    LazyLoader {
         id: audioPanelLoader
         active: false
 
         AudioPanel {
+            taskbarInset: root.audioTaskbarInset
+            paperButton: root.paperPanelButton
+            homeAnchorX: root.homePanelAnchorX
+            onAdvancedRequested: page => root.openSettingsPage(page, screen)
             screen: root.panelScreen
-            hostBar: barInstance
+            hostBar: PopoutController.barForScreen(root.panelScreen)
             backend: audioBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
             attached: root.edgeBarPanelsAttach
@@ -1305,7 +1669,7 @@ ShellRoot {
     // loader's `active` the way every other term in this OR-chain is.
     readonly property bool osdNeedsAudioTruth: true
 
-    readonly property bool audioTruthNeeded: dashboardLoader.active || audioPanelLoader.active || barInstance.requiresAudio || NotifServer.centreOpen || root.osdNeedsAudioTruth
+    readonly property bool audioTruthNeeded: dashboardLoader.active || questControlsLoader.active || audioPanelLoader.active || monitorBars.instances.some(bar => bar.requiresAudio) || NotifServer.centreOpen || root.osdNeedsAudioTruth
 
     AudioBackend {
         id: audioBackendInstance
@@ -1323,7 +1687,10 @@ ShellRoot {
 
         WifiPanel {
             screen: root.panelScreen
-            hostBar: barInstance
+            paperButton: root.paperPanelButton
+            homeAnchorX: root.homePanelAnchorX
+            onAdvancedRequested: page => root.openSettingsPage(page, screen)
+            hostBar: PopoutController.barForScreen(root.panelScreen)
             backend: wifiBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
             attached: root.edgeBarPanelsAttach
@@ -1392,7 +1759,10 @@ ShellRoot {
 
         BluetoothPanel {
             screen: root.panelScreen
-            hostBar: barInstance
+            paperButton: root.paperPanelButton
+            homeAnchorX: root.homePanelAnchorX
+            onAdvancedRequested: page => root.openSettingsPage(page, screen)
+            hostBar: PopoutController.barForScreen(root.panelScreen)
             backend: bluetoothBackendInstance
             // Threaded, never re-derived — see PanelDialog.attached.
             attached: root.edgeBarPanelsAttach
@@ -1427,7 +1797,16 @@ ShellRoot {
         id: overviewLoader
         active: false
 
-        component: Compositor.externalWorkspaces ? sessionOverview : hyprOverview
+        component: AppearanceStyle.homeComputer || AppearanceStyle.paper ? homeOverview : Compositor.externalWorkspaces ? sessionOverview : hyprOverview
+    }
+    Component {
+        id: homeOverview
+        HomeOverview {
+            screen: root.overviewScreen
+            paperButton: root.paperOverviewButton
+            homeAnchorX: root.homeOverviewAnchorX
+            onDismissRequested: overviewLoader.active = false
+        }
     }
     Component {
         id: sessionOverview
@@ -1456,11 +1835,14 @@ ShellRoot {
     // already documents for the launcher and drawer: pressing the bind
     // again DURING the exit is a no-op rather than an instant reopen,
     // because `_beginDismiss()` guards re-entry.
-    function toggleOverview(output) {
-        if (overviewLoader.active)
+    function toggleOverview(output, button, anchorX) {
+        if (overviewLoader.active && (!button || root.paperOverviewButton === button))
             root._dismissLoader(overviewLoader);
         else {
-            root.overviewScreen = output ?? root.focusedMenuScreen();
+            root.dismissPopouts("overview");
+            root.overviewScreen = root.focusedMenuScreen(output);
+            root.homeOverviewAnchorX = anchorX ?? (root.overviewScreen?.width ?? 0) / 2;
+            root.paperOverviewButton = button ?? null;
             overviewLoader.active = true;
             if (!output) confirmKeyboardOutput(overviewLoader, screen => root.overviewScreen = screen);
         }
@@ -1480,18 +1862,24 @@ ShellRoot {
 
         // Round 12 — see dashboardLoader's twin comment.
         onActiveChanged: if (launcherLoader.active) {
-            root.dismissTaskbarPopouts("launcher");
+            root.dismissPopouts("launcher");
             // Keep the chosen output until this surface closes.
             root.launcherScreen = root.launcherScreen;
             root.launcherOutputName = root.launcherScreen?.name ?? "";
         } else {
             root.launcherHoverSummoned = false;
+            root.paperLauncherButton = null;
+            root.homeLauncherAnchorX = 0;
             root.launcherScreen = Qt.binding(() => root.focusedMenuScreen());
         }
 
         Launcher {
+            startCenter: desktopDocks.instances.find(dock => dock.screen === root.launcherScreen)?.startCenter ?? width / 2
             screen: root.launcherScreen
+            paperButton: root.paperLauncherButton
+            homeAnchorX: root.homeLauncherAnchorX
             hostBar: root.launcherScreen ? PopoutController.barForScreen(root.launcherScreen) : barInstance
+            questRail: root.questRailFor(screen)
             // Threaded from the single shell-root resolution point (Task
             // 4/6, D-5; split into two predicates by quick task 260824-ns3
             // Task 1, Q2) — Launcher.qml has no `root` id of its own to
@@ -1509,11 +1897,7 @@ ShellRoot {
                     settingsLoader.active = true;
                 }
             }
-            onDismissRequested: {
-                const command = launcherLoader.item.afterDismissCommand;
-                launcherLoader.active = false;
-                if (command) Qt.callLater(() => Quickshell.execDetached(command));
-            }
+            onDismissRequested: root.finishLauncher()
         }
     }
 
@@ -1550,6 +1934,24 @@ ShellRoot {
     // request a specific starting mode. Reuses `launcherShortcut`'s own
     // fullscreenBlocking guard rather than writing `launcherLoader.active`
     // a second, divergent way.
+    function openLauncher(mode, output) {
+        if (!launcherLoader.active) {
+            if (root.fullscreenBlocking && mode !== "capture" && !mode.startsWith("capture-result-") && mode !== "recordaudio")
+                return "";
+            if (output) root.launcherScreen = output;
+            LauncherState.pendingMode = mode || "";
+            launcherLoader.active = true;
+            if (!output) root.confirmKeyboardOutput(launcherLoader, confirmed => {
+                root.launcherScreen = confirmed;
+                root.launcherOutputName = confirmed.name;
+            });
+        } else if (mode && launcherLoader.item && !launcherLoader.item._dismissing) {
+            LauncherState.pendingMode = mode;
+            LauncherState.reset();
+        }
+        return "launcher";
+    }
+
     IpcHandler {
         id: launcherIpc
         target: "launcher"
@@ -1559,20 +1961,7 @@ ShellRoot {
         }
 
         function open(mode: string): string {
-            if (!launcherLoader.active) {
-                if (root.fullscreenBlocking && mode !== "capture" && !mode.startsWith("capture-result-") && mode !== "recordaudio")
-                    return "";
-                LauncherState.pendingMode = mode || "";
-                launcherLoader.active = true;
-                root.confirmKeyboardOutput(launcherLoader, output => {
-                    root.launcherScreen = output;
-                    root.launcherOutputName = output.name;
-                });
-            } else if (mode && launcherLoader.item && !launcherLoader.item._dismissing) {
-                LauncherState.pendingMode = mode;
-                LauncherState.reset();
-            }
-            return "launcher";
+            return root.openLauncher(mode);
         }
 
         // An already-open launcher closes unconditionally, matching
@@ -1593,7 +1982,7 @@ ShellRoot {
                 root._dismissLoader(launcherLoader);
                 return "";
             }
-            return launcherIpc.open(LauncherState.modeMenu);
+            return launcherIpc.open(root.homeMenuMode);
         }
 
         function toggleHome(): void {
@@ -1655,7 +2044,7 @@ ShellRoot {
             if (launcherLoader.active) {
                 root._dismissLoader(launcherLoader);
             } else if (!root.fullscreenBlocking) {
-                LauncherState.pendingMode = mode ?? (BarStyle.windows ? LauncherState.modeApps : LauncherState.modeMenu);
+                LauncherState.pendingMode = mode ?? root.homeMenuMode;
                 launcherLoader.active = true;
             }
         }
@@ -1676,9 +2065,11 @@ ShellRoot {
         id: powerMenuLoader
         active: false
         property string initialAction: ""
+        property var requestedScreen: null
 
         PowerMenu {
-            screen: root.mainScreen
+            screen: root.desktopScreens.includes(powerMenuLoader.requestedScreen)
+                ? powerMenuLoader.requestedScreen : root.mainScreen
             initialAction: powerMenuLoader.initialAction
             onDismissRequested: powerMenuLoader.active = false
         }
@@ -1695,12 +2086,18 @@ ShellRoot {
     // `dismissAllPopups()` only clears the ON-SCREEN stack; every
     // notification is already recorded into `history` unconditionally on
     // arrival (D-19-07), before this function is ever reachable.
-    function togglePowerMenu(initialAction) {
-        var opening = !powerMenuLoader.active;
-        powerMenuLoader.initialAction = opening ? initialAction || "" : "";
-        powerMenuLoader.active = opening;
-        if (opening)
-            NotifServer.dismissAllPopups();
+    function togglePowerMenu(initialAction, screen) {
+        if (powerMenuLoader.active) {
+            if (powerMenuLoader.item) powerMenuLoader.item.requestDismiss();
+            else powerMenuLoader.active = false;
+            return;
+        }
+        root.dismissPopouts("power");
+        InterfaceSounds.play("launch");
+        powerMenuLoader.initialAction = initialAction || "";
+        powerMenuLoader.requestedScreen = screen ?? null;
+        powerMenuLoader.active = true;
+        NotifServer.dismissAllPopups();
     }
 
     IpcHandler {
@@ -1775,7 +2172,7 @@ ShellRoot {
     // pushed imperatively into an item that may not exist yet the instant
     // the loader activates.
     property var pendingSettingsRow: null
-    property int settingsInitialPageIdx: 0
+    property int settingsInitialPageIdx: PageRegistry.overviewIndex
 
     // ── The package workbench (quick task 260828-75k, D4) ─────────────
     //    Its own toplevel behind a LazyLoader, the FilePicker pattern: the
@@ -1873,14 +2270,21 @@ ShellRoot {
     LazyLoader {
         id: settingsLoader
         active: false
-        onActiveChanged: if (active) root.settingsOutputName = root.focusedMenuScreen()?.name ?? "";
+        onActiveChanged: {
+            if (active) {
+                root.dismissPopouts("settings");
+                root.settingsOutputName = root.focusedMenuScreen(root.paperSettingsButton?.paperBar.screen)?.name ?? "";
+            } else
+                root.paperSettingsButton = null;
+        }
 
         Settings {
-            screen: root.mainScreen
-            onScreenChanged: Qt.callLater(() => {
+            paperButton: root.paperSettingsButton
+            screen: root.paperSettingsButton?.paperBar.screen ?? root.mainScreen
+            onCurrentScreenChanged: Qt.callLater(() => {
                 const outputs = Quickshell.screens;
-                if (screen && outputs.includes(screen) && outputs.some(s => s.name === root.settingsOutputName))
-                    root.settingsOutputName = screen.name;
+                if (currentScreen && outputs.includes(currentScreen) && outputs.some(s => s.name === root.settingsOutputName))
+                    root.settingsOutputName = currentScreen.name;
             })
             initialPageIdx: root.settingsInitialPageIdx
             Component.onCompleted: if (root.pendingSettingsRow) {
@@ -1919,27 +2323,31 @@ ShellRoot {
             // Appearance.
             onCloseRequested: {
                 settingsLoader.active = false;
-                root.settingsInitialPageIdx = 0;
+                root.settingsInitialPageIdx = PageRegistry.overviewIndex;
             }
             // Task 2 (ConnectivityPage) — routes through the SAME guarded
             // summon function every other panel entry point uses
             // (audioPanelShortcut, the drawer's own chevrons); never a
             // direct loader-active write from here.
-            onPanelRequested: name => root.openPanel(name, settingsLoader.item?.screen)
+            onPanelRequested: name => root.openPanel(name, settingsLoader.item?.currentScreen)
         }
     }
 
     // The single guarded summon function every entry point below defers
     // to — GlobalShortcut, the `settings` IpcHandler, and the QML menu's
     // Settings leaf (`qs ipc call settings open`, MenuTree.qml). An
-    // already-open window ALWAYS closes,
+    // A repeated summon closes the open window,
     // whatever is fullscreen behind it (D-02/D-06's "pressing it again
     // closes it"), mirroring `dashboardShortcut`'s own onPressed shape
     // above verbatim.
-    function openSettings() {
-        if (settingsLoader.active) {
-            settingsLoader.active = false;
+    function openSettings(button) {
+        if (settingsLoader.active && button && button !== root.paperSettingsButton) {
+            root.paperSettingsButton = button;
+            root.settingsOutputName = button.paperBar.screen.name;
+        } else if (settingsLoader.active) {
+            root._dismissLoader(settingsLoader);
         } else if (!root.fullscreenBlocking) {
+            root.paperSettingsButton = button ?? null;
             settingsLoader.active = true;
         }
     }
@@ -1956,7 +2364,7 @@ ShellRoot {
     // the live SettingsState when the window is already open (safe: the
     // item is guaranteed to exist once `active` was already true on a
     // prior frame, unlike the just-activated case above).
-    function openSettingsPage(name) {
+    function openSettingsPage(name, output) {
         var idx = -1;
         for (var i = 0; i < PageRegistry.pages.length; i++) {
             if (PageRegistry.pages[i].slug === name) {
@@ -1980,8 +2388,10 @@ ShellRoot {
                 return false;
             settingsLoader.active = true;
         } else if (settingsLoader.item) {
+            root.dismissPopouts("settings");
             settingsLoader.item.sState.currentPageIdx = idx;
         }
+        if (output) root.settingsOutputName = output.name;
         return true;
     }
 
@@ -2053,7 +2463,7 @@ ShellRoot {
     // Replacing is therefore instant; only a genuine dismiss animates.
     function closeAllPanels(animated) {
         var wantAnim = (animated === undefined) ? true : !!animated;
-        var loaders = [audioPanelLoader, wifiPanelLoader, bluetoothPanelLoader];
+        var loaders = [audioPanelLoader, wifiPanelLoader, bluetoothPanelLoader, questControlsLoader];
         for (var i = 0; i < loaders.length; i++) {
             if (!loaders[i].active)
                 continue;
@@ -2071,6 +2481,8 @@ ShellRoot {
     // one mapping, two callers, rather than a second switch duplicated
     // inside the handler. An unrecognised name resolves to null.
     function panelLoaderFor(name) {
+        if (name === "quest-controls")
+            return AppearanceStyle.pixel ? questControlsLoader : null;
         if (name === "audio")
             return audioPanelLoader;
         if (name === "wifi")
@@ -2081,30 +2493,33 @@ ShellRoot {
     }
 
     property var panelScreen: mainScreen
-    function openPanel(name, output) {
+    property real audioTaskbarInset: 10
+    function openPanel(name, output, inset, button, anchorX) {
         var targetLoader = root.panelLoaderFor(name);
         // An unrecognised name resolves to null and does nothing at all.
         if (!targetLoader)
             return;
 
-        root.dismissTaskbarPopouts("panel");
-
         // An already-open panel always closes, whatever is fullscreen
         // behind it — the refusal guard must never trap a summoned panel,
         // mirroring dashboardShortcut's own existing rule.
-        if (targetLoader.active) {
+        if (targetLoader.active && (!output || panelScreen === output)) {
             root.closeAllPanels();
             return;
         }
-        // Otherwise, refuse entirely over a fullscreen/maximized client —
+        // Otherwise, refuse entirely over a fullscreen client —
         // no notification, no sound, no visible acknowledgement (DASH-08's
         // whole point).
-        const targetScreen = output ?? root.focusedMenuScreen();
+        const targetScreen = root.focusedMenuScreen(output);
         if (Compositor.fullscreenOn(targetScreen))
             return;
 
         // Instant: another panel is replacing this one — see closeAllPanels.
+        root.dismissPopouts("panel");
         root.closeAllPanels(false);
+        root.homePanelAnchorX = anchorX ?? targetScreen?.width ?? 0;
+        audioTaskbarInset = inset ?? 10;
+        paperPanelButton = button ?? null;
         panelScreen = targetScreen;
         panelOutputName = targetScreen?.name ?? "";
         targetLoader.active = true;
@@ -2114,40 +2529,10 @@ ShellRoot {
         });
     }
 
-    // ── DASH-08 fullscreen refusal guard (D-11, Phase 14 Plan 01) ───────
-    // LIVE FINDING, not an assumption (three independent proofs this
-    // session on Hyprland 0.56.1): "maximize" (hl.dsp.window.fullscreen(1))
-    // and "true fullscreen" (hl.dsp.window.fullscreen(0)) are
-    // INDISTINGUISHABLE on this build. Both report
-    // fullscreen:2/fullscreenClient:2 in hyprctl -j clients/activewindow;
-    // both clear `hyprctl -j monitors`' reserved array to [0,0,0,0]; both
-    // emit a byte-identical socket2 IPC event sequence naming the retired
-    // bar's own layer (captured live via a raw socket read, not read from
-    // documentation — the exact quoted event strings are recorded in
-    // 18-20-SUMMARY.md's scrubbed-history section). Reproduced across
-    // three separate windows (a tiled Zen window, a tiled kitty window,
-    // and a genuinely floating kitty window) — not a fluke of one client.
-    //
-    // Consequence: D-11's literal "maximized windows (bar visible) do not
-    // block" carve-out is NOT implementable on this build — Hyprland
-    // exposes no signal anywhere in its IPC surface to discriminate the
-    // two states, so this guard blocks on the only value Hyprland ever
-    // reports for either state (2). This is, ironically, the MOST faithful
-    // reading of D-11's own stated rationale ("matches the retired bar's
-    // existing fullscreen-withdraw behavior") — that existing behavior,
-    // proven live this session, ALSO does not distinguish maximize from
-    // fullscreen. Flagged prominently in 14-01-SUMMARY.md for operator
-    // review at the phase's end-of-phase human verification; not silently
-    // absorbed.
-    //
-    // Fails OPEN, not closed (deliberate, D-11's own recorded assumption):
-    // optional chaining means a null/absent toplevel or missing field
-    // evaluates to false, so the drawer opens rather than becoming
-    // permanently unsummonable if the IPC read is ever momentarily
-    // unavailable — failing closed would sacrifice DASH-01 to protect
-    // DASH-08.
-    readonly property bool fullscreenBlocking: Compositor.isMango || Compositor.isUmbriel ? Compositor.fullscreenOn(root.dashboardScreen || root.mainScreen) : Compositor.isNiri ? Compositor.niriFullscreen
-        : (Hyprland.activeToplevel?.lastIpcObject?.fullscreen ?? 0) === 2
+    // Suppress keyboard-opened panels over true fullscreen on the target output.
+    readonly property bool fullscreenBlocking: Compositor.isMango || Compositor.isUmbriel
+        ? Compositor.fullscreenOn(root.dashboardScreen || root.mainScreen)
+        : Compositor.isNiri ? Compositor.niriFullscreen : Compositor.hyprFullscreen(Hyprland.activeToplevel)
 
     // Hyprland.activeToplevel.lastIpcObject can lag the instant a
     // fullscreen toggle fires; force a refresh on the compositor's own
@@ -2165,24 +2550,60 @@ ShellRoot {
     }
 
     // ══════════════════════════════════════════════════════════════════
-    // Bar visibility conversation (Phase 18 Plan 15, QBAR-07) — the
-    // shell's entire half of the single-owner claim. The on-disk
-    // bar-visibility.sh script alone decides; everything below only
-    // reflects that decision (the `bar` IpcHandler) or reports one fact
-    // the owner cannot observe on its own (fullscreen intent, via the
-    // reporter). Nothing here originates a hide/show decision.
+    // The bar owner publishes one state for all layouts. Quickshell watches
+    // it and reports fullscreen and unlock activity back to the owner.
     // ══════════════════════════════════════════════════════════════════
 
     property string barVisibilityState: "visible"
 
-    // The ONLY writer of barVisibilityState in the entire shell — its
-    // only callers are the three write verbs on barIpc below. Nothing on
-    // the bar itself (no hover, no focus event, no timer, no popout) may
-    // call this function, because the moment a second writer exists the
-    // single-owner claim is false. An unknown value is refused and logged
-    // to the console, leaving the current state standing rather than
-    // falling through toward a hidden default.
+    FileView {
+        id: barStateFile
+        path: root.homeDir + "/.cache/bar-visibility.d/.state"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.setBarVisibility(text().trim())
+    }
+
+    Process {
+        id: unlockBarWake
+        command: [root.homeDir + "/.config/hypr/scripts/bar-visibility.sh", "idle", "show"]
+        onExited: barStateFile.reload()
+    }
+    Connections {
+        target: lockInstance
+        function onUnlockingChanged() {
+            if (!lockInstance.unlocking) return;
+            if (root.barVisibilityState === "hidden-idle") root.setBarVisibility("visible");
+            unlockBarWake.running = true;
+        }
+    }
+
+    // Hyprland's watchdog checks the compositor's actual layers against this
+    // layout, including enough geometry to catch a panel misplaced on wake.
+    function barSurfacePlan() {
+        return barScreens.map(screen => {
+            const panels = [];
+            if (desktopLayout === "rails")
+                panels.push(["quickshell-bar", BarEntryModel.isVertical ? "right" : "top"]);
+            const fullscreen = Compositor.fullscreenOn(screen);
+            if (AppearanceStyle.pixel && barVisibilityState === "visible" && !fullscreen)
+                panels.push(["atlas-quest-edge-rail", "bottom"]);
+            if (!fullscreen && barVisibilityState !== "hidden-hard") {
+                if (AppearanceStyle.paper) panels.push(["atlas-paper-bar", "top"]);
+                if (AppearanceStyle.homeComputer) panels.push(["atlas-home-taskbar", "bottom"]);
+                if (BarStyle.mac) panels.push(["atlas-menubar", "top"]);
+            }
+            if (BarStyle.bottomBar && !AppearanceStyle.homeComputer && !fullscreen
+                && (barVisibilityState !== "hidden-hard" || fullscreenBlocking))
+                panels.push(["atlas-app-dock", "bottom"]);
+            return { output: screen.name, x: screen.x, y: screen.y,
+                width: screen.width, height: screen.height, panels };
+        });
+    }
+
     function setBarVisibility(next) {
+        if (root.barVisibilityState === next) return;
         if (next !== "visible" && next !== "hidden-idle" && next !== "hidden-hard") {
             console.warn("setBarVisibility: refusing unknown state '" + next + "'");
             return;
@@ -2191,13 +2612,7 @@ ShellRoot {
         console.log("bar: visibility=" + next + " zone=" + (next === "hidden-hard" ? "released" : "reserved"));
     }
 
-    // ── The `bar` IPC target — three fixed no-argument write verbs
-    //    (deliberately narrower than one verb parsing a state name, so
-    //    there is no parseable input on this channel at all) plus one
-    //    read-only status verb. `status()` exists so the owner's own
-    //    `status` verb and this property can be compared directly — the
-    //    two must always print the same string, and that equality IS how
-    //    single ownership is proven rather than asserted. ───────────────
+    // Keep the direct controls used by diagnostics and existing callers.
     IpcHandler {
         id: barIpc
         target: "bar"
@@ -2216,6 +2631,18 @@ ShellRoot {
         }
         function status(): string {
             return root.barVisibilityState;
+        }
+        function surfacePlan(): string {
+            return JSON.stringify(root.barSurfacePlan());
+        }
+        function remount(output: string): bool {
+            if (!root.barScreens.some(screen => screen.name === output)) return false;
+            if (PopoutController.activeBar?.screen?.name === output) PopoutController.closeNow();
+            root.remountingBars = [...root.remountingBars, output];
+            Qt.callLater(() => {
+                root.remountingBars = root.remountingBars.filter(name => name !== output);
+            });
+            return true;
         }
     }
 
@@ -2238,6 +2665,11 @@ ShellRoot {
     // own allowlist and returns false for anything else, so no id
     // validation is restated here and no second source of truth for the
     // section list is created.
+    function selectFocusedBar(section) {
+        return PopoutController.isValidSection(section)
+            && PopoutController.selectBar(PopoutController.barForScreen(root.focusedMenuScreen()), true);
+    }
+
     IpcHandler {
         id: popoutIpc
         target: "popout"
@@ -2247,14 +2679,14 @@ ShellRoot {
         // no pointer in that region — an unpinned popout would close again
         // before it could be captured.
         function open(section: string): string {
-            return PopoutController.pin(section) ? section : "";
+            return root.selectFocusedBar(section) && PopoutController.pin(section) ? section : "";
         }
         function close(): string {
             PopoutController.close();
             return "";
         }
         function toggle(section: string): string {
-            PopoutController.toggle(section);
+            if (root.selectFocusedBar(section)) PopoutController.toggle(section);
             return PopoutController.openSection;
         }
         function status(): string {
@@ -2272,10 +2704,7 @@ ShellRoot {
     //    onRawEvent handler — that block's refresh is asynchronous and
     //    the value is not yet current at the instant the raw event
     //    arrives; that existing block is left exactly as it is, since it
-    //    is what makes the value current in the first place. Inherits the
-    //    same maximize-versus-fullscreen ambiguity already recorded above
-    //    `fullscreenBlocking` — the retired watcher had it too, and this
-    //    plan does not introduce it. While the shell is down nothing
+    //    is what makes the value current in the first place. While the shell is down nothing
     //    reports fullscreen at all, which is exactly why the startup
     //    resync below exists. Two fixed-argv Process objects, deliberately
     //    never one object with a mutated command, so no element of either
@@ -2311,13 +2740,14 @@ ShellRoot {
     Process {
         id: reassertProcess
         command: [root.homeDir + "/.config/hypr/scripts/bar-visibility.sh", "reassert"]
+        onExited: barStateFile.reload()
     }
     Timer {
         id: startupReassertTimer
         interval: 250
         repeat: false
         running: false
-        onTriggered: reassertProcess.startDetached()
+        onTriggered: reassertProcess.running = true
     }
     Component.onCompleted: {
         // Order is load-bearing — see the comment above.
@@ -2408,6 +2838,8 @@ ShellRoot {
             if (dashboardLoader.active) {
                 root._dismissLoader(dashboardLoader);
             } else if (!root.fullscreenBlocking) {
+                if (AppearanceStyle.pixel)
+                    root.dashboardTabIndex = 0;
                 dashboardLoader.active = true;
             }
         }

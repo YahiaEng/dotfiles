@@ -244,12 +244,13 @@ Item {
             }
         }
 
-        Rectangle {
+        ShellTile {
             id: container
             anchors.fill: parent
             radius: root.chipRadius
             clip: true
             color: chipItem.lit ? Colours.primary : Colours.surfaceVariant
+            accent: chipItem.lit ? Colours.onPrimary : Colours.outline
             Behavior on color {
                 enabled: Motion.motionEnabled
                 ColorAnimation {
@@ -259,13 +260,20 @@ Item {
                 }
             }
 
+            HomeBevel {
+                anchors.fill: parent
+                visible: AppearanceStyle.homeComputer
+                face: container.color
+                inset: chipItem.lit
+            }
+
             // ── MD3 state layer — ripple + pending pulse, both clipped to
             //    the container's rounded shape. ─────────────────────────
             Rectangle {
                 id: rippleCircle
                 width: 0
                 height: 0
-                radius: width / 2
+                radius: AppearanceStyle.controlRadius(width / 2)
                 color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
                 opacity: 0
             }
@@ -273,7 +281,7 @@ Item {
             Rectangle {
                 id: pendingPulseLayer
                 anchors.fill: parent
-                radius: parent.radius
+                radius: AppearanceStyle.controlRadius(parent.radius)
                 color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
                 opacity: 0
                 visible: chipItem.pending
@@ -307,10 +315,17 @@ Item {
                 anchors.centerIn: parent
                 spacing: root.spacingXs
 
-                Text {
+                HomeIcon {
                     anchors.horizontalCenter: parent.horizontalCenter
-                    text: chipItem.chipGlyph
-                    font.family: root.symbolFontFamily
+                    visible: AppearanceStyle.homeComputer
+                    glyph: chipItem.chipGlyph
+                    width: root.iconSizeMd
+                    height: width
+                }
+                ShellText {
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    visible: !AppearanceStyle.homeComputer
+                    symbol: chipItem.chipGlyph
                     font.pixelSize: root.iconSizeMd
                     property real iconFill: chipItem.litProgress
                     font.variableAxes: root.fillAxisAvailable ? { "FILL": chipItem.litProgress } : ({})
@@ -324,7 +339,7 @@ Item {
                         }
                     }
                 }
-                Text {
+                ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: chipItem.chipLabel
                     font.pixelSize: root.fontLabel
@@ -432,14 +447,13 @@ Item {
             }
 
             // ── 15-07 chevron split affordance ──────────────────────────
-            Text {
+            ShellText {
                 id: chevronGlyph
                 visible: chipItem.chipPanel !== ""
                 anchors.top: parent.top
                 anchors.right: parent.right
                 anchors.margins: root.spacingXs
-                text: "chevron_right"
-                font.family: root.symbolFontFamily
+                symbol: "chevron_right"
                 font.pixelSize: root.chevronGlyphSize
                 color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
                 Behavior on color {

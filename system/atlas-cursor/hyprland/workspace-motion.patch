@@ -1,0 +1,468 @@
+diff --git a/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp b/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp
+index b1960c8..67ec36f 100644
+--- a/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp
++++ b/src/managers/input/UnifiedWorkspaceSwipeGesture.cpp
+@@ -156,6 +156,8 @@ void CUnifiedWorkspaceSwipeGesture::reset() {
+ }
+ 
+ void CUnifiedWorkspaceSwipeGesture::cancel() {
++    if (auto monitor = m_monitor.lock(); monitor && monitor->m_activeWorkspace == m_workspaceBegin)
++        monitor->m_atlasMotion.settle(false);
+     resetListeners();
+     for (const auto& participant : m_participants) {
+         restore(participant);
+@@ -258,6 +260,7 @@ void CUnifiedWorkspaceSwipeGesture::update(double delta) {
+         (m_delta < 0 && BEGIN_ID && LEFT_ID && *BEGIN_ID <= LEFT_ID->value)) {
+ 
+         m_delta = 0;
++        m_monitor->m_atlasMotion.reset();
+         releaseOtherParticipants(nullptr);
+         g_pHyprRenderer->damageMonitor(m_monitor.lock());
+         setPreviewOffset(m_workspaceBegin, Vector2D(0.0, 0.0));
+@@ -275,6 +278,7 @@ void CUnifiedWorkspaceSwipeGesture::update(double delta) {
+ 
+     if (m_delta < 0) {
+         const auto PWORKSPACE = State::Workspace::state()->find(workspaceLeft);
++        m_monitor->m_atlasMotion.preview(m_workspaceBegin, PWORKSPACE, static_cast<float>(m_delta / SWIPEDISTANCE));
+ 
+         if ((BEGIN_ID && LEFT_ID && LEFT_ID->value > *BEGIN_ID) || !PWORKSPACE) {
+             if (*PSWIPENEW) {
+@@ -305,6 +309,7 @@ void CUnifiedWorkspaceSwipeGesture::update(double delta) {
+         PWORKSPACE->updateWindowDecos();
+     } else {
+         const auto PWORKSPACE = State::Workspace::state()->find(workspaceRight);
++        m_monitor->m_atlasMotion.preview(m_workspaceBegin, PWORKSPACE, static_cast<float>(m_delta / SWIPEDISTANCE));
+ 
+         if ((BEGIN_ID && RIGHT_ID && RIGHT_ID->value < *BEGIN_ID) || !PWORKSPACE) {
+             if (*PSWIPENEW) {
+@@ -406,6 +411,7 @@ bool CUnifiedWorkspaceSwipeGesture::endSegment() {
+ 
+     if ((abs(m_delta) < SWIPEDISTANCE * *PSWIPEPERC && (*PSWIPEFORC == 0 || (*PSWIPEFORC != 0 && m_avgSpeed < *PSWIPEFORC))) || abs(m_delta) < 2) {
+         // revert
++        MONITOR->m_atlasMotion.settle(false);
+         if (abs(m_delta) < 2) {
+             if (PWORKSPACEL != m_workspaceBegin)
+                 release(PWORKSPACEL);
+diff --git a/src/output/Monitor.cpp b/src/output/Monitor.cpp
+index 7775fca..f1c224b 100644
+--- a/src/output/Monitor.cpp
++++ b/src/output/Monitor.cpp
+@@ -382,6 +382,7 @@ void CMonitor::onConnect(bool noRule) {
+ }
+ 
+ void CMonitor::onDisconnect(bool destroy) {
++    m_atlasMotion.reset();
+     Event::bus()->m_events.monitor.preRemoved.emit(m_self.lock());
+     CScopeGuard x = {[this]() {
+         if (g_pCompositor->m_isShuttingDown)
+@@ -1364,6 +1365,7 @@ void CMonitor::changeWorkspace(const PHLWORKSPACE& pWorkspace, bool internal, bo
+         const auto OLD_ID     = POLDWORKSPACE ? POLDWORKSPACE->numberedID() : std::nullopt;
+         const auto ANIMTOLEFT = NEW_ID && OLD_ID && (shouldWraparound(*NEW_ID, *OLD_ID) ^ (*NEW_ID > *OLD_ID));
+         const auto ANIMSTYLE  = pWorkspace->m_animationStyle;
++        m_atlasMotion.switchTo(POLDWORKSPACE, pWorkspace, ANIMTOLEFT);
+         if (POLDWORKSPACE)
+             Animation::Workspace::startAnimation(POLDWORKSPACE, Animation::Workspace::ANIMATION_TYPE_OUT, ANIMTOLEFT, false, ANIMSTYLE);
+         Animation::Workspace::startAnimation(pWorkspace, Animation::Workspace::ANIMATION_TYPE_IN, ANIMTOLEFT, false, ANIMSTYLE);
+diff --git a/src/output/Monitor.hpp b/src/output/Monitor.hpp
+index c37e48c..78655c9 100644
+--- a/src/output/Monitor.hpp
++++ b/src/output/Monitor.hpp
+@@ -18,6 +18,7 @@
+ #include "MonitorZoomController.hpp"
+ #include "../render/Texture.hpp"
+ #include "../render/Framebuffer.hpp"
++#include "../render/AtlasWorkspaceMotion.hpp"
+ #include "MonitorResources.hpp"
+ #include "../helpers/time/Timer.hpp"
+ #include "../helpers/math/Math.hpp"
+@@ -424,5 +425,9 @@ namespace Monitor {
+         float m_minLuminance      = -1.0f;
+         int   m_maxLuminance      = -1;
+         int   m_maxAvgLuminance   = -1;
++
++      public:
++        // Keep the workspace renderer after fields consumed by existing plugins.
++        Render::CAtlasWorkspaceMotion m_atlasMotion;
+     };
+ }
+diff --git a/src/render/AtlasWorkspaceMotion.cpp b/src/render/AtlasWorkspaceMotion.cpp
+new file mode 100644
+index 0000000..6cee7eb
+--- /dev/null
++++ b/src/render/AtlasWorkspaceMotion.cpp
+@@ -0,0 +1,234 @@
++#include "AtlasWorkspaceMotion.hpp"
++
++#include <glaze/json.hpp>
++#include <cstdlib>
++#include <fstream>
++#include <sstream>
++
++#include "Renderer.hpp"
++#include "OpenGL.hpp"
++#include "Shader.hpp"
++#include "Texture.hpp"
++#include "../output/Monitor.hpp"
++#include "../workspace/HLWorkspace.hpp"
++#include "../debug/log/Logger.hpp"
++
++using namespace Render;
++
++static constexpr const char* VERTEX = R"(#version 300 es
++void main() {
++    vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
++    gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
++})";
++
++static constexpr const char* SHARED =
++#include "AtlasWorkspaceMotion.inc"
++;
++
++static constexpr const char* FRAGMENT = R"(#version 300 es
++precision highp float;
++uniform sampler2D fromTex;
++uniform sampler2D toTex;
++uniform vec2 logicalSize;
++uniform vec2 physicalSize;
++uniform int effect;
++uniform float timeline;
++uniform float direction;
++out vec4 color;
++vec4 atlasOutgoing(vec2 uv) { return texture(fromTex, vec2(uv.x, 1.0 - uv.y)); }
++vec4 atlasIncoming(vec2 uv) { return texture(toTex, vec2(uv.x, 1.0 - uv.y)); }
++)";
++
++static GLuint program() {
++    static const auto PROGRAM = [] {
++        static CShader shader;
++        const auto body = std::string{FRAGMENT} + SHARED + R"(
++void main() {
++    vec2 uv = gl_FragCoord.xy / physicalSize;
++    uv.y = 1.0 - uv.y;
++    color = atlasWorkspace(effect, uv, logicalSize, timeline, direction);
++})";
++        if (!shader.createProgram(VERTEX, body, true))
++            return GLuint{0};
++        // Retain the linked shader until the compositor's EGL context is destroyed.
++        return shader.program();
++    }();
++    return PROGRAM;
++}
++
++namespace {
++    struct SWorkspace {
++        std::string effect;
++        int duration_ms = 0;
++    };
++    struct SMotion {
++        SWorkspace workspace;
++    };
++    struct SAppearance {
++        SMotion motion;
++    };
++}
++
++bool CAtlasWorkspaceMotion::load() {
++    const char* home = std::getenv("HOME");
++    if (!home)
++        return false;
++    std::ifstream in{std::string{home} + "/.local/state/theme/appearance.json"};
++    if (!in)
++        return false;
++    std::ostringstream contents;
++    contents << in.rdbuf();
++    SAppearance appearance;
++    if (glz::read<glz::opts{.error_on_unknown_keys = false}>(appearance, contents.str()))
++        return false;
++    static constexpr std::array<std::string_view, 6> EFFECTS = {"split", "push", "glide", "redraw", "sheet", "tiles"};
++    const auto effect = std::ranges::find(EFFECTS, appearance.motion.workspace.effect);
++    const int duration = appearance.motion.workspace.duration_ms;
++    if (effect == EFFECTS.end() || duration < 1 || duration > 1000)
++        return false;
++    m_effect = static_cast<int>(effect - EFFECTS.begin());
++    m_duration = duration;
++    return true;
++}
++
++void CAtlasWorkspaceMotion::switchTo(PHLWORKSPACE from, PHLWORKSPACE to, bool forward) {
++    if (m_gesture && m_from == from && m_to == to) {
++        settle(true);
++        return;
++    }
++    auto last = m_drawn ? std::move(m_composite) : std::move(m_frozen);
++    reset();
++    if (!from || !to || !load())
++        return;
++    m_frozen = std::move(last);
++    m_from = from;
++    m_to = to;
++    m_forward = forward;
++    m_started = Time::steadyNow();
++}
++
++void CAtlasWorkspaceMotion::preview(PHLWORKSPACE from, PHLWORKSPACE to, float displacement) {
++    if (!from || !to || from == to) {
++        reset();
++        return;
++    }
++    if (!m_gesture) {
++        reset();
++        if (!load())
++            return;
++        m_gesture = true;
++    }
++    m_from = from;
++    m_to = to;
++    m_forward = displacement >= 0;
++    m_start = std::min(1.F, std::abs(displacement));
++}
++
++void CAtlasWorkspaceMotion::settle(bool commit) {
++    if (!m_gesture)
++        return;
++    m_end = commit ? 1.F : 0.F;
++    m_gesture = false;
++    m_started = Time::steadyNow();
++    m_duration = std::max(1, static_cast<int>(m_duration * std::abs(m_end - m_start)));
++}
++
++void CAtlasWorkspaceMotion::reset() {
++    *this = {};
++}
++
++bool CAtlasWorkspaceMotion::active() const {
++    return m_effect >= 0 && m_from && m_to;
++}
++
++float CAtlasWorkspaceMotion::progress() const {
++    if (m_gesture)
++        return m_start;
++    const auto elapsed = std::chrono::duration<float, std::milli>{Time::steadyNow() - m_started};
++    return std::lerp(m_start, m_end, std::clamp(elapsed.count() / m_duration, 0.F, 1.F));
++}
++
++bool CAtlasWorkspaceMotion::ready(CRenderContext& ctx) {
++    const auto monitor = ctx.m_data.pMonitor.lock();
++    if (!active() || m_from->m_monitor != monitor || m_to->m_monitor != monitor ||
++        (!m_gesture && progress() == m_end)) {
++        reset();
++        return false;
++    }
++    if (!program()) {
++        reset();
++        return false;
++    }
++
++    // These buffers use the same projection and color encoding as the monitor scene.
++    const auto fb = ctx.m_data.currentFB;
++    const auto size = fb->m_size;
++    if (m_frozen && m_frozen->m_size != size)
++        m_frozen.reset();
++    for (auto* target : {&m_outgoing, &m_incoming, &m_composite}) {
++        if (!*target)
++            *target = g_pHyprRenderer->createFB("Atlas workspace");
++        if (!(*target)->alloc(size.x, size.y, fb->m_drmFormat)) {
++            LOG(Log::WARN, "Atlas workspace buffer unavailable; reverting to native motion");
++            reset();
++            return false;
++        }
++        (*target)->setImageDescription(monitor->workBufferImageDescription());
++    }
++    return true;
++}
++
++void CAtlasWorkspaceMotion::composite(CRenderContext& ctx, const std::function<void(PHLWORKSPACE)>& draw) {
++    const auto monitor = ctx.m_data.pMonitor.lock();
++    const auto size = m_composite->m_size;
++    const auto render = [&](SP<IFramebuffer> buffer, PHLWORKSPACE workspace) {
++        auto data = ctx.saveDrawState();
++        const auto binding = g_pHyprRenderer->bindTempFB(ctx, buffer);
++        ctx.m_data.damage = CRegion{0, 0, monitor->m_transformedSize.x, monitor->m_transformedSize.y};
++        ctx.m_data.finalDamage = ctx.m_data.damage;
++        g_pHyprRenderer->draw(ctx, CClearPassElement::SClearData{{0, 0, 0, 1}}, ctx.m_data.damage);
++        draw(workspace);
++    };
++    if (!m_frozen)
++        render(m_outgoing, m_from.lock());
++    render(m_incoming, m_to.lock());
++
++    const auto glProgram = program();
++    GLint previousProgram = 0;
++    GLint previousActive = 0;
++    GLint previousTextures[2] = {};
++    glGetIntegerv(GL_CURRENT_PROGRAM, &previousProgram);
++    glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActive);
++
++    {
++        const auto binding = g_pHyprRenderer->bindTempFB(ctx, m_composite);
++        g_pHyprRenderer->disableScissor();
++        g_pHyprRenderer->blend(false);
++        glUseProgram(glProgram);
++        for (int unit = 0; unit < 2; ++unit) {
++            glActiveTexture(GL_TEXTURE0 + unit);
++            glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTextures[unit]);
++            glBindTexture(GL_TEXTURE_2D, (unit ? m_incoming : m_frozen ? m_frozen : m_outgoing)->getTexture()->m_texID);
++        }
++        glUniform1i(glGetUniformLocation(glProgram, "fromTex"), 0);
++        glUniform1i(glGetUniformLocation(glProgram, "toTex"), 1);
++        glUniform2f(glGetUniformLocation(glProgram, "logicalSize"), monitor->m_size.x, monitor->m_size.y);
++        glUniform2f(glGetUniformLocation(glProgram, "physicalSize"), size.x, size.y);
++        glUniform1i(glGetUniformLocation(glProgram, "effect"), m_effect);
++        glUniform1f(glGetUniformLocation(glProgram, "timeline"), progress());
++        glUniform1f(glGetUniformLocation(glProgram, "direction"), m_forward ? 1.F : -1.F);
++        glDrawArrays(GL_TRIANGLES, 0, 3);
++        for (int unit = 0; unit < 2; ++unit) {
++            glActiveTexture(GL_TEXTURE0 + unit);
++            glBindTexture(GL_TEXTURE_2D, previousTextures[unit]);
++        }
++        glUseProgram(previousProgram);
++        glActiveTexture(previousActive);
++        g_pHyprRenderer->blend(true);
++    }
++
++    // Draw through the regular renderer, including the monitor's transform.
++    CBox box = {{}, monitor->m_transformedSize};
++    g_pHyprRenderer->draw(ctx, CTexPassElement::SRenderData{.tex = m_composite->getTexture(), .box = box}, ctx.m_data.damage);
++    m_drawn = true;
++}
+diff --git a/src/render/AtlasWorkspaceMotion.hpp b/src/render/AtlasWorkspaceMotion.hpp
+new file mode 100644
+index 0000000..81d81b7
+--- /dev/null
++++ b/src/render/AtlasWorkspaceMotion.hpp
+@@ -0,0 +1,34 @@
++#pragma once
++
++#include "../desktop/DesktopTypes.hpp"
++#include "../helpers/time/Time.hpp"
++#include <functional>
++#include "Framebuffer.hpp"
++
++namespace Render {
++    class CRenderContext;
++    class CAtlasWorkspaceMotion {
++      public:
++        void switchTo(PHLWORKSPACE from, PHLWORKSPACE to, bool forward);
++        void preview(PHLWORKSPACE from, PHLWORKSPACE to, float displacement);
++        void settle(bool commit);
++        void reset();
++        bool active() const;
++        float progress() const;
++        bool ready(CRenderContext& ctx);
++        void composite(CRenderContext& ctx, const std::function<void(PHLWORKSPACE)>& draw);
++
++      private:
++        bool load();
++        int m_effect = -1;
++        int m_duration = 0;
++        bool m_gesture = false;
++        bool m_drawn = false;
++        bool m_forward = true;
++        float m_start = 0;
++        float m_end = 1;
++        Time::steady_tp m_started;
++        PHLWORKSPACEREF m_from, m_to;
++        SP<IFramebuffer> m_outgoing, m_incoming, m_composite, m_frozen;
++    };
++}
+diff --git a/src/render/Renderer.cpp b/src/render/Renderer.cpp
+index a748a54..d3e6c54 100644
+--- a/src/render/Renderer.cpp
++++ b/src/render/Renderer.cpp
+@@ -1192,6 +1192,26 @@ void IHyprRenderer::renderMonitorBackground(CRenderContext& ctx, PHLMONITOR pMon
+     renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_LAYER_BACKGROUND, workspace, mode);
+ }
+ 
++namespace {
++    class CAtlasWorkspacePass : public IPassElement {
++      public:
++        explicit CAtlasWorkspacePass(std::function<void(CRenderContext&)> draw) : m_draw(std::move(draw)) {}
++        std::vector<UP<IPassElement>> draw(CRenderContext& ctx) override {
++            m_draw(ctx);
++            return {};
++        }
++        bool needsLiveBlur(CRenderContext&) override { return false; }
++        bool needsPrecomputeBlur(CRenderContext&) override { return false; }
++        bool undiscardable(CRenderContext&) override { return true; }
++        bool requiresFullDamage(CRenderContext&) override { return true; }
++        const char* passName() override { return "CAtlasWorkspacePass"; }
++        ePassElementType type() override { return EK_CUSTOM; }
++
++      private:
++        std::function<void(CRenderContext&)> m_draw;
++    };
++}
++
+ void IHyprRenderer::renderAllClientsForWorkspace(CRenderContext& ctx, PHLMONITOR pMonitor, PHLWORKSPACE pWorkspace, const Time::steady_tp& time, const Vector2D& translate,
+                                                  const float& scale) {
+     renderAllClientsForWorkspace(ctx, pMonitor, pWorkspace, time, eSceneMode::MONITOR, translate, scale);
+@@ -1267,14 +1287,33 @@ void IHyprRenderer::renderAllClientsForWorkspace(CRenderContext& ctx, PHLMONITOR
+         renderFadeouts(ctx, pMonitor, Desktop::FADEOUT_PLANE_LAYER_BOTTOM, SHELL_WORKSPACE, mode);
+     }
+ 
+-    // pre window pass
+-    if (preBlurQueued(ctx))
+-        addPassElement(ctx, makeUnique<CPreBlurElement>());
++    auto& motion = pMonitor->m_atlasMotion;
++    if (mode == eSceneMode::MONITOR && motion.active() && motion.ready(ctx)) {
++        addPassElement(ctx, makeUnique<CAtlasWorkspacePass>([this, pMonitor, time](CRenderContext& ctx) {
++            pMonitor->m_atlasMotion.composite(ctx, [&](PHLWORKSPACE workspace) {
++                CRenderPass capture;
++                auto redirect = redirectPass(ctx, &capture);
++                renderMonitorBackground(ctx, pMonitor, time, workspace, eSceneMode::WORKSPACE_WITH_SHELL);
++                for (auto const& layer : pMonitor->m_layerSurfaceLayers[ZWLR_LAYER_SHELL_V1_LAYER_BOTTOM])
++                    renderLayer(ctx, layer.lock(), pMonitor, time, false, false, true);
++                if (Fullscreen::controller()->hasFullscreen(workspace))
++                    renderWorkspaceWindowsFullscreen(ctx, pMonitor, workspace, time, eSceneMode::WORKSPACE_WINDOWS);
++                else
++                    renderWorkspaceWindows(ctx, pMonitor, workspace, time, eSceneMode::WORKSPACE_WINDOWS);
++                capture.render(ctx, ctx.m_data.damage);
++            });
++        }));
++    } else {
++        // pre window pass
++        if (preBlurQueued(ctx))
++            addPassElement(ctx, makeUnique<CPreBlurElement>());
+ 
+-    if UNLIKELY /* subjective? */ (Fullscreen::controller()->hasFullscreen(pWorkspace))
+-        renderWorkspaceWindowsFullscreen(ctx, pMonitor, pWorkspace, time, mode);
+-    else
+-        renderWorkspaceWindows(ctx, pMonitor, pWorkspace, time, mode);
++        if UNLIKELY /* subjective? */ (Fullscreen::controller()->hasFullscreen(pWorkspace))
++            renderWorkspaceWindowsFullscreen(ctx, pMonitor, pWorkspace, time, mode);
++        else
++            renderWorkspaceWindows(ctx, pMonitor, pWorkspace, time, mode);
++
++    }
+ 
+     // and then special
+     if UNLIKELY (mode == eSceneMode::MONITOR && pMonitor->m_specialDim->value() != 0.F) {
+@@ -2320,12 +2359,18 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
+ 
+     // tearing and DS first
+     bool       shouldTear              = pMonitor->updateTearing();
+-    const bool canAttemptDirectScanout = pMonitor->canAttemptDirectScanoutFast();
++    static auto animationsEnabled = CConfigValue<Config::INTEGER>("animations:enabled");
++    if (g_pSessionLockManager->isSessionLocked() || !*animationsEnabled ||
++        pMonitor->m_transform != WL_OUTPUT_TRANSFORM_NORMAL)
++        pMonitor->m_atlasMotion.reset();
++    const bool canAttemptDirectScanout = !pMonitor->m_atlasMotion.active() && pMonitor->canAttemptDirectScanoutFast();
+     const auto presentationMode =
+         shouldTear ? Aquamarine::eOutputPresentationMode::AQ_OUTPUT_PRESENTATION_IMMEDIATE : Aquamarine::eOutputPresentationMode::AQ_OUTPUT_PRESENTATION_VSYNC;
+     if (pMonitor->m_output->state->state().presentationMode != presentationMode)
+         pMonitor->m_output->state->setPresentationMode(presentationMode);
+ 
++    if (!canAttemptDirectScanout && pMonitor->m_directScanoutIsActive)
++        pMonitor->handleDSleave();
+     if (canAttemptDirectScanout) {
+         handleFullscreenSettings(pMonitor);
+         if (pMonitor->attemptDirectScanout()) {
+@@ -2507,6 +2552,8 @@ void IHyprRenderer::renderMonitor(PHLMONITOR pMonitor, bool commit) {
+         pMonitor->scheduleFrame(Aquamarine::IOutput::AQ_SCHEDULE_RENDER_MONITOR);
+ 
+     pMonitor->m_pendingFrame = false;
++    if (pMonitor->m_atlasMotion.active())
++        damageMonitor(pMonitor);
+ 
+     if (*PDEBUGOVERLAY == 1) {
+         const float durationUs = std::chrono::duration_cast<std::chrono::nanoseconds>(std::chrono::high_resolution_clock::now() - renderStart).count() / 1000.f;

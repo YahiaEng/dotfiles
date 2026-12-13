@@ -68,6 +68,7 @@ WlSessionLockSurface {
         id: content
 
         anchors.fill: parent
+        clip: true
 
         property real entranceOpacity: 0
         property real exitOpacity: root.unlocking ? 0 : 1
@@ -108,10 +109,11 @@ WlSessionLockSurface {
 
         Image {
             anchors.fill: parent
+            clip: true
             source: root.wallpaperUrl
             fillMode: Image.PreserveAspectCrop
             cache: false
-            layer.enabled: root.backdropIsBlur
+            layer.enabled: root.backdropIsBlur && !AppearanceStyle.pixel
             layer.effect: MultiEffect {
                 autoPaddingEnabled: false
                 blurEnabled: true
@@ -123,7 +125,7 @@ WlSessionLockSurface {
         Rectangle {
             anchors.fill: parent
             color: Colours.surface
-            opacity: 0.65
+            opacity: AppearanceStyle.pixel ? 0.76 : 0.65
         }
 
         Loader {
@@ -153,7 +155,7 @@ WlSessionLockSurface {
 
         // The layouts paint a shared masked field. Let Qt compose and edit
         // its contents using the active keyboard layout and input method.
-        TextInput {
+        AtlasTextInput {
             id: focusOwner
             width: 1
             height: 1
@@ -223,7 +225,6 @@ WlSessionLockSurface {
             mediaBackend: root.mediaBackend
             systemResources: root.systemResources
             weatherBackend: root.weatherBackend
-            screen: root.screen
         }
     }
 

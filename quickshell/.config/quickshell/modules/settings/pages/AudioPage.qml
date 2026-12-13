@@ -18,6 +18,7 @@
 // bitten by in a media control (MprisPlayer.uniqueId not round-tripping
 // cleanly through a display string).
 import QtQuick
+import Quickshell.Io
 import ".."
 import "../common"
 import "../../"
@@ -27,6 +28,18 @@ PageBase {
     id: root
 
     readonly property var audioBackend: root.sState.audioBackend
+    property bool deviceProfilesAvailable: false
+
+    Process {
+        running: true
+        command: ["which", "pavucontrol"]
+        onExited: code => root.deviceProfilesAvailable = code === 0
+    }
+    Process {
+        id: deviceProfiles
+        environment: AppLaunch.environment
+        command: ["pavucontrol"]
+    }
 
     title: "Audio"
 
@@ -49,6 +62,16 @@ PageBase {
                 return sources[i];
         }
         return null;
+    }
+
+    AudioControls {
+        NavRow {
+            visible: root.deviceProfilesAvailable
+            label: "PulseAudio Volume Control"
+            subtext: "External mixer and level meters"
+            helpText: "Opens pavucontrol for level meters and options exposed by the audio server."
+            onActivated: deviceProfiles.startDetached()
+        }
     }
 
     SettingsSection {
@@ -87,49 +110,7 @@ PageBase {
         InfoRow {
             visible: root.audioBackend && root.audioBackend.failedDevice === "output"
             label: "Output device switch failed"
-            subtext: "The device did not confirm within " + (root.audioBackend ? root.audioBackend.deviceSwitchTimeoutMs : 3000) + "ms — try again or pick a different device."
-        }
-    }
-
-    SettingsSection {
-        title: "Interface sounds"
-        icon: "graphic_eq"
-        SelectRow {
-            label: "Sound profile"
-            model: InterfaceSounds.profiles
-            currentValue: Prefs.getValue("sound.profile")
-            onSelected: value => Prefs.setValue("sound.profile", value)
-        }
-        ToggleRow {
-            label: "Control sounds"
-            subtext: "Feedback for buttons, switches and wallpaper browsing"
-            checked: Prefs.getValue("sound.controls")
-            onToggled: value => Prefs.setValue("sound.controls", value)
-        }
-        ToggleRow {
-            label: "Notification sounds"
-            subtext: "Play a chime when a notification popup appears"
-            checked: Prefs.getValue("sound.notifications")
-            onToggled: value => Prefs.setValue("sound.notifications", value)
-        }
-        SliderRow {
-            label: "Interface volume"
-            from: 0; to: 1; stepSize: 0.05
-            value: Prefs.getValue("sound.volume")
-            onMoved: value => Prefs.setValue("sound.volume", value)
-        }
-        SelectRow {
-            id: audition
-            label: "Preview action"
-            property string cue: "confirm"
-            model: InterfaceSounds.cues.map(c => ({value: c, display: c[0].toUpperCase() + c.slice(1)}))
-            currentValue: cue
-            onSelected: value => { cue = value; InterfaceSounds.play(cue, true); }
-        }
-        NavRow {
-            label: "Preview sound"
-            icon: "play_arrow"
-            onActivated: InterfaceSounds.play(audition.cue, true)
+            subtext: "Device switch timed out. Retry or choose another device."
         }
     }
 
@@ -169,7 +150,7 @@ PageBase {
         InfoRow {
             visible: root.audioBackend && root.audioBackend.failedDevice === "input"
             label: "Input device switch failed"
-            subtext: "The device did not confirm within " + (root.audioBackend ? root.audioBackend.deviceSwitchTimeoutMs : 3000) + "ms — try again or pick a different device."
+            subtext: "Device switch timed out. Retry or choose another device."
         }
     }
 
@@ -227,13 +208,57 @@ PageBase {
         InfoRow {
             visible: !root.audioBackend || root.audioBackend.streamNodes.length === 0
             label: "Nothing playing"
-            subtext: "Per-app volume sliders appear here once an application is producing audio."
+            subtext: "Play audio in an app to see its volume."
         }
 
         NavRow {
             label: "Full mixer"
-            subtext: "Open the full audio panel for the complete per-app list"
+            subtext: "Open all app volume controls"
             onActivated: root.sState.panelRequested("audio")
         }
     }
-}
+
+    SettingsSection {
+        title: "Interface sounds"
+        icon: "graphic_eq"
+        SelectRow {
+            label: "Sound profile"
+            model: InterfaceSounds.profiles
+            currentValue: AppearanceStyle.sound
+            enabled: !AppearanceStyle.busy
+            onSelected: value => AppearanceStyle.apply("--sound", value)
+        }
+        ToggleRow {
+            label: "Control sounds"
+            subtext: "Sounds for buttons and switches"
+            checked: Prefs.getValue("sound.controls")
+            onToggled: value => Prefs.setValue("sound.controls", value)
+        }
+        ToggleRow {
+            label: "Notification sounds"
+            subtext: "Chime for notification popups"
+            checked: Prefs.getValue("sound.notifications")
+            onToggled: value => Prefs.setValue("sound.notifications", value)
+        }
+        SliderRow {
+            label: "Interface volume"
+            from: 0; to: 1; stepSize: 0.05
+            value: Prefs.getValue("sound.volume")
+            onMoved: value => Prefs.setValue("sound.volume", value)
+        }
+        SelectRow {
+            activationSound: ""
+            id: audition
+            label: "Preview action"
+            property string cue: "confirm"
+            model: InterfaceSounds.cues.map(c => ({value: c, display: c[0].toUpperCase() + c.slice(1)}))
+            currentValue: cue
+            onSelected: value => { cue = value; InterfaceSounds.play(cue, true); }
+        }
+        NavRow {
+            activationSound: ""
+            label: "Preview sound"
+            icon: "play_arrow"
+            onActivated: InterfaceSounds.play(audition.cue, true)
+        }
+    }}

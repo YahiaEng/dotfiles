@@ -33,9 +33,7 @@ PanelWindow {
     onSpacesChanged: seed()
     Component.onCompleted: seed()
     function apps(space) {
-        return Compositor.windows.filter(w => Compositor.isMango
-            ? w.output === space.output && w.tags.includes(space.idx)
-            : w.workspace_id === space.id);
+        return Compositor.windowsInWorkspace(space);
     }
     function activate(space) {
         if (!space) return;
@@ -76,7 +74,7 @@ PanelWindow {
             event.accepted = true;
         }
         Column {
-            width: Math.min(parent.width - 32, panel.columns * 320)
+            width: Math.min(parent.width - 32, panel.columns * (AppearanceStyle.pixel ? 350 : 320))
             height: implicitHeight
             anchors.horizontalCenter: parent.horizontalCenter
             y: BarStyle.windows ? Math.max(12, parent.height - height - 70)
@@ -114,7 +112,7 @@ PanelWindow {
                     width: cards.cellWidth; height: cards.cellHeight
                     Rectangle {
                         anchors.fill: parent; anchors.margins: 5
-                        radius: 12
+                        radius: AppearanceStyle.controlRadius(12)
                         color: Colours.surfaceContainerHigh
                         border.width: panel.selection === tile.index ? 2 : 1
                         border.color: panel.selection === tile.index ? Colours.primary : Colours.outlineVariant
@@ -155,15 +153,14 @@ PanelWindow {
                             delegate: Rectangle {
                                 id: app
                                 required property var modelData
-                                width: ListView.view.width; height: 38; radius: 7
+                                width: ListView.view.width; height: 38; radius: AppearanceStyle.controlRadius(7)
                                 color: hover.hovered ? Colours.secondaryContainer : Colours.surfaceContainer
                                 HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
                                 readonly property string iconName: DesktopEntries.heuristicLookup(modelData.app_id)?.icon ?? ""
                                 ShellText {
                                     anchors.centerIn: icon
                                     visible: !app.iconName || icon.status === Image.Error
-                                    font.family: Design.symbolFontFamily
-                                    text: "web_asset"; font.pixelSize: 22; color: Colours.primary
+                                    symbol: "web_asset"; font.pixelSize: 22; color: Colours.primary
                                 }
                                 Image {
                                     id: icon

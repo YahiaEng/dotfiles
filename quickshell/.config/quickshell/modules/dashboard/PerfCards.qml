@@ -243,7 +243,7 @@ Item {
 
             // ── Network: a card and a history graph, which is the whole
             //    point of this plate for this metric ────────────────────
-            Rectangle {
+            ShellTile {
                 id: networkCard
                 anchors.left: storageCard.right
                 anchors.leftMargin: root.spacingMd
@@ -303,7 +303,7 @@ Item {
                         // populated reader with a buffer too short to draw is
                         // COLLECTING and will resolve itself; anything else
                         // is the reader's own verdict and will not.
-                        Text {
+                        ShellText {
                             anchors.centerIn: parent
                             visible: !networkCard.populated
                                 || !root.hasReader
@@ -368,7 +368,7 @@ Item {
         }
 
         // ══ Battery tank — absent, not empty, with no battery ══════════
-        Rectangle {
+        ShellTile {
             id: batteryTank
             anchors.right: parent.right
             anchors.top: parent.top
@@ -412,14 +412,13 @@ Item {
                     anchors.top: parent.top
                     spacing: root.spacingXs
 
-                    Text {
-                        text: batteryTank.populated ? "battery_full" : "battery_unknown"
-                        font.family: root.symbolFontFamily
+                    ShellText {
+                        symbol: batteryTank.populated ? "battery_full" : "battery_unknown"
                         font.pixelSize: root.iconSizeMd
                         color: Colours.primary
                     }
 
-                    Text {
+                    ShellText {
                         text: "Battery"
                         font.pixelSize: root.fontLabel
                         font.weight: root.weightBody
@@ -433,7 +432,7 @@ Item {
                     anchors.bottom: parent.bottom
                     spacing: root.spacingXs
 
-                    Text {
+                    ShellText {
                         width: parent.width
                         horizontalAlignment: Text.AlignRight
                         elide: Text.ElideRight
@@ -444,7 +443,7 @@ Item {
                         color: Colours.onSurfaceVariant
                     }
 
-                    Text {
+                    ShellText {
                         width: parent.width
                         horizontalAlignment: Text.AlignRight
                         text: batteryTank.populated
@@ -461,7 +460,7 @@ Item {
 
     // ── One hero: identity ring and name up top, a second gauge and the
     //    morphing usage badge along the bottom ────────────────────────────
-    component HeroCard: Rectangle {
+    component HeroCard: ShellTile {
         id: hc
 
         required property string label
@@ -529,7 +528,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: root.spacingXs
 
-                Text {
+                ShellText {
                     text: hc.label
                     font.pixelSize: root.fontBody
                     font.weight: root.weightBody
@@ -539,7 +538,7 @@ Item {
                 // `cpuName` is new in this task; `gpuName` already existed.
                 // An unreadable name leaves this line out entirely rather
                 // than printing a placeholder that looks like a device.
-                Text {
+                ShellText {
                     width: hc.width - root.spacingMd * 2 - root.heroRingSize - root.spacingSm
                     elide: Text.ElideRight
                     visible: text.length > 0
@@ -560,7 +559,7 @@ Item {
             width: hc.width - root.spacingMd * 2 - root.badgeSize - root.spacingSm
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 width: parent.width
                 elide: Text.ElideRight
                 text: hc.populated ? hc.gaugeLabel : "—"
@@ -575,7 +574,7 @@ Item {
             Rectangle {
                 width: parent.width
                 height: root.spacingSm
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
 
                 Rectangle {
@@ -608,7 +607,7 @@ Item {
     }
 
     // ── One utility card built around a 270° arc ────────────────────────
-    component ArcCard: Rectangle {
+    component ArcCard: ShellTile {
         id: ac
 
         required property string label
@@ -661,7 +660,7 @@ Item {
                 valueText: ac.valueText
             }
 
-            Text {
+            ShellText {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 elide: Text.ElideRight
@@ -683,16 +682,15 @@ Item {
 
         spacing: root.spacingXs
 
-        Text {
+        ShellText {
             width: root.iconSizeMd
             horizontalAlignment: Text.AlignHCenter
-            text: ch.symbol
-            font.family: root.symbolFontFamily
+            symbol: ch.symbol
             font.pixelSize: root.iconSizeMd
             color: ch.accent
         }
 
-        Text {
+        ShellText {
             anchors.verticalCenter: parent.verticalCenter
             text: ch.label
             font.pixelSize: root.fontBody
@@ -711,7 +709,7 @@ Item {
 
         implicitHeight: frLabel.implicitHeight
 
-        Text {
+        ShellText {
             id: frLabel
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
@@ -721,7 +719,7 @@ Item {
             color: Colours.onSurfaceVariant
         }
 
-        Text {
+        ShellText {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: fr.value_
@@ -819,7 +817,7 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             anchors.centerIn: parent
             text: ub.valueText
             font.pixelSize: root.fontHeading

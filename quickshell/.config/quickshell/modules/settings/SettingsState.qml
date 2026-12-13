@@ -35,7 +35,7 @@ QtObject {
     // emits no change signal, so the grab's binding would never re-evaluate.
     property var extraGrabWindows: []
 
-    property int currentPageIdx: 0
+    property int currentPageIdx: PageRegistry.overviewIndex
 
     // Task 13 (D-01 bundle 4) — relayed from Settings.qml at construction
     // (the `SettingsState { audioBackend: win.audioBackend }` binding
@@ -72,17 +72,6 @@ QtObject {
     // tile that opened the sub-page, read by WallpaperCategoryPage.
     property string selectedWallpaperCategory: ""
 
-    // Wallpaper data published UP from WallpaperPage so its category
-    // sub-page reads one source of truth instead of running its own
-    // duplicate --list/--active/--set plumbing. Two independently-refreshed
-    // copies of the same state is exactly how the theme trackers went stale
-    // in this repo before; the sub-page owns no plumbing at all.
-    property var wallpaperEntries: []
-    property string wallpaperActiveRelpath: ""
-
-    // The sub-page cannot call WallpaperPage's applyWallpaper() directly —
-    // it is a sibling in a StackPage, not a child — so the request rides a
-    // signal the owning page connects to.
     // Emitted by a page whose focusable rows appear AFTER the page is
     // built — a Repeater over data an async Process fills in. Pages.qml
     // collects the focus set once at page-swap time, so without this a
@@ -91,11 +80,6 @@ QtObject {
     // with every tile missing).
     signal focusRowsInvalidated()
 
-    signal wallpaperRequested(string relpath)
-
-    function requestWallpaper(relpath) {
-        root.wallpaperRequested(relpath);
-    }
     property int pendingSubPageIdx: -1
 
     signal subPageOpened(idx: int)
@@ -152,7 +136,7 @@ QtObject {
     property string searchText: ""
     property string pendingRowLabel: ""
 
-    readonly property var searchResults: RowIndex.search(searchText)
+    readonly property var searchResults: RowIndex.search(searchText, true)
 
     // Task 2 (ConnectivityPage) — the shared relay every page uses to
     // reach the guarded `openPanel()` summon path, since a dynamically
@@ -192,6 +176,18 @@ QtObject {
     // `_swapTo()` is what actually calls `openSubPage(pendingSubPageIdx)`
     // once that incubation has happened.
     function selectSearchResult(row) {
+        if (row.destination) {
+            root.pendingRowLabel = "";
+            root.pendingSubPageIdx = -1;
+            root.searchText = "";
+            if (row.pageIdx === root.currentPageIdx) {
+                while (root.subPageIdxStack.length > 0)
+                    root.closeSubPage();
+            } else {
+                root.goToPage(row.pageIdx);
+            }
+            return;
+        }
         root.pendingRowLabel = row.label;
         root.searchText = "";
         root.pendingSubPageIdx = (row.jumpSubPageIdx !== undefined) ? row.jumpSubPageIdx : ((row.subPageIdx !== undefined) ? row.subPageIdx : 0);
@@ -227,5 +223,7 @@ QtObject {
     // plain bool driven by a `Binding` at the call site so it restores
     // automatically if the page is destroyed mid-action.
     property bool externalDialogOpen: false
+    property bool fileChooserOpen: false
+    readonly property bool suspendFocusGrab: externalDialogOpen || fileChooserOpen
 
 }

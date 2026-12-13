@@ -106,7 +106,7 @@ PageBase {
 
         InfoRow {
             label: "UI language"
-            subtext: "This shell ships no translation layer — there is nothing to switch."
+            subtext: "Atlas currently uses English."
         }
 
         // Read-only reader on weather.json (unchanged reader shape,
@@ -131,7 +131,8 @@ PageBase {
         SelectRow {
             label: "Weather location mode"
             icon: "cloud"
-            subtext: "Automatic follows your timezone (or a hand-edited weather.json); Manual sets a city below"
+            subtext: "Infer location or choose a city"
+            helpText: "Automatic uses the configured location in weather.json when present, or follows your time zone. Manual uses the city entered below."
             model: root._weatherModeModel
             currentValue: Prefs.getValue("region.weatherMode")
             onSelected: (value) => Prefs.setValue("region.weatherMode", value)

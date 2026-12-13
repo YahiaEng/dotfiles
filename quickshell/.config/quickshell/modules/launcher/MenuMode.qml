@@ -42,17 +42,24 @@ import "."
 import "../packages"
 import "../appearance"
 import "fuzzy.js" as Fuzzy
+import "../dashboard"
 
 Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: Math.min(360, Math.max(root.count, 1) * 40)
+    readonly property int rowHeight: AppearanceStyle.pixel && _atRoot ? 51 : 40
+    implicitHeight: Math.min(370, Math.max(root.count, 1) * rowHeight)
 
     property var dismissCallback: null
 
     readonly property bool _atRoot: LauncherState.navStack.length === 0
-    readonly property var _currentChildren: root._atRoot ? MenuTree.roots : (LauncherState.navStack[LauncherState.navStack.length - 1].children || [])
+    readonly property var roots: AppearanceStyle.homeComputer
+        ? [{text: "Program cabinet", icon: "folder", command: "qs ipc call cabinet toggle"}].concat(MenuTree.roots)
+        : AppearanceStyle.paper
+            ? [MenuTree.roots[0], {text:"Workspace notes", icon:"edit", command:"qs ipc call paperNotes open"}].concat(MenuTree.roots.slice(1))
+            : MenuTree.roots
+    readonly property var _currentChildren: root._atRoot ? root.roots : (LauncherState.navStack[LauncherState.navStack.length - 1].children || [])
 
     // Rows = an optional pinned "‹ Back" row (any depth below root) plus
     // the current level's nodes, fuzzy-filtered by the shared search field
@@ -82,7 +89,8 @@ Item {
         const rows = [];
         if (!root._atRoot)
             rows.push({
-                _kind: "back"
+                _kind: "back",
+                icon: "arrow_back"
             });
         for (let i = 0; i < nodes.length; i++)
             rows.push(nodes[i]);
@@ -104,6 +112,7 @@ Item {
         const row = root._rows[root.currentIndex];
         if (!row)
             return;
+        InterfaceSounds.play(row._kind === "back" ? "dismiss" : "click");
 
         if (row._kind === "back") {
             root._goBack();
@@ -162,7 +171,7 @@ Item {
         id: menuListView
         anchors.fill: parent
         clip: true
-        interactive: false
+        interactive: (AppearanceStyle.pixel || AppearanceStyle.homeComputer || AppearanceStyle.paper) && contentHeight > height
         model: root._rows
         currentIndex: root.currentIndex
 
@@ -172,29 +181,114 @@ Item {
             required property int index
 
             width: menuListView.width
-            height: 40
-            radius: 8
-            color: root.currentIndex === menuDelegate.index ? Colours.surfaceVariant : "transparent"
+            height: root.rowHeight
+            readonly property bool selected: root.currentIndex === index
+            readonly property string label: modelData._kind === "back" ? "Back" : (modelData.text || "").replace(/^[\uE000-\uF8FF]\s*/, "")
+            readonly property string detail: ({
+                Apps: "Find an installed application", Capture: "Take a screenshot or record",
+                Tools: "Clipboard, color picker and utilities", Style: "Adjust the theme and type",
+                Setup: "Network and system settings", Play: "Games and launchers",
+                AI: "Open AI tools", Learn: "Find keyboard shortcuts",
+                System: "Power, updates and system information"
+            })[label] || ""
+            radius: AppearanceStyle.controlRadius(8)
+            color: AppearanceStyle.pixel ? (selected
+                ? AppearanceStyle.questFace(AppearanceStyle.questWell, Colours.primary, 0.22) : AppearanceStyle.questHeader)
+                : AppearanceStyle.paper ? (selected ? Colours.primaryContainer : Colours.surface) : selected ? Colours.surfaceVariant : "transparent"
+            border.width: AppearanceStyle.pixel ? 1 : 0
+            border.color: selected ? Colours.primary : AppearanceStyle.questSeam
 
-            Text {
+            Rectangle {
+                anchors { top: parent.top; bottom: parent.bottom; left: parent.left }
+                visible: AppearanceStyle.paper
+                width: 2
+                color: menuDelegate.selected ? Colours.primary : Colours.outline
+            }
+            ShellText {
+                visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
+                anchors { left: parent.left; leftMargin: 13; verticalCenter: parent.verticalCenter }
+                symbol: menuDelegate.modelData.icon ?? "arrow_back"
+                font.pixelSize: 18
+                color: menuDelegate.selected ? Colours.onPrimaryContainer : Colours.onSurface
+            }
+            HomeBevel {
+                anchors.fill: parent
+                anchors.margins: 1
+                visible: AppearanceStyle.homeComputer
+                face: menuDelegate.selected ? Colours.primaryContainer : Colours.surface
+                inset: menuDelegate.selected
+                focused: menuDelegate.selected
+            }
+            HomeIcon {
+                visible: AppearanceStyle.homeComputer
+                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                width: 21
+                height: 21
+                glyph: menuDelegate.modelData.icon ?? "arrow_back"
+            }
+
+            ShellTile {
+                visible: AppearanceStyle.pixel
+                anchors.left: parent.left
+                anchors.leftMargin: 7
+                anchors.verticalCenter: parent.verticalCenter
+                width: 28
+                height: 28
+                color: AppearanceStyle.questWell
+                accent: menuDelegate.selected ? AppearanceStyle.questBronze : AppearanceStyle.questSeam
+                ShellText {
+                    id: menuGlyph
+                    readonly property rect ink: glyphMetrics.tightBoundingRect
+                    // Center the outline and compensate for the rasterized baseline.
+                    x: Math.round((parent.width - ink.width) / 2 - ink.x)
+                    y: Math.round((parent.height - ink.height) / 2 - ink.y - baselineOffset) + 1
+                    symbol: menuDelegate.modelData.icon
+                    font.pixelSize: 19
+                    color: menuDelegate.selected ? Colours.primary : Colours.secondary
+
+                    TextMetrics {
+                        id: glyphMetrics
+                        text: menuGlyph.text
+                        font: menuGlyph.font
+                    }
+                }
+            }
+
+            ShellText {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.margins: 12
-                text: menuDelegate.modelData._kind === "back" ? "‹ Back" : (menuDelegate.modelData.text || "")
-                color: menuDelegate.modelData._kind === "back" ? Colours.onSurfaceVariant : Colours.onSurface
-                // MenuTree.qml's `text` strings carry Font Awesome-range
-                // Private Use Area codepoints baked in (D-2's own "Nerd
-                // Font glyphs already baked into the entry strings"
-                // affordance, copied verbatim from the retired TOMLs) —
-                // Qt's default application font has no glyphs for that
-                // range and silently renders tofu/blank. `FiraCode Nerd
-                // Font` is this host's own installed Nerd Font (kitty's
-                // own `font_family`, `kitty/.config/kitty/kitty.conf:12`)
-                // and covers the Font Awesome PUA range these glyphs use.
-                font.family: "FiraCode Nerd Font"
-                font.pixelSize: 15
+                anchors.leftMargin: 42
+                anchors.rightMargin: AppearanceStyle.pixel ? 32 : 12
+                anchors.verticalCenterOffset: AppearanceStyle.pixel && root._atRoot ? -9 : 0
+                text: menuDelegate.label
+                color: AppearanceStyle.paper && menuDelegate.selected ? Colours.onPrimaryContainer : menuDelegate.modelData._kind === "back" ? Colours.onSurfaceVariant : Colours.onSurface
+                fontRole: AppearanceStyle.homeComputer ? "heading" : "body"
+                font.pixelSize: AppearanceStyle.pixel ? Design.fontBody : AppearanceStyle.homeComputer ? 17 : 15
+                font.bold: AppearanceStyle.pixel && root._atRoot
                 elide: Text.ElideRight
+            }
+
+            ShellText {
+                visible: AppearanceStyle.pixel && root._atRoot && text.length > 0
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors.leftMargin: 42
+                anchors.rightMargin: 32
+                anchors.verticalCenterOffset: 10
+                text: menuDelegate.detail
+                font.pixelSize: Design.fontLabel
+                color: Colours.onSurfaceVariant
+                elide: Text.ElideRight
+            }
+
+            ShellText {
+                visible: AppearanceStyle.pixel && !!menuDelegate.modelData.children
+                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                anchors.rightMargin: 8
+                symbol: "chevron_right"
+                font.pixelSize: 18
+                color: menuDelegate.selected ? Colours.primary : Colours.outline
             }
 
             MouseArea {

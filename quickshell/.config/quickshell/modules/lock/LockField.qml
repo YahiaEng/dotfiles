@@ -38,6 +38,7 @@
 
 import QtQuick
 import "../"
+import "../dashboard"
 
 Item {
     id: root
@@ -66,8 +67,11 @@ Item {
         id: container
 
         anchors.fill: parent
-        radius: root.fieldRadius
-        color: Colours.surfaceVariant
+        radius: AppearanceStyle.controlRadius(root.fieldRadius)
+        PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: "transparent" }
+        HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; inset: true; face: Colours.surfaceVariant }
+        PaperFrame { anchors.fill: parent; visible: AppearanceStyle.paper }
+        color: AppearanceStyle.mac ? Qt.alpha(Colours.surfaceVariant, 0.84) : Colours.surfaceVariant
 
         // The affordance the operator was missing: the field visibly
         // responds to the pointer instead of sitting inert.
@@ -92,7 +96,7 @@ Item {
         onPressed: root.pam.requestFocus()
     }
 
-    Text {
+    ShellText {
         id: placeholder
 
         anchors.centerIn: parent

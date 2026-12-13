@@ -73,14 +73,14 @@ PageBase {
 
         SelectRow {
             label: "Popup timeout"
-            subtext: "Normal-urgency notifications auto-dismiss after this long"
+            subtext: "Auto-dismiss normal notifications"
             model: popupsSection._timeoutOptions()
             currentValue: Prefs.getValue("notifs.popupTimeoutMs").toString()
             onSelected: (value) => Prefs.setValue("notifs.popupTimeoutMs", parseInt(value, 10))
         }
         SelectRow {
             label: "Low-priority timeout"
-            subtext: "Low-urgency notifications auto-dismiss after this long"
+            subtext: "Auto-dismiss low-priority notifications"
             model: popupsSection._timeoutOptions()
             currentValue: Prefs.getValue("notifs.lowPriorityTimeoutMs").toString()
             onSelected: (value) => Prefs.setValue("notifs.lowPriorityTimeoutMs", parseInt(value, 10))
@@ -91,7 +91,7 @@ PageBase {
         // there is no timeout value to expose here.
         InfoRow {
             label: "Critical notifications never auto-dismiss"
-            subtext: "Critical notifications stay on screen until you dismiss them — there's no timeout to set."
+            subtext: "Critical notifications stay until dismissed."
         }
         SelectRow {
             label: "Popup position"
@@ -107,14 +107,16 @@ PageBase {
         }
         SelectRow {
             label: "History limit"
-            subtext: "Notification history caps at this many entries, oldest dropped"
+            subtext: "Maximum saved notifications"
+            helpText: "Once the limit is reached, the oldest history entries are removed first."
             model: [10, 25, 50, 100, 200, 500].map(function (v) { return { value: String(v), display: String(v) }; })
             currentValue: Prefs.getValue("notifs.historyCap").toString()
             onSelected: (value) => Prefs.setValue("notifs.historyCap", parseInt(value, 10))
         }
         SelectRow {
             label: "Max visible popups"
-            subtext: "Simultaneous popups before the rest summarise into a single \"+N more\" card"
+            subtext: "Maximum popups shown at once"
+            helpText: "New arrivals above the limit are summarized in a single overflow card."
             model: [1, 2, 3, 4, 5].map(function (v) { return { value: String(v), display: String(v) }; })
             currentValue: Prefs.getValue("notifs.maxVisiblePopups").toString()
             onSelected: (value) => Prefs.setValue("notifs.maxVisiblePopups", parseInt(value, 10))
@@ -128,7 +130,7 @@ PageBase {
 
         SelectRow {
             label: "OSD duration"
-            subtext: "How long the volume/brightness/caps-lock indicator stays on screen"
+            subtext: "Display time for volume, brightness and Caps Lock"
             model: [500, 800, 1000, 1200, 1500, 2000, 3000].map(function (v) {
                 return { value: String(v), display: (v / 1000) + "s" };
             })
@@ -208,7 +210,8 @@ PageBase {
         // the real read-modify-write path for this list (N-06).
         InfoRow {
             label: "News sources"
-            subtext: (sourcesSection.newsSourceNames.length > 0 ? sourcesSection.newsSourceNames.join(", ") : "None configured") + " — manage sources from the News pane in the notification centre."
+            subtext: (sourcesSection.newsSourceNames.length > 0 ? sourcesSection.newsSourceNames.join(", ") : "None configured")
+            helpText: "Manage feeds in the News pane of the notification center."
         }
     }
 }

@@ -87,12 +87,22 @@ Item {
         color: Qt.alpha(Colours.surface, 0.55)
     }
 
-    Column {
+    Flickable {
+        id: viewport
         anchors.fill: parent
         anchors.margins: Design.spacingSm
+        anchors.bottomMargin: lockNotice.visible ? lockNotice.height + 2 * Design.spacingSm : Design.spacingSm
+        clip: true
+        contentHeight: sourcesColumn.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+    }
+    Column {
+        id: sourcesColumn
+        parent: viewport.contentItem
+        width: viewport.width
         spacing: 2
 
-        Text {
+        ShellText {
             text: "Packages"
             font.pixelSize: Design.settingsFontRow
             font.weight: Design.weightEmphasis
@@ -138,17 +148,16 @@ Item {
                     anchors.rightMargin: Design.spacingSm
                     spacing: Design.spacingSm
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         width: 18
                         horizontalAlignment: Text.AlignHCenter
-                        text: srcRow.modelData.glyph
-                        font.family: Design.symbolFontFamily
+                        symbol: srcRow.modelData.glyph
                         font.pixelSize: Design.settingsFontSub
                         color: root._toneColour(srcRow.modelData.tone, srcRow.active)
                     }
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width - 18 - countLabel.width - Design.spacingSm * 2
                         text: srcRow.modelData.label
@@ -158,7 +167,7 @@ Item {
                         elide: Text.ElideRight
                     }
 
-                    Text {
+                    ShellText {
                         id: countLabel
                         anchors.verticalCenter: parent.verticalCenter
                         // The Repos row shows nothing until the catalogue
@@ -212,15 +221,14 @@ Item {
                 anchors.centerIn: parent
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "download"
-                    font.family: Design.symbolFontFamily
+                    symbol: "download"
                     font.pixelSize: Design.settingsFontSub
                     color: root.backend.dbLocked ? Colours.onSurfaceVariant : Colours.onPrimary
                 }
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.backend.dbLocked ? "pacman is busy" : ("Update all " + root.backend.pendingCount)
                     font.pixelSize: Design.settingsFontSub
@@ -250,17 +258,16 @@ Item {
                 anchors.rightMargin: Design.spacingSm
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 18
                     horizontalAlignment: Text.AlignHCenter
-                    text: "refresh"
-                    font.family: Design.symbolFontFamily
+                    symbol: "refresh"
                     font.pixelSize: Design.settingsFontSub
                     color: Colours.onSurfaceVariant
                 }
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.backend.updatesProbed ? "Check for updates" : "Checking…"
                     font.pixelSize: Design.settingsFontSub
@@ -273,7 +280,7 @@ Item {
         // Last checked (absorbed from UpdatesPage.qml's own InfoRow).
         // Reads "Never" until BOTH probes have settled, never when either
         // alone does — otherwise it claims a completeness it does not have.
-        Text {
+        ShellText {
             x: Design.spacingSm + 26
             text: root.backend.lastCheckedAt > 0 ? ("Last checked " + new Date(root.backend.lastCheckedAt).toLocaleTimeString(Qt.locale(), Locale.ShortFormat)) : "Never checked"
             font.pixelSize: Design.fontLabel
@@ -292,14 +299,14 @@ Item {
             x: Design.spacingSm
             spacing: 1
 
-            Text {
+            ShellText {
                 text: root.backend.formatSize(root.backend.totalSizeMiB)
                 font.pixelSize: Design.settingsFontRow
                 font.weight: Design.weightEmphasis
                 color: Colours.onSurface
             }
 
-            Text {
+            ShellText {
                 text: "across " + root.backend.installedCount + " packages"
                 font.pixelSize: Design.fontLabel
                 color: Colours.outline
@@ -311,6 +318,7 @@ Item {
     // rather than only on the buttons it disables, so the reason a
     // button is dead is visible without hovering it.
     Rectangle {
+        id: lockNotice
         visible: root.backend.dbLocked
         anchors.left: parent.left
         anchors.right: parent.right
@@ -320,7 +328,7 @@ Item {
         radius: 10
         color: Colours.errorContainer
 
-        Text {
+        ShellText {
             id: lockText
             anchors.fill: parent
             anchors.margins: Design.spacingSm

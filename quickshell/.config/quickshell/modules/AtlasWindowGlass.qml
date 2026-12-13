@@ -7,6 +7,7 @@ Item {
     id: root
     readonly property bool active: visible && Prefs.getValue("appearance.windowMaterial") === "liquid-glass"
 
+    PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: Colours.surface; z: 2 }
     GlassRim {
         anchors.fill: parent
         visible: root.active

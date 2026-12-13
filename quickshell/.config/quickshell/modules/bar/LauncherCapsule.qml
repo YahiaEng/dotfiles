@@ -48,26 +48,23 @@ BarCapsule {
     // launch argument (D-09's `uwsm app -- <id>.desktop` convention) — it is
     // no longer stripped for an icon lookup, because there is no lookup.
     //
-    // `glyph` carries Athena's OWN per-app Nerd Font codepoint, read
-    // straight out of config-athena.jsonc's `custom/app-*` format fields
-    // (GATE-02 defect 4). D-18-01's "redesign half" resolved each cell's
-    // icon from the session icon theme instead, so that it would follow an
-    // icon-theme switch. The operator rejected the result at GATE-02: apps
-    // whose themed icon is weak or absent fell back to a generic icon, and
-    // a drawer of mismatched stock icons reads worse than a coherent glyph
-    // row. Athena's fix — a fixed app list where each entry carries its own
-    // glyph — is restored here. The trade-off is now the stated one: these
-    // glyphs do NOT follow an icon-theme change, which is the same
-    // trade-off Athena itself makes and the one the operator chose.
+    // Pixelarticons uses 1000 font units per em. The bearing is its outline's yMin.
     readonly property string appGlyphFontFamily: "FiraCode Nerd Font"
     readonly property var appEntries: [
-        { id: "zen", desktopId: "zen.desktop", label: "Zen Browser", glyph: "\u{f269}" },
-        { id: "spotify", desktopId: "spotify.desktop", label: "Spotify", glyph: "\u{f1bc}" },
-        { id: "discord", desktopId: "discord.desktop", label: "Discord", glyph: "\u{f1ff}" },
-        { id: "steam", desktopId: "steam.desktop", label: "Steam", glyph: "\u{f1b6}" },
-        { id: "lutris", desktopId: "net.lutris.Lutris.desktop", label: "Lutris", glyph: "\u{f11b}" },
-        { id: "obsidian", desktopId: "obsidian.desktop", label: "Obsidian", glyph: "\u{f0e55}" },
-        { id: "codium", desktopId: "codium.desktop", label: "VSCodium", glyph: "\u{f0a1e}" }
+        { id: "zen", desktopId: "zen.desktop", label: "Zen Browser", glyph: "\u{f269}",
+            pixelSymbol: "globe", pixelBottomBearing: 83 },
+        { id: "spotify", desktopId: "spotify.desktop", label: "Spotify", glyph: "\u{f1bc}",
+            pixelSymbol: "music_note", pixelBottomBearing: 167 },
+        { id: "discord", desktopId: "discord.desktop", label: "Discord", glyph: "\u{f1ff}",
+            pixelSymbol: "discord", pixelBottomBearing: 125 },
+        { id: "steam", desktopId: "steam.desktop", label: "Steam", glyph: "\u{f1b6}",
+            pixelSymbol: "stadia_controller", pixelBottomBearing: 83 },
+        { id: "lutris", desktopId: "net.lutris.Lutris.desktop", label: "Lutris", glyph: "\u{f11b}",
+            pixelSymbol: "extension", pixelBottomBearing: 42 },
+        { id: "obsidian", desktopId: "obsidian.desktop", label: "Obsidian", glyph: "\u{f0e55}",
+            pixelSymbol: "diamond", pixelBottomBearing: 42 },
+        { id: "codium", desktopId: "codium.desktop", label: "VSCodium", glyph: "\u{f0a1e}",
+            pixelSymbol: "code_brackets", pixelBottomBearing: 250 }
     ]
 
     // The shared cell pitch: Design.barGlyphSize (16, Athena's glyph size)
@@ -192,32 +189,37 @@ BarCapsule {
 
         property var entry: ({})
 
-        // The cell's glyph comes from its own appEntries row — Athena's
-        // literal codepoint — so there is no icon resolution to fail and no
-        // generic-icon fallback to look wrong (GATE-02 defect 4). The
-        // DesktopEntries byId/heuristicLookup chain that used to live here
-        // existed ONLY to find an icon; `desktopId` is passed straight to
-        // the launch argv below and never needed the database, so removing
-        // the chain drops a per-scan re-evaluation with no behaviour left
-        // to preserve.
-        //
-        // The placeholder branch is gone with it, deliberately: a fixed
-        // literal list cannot produce an unresolved cell, so a fallback
-        // here would be unreachable code asserting a failure mode that no
-        // longer exists. A missing glyph is now a font problem (the family
-        // below), which shows as tofu and is a visible, diagnosable state
-        // rather than a silently-substituted stock icon.
+        ShellTile {
+            anchors.fill: parent
+            anchors.margins: 1
+            visible: AppearanceStyle.pixel
+            color: cellMouseArea.containsMouse
+                ? AppearanceStyle.questFace(AppearanceStyle.questWell, Colours.primary, 0.18)
+                : AppearanceStyle.questWell
+            accent: cellMouseArea.containsMouse ? Colours.primary : AppearanceStyle.questSeam
+        }
+
         ShellText {
+            id: appGlyph
+            readonly property rect ink: iconMetrics.tightBoundingRect
+            readonly property real bottomBearing: (cellItem.entry.pixelBottomBearing ?? 0) * font.pixelSize / 1000
             anchors.centerIn: parent
-            text: cellItem.entry.glyph ?? ""
-            font.family: launcherCapsule.appGlyphFontFamily
+            anchors.horizontalCenterOffset: AppearanceStyle.pixel ? (width - ink.width) / 2 - ink.x : 0
+            // TextMetrics includes the empty space between these glyphs and the baseline.
+            anchors.verticalCenterOffset: AppearanceStyle.pixel
+                ? (height - ink.height + bottomBearing) / 2 - ink.y - baselineOffset : 0
+            symbol: AppearanceStyle.pixel ? cellItem.entry.pixelSymbol ?? "" : ""
+            text: AppearanceStyle.pixel ? pixelGlyph : cellItem.entry.glyph ?? ""
+            font.family: AppearanceStyle.pixel ? AppearanceStyle.pixelIconFamily : launcherCapsule.appGlyphFontFamily
             font.pixelSize: Design.barGlyphSize
-            // Athena's own drawer-member rule: @capsule-fg at rest, @accent
-            // on hover (style-athena.scss:93 and :106). Read directly off
-            // BarRoles rather than through the capsule's contentColour,
-            // because this is a per-CELL state — the capsule-wide content
-            // colour cannot express "this one cell is under the pointer".
-            color: cellMouseArea.containsMouse ? BarRoles.accent : BarRoles.capsuleFg
+            color: AppearanceStyle.pixel ? (cellMouseArea.containsMouse ? Colours.primary : Colours.secondary)
+                : cellMouseArea.containsMouse ? BarRoles.accent : BarRoles.capsuleFg
+
+            TextMetrics {
+                id: iconMetrics
+                text: appGlyph.text
+                font: appGlyph.font
+            }
 
             Behavior on color {
                 enabled: Motion.motionEnabled
@@ -263,14 +265,24 @@ BarCapsule {
     // The trigger cell — always present, toggles the drawer.
     Item {
         id: triggerCell
+
+        PixelFrame {
+            anchors.fill: parent
+            anchors.margins: -2
+            visible: AppearanceStyle.pixel
+            surface: Colours.secondary
+            light: Colours.secondary
+            shade: Colours.secondaryContainer
+            deepRim: true
+            stepSize: 2
+        }
         width: launcherCapsule.cellPitch
         height: launcherCapsule.cellPitch
 
         ShellText {
             id: triggerGlyph
             anchors.centerIn: parent
-            text: BarStyle.glyph("launcher", "apps")
-            font.family: Design.symbolFontFamily
+            symbol: AppearanceStyle.pixel ? "quest_compass" : BarStyle.glyph("launcher", "apps")
             font.pixelSize: Design.barGlyphSize
             // Reuses BarCapsule.iconFill's tab-bar active-state
             // convention rather than inventing a second active language:
@@ -279,7 +291,7 @@ BarCapsule {
             // Athena colours the app-launcher trigger glyph @accent
             // unconditionally, not as a state indicator (style-athena.scss:81)
             // — this is a permanent accent glyph, so no ternary.
-            color: BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
+            color: AppearanceStyle.pixel ? Colours.onSecondary : BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
         }
 
         HoverHandler {

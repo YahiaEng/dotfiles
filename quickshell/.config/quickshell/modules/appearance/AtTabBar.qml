@@ -13,6 +13,7 @@ Item {
     signal tabSelected(string tab)
 
     readonly property var _tabs: [
+        { id: "desktop", label: "Desktop" },
         {
             id: "icons",
             label: "Icons"
@@ -95,7 +96,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     id: tabLabel
                     anchors.centerIn: parent
                     text: tabDelegate.modelData.label

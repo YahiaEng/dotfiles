@@ -441,7 +441,11 @@ PanelWindow {
     // body, and two independently-started infinite animations hold a
     // constant, arbitrary offset — a hard colour seam at the joint. See
     // GradientPhase.qml. The top and bottom strips are now in step too.
-    readonly property real _gradientPhase: GradientPhase.phase
+    readonly property bool gradientVisible: visible && !!screen && !Compositor.fullscreenOn(screen)
+    readonly property real _gradientPhase: gradientVisible ? GradientPhase.phase : 0
+    onGradientVisibleChanged: GradientPhase.setVisible(edgeBarWindow, gradientVisible)
+    Component.onCompleted: GradientPhase.setVisible(edgeBarWindow, gradientVisible)
+    Component.onDestruction: GradientPhase.setVisible(edgeBarWindow, false)
 
     // One full spectrum spans one screen width; the phase slides it by
     // exactly one period per cycle (seamless under RepeatSpread).

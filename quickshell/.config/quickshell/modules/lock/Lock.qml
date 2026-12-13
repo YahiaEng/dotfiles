@@ -22,6 +22,9 @@ Scope {
     readonly property string runtimeDir: Quickshell.env("XDG_RUNTIME_DIR")
     property bool unlocking: false
     property bool restorePending: false
+    // Observe the unlock transition even on Quickshell builds that omit
+    // lockedChanged when the lock is released.
+    readonly property bool sessionLocked: root.unlocking || lock.locked
 
     FileView {
         id: lockState

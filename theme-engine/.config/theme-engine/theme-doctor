@@ -95,7 +95,7 @@ fi
 #    first theme-apply) — same discipline as every other guarded check in
 #    this file.
 if command -v jq >/dev/null 2>&1 && [[ -d "$STATE_DIR" ]]; then
-    KNOWN_STATE_ENTRIES="$( { contract_files; contract_presence_only_files; contract_state_metadata_files; contract_engine_owned_files; } 2>/dev/null | sort -u)"
+    KNOWN_STATE_ENTRIES="$( { contract_files; contract_presence_only_files; contract_state_metadata_files; contract_engine_owned_files; echo AtlasPixel; } 2>/dev/null | sort -u)"
     if [[ -z "$KNOWN_STATE_ENTRIES" ]]; then
         check "state-manifest: contract.json's declared file lists are readable (jq present, file non-empty)" "1"
     else

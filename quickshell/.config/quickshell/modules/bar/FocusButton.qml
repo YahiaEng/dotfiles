@@ -10,7 +10,7 @@ AtlasButton {
     width: compact ? 36 : Math.max(48, label.implicitWidth + 12)
     height: 30
     Accessible.name: (FocusSession.paused ? "Focus paused · " : "Focus · ") + FocusSession.display
-    background: Rectangle { radius: 8; color: Colours.secondaryContainer }
+    background: Rectangle { radius: AppearanceStyle.controlRadius(8); color: Colours.secondaryContainer }
     contentItem: ShellText {
         id: label
         anchors.centerIn: parent
@@ -21,7 +21,7 @@ AtlasButton {
         font.pixelSize: button.compact ? 10 : 13
     }
     onClicked: menu.open()
-    Menu {
+    AtlasMenu {
         id: menu
         popupType: Popup.Window
         palette: AtlasPalette {}

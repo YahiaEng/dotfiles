@@ -185,7 +185,7 @@ SectionPopout {
 
         Rectangle {
             anchors.fill: parent
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: BarRoles.popoutSurfaceVariant
         }
         ShellText {
@@ -232,7 +232,7 @@ SectionPopout {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Design.spacingSm
+                        radius: AppearanceStyle.controlRadius(Design.spacingSm)
                         color: deviceRowMouseArea.containsMouse ? BarRoles.popoutSurfaceVariant : "transparent"
                     }
 

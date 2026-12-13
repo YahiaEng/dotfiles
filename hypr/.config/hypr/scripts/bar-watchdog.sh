@@ -1,68 +1,9 @@
 #!/usr/bin/env bash
-# ╔══════════════════════════════════════════════════════╗
-# ║         QML BAR SURFACE WATCHDOG (WINDOWS #67)         ║
-# ║  Long-running Hyprland socket2 listener. On monitor    ║
-# ║  events, checks whether the bar's layer surface        ║
-# ║  actually exists and restarts quickshell.service ONLY  ║
-# ║  if it genuinely does not.                              ║
-# ╚══════════════════════════════════════════════════════╝
+# Check the compositor's layer geometry after a monitor change. Ask
+# Quickshell to recreate the affected output's bars in place. Restart the
+# shell only if that repair fails and it no longer holds the secure lock.
 #
-# THE DEFECT (WINDOWS.md row 67): a monitor removal/re-add (display sleep,
-# DPMS cycle, hotplug) destroys the `quickshell-bar` layer surface.
-# quickshell itself stays perfectly healthy — same pid, NRestarts=0,
-# ActiveState=active, zero QML errors. Live log, both occurrences:
-#   quickshell.hyprland.ipc: Got removal for monitor "FALLBACK" which was
-#   not previously tracked
-#   qt.qpa.wayland: There are no outputs - creating placeholder screen
-# The PanelWindow binds to the placeholder screen and never migrates back.
-# The bar is gone until the service is restarted by hand, and the shell
-# keeps logging `bar: visibility=visible zone=reserved` while nothing is
-# actually mounted — WINDOWS row 67's own recorded false-positive.
-#
-# THIS REVERSES D-18-28. 18-15 deleted this repo's standalone socket2
-# listener (the retired bar's fullscreen-watch script) outright: "the
-# standalone socket2 listener is deleted outright, not repointed — the
-# fullscreen intent is now reported by the QML shell itself". That
-# removal was correct FOR THAT DEFECT, because the shell could report its
-# own fullscreen intent.
-# Here the situation is structurally different: the shell is precisely
-# the thing that fails — it goes on reporting a healthy bar while no
-# surface exists — so a self-healing mechanism cannot live inside the
-# thing that needs healing. It has to watch from outside. Hence this
-# script is a genuine reintroduction of a retired pattern, not a return
-# to the same problem D-18-28 solved.
-#
-# WHY THIS READS `hyprctl layers -j` AND NEVER `bar-visibility.sh status`:
-# WINDOWS row 67 records that verb printing `visible` with no surface
-# present, and its documented `reassert` recovery verb completing without
-# error and changing nothing. Anything that greps that verb is testing
-# the shell's OPINION of its own state, not reality. `hyprctl layers -j`
-# is the compositor's own live view of mounted layer surfaces — it cannot
-# be fooled by a shell that is wrong about itself.
-#
-# WHY THE NAMESPACE MATCH IS EXACT EQUALITY ON "quickshell-bar":
-# `hyprctl layers -j` on this host currently also reports
-# `quickshell-bar-hotzone` and a `quickshell-bardrawer-*` family as live
-# sibling namespaces. A prefix or substring match would report a healthy
-# bar during precisely the outage this watchdog exists to catch — it
-# would look like it works and never fire. Exact string equality only.
-#
-# WHY RECOVERY IS `systemctl --user restart quickshell.service` AND NOT
-# `pkill quickshell`: pkill sends SIGTERM by default, which
-# quickshell.service's own header documents as being in the clean-exit
-# exemption list under systemd.service(5) — SIGTERM does NOT restart the
-# unit. quickshell.service's header calls this "the single most likely
-# misdiagnosis this unit can cause". The correct restart command is
-# `systemctl --user restart quickshell.service`, and that is the only
-# recovery action this script ever takes.
-#
-# WHY PYTHON3 STDLIB ONLY: socat, nc and ncat are all ABSENT on this host
-# (verified live this session). Adding a package would touch install.sh's
-# reproducibility contract for no reason python3 alone doesn't already
-# solve. The inline `python3 - <<'PYEOF'` idiom is theme-doctor's
-# established shape, inherited directly from the retired fullscreen-watch
-# script this file's header describes above (git show adce9e6^:... names
-# its exact former path; see 18-20-SUMMARY.md's scrubbed-history section).
+# --check retains the exact quickshell-bar presence probe for diagnostics.
 
 set -euo pipefail
 
@@ -108,10 +49,12 @@ if [[ "$MODE" != "check" ]]; then
 fi
 
 exec python3 - "$SOCKET_PATH" "$MODE" <<'PYEOF'
+import ctypes
 import json
 import os
 import select
 import socket
+import struct
 import subprocess
 import sys
 import time
@@ -119,6 +62,10 @@ from pathlib import Path
 
 SOCKET_PATH = sys.argv[1]
 MODE = sys.argv[2]  # "watch" | "check" | "dry-run"
+LOCK_STATE = Path(SOCKET_PATH).with_name("quickshell-lock.state")
+FILE_EVENT = struct.Struct("iIII")
+IN_CLOSE_WRITE = 0x08
+IN_MOVED_TO = 0x80
 
 # Tunables, each read from an env override with the shipped value as the
 # default, so the test harness can compress a 15-minute rate-limit window
@@ -137,12 +84,15 @@ def _env_int(name, default):
     except (TypeError, ValueError):
         return int(default)
 
-DEBOUNCE = _env_float("BAR_WATCHDOG_DEBOUNCE_SEC", 3.0)
+DEBOUNCE = _env_float("BAR_WATCHDOG_DEBOUNCE_SEC", 0.25)
 MIN_INTERVAL = _env_float("BAR_WATCHDOG_MIN_INTERVAL_SEC", 30)
 MAX_RESTARTS = _env_int("BAR_WATCHDOG_MAX_RESTARTS", 3)
 WINDOW_SEC = _env_float("BAR_WATCHDOG_WINDOW_SEC", 900)
 
 BAR_NAMESPACE = "quickshell-bar"
+MAP_SETTLE = 0.2
+REMAP_SETTLE = 0.45
+UNLOCK_CHECK = 0.25
 
 # Deliberately closed set — this tuple is the single place to widen it.
 # Any other event name (activewindow, workspace, fullscreen, ...) is
@@ -160,8 +110,7 @@ def log(msg):
     print(f"bar-watchdog: {msg}", flush=True)
 
 
-def bar_surface_present(require_output=False):
-    """Return True / False / None (INDETERMINATE)."""
+def compositor_layers():
     try:
         result = subprocess.run(
             ["hyprctl", "layers", "-j"],
@@ -181,31 +130,72 @@ def bar_surface_present(require_output=False):
     except (json.JSONDecodeError, TypeError):
         return None
 
-    if not isinstance(data, dict):
+    return data if isinstance(data, dict) else None
+
+
+def output_layers(entry):
+    levels = entry.get("levels") if isinstance(entry, dict) else None
+    if not isinstance(levels, dict):
+        return []
+    return [
+        surface for group in levels.values() if isinstance(group, list)
+        for surface in group if isinstance(surface, dict)
+    ]
+
+
+def bar_surface_present(data):
+    return any(
+        layer.get("namespace") == BAR_NAMESPACE
+        for entry in data.values() for layer in output_layers(entry)
+    )
+
+
+def shell_ipc(target, *args):
+    try:
+        return subprocess.check_output(
+            ["qs", "ipc", "call", "--", target, *args],
+            stderr=subprocess.DEVNULL, text=True, timeout=1,
+        ).strip()
+    except (OSError, subprocess.SubprocessError):
         return None
 
-    if require_output and not any(name and name != "FALLBACK" for name in data):
-        return None
 
-    for monitor_entry in data.values():
-        if not isinstance(monitor_entry, dict):
-            continue
-        levels = monitor_entry.get("levels")
-        if not isinstance(levels, dict):
-            continue
-        for layer_list in levels.values():
-            if not isinstance(layer_list, list):
-                continue
-            for layer in layer_list:
-                if not isinstance(layer, dict):
-                    continue
-                # Exact string equality only — see the header's namespace
-                # rationale. "quickshell-bar-hotzone" and
-                # "quickshell-bardrawer-*" are live sibling namespaces on
-                # this host and must NOT satisfy this check.
-                if layer.get("namespace") == BAR_NAMESPACE:
-                    return True
-    return False
+def at_edge(layer, screen, edge):
+    x, y, width, height = (layer.get(key) for key in ("x", "y", "w", "h"))
+    if not all(isinstance(value, (float, int)) for value in (x, y, width, height)):
+        return False
+    if width <= 0 or height <= 0:
+        return False
+    if edge == "top":
+        offset = y - screen["y"]
+    elif edge == "bottom":
+        offset = screen["y"] + screen["height"] - (y + height)
+    else:
+        offset = screen["x"] + screen["width"] - (x + width)
+    # Allow themed margins and a neighbouring rail, while rejecting a centered layer.
+    return -1 <= offset <= 48
+
+
+def misplaced_bars(data):
+    try:
+        plan = json.loads(shell_ipc("bar", "surfacePlan") or "null")
+        if not plan:
+            return None
+        candidates = [screen for screen in plan if screen["output"] in data]
+        if not candidates:
+            return None
+        missing = []
+        for screen in candidates:
+            output = screen["output"]
+            layers = output_layers(data[output])
+            for namespace, edge in screen["panels"]:
+                matches = [layer for layer in layers if layer.get("namespace") == namespace]
+                if len(matches) != 1 or not at_edge(matches[0], screen, edge):
+                    missing.append(output)
+                    break
+        return missing
+    except (ValueError, TypeError, KeyError):
+        return None
 
 
 def recover(dry_run):
@@ -245,33 +235,76 @@ def recover(dry_run):
         log(f"restart attempt failed: {exc}")
 
 
-def evaluate(dry_run):
-    present = bar_surface_present(require_output=True)
-    if present is None:
-        log("indeterminate — hyprctl layers -j unreadable/non-JSON, no action")
-        return
-    if present:
-        log("bar surface present — no action")
-        return
-
-    # Restarting the bar also destroys the session-lock client. Defer the
-    # repair until the controller has completed an authenticated unlock.
-    state = Path(SOCKET_PATH).with_name("quickshell-lock.state")
+def session_locked():
     try:
-        if state.read_text().strip() == "locked":
-            log("session locked — deferring bar restart")
-            return True
+        return LOCK_STATE.read_text().strip() == "locked"
     except FileNotFoundError:
-        pass
+        return False
     except OSError as exc:
         log(f"cannot read lock state — deferring bar restart: {exc}")
         return True
+
+
+def watch_lock_state():
+    # QML atomically replaces the marker after the compositor unlocks.
+    # Watching its directory also catches unlocks with no monitor events.
+    libc = ctypes.CDLL(None)
+    fd = libc.inotify_init1(os.O_CLOEXEC | os.O_NONBLOCK)
+    if fd < 0:
+        return None
+    if libc.inotify_add_watch(fd, os.fsencode(LOCK_STATE.parent), IN_MOVED_TO | IN_CLOSE_WRITE) < 0:
+        os.close(fd)
+        return None
+    return fd
+
+
+def unlock_event(fd):
+    events = os.read(fd, 8192)
+    cursor = 0
+    changed = False
+    while cursor < len(events):
+        _, _, _, length = FILE_EVENT.unpack_from(events, cursor)
+        cursor += FILE_EVENT.size
+        changed |= events[cursor:cursor + length].rstrip(b"\0") == os.fsencode(LOCK_STATE.name)
+        cursor += length
+    if changed:
+        try:
+            return LOCK_STATE.read_text().strip() == "unlocked"
+        except OSError:
+            pass
+    return False
+
+
+def evaluate(dry_run, phase):
+    data = compositor_layers()
+    if not data or not any(name and name != "FALLBACK" for name in data):
+        log("indeterminate — hyprctl layers -j unreadable/non-JSON, no action")
+        return
+    misplaced = misplaced_bars(data)
+    if misplaced == [] or (misplaced is None and bar_surface_present(data)):
+        log("bar surface present — no action")
+        return
+
+    if misplaced and not dry_run and phase == "monitor":
+        # The plan can advance before the compositor has mapped its layers.
+        return "verify"
+    if misplaced and not dry_run and phase != "remount":
+        repaired = [output for output in misplaced if shell_ipc("bar", "remount", output) == "true"]
+        if repaired:
+            log("remounted bar layers on " + ", ".join(repaired))
+            return "remount"
+
+    # The shell owns the secure lock. A restart must wait for unlock.
+    if session_locked() or shell_ipc("lock", "isLocked") == "true":
+        log("session locked — deferring bar restart")
+        return "unlock"
 
     recover(dry_run)
 
 
 if MODE == "check":
-    present = bar_surface_present()
+    data = compositor_layers()
+    present = bar_surface_present(data) if data is not None else None
     if present is True:
         print("present")
         sys.exit(0)
@@ -294,10 +327,13 @@ except OSError:
 # evidence the watchdog is actually attached and watching, independent
 # of whether a monitor event has fired yet — the unit can otherwise run
 # for hours in complete silence (correct, but unverifiable at a glance).
-log(f"watching {SOCKET_PATH} for monitor events (mode={MODE})")
+log(f"watching {SOCKET_PATH} for monitor events and unlocks (mode={MODE})")
 
+lock_watch = watch_lock_state()
+watched = [s] if lock_watch is None else [s, lock_watch]
 buf = b""
 pending_deadline = None  # time.monotonic() deadline, or None if idle
+pending_check = "monitor"
 
 while True:
     if pending_deadline is None:
@@ -311,16 +347,30 @@ while True:
     # deadline actually expire and be evaluated even if no further event
     # arrives.
     try:
-        readable, _, _ = select.select([s], [], [], timeout)
+        readable, _, _ = select.select(watched, [], [], timeout)
     except OSError:
         break
 
     if not readable:
-        # Empty select result = the debounce expired -> clear the
-        # pending deadline and evaluate.
+        # While locked, wait on the state file without repeatedly probing layers.
+        if pending_check == "unlock" and session_locked():
+            pending_deadline = time.monotonic() + UNLOCK_CHECK
+            continue
         pending_deadline = None
-        if evaluate(DRY_RUN):
-            pending_deadline = time.monotonic() + max(5, MIN_INTERVAL)
+        result = evaluate(DRY_RUN, pending_check)
+        pending_check = result or "monitor"
+        if result == "verify":
+            pending_deadline = time.monotonic() + MAP_SETTLE
+        elif result == "remount":
+            pending_deadline = time.monotonic() + REMAP_SETTLE
+        elif result == "unlock" and lock_watch is None:
+            pending_deadline = time.monotonic() + UNLOCK_CHECK
+        continue
+
+    if lock_watch in readable and unlock_event(lock_watch):
+        pending_deadline = time.monotonic() + DEBOUNCE
+        pending_check = "monitor"
+    if s not in readable:
         continue
 
     try:
@@ -356,6 +406,7 @@ while True:
         # and the surface gets time to settle before it is judged
         # missing.
         pending_deadline = time.monotonic() + DEBOUNCE
+        pending_check = "monitor"
 
 sys.exit(0)
 PYEOF

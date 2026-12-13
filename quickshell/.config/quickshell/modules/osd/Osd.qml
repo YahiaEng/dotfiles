@@ -121,6 +121,7 @@ Toast {
     // property already handles both "top" and "bottom" — no new
     // anchoring work needed here.
     edge: Prefs.getValue("osd.position")
+    margins.bottom: edge === "bottom" ? (AppearanceStyle.pixel ? 48 : Design.barSideMargin) : 0
     interactive: true
     layerNamespace: "quickshell-osd"
     dismissDurationMs: Design.osdHideDelayMs
@@ -294,9 +295,8 @@ Toast {
         // conditional implicitWidth on the frame above.
         spacing: Design.spacingSm
 
-        Text {
+        ShellText {
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
             color: BarRoles.notifSurfaceFg
             // Not yet used anywhere else in this shell — verified this
@@ -305,9 +305,9 @@ Toast {
             // installed Material Symbols Rounded variable font's glyph
             // order, the same presence pattern as this shell's other,
             // already-working glyphs.
-            text: "keyboard_capslock"
+            symbol: "keyboard_capslock"
         }
-        Text {
+        ShellText {
             anchors.verticalCenter: parent.verticalCenter
             font.pixelSize: Design.fontBody
             // Body weight, not DemiBold — this is feedback copy, matching

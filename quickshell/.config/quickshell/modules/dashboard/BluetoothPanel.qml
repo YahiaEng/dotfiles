@@ -28,7 +28,6 @@
 // move when discovery starts or stops.
 import QtQuick
 import QtQuick.Controls
-import Quickshell.Io
 import "../"
 
 PanelDialog {
@@ -40,51 +39,15 @@ PanelDialog {
     panelGlyph: "bluetooth"
     namespaceSuffix: "bluetooth-panel"
 
-    // T-15-02's mitigation, same discipline as WifiPanel.qml's
-    // advancedCommand: a literal array of double-quoted string literals,
-    // assigned exactly once. Never appended to, never interpolated, never
-    // joined into a string, never handed to a shell interpreter.
-    advancedCommand: ["blueman-manager"]
-    advancedAvailable: root._bluemanManagerAvailable
-    advancedUnavailableReason: "blueman-manager is not installed"
-
-    // ── D-15-22 availability probe — the same mechanism WifiPanel.qml
-    //    uses for nm-connection-editor (a fully literal fixed argv, zero
-    //    interpolated elements, started once, fail OPEN). Housed here
-    //    rather than in BluetoothBackend.qml for the same reason: that
-    //    file is deliberately subprocess-free. ───────────────────────────
-    property bool _bluemanManagerAvailable: true
-
-    Process {
-        id: bluemanManagerProbe
-        command: ["which", "blueman-manager"]
-        onExited: function (exitCode, exitStatus) {
-            if (exitCode !== 0)
-                root._bluemanManagerAvailable = false;
-        }
-    }
-    Component.onCompleted: bluemanManagerProbe.running = true
+    advancedPage: "bluetooth"
 
     // ── D-15-26 branch selection — unfixable checked first so it always
     //    wins when both would otherwise apply. Both backend reads are
     //    null-guarded even though `backend` is always set by shell.qml,
     //    matching WifiPanel.qml's own discipline. ─────────────────────
     readonly property bool noAdapterBranch: !(root.backend && root.backend.adapterPresent)
-    // ── G-15-2 gap closure (15-12) — the THIRD branch, and why the
-    //    evaluation order below is load-bearing ────────────────────────
-    // Order is: no-adapter (genuinely unfixable) FIRST, blocked SECOND,
-    // plain adapter-off LAST — and the last one must exclude BOTH of the
-    // two above it. Before this gap there was nothing between no-adapter
-    // and adapter-off, so an rfkill soft-blocked adapter fell straight
-    // through to the *fixable* off branch and rendered an Enable button
-    // that provably could not work. Get this order wrong (or drop the
-    // `!root.adapterBlockedBranch` term from `adapterOffBranch`) and the
-    // fix changes nothing — the host lands on the old branch again.
-    readonly property bool adapterBlockedBranch: !root.noAdapterBranch && !!(root.backend && root.backend.adapterBlocked)
-    readonly property bool adapterOffBranch: !root.noAdapterBranch && !root.adapterBlockedBranch && !(root.backend && root.backend.adapterEnabled)
-    // 15-02's four-name vocabulary — all three off branches are "empty",
-    // the real body slot is "populated". No fifth state name.
-    readonly property string panelState: (root.noAdapterBranch || root.adapterBlockedBranch || root.adapterOffBranch) ? "empty" : "populated"
+    readonly property bool adapterOffBranch: !noAdapterBranch && !backend.adapterEnabled
+    readonly property string panelState: noAdapterBranch || adapterOffBranch ? "empty" : "populated"
 
     // The body area's own height, computed from the frame's own constants
     // rather than reaching into PanelDialog's private `bodyFlick` id (out
@@ -221,21 +184,20 @@ PanelDialog {
             anchors.centerIn: parent
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "bluetooth_disabled"
-                font.family: root.symbolFontFamily
+                symbol: "bluetooth_disabled"
                 font.pixelSize: root.iconSizeMd
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "No Bluetooth adapter"
                 font.pixelSize: root.fontHeading
                 font.weight: root.weightEmphasis
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "This device has no Bluetooth hardware"
                 font.pixelSize: root.fontBody
@@ -258,150 +220,37 @@ PanelDialog {
             anchors.centerIn: parent
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "bluetooth_disabled"
-                font.family: root.symbolFontFamily
+                symbol: "bluetooth_disabled"
                 font.pixelSize: root.iconSizeMd
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Bluetooth is off"
+                text: root.backend?.adapterBlocked ? "Bluetooth is blocked" : "Bluetooth is off"
                 font.pixelSize: root.fontHeading
                 font.weight: root.weightEmphasis
                 color: root.stateColour("empty")
             }
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Turn on Bluetooth to see nearby devices"
+                width: Math.min(root.width - root.panelPadding * 2, 320)
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
+                text: root.backend?.powerError || "Turn on Bluetooth to see nearby devices"
                 font.pixelSize: root.fontBody
                 font.weight: root.weightBody
                 lineHeight: root.lineHeightNormal
                 color: root.stateColour("empty")
             }
 
-            // The branch's one accent use (D-15-26's governing principle:
-            // never offer a control that cannot work — this is the ONE
-            // control here that can).
-            Item {
-                id: enableButton
+            SurfaceAction {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: enableLabel.implicitWidth + root.spacingLg * 2
-                height: 40
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: Colours.primary
-                }
-                Text {
-                    id: enableLabel
-                    anchors.centerIn: parent
-                    text: "Enable"
-                    font.pixelSize: root.fontBody
-                    color: Colours.onPrimary
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        if (root.backend)
-                            root.backend.setAdapterEnabled(true);
-                    }
-                }
-            }
-        }
-    }
-
-    // ── Branch 3 (G-15-2, 15-12) — adapter present but rfkill
-    //    soft-blocked: fixable by the user, but OUTSIDE the panel ────────
-    // A third kind, distinct from both branches above: not "fixable
-    // in-panel" (branch 2's Enable, which works) and not "unfixable"
-    // (branch 1, no button at all). The block is clearable, just not by
-    // anything this panel is allowed to do — so the button stays present
-    // at identical geometry, dimmed, and carries the remedy on hover.
-    Item {
-        id: adapterBlockedBranchItem
-        width: parent.width
-        height: root.bodyAreaHeight
-        visible: root.adapterBlockedBranch
-
-        // Same value PanelDialog.qml's D-15-22 `advancedButton` uses for
-        // its own present-but-disabled control, hoisted to a named
-        // property here exactly as that one does rather than minting a
-        // second disabled-opacity number.
-        readonly property real disabledOpacity: 0.38
-
-        Column {
-            anchors.centerIn: parent
-            spacing: root.spacingSm
-
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "bluetooth_disabled"
-                font.family: root.symbolFontFamily
-                font.pixelSize: root.iconSizeMd
-                color: root.stateColour("empty")
-            }
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "Bluetooth is blocked"
-                font.pixelSize: root.fontHeading
-                font.weight: root.weightEmphasis
-                color: root.stateColour("empty")
-            }
-            // Phrased so it can be read neither as something missing from
-            // the system (the hypothesis this gap disproved) nor as a
-            // physical killswitch — it must stay distinguishable at a
-            // glance from WifiPanel's own physical-killswitch line, which
-            // is a genuinely different situation with a different remedy.
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                text: "A software block is holding the radio off"
-                font.pixelSize: root.fontBody
-                font.weight: root.weightBody
-                lineHeight: root.lineHeightNormal
-                color: root.stateColour("empty")
-            }
-
-            Item {
-                anchors.horizontalCenter: parent.horizontalCenter
-                width: blockedEnableLabel.implicitWidth + root.spacingLg * 2
-                height: 40
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: height / 2
-                    color: Colours.primary
-                    opacity: adapterBlockedBranchItem.disabledOpacity
-                }
-                Text {
-                    id: blockedEnableLabel
-                    anchors.centerIn: parent
-                    text: "Enable"
-                    font.pixelSize: root.fontBody
-                    color: Colours.onPrimary
-                    opacity: adapterBlockedBranchItem.disabledOpacity
-                }
-                MouseArea {
-                    id: blockedEnableMouseArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    // Deliberate, NOT an oversight: a disabled MouseArea
-                    // also stops receiving hover, which would make the
-                    // reason UNREACHABLE by hover — directly contradicting
-                    // UI-SPEC E7's "the reason is legible before the
-                    // press, not after". Press suppression is a different
-                    // guard for a different requirement, and lives in
-                    // BluetoothBackend.setAdapterEnabled()'s early return.
-                    enabled: true
-                }
-                // ThemedToolTip (quick-260821-6z1 fix wave) — replaces the
-                // bare attached ToolTip shorthand; see ThemedToolTip.qml.
-                ThemedToolTip {
-                    visible: blockedEnableMouseArea.containsMouse
-                    text: "Run  rfkill unblock bluetooth  in a terminal to clear it"
-                }
+                text: root.backend?.enablingRadio ? "Enabling…" : "Enable"
+                emphasized: true
+                enabled: !root.backend?.enablingRadio
+                onClicked: root.backend.setAdapterEnabled(true)
             }
         }
     }
@@ -421,7 +270,7 @@ PanelDialog {
             height: 1
             color: Colours.outlineVariant
         }
-        Text {
+        ShellText {
             text: parent.label
             font.pixelSize: root.fontLabel
             font.weight: root.weightEmphasis
@@ -489,18 +338,17 @@ PanelDialog {
                     onClicked: root.handleRowPress(deviceRow.device)
                 }
 
-                Text {
+                ShellText {
                     id: deviceGlyphText
                     anchors.left: parent.left
                     anchors.leftMargin: root.spacingSm
                     anchors.verticalCenter: parent.verticalCenter
-                    font.family: root.symbolFontFamily
                     font.pixelSize: root.iconSizeMd
-                    text: root.deviceGlyph(deviceRow.device)
+                    symbol: root.deviceGlyph(deviceRow.device)
                     color: Colours.onSurfaceVariant
                 }
 
-                Text {
+                ShellText {
                     id: deviceNameText
                     anchors.left: deviceGlyphText.right
                     anchors.leftMargin: root.spacingSm
@@ -525,25 +373,9 @@ PanelDialog {
                         hoverEnabled: true
                         onClicked: root.handleRowPress(deviceRow.device)
                     }
-                    // A standalone `ToolTip` (not the attached-property
-                    // shorthand) so its own content item's text format can
-                    // be pinned explicitly — the tooltip is where the full,
-                    // unelided device name lands, making it the
-                    // highest-value target for T-15-08's mitigation.
-                    ToolTip {
-                        id: nameTooltip
+                    ThemedToolTip {
                         visible: nameHoverArea.containsMouse
-                        delay: Design.tooltipDelayMs
                         text: deviceNameText.text
-                        contentItem: Text {
-                            text: nameTooltip.text
-                            textFormat: Text.PlainText
-                            color: Colours.onSurface
-                        }
-                        background: Rectangle {
-                            color: Colours.surfaceVariant
-                            radius: root.spacingXs
-                        }
                     }
                 }
 
@@ -563,7 +395,7 @@ PanelDialog {
 
                     // *Idle* — the row's press IS the call to action; no
                     // separate button beyond this label.
-                    Text {
+                    ShellText {
                         id: verbLabelText
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -595,12 +427,11 @@ PanelDialog {
                         visible: deviceRow.isPending
                         spacing: root.spacingSm
 
-                        Text {
+                        ShellText {
                             id: pendingSpinner
                             anchors.verticalCenter: parent.verticalCenter
-                            font.family: root.symbolFontFamily
                             font.pixelSize: root.iconSizeMd
-                            text: "progress_activity"
+                            symbol: "progress_activity"
                             color: Colours.primary
 
                             RotationAnimation on rotation {
@@ -612,7 +443,7 @@ PanelDialog {
                             }
                         }
 
-                        Text {
+                        ShellText {
                             id: cancelText
                             anchors.verticalCenter: parent.verticalCenter
                             visible: deviceRow.isPendingPair
@@ -661,7 +492,7 @@ PanelDialog {
                         // width — the reason that region is fixed at all
                         // is that switching states must never move the
                         // rows above or below.
-                        Text {
+                        ShellText {
                             id: failedText
                             anchors.verticalCenter: parent.verticalCenter
                             width: Math.max(0, trailingRegion.width - retryLabelText.implicitWidth - root.spacingSm)
@@ -675,7 +506,7 @@ PanelDialog {
                         // Styled as `verbLabelText` above, deliberately —
                         // it occupies the same slot and means the same
                         // thing (this row's call to action).
-                        Text {
+                        ShellText {
                             id: retryLabelText
                             anchors.verticalCenter: parent.verticalCenter
                             text: "Retry"
@@ -701,11 +532,10 @@ PanelDialog {
                     width: root.chevronWidth
                     height: parent.height
 
-                    Text {
+                    ShellText {
                         anchors.centerIn: parent
-                        font.family: root.symbolFontFamily
                         font.pixelSize: root.iconSizeMd
-                        text: deviceRow.isExpanded ? "expand_less" : "expand_more"
+                        symbol: deviceRow.isExpanded ? "expand_less" : "expand_more"
                         color: Colours.onSurfaceVariant
                     }
                     MouseArea {
@@ -728,13 +558,13 @@ PanelDialog {
                 spacing: root.spacingXs
                 visible: deviceRow.isExpanded
 
-                Text {
+                ShellText {
                     visible: deviceRow.batteryAvailable
                     text: deviceRow.device ? "Battery " + Math.round(deviceRow.device.battery) + "%" : ""
                     font.pixelSize: root.fontLabel
                     color: Colours.onSurfaceVariant
                 }
-                Text {
+                ShellText {
                     textFormat: Text.PlainText
                     text: deviceRow.device ? deviceRow.device.address : ""
                     font.pixelSize: root.fontLabel
@@ -751,7 +581,7 @@ PanelDialog {
                     height: root.spacingMd
                 }
 
-                Text {
+                ShellText {
                     id: forgetText
                     visible: !deviceRow.isConfirmingForget
                     text: "Forget"
@@ -774,7 +604,7 @@ PanelDialog {
                     spacing: root.spacingSm
                     visible: deviceRow.isConfirmingForget
 
-                    Text {
+                    ShellText {
                         id: forgetConfirmLabel
                         width: parent.width - forgetConfirmYes.implicitWidth - forgetConfirmNo.implicitWidth - root.spacingSm * 2
                         textFormat: Text.PlainText
@@ -783,7 +613,7 @@ PanelDialog {
                         color: Colours.onSurface
                         wrapMode: Text.WordWrap
                     }
-                    Text {
+                    ShellText {
                         id: forgetConfirmYes
                         text: "Forget"
                         font.pixelSize: root.fontLabel
@@ -800,7 +630,7 @@ PanelDialog {
                             }
                         }
                     }
-                    Text {
+                    ShellText {
                         id: forgetConfirmNo
                         text: "Cancel"
                         font.pixelSize: root.fontLabel
@@ -839,7 +669,7 @@ PanelDialog {
             // directly follows the top of the list, matching WifiPanel's
             // own current-connection treatment) — a plain label instead,
             // present only when the group is non-empty.
-            Text {
+            ShellText {
                 text: root.groupHeadingFor("connected")
                 visible: root.backend ? root.backend.connectedDevices.length > 0 : false
                 font.pixelSize: root.fontLabel
@@ -870,7 +700,7 @@ PanelDialog {
             //    a fourth off-state; it lives inside this same populated
             //    branch. Renders only when connected, paired AND
             //    discovered are all empty and no inquiry is running. ─────
-            Text {
+            ShellText {
                 id: emptyPairedText
                 visible: root.backend
                     ? (root.backend.connectedDevices.length === 0 && root.backend.pairedDevices.length === 0 && root.backend.discoveredDevices.length === 0 && !root.backend.discovering)
@@ -897,7 +727,7 @@ PanelDialog {
                     anchors.fill: parent
                     visible: !(root.backend && root.backend.discovering)
 
-                    Text {
+                    ShellText {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Add device"
@@ -934,13 +764,13 @@ PanelDialog {
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: height / 2
+                            radius: AppearanceStyle.controlRadius(height / 2)
                             color: Colours.surfaceVariant
                         }
                         Rectangle {
                             id: discoveryProgressSegment
                             height: parent.height
-                            radius: height / 2
+                            radius: AppearanceStyle.controlRadius(height / 2)
                             color: Colours.primary
                             width: Motion.motionEnabled ? discoveryProgressTrack.width * 0.3 : discoveryProgressTrack.width
                             x: 0
@@ -981,7 +811,7 @@ PanelDialog {
                         }
                     }
 
-                    Text {
+                    ShellText {
                         id: discoveryStopText
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -1015,5 +845,5 @@ PanelDialog {
 
     // Only the branch actually visible at mount time enters the cascade —
     // matches WifiPanel.qml's own single-array-literal shape.
-    bodyCascadeBands: root.noAdapterBranch ? [noAdapterBranchItem] : (root.adapterBlockedBranch ? [adapterBlockedBranchItem] : (root.adapterOffBranch ? [adapterOffBranchItem] : [listBodySlot]))
+    bodyCascadeBands: root.noAdapterBranch ? [noAdapterBranchItem] : (root.adapterOffBranch ? [adapterOffBranchItem] : [listBodySlot])
 }

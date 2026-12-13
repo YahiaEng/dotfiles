@@ -4,6 +4,6 @@ import ".."
 AtlasButton {
     visible: !Agenda.path
     text: "Set up agenda"
-    font.pixelSize: 11
+    font.pixelSize: AppearanceStyle.pixel ? 12 : 11
     onClicked: Agenda.setup()
 }

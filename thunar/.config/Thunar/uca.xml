@@ -6,8 +6,8 @@
         <name>Open Terminal Here</name>
         <submenu></submenu>
         <unique-id>1001-terminal-here</unique-id>
-        <command>uwsm app -- kitty --working-directory %f</command>
-        <description>Open kitty terminal in this directory</description>
+        <command>atlas-terminal --working-directory %f</command>
+        <description>Open the configured terminal in this directory</description>
         <range></range>
         <patterns>*</patterns>
         <directories/>
@@ -43,7 +43,7 @@
         <name>Open in Yazi</name>
         <submenu></submenu>
         <unique-id>1004-yazi</unique-id>
-        <command>uwsm app -- kitty --class yazi-fm --title "Yazi" -- yazi %f</command>
+        <command>atlas-terminal --app-id yazi-fm --title "Yazi" -- yazi %f</command>
         <description>Open this directory in Yazi file manager</description>
         <range></range>
         <patterns>*</patterns>

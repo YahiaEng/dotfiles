@@ -34,9 +34,4 @@ fi
 
 echo "wallpaper-switch: shell IPC unavailable — falling back to the terminal picker" >&2
 
-uwsm app -- kitty \
-    --class "wallpaper-picker" \
-    --title "Wallpaper Picker" \
-    -o background_opacity=0.85 \
-    -o font_size=11 \
-    -- ~/.config/hypr/scripts/wallpaper-picker.sh
+exec "$HOME/.config/hypr/scripts/atlas-terminal" --app-id wallpaper-picker --title "Wallpaper Picker" --compact -- ~/.config/hypr/scripts/wallpaper-picker.sh

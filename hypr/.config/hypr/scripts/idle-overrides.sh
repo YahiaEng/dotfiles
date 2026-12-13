@@ -59,8 +59,7 @@ _render() {
 # ── Bar idle hide (BAR-01/D-05, repointed Phase 18 Plan 15/QBAR-07) ──
 # Declares the "idle" intent to the visibility owner; the owner computes
 # the resulting state (D-01's OR-union across idle/fullscreen/gaming) and
-# actuates the QML bar over Quickshell IPC. Never calls \`qs ipc call bar\`
-# directly. on-resume fires on any keypress/mouse movement, so idle-hide
+# publishes it for the QML bar. on-resume fires on any keypress/mouse movement, so idle-hide
 # clears on any input with no extra machinery (D-02).
 listener {
     timeout = $t_bar

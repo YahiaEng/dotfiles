@@ -4,5 +4,5 @@ function fastfetch --wraps fastfetch --description "Show the themed system overv
         return
     end
 
-    command python3 (path dirname "$__fish_config_dir")/fastfetch/render.py --columns "$COLUMNS" --lines "$LINES"
+    command python3 -S (path dirname "$__fish_config_dir")/fastfetch/render.py --columns "$COLUMNS" --lines "$LINES"
 end

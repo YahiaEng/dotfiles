@@ -11,6 +11,8 @@ import "../common"
 import "../../"
 import "../../dashboard"
 import "../../bar"
+import "../../bar/questTerrain.js" as QuestTerrain
+import "../../appearance"
 
 PageBase {
     id: root
@@ -22,19 +24,8 @@ PageBase {
     //    state file; the script owns the write. ─────────────────────────
     SettingsSection {
         id: barSection
-        title: "Bar"
+        title: "Layout"
         icon: "dock_to_bottom"
-
-        FileView {
-            id: barOrientationFile
-            path: Quickshell.env("HOME") + "/.local/state/quickshell/bar-orientation"
-            watchChanges: true
-            onFileChanged: reload()
-        }
-        readonly property string barOrientationValue: {
-            var v = (barOrientationFile.text() || "").trim();
-            return (v === "horizontal" || v === "vertical") ? v : "horizontal";
-        }
 
         property string pendingOrientation: ""
 
@@ -44,7 +35,6 @@ PageBase {
             command: [Quickshell.env("HOME") + "/.config/hypr/scripts/bar-orientation.sh", barSection.pendingOrientation]
         }
 
-        property string previousLayout: ""
         // Show the occupied edges and app shelf at the same aspect ratio for each layout.
         Rectangle {
             width: parent.width
@@ -72,40 +62,28 @@ PageBase {
                 }
             }
         }
-        SelectRow {
-            label: "Desktop layout"
-            subtext: "Linux rails, a Windows taskbar, or a floating macOS dock"
-            model: [{value: "rails", display: "Linux"}, {value: "taskbar", display: "Windows taskbar"}, {value: "dock", display: "macOS dock"}]
-            currentValue: Prefs.getValue("bar.layout")
-            onSelected: value => {
-                barSection.previousLayout = Prefs.getValue("bar.layout");
-                Prefs.setValue("bar.layout", value);
-            }
-        }
         NavRow {
-            visible: barSection.previousLayout !== "" && barSection.previousLayout !== Prefs.getValue("bar.layout")
-            label: "Restore previous layout"
-            onActivated: {
-                Prefs.setValue("bar.layout", barSection.previousLayout);
-                barSection.previousLayout = "";
-            }
+            label: "Desktop theme"
+            subtext: ({"pixel-quest": "Stepped HUD and bottom tile rail", windows: "Windows taskbar", macos: "Menu bar and Dock"})[AppearanceStyle.desktop] || "Atlas rails"
+            onActivated: AppearanceBackend.openAtelier("desktop")
         }
         ToggleRow {
             visible: Prefs.getValue("bar.layout") !== "rails"
             label: "Auto-hide bottom bar"
-            subtext: "Reveal the bar from the bottom edge and let windows use the space"
+            subtext: "Reveal from the bottom edge"
+            helpText: "Windows can use the space while the bar is hidden. Move the pointer to the bottom edge to reveal it."
             checked: Prefs.getValue("bar.autohideDock")
             onToggled: value => Prefs.setValue("bar.autohideDock", value)
         }
         SelectRow {
-            enabled: Prefs.getValue("bar.layout") === "rails"
+            visible: AppearanceStyle.desktop === "atlas"
             label: "Bar orientation"
-            subtext: "Where the bar sits and which axis it lays out along"
+            subtext: "Edge and direction of the bar"
             model: [
                 { value: "horizontal", display: "Horizontal" },
                 { value: "vertical", display: "Vertical" }
             ]
-            currentValue: barSection.barOrientationValue
+            currentValue: BarEntryModel.orientation
             onSelected: (value) => {
                 barSection.pendingOrientation = value;
                 barOrientationProc.running = true;
@@ -113,11 +91,44 @@ PageBase {
         }
 
         SelectRow {
+            visible: AppearanceStyle.desktop === "atlas"
             label: "Bar shape"
-            subtext: "Silhouette, workspace glyphs, and popout attachment"
+            subtext: "Bar outline and workspace markers"
+            helpText: "The shape also changes how related menus connect to the bar."
             model: BarStyle.options
             currentValue: BarStyle.shape
             onSelected: (value) => Prefs.setValue("bar.shape", value)
+        }
+    }
+
+    SettingsSection {
+        visible: AppearanceStyle.pixel
+        title: "Pixel Quest bottom bar"
+        icon: "terrain"
+
+        ToggleRow {
+            label: "RPG bottom bar"
+            subtext: "Pixel-art landscape on the bottom rail"
+            checked: Prefs.getValue("bar.rpgBottomBar")
+            onToggled: value => Prefs.setValue("bar.rpgBottomBar", value)
+        }
+        SelectRow {
+            label: "RPG rail design"
+            helpText: "Changes the Pixel Quest landscape. The launcher and dashboard stay on the center hill."
+            subtext: "Landscape for the RPG rail"
+            enabled: Prefs.getValue("bar.rpgBottomBar")
+            model: QuestTerrain.designs
+            preferredChoiceWidth: 244
+            currentValue: Prefs.getValue("bar.questRailDesign")
+            onSelected: value => Prefs.setValue("bar.questRailDesign", value)
+        }
+        ToggleRow {
+            label: "Animate bottom bar"
+            subtext: enabled ? "Animate hostile mobs" : "Enable the RPG bottom bar first"
+            helpText: "Hostile mobs patrol the landscape. Click one to strike."
+            enabled: Prefs.getValue("bar.rpgBottomBar")
+            checked: enabled && Prefs.getValue("bar.animateBottomBar")
+            onToggled: value => Prefs.setValue("bar.animateBottomBar", value)
         }
     }
 
@@ -213,7 +224,8 @@ PageBase {
 
         ToggleRow {
             label: "Idle auto-hide"
-            subtext: "Off shows the bar immediately, but the next idle timeout may hide it again — this does not change the timeout itself (see Session → Bar idle-hide)"
+            subtext: "Hide the bar when idle"
+            helpText: "The idle timer can still hide the bar again. Change the timeout under Session & power."
             checked: Prefs.getValue("bar.autoHideOnIdle")
             onToggled: (value) => {
                 Prefs.setValue("bar.autoHideOnIdle", value);
@@ -236,12 +248,14 @@ PageBase {
     //    style:halo" dead state, and this picker's five values are the
     //    whole state space.
     SettingsSection {
+        visible: AppearanceStyle.desktop === "atlas"
         title: "Edge bar"
         icon: "border_horizontal"
 
         SelectRow {
             id: edgeBarStyleRow
             label: "Edge bar style"
+            helpText: "Continuous joins the rails to the bar. Brackets save space and leave panels free-floating. Segmented highlights the active workspace. Halo adds a 2-pixel outline. Off lets the launcher open from the top."
             // One sentence per shape, describing what you will actually
             // SEE — not what the code does. `SelectRow` carries a single
             // subtext, so it follows the selection rather than listing all
@@ -249,17 +263,17 @@ PageBase {
             subtext: {
                 switch (Prefs.getValue("edgeBar.style")) {
                 case "continuous":
-                    return "The rails run into the bar and stop, so the frame and the bar read as one shape.";
+                    return "Join the rails to the bar.";
                 case "brackets":
-                    return "Four short corner pieces, nothing in between. Costs no screen space, and panels open free-floating.";
+                    return "Four corner brackets.";
                 case "segmented":
-                    return "The top rail breaks into one piece per workspace, with the current one lit.";
+                    return "One top segment per workspace.";
                 case "halo":
-                    return "A 2px outline on all four edges, with the colour doing the work.";
+                    return "Thin outline on all four edges.";
                 case "off":
-                    return "No frame. The launcher drops from the top as it did before.";
+                    return "No edge frame.";
                 default:
-                    return "Which shape, if any, the dashboard and launcher rise from.";
+                    return "Frame around the display.";
                 }
             }
             model: [
@@ -285,7 +299,8 @@ PageBase {
             // each centre. Both are landmarks; neither is "nothing".
             // (Segmented used to be in this list — round 12 removed the
             // choice there, see the visibility comment below.)
-            subtext: "Rest the edges flat and swell the centre only while you hover it or its panel is open, instead of showing a permanent one"
+            subtext: "Raise the center on hover"
+            helpText: "The center stays raised while its panel is open. Turn this off to keep the center raised."
             // ── SHOWN ON EXACTLY TWO STYLES ─────────────────────────────
             // An ALLOW-list, not a chain of exclusions. Three of the five
             // styles hide this row for three different reasons, and reading
@@ -338,7 +353,8 @@ PageBase {
     //    function's own header for why requiresBackend()/the three
     //    aggregate properties are deliberately NOT filtered. ─────────────
     SettingsSection {
-        title: "Capsules"
+        visible: !BarStyle.bottomBar
+        title: "Bar shortcuts"
         icon: "view_module"
 
         ToggleRow {
@@ -347,128 +363,133 @@ PageBase {
             checked: Prefs.getValue("bar.capsules.launcher")
             onToggled: (value) => Prefs.setValue("bar.capsules.launcher", value)
         }
-        // ── Per-entry toggles for "System" (operator fix wave finding 3)
-        //    — nested here, under their parent capsule's toggle, so the
-        //    hierarchy reads. Turning the capsule off above still hides
-        //    all five regardless of these; each is independently backed
-        //    by Prefs.bar.entries.<id>, consumed at
-        //    BarEntryModel.entryVisible()'s own single filter point. ─────
-        ToggleRow {
-            label: "CPU"
-            subtext: "The CPU usage readout"
-            checked: Prefs.getValue("bar.entries.cpu")
-            onToggled: (value) => Prefs.setValue("bar.entries.cpu", value)
-        }
-        ToggleRow {
-            label: "RAM"
-            subtext: "The memory usage readout"
-            checked: Prefs.getValue("bar.entries.ram")
-            onToggled: (value) => Prefs.setValue("bar.entries.ram", value)
-        }
-        ToggleRow {
-            label: "Disk"
-            subtext: "The disk usage readout"
-            checked: Prefs.getValue("bar.entries.disk")
-            onToggled: (value) => Prefs.setValue("bar.entries.disk", value)
-        }
-        ToggleRow {
-            label: "GPU"
-            subtext: "The GPU usage readout — only renders on a host with a detected GPU"
-            checked: Prefs.getValue("bar.entries.gpu")
-            onToggled: (value) => Prefs.setValue("bar.entries.gpu", value)
-        }
-        ToggleRow {
-            label: "Updates"
-            subtext: "The pending-updates pill — only renders when updates are pending"
-            checked: Prefs.getValue("bar.entries.updates")
-            onToggled: (value) => Prefs.setValue("bar.entries.updates", value)
-        }
+
         ToggleRow {
             label: "Workspaces"
             subtext: "The workspace indicator"
             checked: Prefs.getValue("bar.capsules.workspaces")
             onToggled: (value) => Prefs.setValue("bar.capsules.workspaces", value)
         }
+
         ToggleRow {
             label: "Idle inhibitor"
-            subtext: "The idle-inhibitor bulb"
+            helpText: "Adds a control to temporarily prevent idle actions such as dimming, locking and suspending."
+            subtext: "Prevent idle actions"
             checked: Prefs.getValue("bar.capsules.idleInhibitor")
             onToggled: (value) => Prefs.setValue("bar.capsules.idleInhibitor", value)
         }
-        // ── Per-entry toggles for what used to be one "Media & connectivity"
-        //    row (operator, quick task 260825-v3u). The parent row is GONE,
-        //    not merely supplemented: the operator asked for individual
-        //    toggles per capsule and for the group toggle to be removed,
-        //    which is the same call already made for "Clock & actions" and
-        //    "System" on 2026-08-21 once their children gained per-entry
-        //    toggles. `bar.capsules.mediaConnectivity` is off Prefs'
-        //    allowlist too, so nothing can write it any more; an absent key
-        //    reads as visible through capsulesForZone()'s
-        //    `typeof visible !== "boolean" -> true` guard, so the capsule
-        //    itself simply stops being hideable as a unit and collapses on
-        //    its own when all six children are off.
-        //
-        //    Order tracks the bar's own render order (BarEntryModel.qml:189-207),
-        //    the same rule the System and Clock groups above and below follow.
+    }
+
+    SettingsSection {
+        visible: !BarStyle.bottomBar
+        title: "Resource indicators"
+        icon: "monitoring"
+
+        ToggleRow {
+            label: "CPU"
+            subtext: "The CPU usage readout"
+            checked: Prefs.getValue("bar.entries.cpu")
+            onToggled: (value) => Prefs.setValue("bar.entries.cpu", value)
+        }
+
+        ToggleRow {
+            label: "RAM"
+            subtext: "The memory usage readout"
+            checked: Prefs.getValue("bar.entries.ram")
+            onToggled: (value) => Prefs.setValue("bar.entries.ram", value)
+        }
+
+        ToggleRow {
+            label: "Disk"
+            subtext: "The disk usage readout"
+            checked: Prefs.getValue("bar.entries.disk")
+            onToggled: (value) => Prefs.setValue("bar.entries.disk", value)
+        }
+
+        ToggleRow {
+            label: "GPU"
+            subtext: "GPU usage on supported hardware"
+            checked: Prefs.getValue("bar.entries.gpu")
+            onToggled: (value) => Prefs.setValue("bar.entries.gpu", value)
+        }
+
+        ToggleRow {
+            label: "Updates"
+            subtext: "Badge for pending updates"
+            checked: Prefs.getValue("bar.entries.updates")
+            onToggled: (value) => Prefs.setValue("bar.entries.updates", value)
+        }
+    }
+
+    SettingsSection {
+        visible: !BarStyle.bottomBar
+        title: "Media & connectivity"
+        icon: "volume_up"
+
         ToggleRow {
             label: "Media"
-            subtext: "The now-playing readout and its popout — only renders while something is playing"
+            subtext: "Active playback and player controls"
             checked: Prefs.getValue("bar.entries.media")
             onToggled: (value) => Prefs.setValue("bar.entries.media", value)
         }
+
         ToggleRow {
             label: "Audio"
-            subtext: "The volume glyph, its scroll-to-adjust drawer and the mixer popout"
+            subtext: "Volume and mixer controls"
+            helpText: "Scroll over the volume icon to adjust the volume."
             checked: Prefs.getValue("bar.entries.audio")
             onToggled: (value) => Prefs.setValue("bar.entries.audio", value)
         }
+
         ToggleRow {
             label: "Brightness"
-            subtext: "The screen-brightness readout — only renders on a host with a backlight"
+            subtext: "Brightness on displays with a backlight"
             checked: Prefs.getValue("bar.entries.brightness")
             onToggled: (value) => Prefs.setValue("bar.entries.brightness", value)
         }
+
         ToggleRow {
             label: "Network"
-            subtext: "The Wi-Fi glyph and its picker, plus the wired readout when Ethernet is up"
+            subtext: "Wi-Fi menu and Ethernet status"
             checked: Prefs.getValue("bar.entries.network")
             onToggled: (value) => Prefs.setValue("bar.entries.network", value)
         }
+
         ToggleRow {
             label: "Bluetooth"
             // Said plainly rather than left to be discovered: the bar reveals
             // bluetooth by hovering the network glyph, so turning Network off
             // while leaving this on leaves bluetooth with nothing to hide
             // behind.
-            subtext: "The Bluetooth glyph and its device list — revealed by hovering Network, so it sits on its own if Network is off"
+            subtext: "Bluetooth menu and device status"
+            helpText: "Hover Network to reveal Bluetooth. Bluetooth gets its own icon when Network is off."
             checked: Prefs.getValue("bar.entries.bluetooth")
             onToggled: (value) => Prefs.setValue("bar.entries.bluetooth", value)
         }
+
         ToggleRow {
             label: "Battery"
-            subtext: "The battery readout — only renders on a host with a battery"
+            subtext: "Battery status on supported hardware"
             checked: Prefs.getValue("bar.entries.battery")
             onToggled: (value) => Prefs.setValue("bar.entries.battery", value)
         }
-        // System tray (quick task 260823-65s, D-4) — placed here so the
-        // settings order tracks the bar order (D-3: the capsule renders
-        // immediately after mediaConnectivity, before clockActions).
+    }
+
+    SettingsSection {
+        visible: !BarStyle.bottomBar
+        title: "Tray & status"
+        icon: "schedule"
+
         ToggleRow {
             label: "System tray"
             subtext: "Tray icons from apps that minimise to tray"
             checked: Prefs.getValue("bar.capsules.systemTray")
             onToggled: (value) => Prefs.setValue("bar.capsules.systemTray", value)
         }
-        // Icon tint (quick task 260823-65s, operator round-3 feedback) —
-        // placed immediately after "System tray" so settings order keeps
-        // tracking bar order. Pure Prefs read/write, same shape as every
-        // other SelectRow in this file (AudioPage.qml's device pickers
-        // are the fuller reference) — no `busy` state is needed since
-        // there is no external process/device confirmation to wait on,
-        // unlike the "Bar orientation" row above.
+
         SelectRow {
             label: "Tray icon tint"
-            subtext: "How app tray icons are coloured to match the theme"
+            subtext: "App tray icon colors"
             model: [
                 { value: "tinted", display: "Tinted" },
                 { value: "desaturate", display: "Desaturated" },
@@ -488,17 +509,14 @@ PageBase {
             }
             onSelected: (value) => Prefs.setValue("bar.tray.iconTint", value)
         }
-        // ── Per-entry toggles for "Clock & actions" (operator fix wave
-        //    finding 3) — same nesting/consumption pattern as System's
-        //    five above. `power` shipped deliberately: Super+Shift+Q
-        //    (hypr/config/keybinds.lua) opens the same power menu, so
-        //    hiding this bar entry removes no capability.
+
         ToggleRow {
             label: "Clock"
             subtext: "The clock and its popout"
             checked: Prefs.getValue("bar.entries.clock")
             onToggled: (value) => Prefs.setValue("bar.entries.clock", value)
         }
+
         ToggleRow {
             visible: !Compositor.isNiri
             label: "Gaming mode"
@@ -506,29 +524,33 @@ PageBase {
             checked: Prefs.getValue("bar.entries.gaming")
             onToggled: (value) => Prefs.setValue("bar.entries.gaming", value)
         }
+
         ToggleRow {
             label: "Notifications"
             subtext: "The notification bell and its centre"
             checked: Prefs.getValue("bar.entries.notifications")
             onToggled: (value) => Prefs.setValue("bar.entries.notifications", value)
         }
+
         ToggleRow {
             label: "Security"
-            subtext: "The security status glyph, next to the notification bell"
+            subtext: "Security status beside notifications"
             checked: Prefs.getValue("bar.entries.security")
             onToggled: (value) => Prefs.setValue("bar.entries.security", value)
         }
+
         ToggleRow {
             label: "Settings"
-            subtext: "The settings gear and its quick-settings strip"
+            subtext: "Quick Settings button"
             checked: Prefs.getValue("bar.entries.settings")
             onToggled: (value) => Prefs.setValue("bar.entries.settings", value)
         }
+
         ToggleRow {
             label: "Power"
-            subtext: "The power-menu glyph — Super+Shift+Q opens the same menu either way"
+            subtext: "Power menu button"
+            helpText: "Super+Shift+Q opens the power menu even when the button is hidden."
             checked: Prefs.getValue("bar.entries.power")
             onToggled: (value) => Prefs.setValue("bar.entries.power", value)
         }
-    }
-}
+    }}

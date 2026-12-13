@@ -21,6 +21,7 @@ import QtQuick
 import QtQuick.Controls
 import ".."
 import "../dashboard"
+import "../"
 
 Item {
     id: root
@@ -77,15 +78,14 @@ Item {
                 anchors.rightMargin: Design.spacingSm + 4
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: "search"
-                    font.family: Design.symbolFontFamily
+                    symbol: "search"
                     font.pixelSize: Design.settingsFontRow
                     color: Colours.primary
                 }
 
-                TextInput {
+                AtlasTextInput {
                     id: queryInput
                     anchors.verticalCenter: parent.verticalCenter
                     width: parent.width - 40
@@ -98,10 +98,10 @@ Item {
                     clip: true
                     focus: true
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         visible: queryInput.text.length === 0
-                        text: root.bench.filter === "repos" ? "Search 15,412 packages in the repos…" : "Filter " + root.bench.rows.length + " packages…"
+                        text: root.bench.filter === "repos" ? "Search repository packages…" : "Filter " + root.bench.rows.length + " packages…"
                         font.pixelSize: Design.settingsFontSub
                         color: Colours.outline
                     }
@@ -128,10 +128,9 @@ Item {
                 width: root.colTick
                 height: parent.height
 
-                Text {
+                ShellText {
                     anchors.centerIn: parent
-                    text: root.bench.selected.length > 0 ? "check_box" : "check_box_outline_blank"
-                    font.family: Design.symbolFontFamily
+                    symbol: root.bench.selected.length > 0 ? "check_box" : "check_box_outline_blank"
                     font.pixelSize: Design.settingsFontSub
                     color: root.bench.selected.length > 0 ? Colours.primary : Colours.outline
                 }
@@ -187,7 +186,7 @@ Item {
                         layoutDirection: headCell.modelData.align === Text.AlignRight ? Qt.RightToLeft : Qt.LeftToRight
                         spacing: 2
 
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: headCell.modelData.label.toUpperCase()
                             font.pixelSize: 11
@@ -195,11 +194,10 @@ Item {
                             color: root.bench.sortKey === headCell.modelData.key ? Colours.primary : Colours.outline
                         }
 
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: text.length > 0
-                            text: root._sortGlyph(headCell.modelData.key)
-                            font.family: Design.symbolFontFamily
+                            symbol: root._sortGlyph(headCell.modelData.key)
                             font.pixelSize: 12
                             color: Colours.primary
                         }
@@ -295,7 +293,7 @@ Item {
                 id: rowArea
                 anchors.fill: parent
                 hoverEnabled: true
-                onClicked: root.bench.focusName = row.modelData.name
+                onClicked: root.bench.showDetails(row.modelData.name)
             }
 
             Row {
@@ -308,10 +306,9 @@ Item {
                     width: root.colTick
                     height: parent.height
 
-                    Text {
+                    ShellText {
                         anchors.centerIn: parent
-                        text: row.ticked ? "check_box" : "check_box_outline_blank"
-                        font.family: Design.symbolFontFamily
+                        symbol: row.ticked ? "check_box" : "check_box_outline_blank"
                         font.pixelSize: Design.settingsFontSub
                         color: row.ticked ? Colours.primary : Qt.alpha(Colours.outline, 0.55)
                     }
@@ -338,7 +335,7 @@ Item {
                         width: parent.width
                         spacing: Design.spacingSm
 
-                        Text {
+                        ShellText {
                             text: row.modelData.name
                             font.pixelSize: Design.fontBody
                             color: row.modelData.installed ? Colours.onSurface : Colours.outline
@@ -351,28 +348,28 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Design.spacingSm
 
-                            Text {
+                            ShellText {
                                 visible: row.modelData.foreign
                                 text: "AUR"
                                 font.pixelSize: 11
                                 color: Colours.tertiary
                             }
 
-                            Text {
+                            ShellText {
                                 visible: row.modelData.orphan
                                 text: "orphan"
                                 font.pixelSize: 11
                                 color: Colours.error
                             }
 
-                            Text {
+                            ShellText {
                                 visible: !!row.modelData.update
                                 text: "update"
                                 font.pixelSize: 11
                                 color: Colours.primary
                             }
 
-                            Text {
+                            ShellText {
                                 visible: row.modelData.installed && root.bench.filter === "repos"
                                 text: "installed"
                                 font.pixelSize: 11
@@ -382,7 +379,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     width: root.colVersion
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -392,7 +389,7 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                Text {
+                ShellText {
                     width: root.colSize
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -402,7 +399,7 @@ Item {
                     color: Colours.onSurfaceVariant
                 }
 
-                Text {
+                ShellText {
                     width: root.colSource
                     height: parent.height
                     verticalAlignment: Text.AlignVCenter
@@ -416,7 +413,7 @@ Item {
     }
 
     // ── Empty states, each naming its own reason ────────────────────
-    Text {
+    ShellText {
         anchors.centerIn: list
         width: list.width - Design.spacingXl * 2
         horizontalAlignment: Text.AlignHCenter

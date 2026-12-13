@@ -1,0 +1,14 @@
+Pastel Hills by Lionel, 3200 × 2000
+Source and attribution: https://github.com/KDE/plasma-workspace-wallpapers/tree/master/PastelHills
+Original: https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/master/PastelHills/contents/images/3200x2000.jxl
+License: GNU Lesser General Public License v3, see LGPL-3.0.txt and GPL.txt
+The web preview converts the original JPEG XL to WebP at the original dimensions.
+The browser scales the image to fill the preview and adds an ivory overlay.
+
+Nuvole by Krystian Zajdel, 5120 × 2880
+Source and attribution: https://github.com/KDE/plasma-workspace-wallpapers/tree/master/Nuvole
+Original: https://raw.githubusercontent.com/KDE/plasma-workspace-wallpapers/master/Nuvole/contents/images/5120x2880.jxl
+License: Creative Commons Attribution-ShareAlike 4.0 International
+https://creativecommons.org/licenses/by-sa/4.0/
+The WebP conversion retains the original dimensions and is distributed under CC BY-SA 4.0.
+The browser scales the image to fill the preview.

@@ -236,7 +236,7 @@ Item {
             Rectangle {
                 id: selectorChip
                 color: BarRoles.capsule
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 implicitWidth: selectorRow.implicitWidth + Design.spacingMd * 2
                 implicitHeight: selectorRow.implicitHeight + Design.spacingXs * 2
                 width: implicitWidth
@@ -256,15 +256,14 @@ Item {
                     anchors.centerIn: parent
                     spacing: Design.spacingXs
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: "filter_list"
-                        font.family: Design.symbolFontFamily
+                        symbol: "filter_list"
                         font.pixelSize: Design.iconSizeMd
                         textFormat: Text.PlainText
                         color: BarRoles.capsuleFg
                     }
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root._hasBackend && root.newsBackend.selectedSource !== "" ? root.newsBackend.selectedSource : "All sources"
                         textFormat: Text.PlainText
@@ -281,10 +280,9 @@ Item {
                         width: Math.min(implicitWidth, root._labelCapWidth)
                         elide: Text.ElideRight
                     }
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root._selectorExpanded ? "expand_less" : "expand_more"
-                        font.family: Design.symbolFontFamily
+                        symbol: root._selectorExpanded ? "expand_less" : "expand_more"
                         font.pixelSize: Design.iconSizeMd
                         textFormat: Text.PlainText
                         color: BarRoles.capsuleFg
@@ -308,7 +306,7 @@ Item {
             Rectangle {
                 id: viewToggleChip
                 color: BarRoles.capsule
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 implicitWidth: viewToggleRow.implicitWidth + Design.spacingMd * 2
                 implicitHeight: viewToggleRow.implicitHeight + Design.spacingXs * 2
                 width: implicitWidth
@@ -328,15 +326,14 @@ Item {
                     anchors.centerIn: parent
                     spacing: Design.spacingXs
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
-                        text: root._cardMode ? "view_agenda" : "view_list"
-                        font.family: Design.symbolFontFamily
+                        symbol: root._cardMode ? "view_agenda" : "view_list"
                         font.pixelSize: Design.iconSizeMd
                         textFormat: Text.PlainText
                         color: BarRoles.capsuleFg
                     }
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: root._cardMode ? "Cards" : "Compact"
                         textFormat: Text.PlainText
@@ -364,7 +361,7 @@ Item {
             Rectangle {
                 id: manageChip
                 color: BarRoles.capsule
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 implicitWidth: manageGlyph.implicitWidth + Design.spacingMd * 2
                 implicitHeight: manageGlyph.implicitHeight + Design.spacingXs * 2
                 width: implicitWidth
@@ -379,11 +376,10 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     id: manageGlyph
                     anchors.centerIn: parent
-                    text: "settings"
-                    font.family: Design.symbolFontFamily
+                    symbol: "settings"
                     font.pixelSize: Design.iconSizeMd
                     textFormat: Text.PlainText
                     color: BarRoles.capsuleFg
@@ -428,7 +424,7 @@ Item {
             anchors.left: selectorHost.left
             anchors.right: selectorHost.right
             height: selectorOptions.implicitHeight + Design.spacingSm * 2
-            radius: Design.spacingSm
+            radius: AppearanceStyle.controlRadius(Design.spacingSm)
             color: BarRoles.surfaceVariantColour
             z: 10
             visible: opacity > 0
@@ -454,7 +450,7 @@ Item {
                 Rectangle {
                     width: parent.width
                     height: allOptionRow.implicitHeight + Design.spacingXs * 2
-                    radius: Design.spacingSm
+                    radius: AppearanceStyle.controlRadius(Design.spacingSm)
                     color: allOptionMouseArea.containsMouse ? BarRoles.capsuleHover : "transparent"
 
                     Row {
@@ -464,16 +460,15 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: Design.spacingXs
 
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "check"
-                            font.family: Design.symbolFontFamily
+                            symbol: "check"
                             font.pixelSize: Design.fontLabel
                             textFormat: Text.PlainText
                             color: BarRoles.accent
                             visible: root._hasBackend && root.newsBackend.selectedSource === ""
                         }
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             text: "All sources"
                             textFormat: Text.PlainText
@@ -507,7 +502,7 @@ Item {
 
                         width: selectorOptions.width
                         height: sourceOptionContentRow.implicitHeight + Design.spacingXs * 2
-                        radius: Design.spacingSm
+                        radius: AppearanceStyle.controlRadius(Design.spacingSm)
                         color: sourceOptionMouseArea.containsMouse ? BarRoles.capsuleHover : "transparent"
 
                         Row {
@@ -518,16 +513,15 @@ Item {
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: Design.spacingXs
 
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
-                                text: "check"
-                                font.family: Design.symbolFontFamily
+                                symbol: "check"
                                 font.pixelSize: Design.fontLabel
                                 textFormat: Text.PlainText
                                 color: BarRoles.accent
                                 visible: root._hasBackend && root.newsBackend.selectedSource === sourceOptionRow.modelData.name
                             }
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: sourceOptionRow.modelData.name
                                 textFormat: Text.PlainText
@@ -537,7 +531,7 @@ Item {
                             }
                         }
 
-                        Text {
+                        ShellText {
                             id: sourceOptionCount
                             anchors.right: parent.right
                             anchors.rightMargin: Design.spacingSm
@@ -576,7 +570,7 @@ Item {
             anchors.left: selectorHost.left
             anchors.right: selectorHost.right
             height: editorColumn.implicitHeight + Design.spacingSm * 2
-            radius: Design.spacingSm
+            radius: AppearanceStyle.controlRadius(Design.spacingSm)
             color: BarRoles.surfaceVariantColour
             z: 11
             visible: opacity > 0
@@ -599,7 +593,7 @@ Item {
                 anchors.margins: Design.spacingSm
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     textFormat: Text.PlainText
                     font.pixelSize: Design.fontLabel
                     color: BarRoles.capsuleFg
@@ -616,7 +610,7 @@ Item {
                         width: editorColumn.width
                         implicitHeight: sourceRowColumn.implicitHeight + Design.spacingXs * 2
                         height: implicitHeight
-                        radius: Design.spacingSm
+                        radius: AppearanceStyle.controlRadius(Design.spacingSm)
                         color: sourceRowHover.containsMouse ? BarRoles.capsuleHover : "transparent"
 
                         // quick-260821-swp (R-2): implicitHeight is spatial
@@ -656,11 +650,10 @@ Item {
                                 height: Design.spacingXl
                                 spacing: Design.spacingXs
 
-                                Text {
+                                ShellText {
                                     id: toggleGlyph
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: sourceRow.modelData.enabled ? "check_circle" : "radio_button_unchecked"
-                                    font.family: Design.symbolFontFamily
+                                    symbol: sourceRow.modelData.enabled ? "check_circle" : "radio_button_unchecked"
                                     font.pixelSize: Design.iconSizeMd
                                     textFormat: Text.PlainText
                                     color: sourceRow.modelData.enabled ? BarRoles.accent : BarRoles.capsuleFg
@@ -674,7 +667,7 @@ Item {
                                     }
                                 }
 
-                                Text {
+                                ShellText {
                                     id: sourceRowName
                                     anchors.verticalCenter: parent.verticalCenter
                                     width: parent.width - toggleGlyph.width - closeGlyph.width - parent.spacing * 2
@@ -694,11 +687,10 @@ Item {
                                     }
                                 }
 
-                                Text {
+                                ShellText {
                                     id: closeGlyph
                                     anchors.verticalCenter: parent.verticalCenter
-                                    text: "close"
-                                    font.family: Design.symbolFontFamily
+                                    symbol: "close"
                                     font.pixelSize: Design.iconSizeMd
                                     textFormat: Text.PlainText
                                     color: BarRoles.capsuleFg
@@ -724,14 +716,14 @@ Item {
                                 spacing: Design.spacingXs
                                 visible: root._editingUrl === sourceRow.modelData.url
 
-                                TextField {
+                                AtlasTextField {
                                     id: renameField
                                     width: parent.width - renameSave.implicitWidth - renameCancel.implicitWidth - parent.spacing * 2
                                     height: Design.spacingXl
                                     maximumLength: root._hasBackend ? root.newsBackend.maxSourceNameLen : 32
                                     color: BarRoles.notifSurfaceFg
                                     background: Rectangle {
-                                        radius: Design.spacingXs
+                                        radius: AppearanceStyle.controlRadius(Design.spacingXs)
                                         color: BarRoles.capsule
                                     }
                                     // Seeded from the row's current name
@@ -755,7 +747,7 @@ Item {
                                         event.accepted = true;
                                     }
                                 }
-                                Text {
+                                ShellText {
                                     id: renameSave
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "Save"
@@ -786,7 +778,7 @@ Item {
                                         }
                                     }
                                 }
-                                Text {
+                                ShellText {
                                     id: renameCancel
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "Cancel"
@@ -800,7 +792,7 @@ Item {
                                     }
                                 }
                             }
-                            Text {
+                            ShellText {
                                 id: renameError
                                 width: parent.width
                                 visible: root._editingUrl === sourceRow.modelData.url && text !== ""
@@ -819,7 +811,7 @@ Item {
                                 spacing: Design.spacingSm
                                 visible: root._confirmRemoveUrl === sourceRow.modelData.url
 
-                                Text {
+                                ShellText {
                                     id: removeConfirmLabel
                                     width: parent.width - removeConfirmYes.implicitWidth - removeConfirmNo.implicitWidth - parent.spacing * 2
                                     textFormat: Text.PlainText
@@ -828,7 +820,7 @@ Item {
                                     font.pixelSize: Design.fontLabel
                                     color: BarRoles.notifSurfaceFg
                                 }
-                                Text {
+                                ShellText {
                                     id: removeConfirmYes
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "Remove"
@@ -846,7 +838,7 @@ Item {
                                         }
                                     }
                                 }
-                                Text {
+                                ShellText {
                                     id: removeConfirmNo
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: "Cancel"
@@ -883,12 +875,12 @@ Item {
                         width: parent.width - addUrlAction.implicitWidth - parent.spacing
                         height: Design.spacingXl
 
-                        TextField {
+                        AtlasTextField {
                             id: addUrlField
                             anchors.fill: parent
                             color: BarRoles.notifSurfaceFg
                             background: Rectangle {
-                                radius: Design.spacingXs
+                                radius: AppearanceStyle.controlRadius(Design.spacingXs)
                                 color: BarRoles.capsule
                             }
                             // Any change to the field's text clears the
@@ -911,7 +903,7 @@ Item {
                         // UNMEASURED, and a hand-rolled one is fully
                         // colour-controlled through BarRoles and cannot
                         // fail colour-lint.
-                        Text {
+                        ShellText {
                             anchors.left: parent.left
                             anchors.leftMargin: Design.spacingSm
                             anchors.verticalCenter: parent.verticalCenter
@@ -929,18 +921,17 @@ Item {
                     Rectangle {
                         id: addUrlAction
                         color: BarRoles.capsule
-                        radius: height / 2
+                        radius: AppearanceStyle.controlRadius(height / 2)
                         implicitWidth: addUrlGlyph.implicitWidth + Design.spacingSm * 2
                         implicitHeight: Design.spacingXl
                         width: implicitWidth
                         height: implicitHeight
                         opacity: addUrlField.text !== "" ? 1 : 0.38
 
-                        Text {
+                        ShellText {
                             id: addUrlGlyph
                             anchors.centerIn: parent
-                            text: "add"
-                            font.family: Design.symbolFontFamily
+                            symbol: "add"
                             font.pixelSize: Design.iconSizeMd
                             textFormat: Text.PlainText
                             color: BarRoles.capsuleFg
@@ -960,13 +951,12 @@ Item {
                     spacing: Design.spacingXs
                     visible: root._hasBackend && root.newsBackend.probeState !== "idle"
 
-                    Text {
+                    ShellText {
                         id: probeSpinner
                         anchors.verticalCenter: parent.verticalCenter
                         visible: root._hasBackend && root.newsBackend.probeState === "probing"
                         width: visible ? implicitWidth : 0
-                        text: "autorenew"
-                        font.family: Design.symbolFontFamily
+                        symbol: "autorenew"
                         font.pixelSize: Design.iconSizeMd
                         textFormat: Text.PlainText
                         color: BarRoles.capsuleFg
@@ -983,7 +973,7 @@ Item {
                         }
                     }
 
-                    Text {
+                    ShellText {
                         width: parent.width - probeSpinner.width - parent.spacing
                         textFormat: Text.PlainText
                         wrapMode: Text.Wrap
@@ -1011,14 +1001,14 @@ Item {
                     spacing: Design.spacingXs
                     visible: root._hasBackend && root.newsBackend.probeState === "ok"
 
-                    TextField {
+                    AtlasTextField {
                         id: addNameField
                         width: parent.width - addNameSave.implicitWidth - addNameCancel.implicitWidth - parent.spacing * 2
                         height: Design.spacingXl
                         maximumLength: root._hasBackend ? root.newsBackend.maxSourceNameLen : 32
                         color: BarRoles.notifSurfaceFg
                         background: Rectangle {
-                            radius: Design.spacingXs
+                            radius: AppearanceStyle.controlRadius(Design.spacingXs)
                             color: BarRoles.capsule
                         }
                         onVisibleChanged: if (addNameField.visible && root._hasBackend)
@@ -1028,7 +1018,7 @@ Item {
                             event.accepted = true;
                         }
                     }
-                    Text {
+                    ShellText {
                         id: addNameSave
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Add source"
@@ -1055,7 +1045,7 @@ Item {
                             }
                         }
                     }
-                    Text {
+                    ShellText {
                         id: addNameCancel
                         anchors.verticalCenter: parent.verticalCenter
                         text: "Cancel"
@@ -1074,7 +1064,7 @@ Item {
                         }
                     }
                 }
-                Text {
+                ShellText {
                     id: addError
                     width: parent.width
                     visible: text !== ""
@@ -1109,7 +1099,7 @@ Item {
             width: headlineList.width
             height: footerLine.text !== "" ? (footerLine.implicitHeight + Design.spacingSm) : 0
 
-            Text {
+            ShellText {
                 id: footerLine
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.top
@@ -1154,7 +1144,7 @@ Item {
 
             Rectangle {
                 anchors.fill: parent
-                radius: Design.spacingSm
+                radius: AppearanceStyle.controlRadius(Design.spacingSm)
                 color: headlineMouseArea.containsMouse ? BarRoles.notifSurfaceHover : Qt.alpha(BarRoles.notifSurfaceHover, 0)
 
                 Behavior on color {
@@ -1189,7 +1179,7 @@ Item {
                 anchors.leftMargin: Design.spacingSm
                 anchors.rightMargin: Design.spacingSm
                 height: root._ruleHeight
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 color: BarRoles.outlineColour
                 visible: !root._cardMode && headlineDelegate.index < headlineList.count - 1
             }
@@ -1211,16 +1201,15 @@ Item {
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: Design.spacingSm
+                    radius: AppearanceStyle.controlRadius(Design.spacingSm)
                     color: BarRoles.capsule
 
                     // Fallback tier — same glyph tab 1 of the centre
                     // carries ("newspaper"), the same idea as NotifCard's
                     // final tier being the generic bell.
-                    Text {
+                    ShellText {
                         anchors.centerIn: parent
-                        text: "newspaper"
-                        font.family: Design.symbolFontFamily
+                        symbol: "newspaper"
                         font.pixelSize: Design.iconSizeMd
                         textFormat: Text.PlainText
                         color: BarRoles.capsuleFg
@@ -1260,7 +1249,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Design.spacingXs / 2
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: headlineDelegate.modelData.title
                     // Remote input — plain text only, never rich or styled.
@@ -1273,7 +1262,7 @@ Item {
                 }
 
                 // ── Compact meta line — today's single Text, unchanged. ──
-                Text {
+                ShellText {
                     width: parent.width
                     visible: !root._cardMode
                     text: headlineDelegate.modelData.dateMs === 0 ? headlineDelegate.modelData.source : headlineDelegate.modelData.source + " · " + root._relativeAge(Date.now() - headlineDelegate.modelData.dateMs)
@@ -1290,13 +1279,13 @@ Item {
 
                     Rectangle {
                         color: BarRoles.capsule
-                        radius: height / 2
+                        radius: AppearanceStyle.controlRadius(height / 2)
                         implicitWidth: sourceCapsuleText.implicitWidth + Design.spacingSm * 2
                         implicitHeight: sourceCapsuleText.implicitHeight + Design.spacingXs
                         width: implicitWidth
                         height: implicitHeight
 
-                        Text {
+                        ShellText {
                             id: sourceCapsuleText
                             anchors.centerIn: parent
                             text: headlineDelegate.modelData.source
@@ -1311,7 +1300,7 @@ Item {
                             elide: Text.ElideRight
                         }
                     }
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: headlineDelegate.modelData.dateMs === 0 ? "" : root._relativeAge(Date.now() - headlineDelegate.modelData.dateMs)
                         textFormat: Text.PlainText
@@ -1360,13 +1349,12 @@ Item {
                 spacing: Design.spacingMd
                 width: parent.width - Design.spacingLg * 2
 
-                Text {
+                ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     textFormat: Text.PlainText
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd * 2
                     color: BarRoles.capsuleFg
-                    text: {
+                    symbol: {
                         switch (root.paneState) {
                         case "filtered-empty":
                             return "filter_list";
@@ -1392,12 +1380,13 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     horizontalAlignment: Text.AlignHCenter
                     width: parent.width
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
+                    fontRole: "heading"
                     font.pixelSize: Design.fontHeading
                     font.weight: Design.weightEmphasis
                     color: BarRoles.notifSurfaceFg
@@ -1417,7 +1406,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     anchors.horizontalCenter: parent.horizontalCenter
                     horizontalAlignment: Text.AlignHCenter
                     width: parent.width

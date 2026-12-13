@@ -54,6 +54,8 @@ Singleton {
     //    prepend, so the ListView they back renders the newest card at
     //    the top of the stack (D-19-01's placement, D-19-02's ordering). ─
     property var popups: []
+    property int popupCapacity: Design.notifMaxVisiblePopups
+    property int overflowCount: 0
 
     // ── History (D-19-24/25/26/27/30) — a plain JS array of history-shape
     //    objects (id/appName/summary/body/appIcon/image/urgency/timestamp),
@@ -66,6 +68,8 @@ Singleton {
     property var historyExpandedApps: ({})
     property string historyAnchor: ""
     property var history: []
+    readonly property int historyCapacity: Design.notifHistoryCap
+    onHistoryCapacityChanged: trimHistory()
 
     // ── Do-not-disturb (D-19-36, QNOTIF-09) — persisted to disk through
     //    the SAME file-backed mechanism as `history` below, never the
@@ -76,7 +80,9 @@ Singleton {
     //    restart wrapper respawns the process).
     property bool dnd: false
 
-    readonly property int unreadCount: root.popups.length
+    readonly property int unreadCount: root.history.filter(entry => entry.unread === true).length
+    property bool historyVisible: false
+    onHistoryVisibleChanged: if (historyVisible) markRead()
 
     // ── The other three suppression inputs (D-19-33..35, QNOTIF-10) ─────
     // `gaming` — read independently off the SAME on-disk truth file
@@ -90,6 +96,7 @@ Singleton {
         id: gamingFile
         path: Quickshell.env("HOME") + "/.cache/gaming-mode"
         watchChanges: true
+        printErrors: false
         onFileChanged: reload()
     }
     readonly property string _gamingRaw: (gamingFile.text() || "").trim()
@@ -107,12 +114,15 @@ Singleton {
     // in shell.qml, and a second reader recomputing it independently would
     // drift the first time the compositor's own event names change.
     property bool fullscreenBlocking: false
+    property bool desktopUnavailable: false
 
     // ── The suppression predicate (D-19-33, QNOTIF-10) — a single derived
     //    read-only property OR-ing the four independent inputs above.
     //    Suppression means never shown as a popup, but always recorded in
     //    history (enforced in onNotification below, never here). ─────────
-    readonly property bool suppressed: root.dnd || FocusSession.quiet || root.gaming || root.centreOpen || root.fullscreenBlocking
+    readonly property bool suppressed: root.dnd || FocusSession.quiet || root.gaming || root.centreOpen
+        || root.fullscreenBlocking || root.desktopUnavailable
+    onSuppressedChanged: if (suppressed) dismissAllPopups()
 
     // ── Do-not-disturb toast copy (D-19-36, 19-UI-SPEC.md's Copywriting
     //    Contract, verbatim) — declared here rather than inside the toast
@@ -210,6 +220,20 @@ Singleton {
     }
     function clearAll() { dismissHistory(null); }
 
+    function trimHistory() {
+        if (root.history.length <= root.historyCapacity) return;
+        root._releaseTrackedForEntries(root.history.slice(root.historyCapacity));
+        root.history = root.history.slice(0, root.historyCapacity);
+        root._writeState();
+    }
+
+    function markRead() {
+        if (!root.unreadCount) return;
+        root.history = root.history.map(entry =>
+            entry.unread ? Object.assign({}, entry, {unread: false}) : entry);
+        root._writeState();
+    }
+
     // The ListView may still paint its removal animation. Once it finishes,
     // release the wrapper and its signal connections to the live notification.
     function retirePopup(wrapper) {
@@ -217,9 +241,39 @@ Singleton {
         wrapper.destroy(Motion.emphasizedOutDuration);
     }
 
+    // The newest alerts get the visible slots. Older alerts move straight
+    // to the inbox, with a timed summary in the stack.
+    function fitPopups(pending) {
+        const capacity = Math.max(1, root.popupCapacity);
+        const limit = root.overflowCount > 0 || pending.length > capacity
+            ? Math.max(1, capacity - 1) : capacity;
+        const displaced = pending.splice(limit);
+        root.popups = pending;
+        if (displaced.length && capacity > 1) {
+            root.overflowCount += displaced.length;
+            overflowExpiry.restart();
+        }
+        for (const wrapper of displaced) retirePopup(wrapper);
+    }
+    onPopupCapacityChanged: {
+        if (root.popupCapacity === 1) {
+            root.overflowCount = 0;
+            overflowExpiry.stop();
+        }
+        fitPopups(root.popups.slice());
+    }
+
+    Timer {
+        id: overflowExpiry
+        interval: Design.notifPopupTimeoutMs
+        onTriggered: root.overflowCount = 0
+    }
+
     function dismissAllPopups() {
         var previous = root.popups;
         root.popups = [];
+        overflowExpiry.stop();
+        root.overflowCount = 0;
         for (const wrapper of previous) retirePopup(wrapper);
     }
 
@@ -233,164 +287,112 @@ Singleton {
         root.dismissAllPopups();
     }
 
-    // ── toggleDnd() (D-19-36/37, QNOTIF-09) — flips `dnd`, persists it,
-    //    fires the toast signal with the exact copy strings, and — only
-    //    when turning ON — clears the in-flight popup stack (D-19-37's own
-    //    "flipping DND on" wording; turning it off does not, per this
-    //    plan's own <behavior>). T-19-18's backstop: the write is attempted
-    //    optimistically but reverted (see stateFile.onSaveFailed below) if
-    //    it fails, so a failed write is visually silent rather than
-    //    showing a state the system is not actually in. ──────────────────
     property bool _dndTogglePending: false
-    property bool _dndPrevValue: false
+    property bool _savedDnd: false
 
     function toggleDnd() {
-        var prev = root.dnd;
-        var next = !prev;
-        root._dndPrevValue = prev;
+        root.dnd = !root.dnd;
         root._dndTogglePending = true;
-        root.dnd = next;
         root._writeState();
-        if (next) {
-            root.dndToggled(true, root.dndOnHeading, root.dndOnBody);
-            root.dismissAllPopups();
-        } else {
-            root.dndToggled(false, root.dndOffHeading, root.dndOffBody);
-        }
     }
 
-    // Factory for the per-notification wrapper — createObject() rather
-    // than a static child, since one wrapper is created per D-Bus arrival.
+    // IDs are unique only for one D-Bus owner. Keep its sequence across
+    // QML reloads so replay restores actions without changing history.
+    PersistentProperties {
+        id: session
+        property string epoch: Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)
+        property string pendingState: ""
+    }
+
+    property var _trackedByKey: ({})
+
     Component {
         id: notifDataComponent
-
         NotifData {
             id: popupData
             onNotificationClosed: root.removePopupAt(root.popups.indexOf(popupData))
         }
     }
 
-    // ── History record — unconditional, on the path BEFORE the
-    //    suppression branch inside onNotification below (never after it).
-    //    Plain JS object, not a NotifData wrapper: a suppressed
-    //    notification never gets a popup wrapper at all, so history's own
-    //    shape has to stand alone. Capped at Design.notifHistoryCap,
-    //    dropping the oldest (the array is newest-first by construction —
-    //    every insert prepends — so "drop oldest" is "trim the tail"). ───
-    // ── Stable per-entry key + the live-object map behind it ────────────
-    // (Quick task 260818-nwo — "cleared notifications come back".)
-    //
-    // ROOT CAUSE this addresses: `onNotification` sets `notif.tracked = true`
-    // and NOTHING ever set it back to false, so with `keepOnReload: true` the
-    // NotificationServer retained every notification for the life of the
-    // process and re-emitted the whole retained set on reload. Since
-    // `_recordHistory` records unconditionally (D-19-33, deliberately, so a
-    // suppressed notification still leaves a trace), every replay re-added
-    // everything the user had already cleared. `clearOne`/`clearAll`/
-    // `clearGroup` only ever pruned THIS array — they never released the
-    // underlying notification, so the server handed it straight back.
-    //
-    // Measured in the live state file before the fix: 36 of 100 entries
-    // shared a wall-clock second with another entry (14 at 19:25:31, 7 at
-    // 19:03:50, 6 at 19:03:47). `timestamp` is stamped at RECORD time, so a
-    // 14-way tie is one bulk re-record, not fourteen notifications. Only 53
-    // of those 100 entries had a distinct `id`.
-    //
-    // Why a new key rather than reusing `id`: D-Bus notification ids are
-    // RECYCLED — they restart from 1 when the server restarts, and
-    // `replaces_id` reuses them by design. The same measurement found ids
-    // 1..53 covering 100 entries, 14 of them duplicated. Anything keyed on
-    // `id` alone therefore addresses the wrong rows; that is also why
-    // `clearOne(id)` used to delete EVERY entry sharing an id.
-    //
-    // The key is `id|appName|summary|body`: stable across a replay of the
-    // same notification (all four are unchanged), distinct for two genuinely
-    // separate notifications (the server hands out a fresh `id` per arrival
-    // within a session), and plain-serializable so it survives the JSON
-    // round-trip through `notifications.json`.
-    //
-    // `_trackedByKey` holds the LIVE Notification object per key so a clear
-    // can untrack it. It is deliberately keyed the same way, and deliberately
-    // never persisted — a disk-loaded entry has no live object, which is
-    // correct: it cannot be replayed either.
-    property var _trackedByKey: ({})
+    Component {
+        id: historyWatcher
+        Connections {
+            required property string key
+            function refresh() { root._refreshHistory(key); }
+            function onSummaryChanged() { Qt.callLater(refresh); }
+            function onBodyChanged() { Qt.callLater(refresh); }
+            function onAppNameChanged() { Qt.callLater(refresh); }
+            function onAppIconChanged() { Qt.callLater(refresh); }
+            function onImageChanged() { Qt.callLater(refresh); }
+            function onUrgencyChanged() { Qt.callLater(refresh); }
+            function onDesktopEntryChanged() { Qt.callLater(refresh); }
+            function onActionsChanged() { Qt.callLater(refresh); }
+            function onClosed() { root._stopTracking(key, false); }
+        }
+    }
 
     function _historyKey(id, appName, summary, body) {
         return String(id) + "|" + String(appName) + "|" + String(summary) + "|" + String(body);
     }
 
-    // Untrack the notification behind a key, if one is still live. This is
-    // the half that actually stops the replay: an untracked notification is
-    // released by the server and can never be re-emitted into history again.
-    function _releaseTracked(key) {
-        var notif = root._trackedByKey[key];
-        if (notif) {
-            try {
-                notif.tracked = false;
-            } catch (e) {
-                // The object may already be gone (server-side expiry); that
-                // is the desired end state anyway, so this is not an error.
-            }
-        }
+    function _stopTracking(key, dismissLive) {
+        const entry = root._trackedByKey[key];
+        if (!entry) return;
         delete root._trackedByKey[key];
+        entry.watcher.destroy();
+        if (dismissLive && entry.notif.tracked) {
+            root.dismiss(entry.notif.id);
+            entry.notif.tracked = false;
+        }
+        root._trackedByKeyChanged();
     }
 
     function _releaseTrackedForEntries(entries) {
-        for (var i = 0; i < entries.length; i++) {
-            var e = entries[i];
-            if (e && e.key)
-                root._releaseTracked(e.key);
-        }
+        for (const entry of entries) root._stopTracking(entry.key, true);
+    }
+
+    function _snapshot(notif, key, timestamp, unread) {
+        return {
+            key: key, id: notif.id, appName: notif.appName, summary: notif.summary,
+            body: notif.body, appIcon: notif.appIcon, image: notif.image,
+            desktopEntry: notif.desktopEntry, urgency: notif.urgency, timestamp: timestamp,
+            unread: unread
+        };
+    }
+
+    function _refreshHistory(key) {
+        const live = root._trackedByKey[key]?.notif;
+        const index = root.history.findIndex(item => item.key === key);
+        if (!live || index < 0) return;
+        const next = root.history.slice();
+        next[index] = root._snapshot(live, key, next[index].timestamp, next[index].unread);
+        root.history = next;
+        root._writeState();
     }
 
     function _recordHistory(notif) {
-        var key = root._historyKey(notif.id, notif.appName, notif.summary, notif.body);
-
-        // Replay guard. If this exact notification is already in history,
-        // the server is re-emitting a still-tracked object, not delivering a
-        // new arrival — refresh the live-object handle (the old one may be a
-        // stale reference from before a reload) and record nothing.
-        for (var i = 0; i < root.history.length; i++) {
-            if (root.history[i].key === key) {
-                root._trackedByKey[key] = notif;
-                root._trackedByKeyChanged();
-                if (root.history[i].image !== notif.image) {
-                    var refreshed = root.history.slice();
-                    refreshed[i] = Object.assign({}, refreshed[i], {image: notif.image});
-                    root.history = refreshed;
-                }
+        let key = session.epoch + ":" + notif.id;
+        // An in-place upgrade may adopt notifications from the old key format.
+        if (notif.lastGeneration && !root.history.some(item => item.key === key)) {
+            const legacy = root._historyKey(notif.id, notif.appName, notif.summary, notif.body);
+            if (root.history.some(item => item.key === legacy)) key = legacy;
+            else {
+                notif.tracked = false;
                 return;
             }
         }
 
-        var entry = {
-            key: key,
-            id: notif.id,
-            appName: notif.appName,
-            summary: notif.summary,
-            body: notif.body,
-            appIcon: notif.appIcon,
-            image: notif.image,
-            // desktopEntry (Phase 19 Plan 06 addition) — the third tier of
-            // the icon fallback chain the centre's NotifGroup.qml reuses
-            // verbatim from NotifCard.qml (image hint -> app_icon via icon
-            // theme -> desktop-entry icon -> generic glyph). Plain string,
-            // serializes cleanly.
-            desktopEntry: notif.desktopEntry,
-            urgency: notif.urgency,
-            timestamp: Date.now()
-        };
-        root._trackedByKey[key] = notif;
-
-        var next = [entry].concat(root.history);
-        if (next.length > Design.notifHistoryCap) {
-            // Release what the cap drops, or the server would keep replaying
-            // notifications that no longer have a history row to land in —
-            // an unbounded retention leak on top of the duplicate rows.
-            root._releaseTrackedForEntries(next.slice(Design.notifHistoryCap));
-            next = next.slice(0, Design.notifHistoryCap);
+        const watcher = historyWatcher.createObject(root, { key: key, target: notif });
+        root._trackedByKey[key] = { notif: notif, watcher: watcher };
+        root._trackedByKeyChanged();
+        if (notif.lastGeneration) {
+            root._refreshHistory(key);
+            return;
         }
-        root.history = next;
+
+        const next = [root._snapshot(notif, key, Date.now(), !root.historyVisible)].concat(root.history);
+        root._releaseTrackedForEntries(next.slice(Design.notifHistoryCap));
+        root.history = next.slice(0, Design.notifHistoryCap);
         root._writeState();
     }
 
@@ -398,13 +400,13 @@ Singleton {
     // values and resolve the action again on click so replaced actions and
     // recycled D-Bus IDs cannot dispatch another notification's action.
     function historyActions(key) {
-        const notif = root._trackedByKey[key];
+        const notif = root._trackedByKey[key]?.notif;
         if (!notif || !notif.tracked) return [];
         return Array.from(notif.actions, action => ({identifier: action.identifier, text: action.text}));
     }
 
     function invokeSessionAction(key, identifier) {
-        const notif = root._trackedByKey[key];
+        const notif = root._trackedByKey[key]?.notif;
         if (!notif || !notif.tracked) return;
         for (const action of notif.actions) {
             if (action.identifier === identifier) {
@@ -454,6 +456,7 @@ Singleton {
             // MUST set tracked=true or Quickshell may not retain the
             // object past this handler returning (RESEARCH.md Pattern 1).
             notif.tracked = true;
+            if (!root._stateLoaded) root._loadState();
 
             // D-19-33 — unconditional history record BEFORE the
             // suppression branch: with no soak window and no rollback, a
@@ -461,16 +464,13 @@ Singleton {
             // the record has to happen first.
             root._recordHistory(notif);
 
-            if (root.suppressed) {
-                // Suppressed: no popup wrapper is ever created — the
-                // history record above is already this notification's
-                // only visible trace, by design.
+            // Reloaded notifications restore their inbox actions.
+            if (notif.lastGeneration || root.suppressed)
                 return;
-            }
 
             if (!notif.hints["suppress-sound"]) InterfaceSounds.play("notification");
             var wrapper = notifDataComponent.createObject(root, { notification: notif });
-            root.popups = [wrapper].concat(root.popups);
+            root.fitPopups([wrapper].concat(root.popups));
         }
     }
 
@@ -483,44 +483,43 @@ Singleton {
     //    plan's own instruction. `atomicWrites` mirrors WeatherBackend.qml's
     //    own cache-write idiom (T-14-26's write-tearing mitigation). ─────
     property bool _stateLoaded: false
+    Timer {
+        id: saveTimer
+        interval: 25
+        onTriggered: root._flushState()
+    }
 
     FileView {
         id: stateFile
         path: Quickshell.env("HOME") + "/.local/state/quickshell/notifications.json"
         watchChanges: false
+        blockLoading: true
+        blockWrites: true
         atomicWrites: true
-        printErrors: true
+        printErrors: false
         onLoaded: root._loadState()
-        onLoadFailed: (error) => {
-            // Never-persisted / first run is the expected state, not an
-            // error (WeatherBackend.qml's own cache-miss framing) —
-            // `history` stays `[]` and `dnd` stays `false`.
-            root._stateLoaded = true;
-        }
-        onSaveFailed: (error) => {
-            console.log("NotifServer: state write failed: " + error);
-            // T-19-18 backstop — a failed write must not leave `dnd`
-            // showing a value that was never actually committed to disk.
-            if (root._dndTogglePending) {
-                root.dnd = root._dndPrevValue;
-            }
-            root._dndTogglePending = false;
+        onLoadFailed: root._loadState()
+        onSaved: root._writeFinished(true)
+        onSaveFailed: error => {
+            console.warn("NotifServer: state write failed: " + error);
+            root._writeFinished(false);
         }
     }
 
-    Component.onCompleted: stateFile.reload()
+    Component.onCompleted: root._loadState()
 
     // T-19-17 (malformed/hostile state file degrades to empty rather than
     // crashing the shell) — every parse sits inside try/catch behind an
     // explicit shape check, matching Colours.qml/WeatherBackend.qml's own
     // discipline.
     function _loadState() {
+        if (root._stateLoaded) return;
         root._stateLoaded = true;
         try {
-            var raw = stateFile.text();
-            if (!raw || raw.trim().length === 0)
-                return;
-            var obj = JSON.parse(raw);
+            const raw = stateFile.text();
+            const stored = raw ? JSON.parse(raw) : {};
+            root._savedDnd = stored?.dnd === true;
+            const obj = session.pendingState ? JSON.parse(session.pendingState) : stored;
             if (Array.isArray(obj)) {
                 // A bare array is also a valid history-only shape —
                 // tolerated rather than rejected.
@@ -532,6 +531,8 @@ Singleton {
                     root.dnd = obj.dnd;
             }
             root._migrateHistoryKeys();
+            if (root.historyVisible) root.markRead();
+            if (session.pendingState) saveTimer.start();
         } catch (e) {
             console.log("NotifServer: state parse failed, starting empty: " + e);
         }
@@ -590,28 +591,38 @@ Singleton {
     }
 
     function _restoredEntries(entries) {
-        return entries.map(entry => {
+        return entries.filter(entry => entry && typeof entry === "object").map(entry => {
             var portable = root._portableEntry(entry);
-            var live = entry && root._trackedByKey[entry.key];
+            var live = entry && root._trackedByKey[entry.key]?.notif;
             return live ? Object.assign({}, portable, {image: live.image}) : portable;
-        });
+        }).slice(0, root.historyCapacity);
     }
 
     function _writeState() {
-        if (!root._stateLoaded)
-            return;
-        // `_dndTogglePending` is deliberately NOT cleared here: FileView
-        // carries no explicit "save succeeded" signal, only `onSaveFailed`
-        // above, so clearing it before that handler has had a chance to
-        // fire (if it is going to) would defeat the T-19-18 revert this
-        // flag exists for. It is cleared only by `onSaveFailed` itself —
-        // a backstop-level implementation (this plan's own
-        // must_haves.truths marks this verification "backstop"): a stale
-        // `true` left behind by an already-succeeded DND write could, in
-        // the narrow window before any later write, cause an unrelated
-        // failed write to incorrectly revert `dnd` — accepted rather than
-        // engineered around, since Quickshell's `FileView` exposes no
-        // per-write completion token to key a precise revert on.
-        stateFile.setText(JSON.stringify({ history: root.history.map(root._portableEntry), dnd: root.dnd }));
+        if (!root._stateLoaded) return;
+        session.pendingState = JSON.stringify({history: root.history.map(root._portableEntry), dnd: root.dnd});
+        if (!saveTimer.running) saveTimer.start();
+    }
+
+    // Commit once per short batch. A synchronous atomic commit keeps the
+    // FileView completion tied to this snapshot even during a QML reload.
+    function _flushState() {
+        if (!session.pendingState) return;
+        const snapshot = session.pendingState;
+        session.pendingState = "";
+        stateFile.setText(snapshot);
+    }
+
+    function _writeFinished(saved) {
+        if (saved) root._savedDnd = root.dnd;
+        if (!root._dndTogglePending) return;
+        root._dndTogglePending = false;
+        if (saved) {
+            const dnd = root.dnd;
+            root.dndToggled(dnd, dnd ? root.dndOnHeading : root.dndOffHeading,
+                           dnd ? root.dndOnBody : root.dndOffBody);
+        } else {
+            root.dnd = root._savedDnd;
+        }
     }
 }

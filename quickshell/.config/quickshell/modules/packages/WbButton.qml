@@ -113,7 +113,7 @@ Rectangle {
         opacity: (area.pressed && root._live) ? 1 : 0
     }
 
-    Text {
+    ShellText {
         id: labelText
         anchors.centerIn: parent
         text: root.label

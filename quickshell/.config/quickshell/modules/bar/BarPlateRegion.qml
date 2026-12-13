@@ -10,7 +10,7 @@ Region {
     readonly property bool active: !!plate && barRendered
 
     x: active ? Math.floor(vertical ? barWidth - plate.depth : plate.first) : 0
-    y: active && vertical ? Math.floor(plate.first) : 0
+    y: active ? Math.floor(vertical ? plate.first : (plate.offset ?? 0)) : 0
     width: active ? Math.ceil(vertical ? plate.depth : plate.last - plate.first) : 0
     height: active ? Math.ceil(vertical ? plate.last - plate.first : plate.depth) : 0
     topLeftRadius: active ? Math.max(0, plate.corners[vertical ? 3 : 0]) : 0

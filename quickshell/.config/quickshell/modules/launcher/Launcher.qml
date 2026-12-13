@@ -50,6 +50,7 @@ import "../dashboard"
 import "../bar"
 import "../packages"
 import "fuzzy.js" as Fuzzy
+import "../"
 
 PanelWindow {
     id: launcherWindow
@@ -72,6 +73,7 @@ PanelWindow {
     // (bottom-anchored when true, top-anchored — today's exact behaviour
     // — when false) branches on THIS one, never on the style string
     // (Q2b, the load-bearing detail).
+    property real startCenter: width / 2
     property bool edgeBarRailPresent: false
     // `edgeBarPanelsAttach` is a SEPARATE predicate (Q3-brackets): rails
     // can be present while panels do not weld to them (Brackets). The
@@ -79,8 +81,37 @@ PanelWindow {
     // branch on THIS one.
     property bool edgeBarPanelsAttach: false
     readonly property bool wallpaperGallery: LauncherState.mode === "wallpaper"
+    readonly property bool themeBrowser: LauncherState.mode === "theme" || LauncherState.mode === "palette"
+    property var desktopPickerReturn: null
+
+    function openPaletteCustomization() {
+        desktopPickerReturn = {
+            query: LauncherState.query,
+            desktop: resultsLoader.item?.selected?.id || AppearanceStyle.desktop
+        };
+        LauncherState.mode = "palette";
+        LauncherState.query = "";
+        searchField.forceActiveFocus();
+    }
+
+    function backToDesktopPicker() {
+        LauncherState.query = desktopPickerReturn.query;
+        LauncherState.mode = "theme";
+        searchField.forceActiveFocus();
+    }
+
+    function escapeLauncher() {
+        InterfaceSounds.play("dismiss");
+        if (LauncherState.mode === "palette" && desktopPickerReturn)
+            backToDesktopPicker();
+        else
+            _beginDismiss();
+    }
     property bool wallpaperSearch: false
     property Bar hostBar: null
+    property var questRail: null
+    readonly property bool questAttached: AppearanceStyle.pixel
+        && (LauncherState.mode === LauncherState.modeApps || LauncherState.mode === LauncherState.modeMenu)
     readonly property bool spineJoined: !edgeBarRailPresent && BarStyle.joinsTop(hostBar, panel.width)
     readonly property color menuAccent: BarStyle.styled ? BarRoles.shapeAccent : Colours.primary
 
@@ -151,7 +182,7 @@ PanelWindow {
     // reversed slide at a third of its travel.
     Timer {
         id: exitTimer
-        interval: Motion.motionEnabled ? Math.max(Motion.spatialInDuration, Motion.emphasizedInDuration) : 0
+        interval: Motion.motionEnabled ? Motion.spatialOutDuration : 0
         repeat: false
         onTriggered: launcherWindow.dismissRequested()
     }
@@ -161,12 +192,21 @@ PanelWindow {
     anchors.left: true
     anchors.right: true
 
+    property Item paperButton: null
+    property real homeAnchorX: 0
+    readonly property int paperInset: Math.round(Math.max(12, Math.min(82, width * 0.052)))
     readonly property int drawerTopMargin: 10
-    readonly property bool fromBottom: BarStyle.bottomBar || edgeBarRailPresent
-    margins.top: fromBottom ? 0
+    readonly property bool shortQuest: AppearanceStyle.pixel && (screen?.height ?? 720) < 460
+    readonly property bool fromBottom: questAttached || !AppearanceStyle.pixel && (BarStyle.bottomBar || edgeBarRailPresent)
+    margins.top: AppearanceStyle.paper && !wallpaperGallery ? (paperButton && !themeBrowser ? 0 : 25)
+        : shortQuest && questAttached && hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8
+        : AppearanceStyle.pixel && !wallpaperGallery ? 12 : fromBottom ? 0
         : (BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : drawerTopMargin)
     margins.bottom: {
-        if (BarStyle.bottomBar) return wallpaperGallery ? 0 : BarStyle.bottomGap;
+        if (AppearanceStyle.pixel) return wallpaperGallery ? 0
+            : questAttached ? AppearanceStyle.questRailPopupMargin(Prefs.getValue("bar.rpgBottomBar"),
+                exclusionMode === ExclusionMode.Ignore ? 0 : (questRail?.exclusiveZone ?? 0)) : 7;
+        if (BarStyle.bottomBar) return wallpaperGallery ? 0 : AppearanceStyle.homeComputer ? HomeComputer.popoutGap : BarStyle.bottomGap;
         if (!edgeBarRailPresent)
             return 0;
         if (BarStyle.styled)
@@ -178,11 +218,17 @@ PanelWindow {
     // reservation, matching Dashboard.qml's own exclusiveZone/exclusionMode
     // pair verbatim.
     exclusiveZone: 0
-    exclusionMode: wallpaperGallery ? ExclusionMode.Ignore : ExclusionMode.Normal
+    exclusionMode: wallpaperGallery || themeBrowser || shortQuest ? ExclusionMode.Ignore : ExclusionMode.Normal
+    mask: questRail && !wallpaperGallery && !themeBrowser ? questInputMask : null
+    QuestMenuMask {
+        id: questInputMask
+        surface: launcherWindow
+        rail: launcherWindow.questRail
+    }
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-launcher"
-    WlrLayershell.keyboardFocus: (Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: (AppearanceStyle.paper || Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     color: "transparent"
 
@@ -307,8 +353,9 @@ PanelWindow {
 
         // Flat list: plain modular wrap. The double-modulo keeps a
         // negative intermediate (index 0 moving up) positive.
-        if (columns === 1) {
+        if (columns === 1 || (LauncherState.mode === "theme" && count <= columns)) {
             item.currentIndex = ((item.currentIndex + delta) % count + count) % count;
+            InterfaceSounds.play("tick");
             return;
         }
 
@@ -327,6 +374,7 @@ PanelWindow {
             row = ((row + delta) % rows + rows) % rows;
             const candidate = row * columns + col;
             if (candidate < count) {
+                if (candidate !== item.currentIndex) InterfaceSounds.play("tick");
                 item.currentIndex = candidate;
                 return;
             }
@@ -360,6 +408,7 @@ PanelWindow {
         const col = item.currentIndex - rowStart;
         const newCol = ((col + delta) % rowLength + rowLength) % rowLength;
         item.currentIndex = rowStart + newCol;
+        InterfaceSounds.play("tick");
         return true;
     }
 
@@ -461,10 +510,14 @@ PanelWindow {
     //
     // Declared BEFORE `panel` below, so `panel` (and its search field,
     // result rows, and their own MouseAreas) stacks on top and keeps
-    // receiving its own clicks — same declaration-order trick
-    // Dashboard.qml uses. Transparent and unpainted: this is an input
-    // target only. The launcher is deliberately scrim-less (D-08) and
-    // that is unchanged — nothing here dims or tints anything.
+    // receiving its own clicks. The theme browser dims the backdrop to keep
+    // the preview images readable beside bright windows.
+    Rectangle {
+        anchors.fill: parent
+        visible: launcherWindow.themeBrowser
+        opacity: panel.opacity
+        color: Qt.alpha(Colours.scrim, 0.24)
+    }
     MouseArea {
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
@@ -485,8 +538,10 @@ PanelWindow {
         opacity: launcherWindow._dismissing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Motion.emphasizedOutDuration } }
     }
-    Item {
+    PaperScroll {
         id: panel
+        scrollEnabled: AppearanceStyle.paper && !launcherWindow.wallpaperGallery
+        edge: launcherWindow.fromBottom ? Qt.BottomEdge : Qt.TopEdge
         visible: !launcherWindow.wallpaperGallery
 
         // Hover-summon dismissal probe — on `panel`, not the window, which
@@ -498,16 +553,26 @@ PanelWindow {
 
         // Shared with the bottom strip's bulge so the two cannot drift
         // (operator round 7) — see Design.launcherPanelWidth.
-        width: BarStyle.bottomBar && LauncherState.mode === LauncherState.modeApps ? Math.min(BarStyle.mac ? 760 : 620, launcherWindow.width - 24) : Design.launcherPanelWidth
-        height: contentColumn.implicitHeight + 32
+        width: launcherWindow.themeBrowser ? Math.min(1000, Math.max(1, launcherWindow.width - 24))
+            : AppearanceStyle.paper ? Math.min(Math.max(1, launcherWindow.width - 2 * launcherWindow.paperInset), 705) : AppearanceStyle.pixel
+            ? Math.min(LauncherState.mode === LauncherState.modeMenu || LauncherState.mode === LauncherState.modeApps
+                ? 640 : 500, launcherWindow.width - 24)
+            : Math.min(launcherWindow.width - 24, BarStyle.bottomBar && LauncherState.mode === LauncherState.modeApps
+            ? (BarStyle.mac ? 760 : 620) : Design.launcherPanelWidth)
+        height: launcherWindow.questAttached && launcherWindow.height > 0
+            ? Math.min(launcherWindow.height, contentColumn.implicitHeight + 32) : contentColumn.implicitHeight + 32
         anchors.horizontalCenter: parent.horizontalCenter
-        // Anchored to the edge it hangs from; the entrance is a
-        // Translate off that anchor (see the slide note below), never a
-        // `y` derived from the window height. `undefined` clears the
-        // unused anchor — the standard QtQuick idiom for a branched
-        // Item anchor.
-        anchors.top: launcherWindow.fromBottom ? undefined : parent.top
-        anchors.bottom: launcherWindow.fromBottom ? parent.bottom : undefined
+        anchors.horizontalCenterOffset: launcherWindow.themeBrowser ? 0 : AppearanceStyle.paper
+            ? (width - parent.width) / 2 + (launcherWindow.paperButton
+                ? AppearanceStyle.paperPanelLeft(launcherWindow.paperButton, width, parent.width) : launcherWindow.paperInset)
+            : AppearanceStyle.homeComputer ? (width - parent.width) / 2 + HomeComputer.popoutLeft(launcherWindow.homeAnchorX, width, parent.width)
+            : BarStyle.windows && LauncherState.mode === LauncherState.modeApps
+            ? Math.max(width / 2 + 8, Math.min(parent.width - width / 2 - 8, launcherWindow.startCenter)) - parent.width / 2 : 0
+        readonly property bool spotlight: BarStyle.mac && LauncherState.mode === LauncherState.modeApps
+        // The layout sets the resting position. Translate animates independently.
+        y: launcherWindow.questAttached ? Math.max(0, parent.height - height)
+            : launcherWindow.themeBrowser || AppearanceStyle.pixel || spotlight ? Math.max(0, (parent.height - height) / 2)
+            : launcherWindow.fromBottom ? parent.height - height : 0
 
         // ── Drop-down/rise entrance, in QML (quick task 260823-9ak,
         //    Task 6, D-5) ────────────────────────────────────────────
@@ -617,59 +682,58 @@ PanelWindow {
             onTriggered: panel._armAndOpen()
         }
 
-        opacity: opened ? 1 : 0
-        Component.onCompleted: settleTimer.restart()
-
-        // The slide itself. `Translate` is relative to wherever the anchors
-        // put the panel, so a staged surface configure repositions the
-        // anchor without touching this animation.
-        transform: Translate {
-            id: panelSlide
-            y: panel.opened || launcherWindow.wallpaperGallery ? 0 : (launcherWindow.fromBottom ? panel.height : -panel.height)
-
-            // Spatial (position) motion — rides the spatial-in pair on the
-            // way in and its REVERSAL on the way out, matching
-            // Dashboard.qml's own Behavior verbatim.
-            //
-            // OPERATOR ROUND 9 (quick task 260823-9ak): the dismiss branch
-            // read `spatialOut` — 150ms on a plain accelerate against this
-            // panel's 450ms decelerate-with-overshoot entrance, so it left
-            // three times faster than it arrived and on a different curve
-            // family. `spatialReverse*` is the entrance easing
-            // point-reflected through (0.5, 0.5): the same shape played
-            // backwards. See Motion.qml's own note for why it is derived
-            // from the in-token rather than authored.
-            //
-            // Note this reads correctly in BOTH directions without further
-            // branching: the closed offset below is already `+panel.height`
-            // when the edge bar is on and `-panel.height` when it is off,
-            // so the reversed curve simply retraces whichever path the
-            // entrance took. The entrance overshoot surfaces as a brief
-            // inward recoil at the START of the dismiss — that is the
-            // reversal, not a defect.
-            Behavior on y {
-                enabled: Motion.motionEnabled && panel._armed
-                NumberAnimation {
-                    duration: Motion.spatialInDuration
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: launcherWindow._dismissing ? Motion.spatialInReverseEasing : Motion.spatialInEasing
-                }
+        property real revealProgress: opened ? 1 : 0
+        readonly property real displayedProgress: Motion.panelProgress(revealProgress)
+        progress: displayedProgress
+        opacity: scrollEnabled ? 1 : displayedProgress
+        Behavior on revealProgress {
+            enabled: Motion.motionEnabled && panel._armed
+            NumberAnimation {
+                duration: launcherWindow._dismissing ? Motion.spatialOutDuration : Motion.spatialInDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: launcherWindow._dismissing ? Motion.spatialOutReverseEasing : Motion.spatialInEasing
             }
         }
 
-        Behavior on opacity {
-            enabled: Motion.motionEnabled && panel._armed
-            NumberAnimation {
-                duration: Motion.emphasizedInDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: launcherWindow._dismissing ? Motion.emphasizedInReverseEasing : Motion.emphasizedInEasing
+        Component.onCompleted: settleTimer.restart()
+
+        transform: [
+            Translate {
+                y: panel.scrollEnabled || launcherWindow.wallpaperGallery ? 0
+                    : Motion.panelOffset(panel.displayedProgress, launcherWindow.fromBottom || AppearanceStyle.pixel ? 1 : -1)
+            },
+            Scale {
+                origin.x: panel.width / 2
+                origin.y: launcherWindow.fromBottom ? panel.height : 0
+                xScale: panel.scrollEnabled || launcherWindow.wallpaperGallery ? 1 : Motion.panelScale(panel.displayedProgress)
+                yScale: xScale
             }
+        ]
+
+        MouseArea {
+            anchors.fill: parent
+            enabled: launcherWindow.themeBrowser
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+        }
+
+        PaperFrame {
+            anchors.fill: parent
+            visible: AppearanceStyle.paper && !launcherWindow.wallpaperGallery
+        }
+        HomeBevel {
+            anchors.fill: parent
+            visible: AppearanceStyle.homeComputer && !launcherWindow.wallpaperGallery
+        }
+
+        QuestFrame {
+            anchors.fill: parent
+            visible: AppearanceStyle.pixel && !launcherWindow.wallpaperGallery
         }
 
         Loader {
             id: styledFrame
             anchors.fill: parent
-            active: BarStyle.styled && !launcherWindow.wallpaperGallery
+            active: BarStyle.styled && !AppearanceStyle.pixel && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
             sourceComponent: BarPlate {
                 openEdge: launcherWindow.spineJoined
                 transform: Scale {
@@ -681,14 +745,15 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
-            visible: !BarStyle.styled && !launcherWindow.wallpaperGallery
-            topLeftRadius: launcherWindow.pacmanTopRadius
-            topRightRadius: launcherWindow.pacmanTopRadius
-            bottomLeftRadius: launcherWindow.pacmanBottomRadius
-            bottomRightRadius: launcherWindow.pacmanBottomRadius
-            border.width: BarStyle.bottomBar ? 1 : 0
+            visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper
+                && !launcherWindow.wallpaperGallery && (launcherWindow.themeBrowser || !BarStyle.styled)
+            topLeftRadius: launcherWindow.themeBrowser ? Design.popoutCornerRadius : launcherWindow.pacmanTopRadius
+            topRightRadius: topLeftRadius
+            bottomLeftRadius: launcherWindow.themeBrowser ? Design.popoutCornerRadius : launcherWindow.pacmanBottomRadius
+            bottomRightRadius: bottomLeftRadius
+            border.width: BarStyle.bottomBar || launcherWindow.themeBrowser ? 1 : 0
             border.color: Qt.alpha(Colours.onSurface, 0.22)
-            color: BarRoles.popoutFill
+            color: launcherWindow.themeBrowser ? Colours.surface : BarRoles.popoutFill
         }
 
         // Keep the gradient rim clear of the Pacman flares.
@@ -697,7 +762,8 @@ PanelWindow {
             anchors.fill: parent
             anchors.topMargin: launcherWindow.fromBottom ? 0 : Design.attachedCornerRadius
             anchors.bottomMargin: launcherWindow.edgeBarPanelsAttach ? Design.attachedCornerRadius : 0
-            visible: !BarStyle.styled && !BarStyle.bottomBar && !launcherWindow.wallpaperGallery
+            visible: !AppearanceStyle.pixel && !AppearanceStyle.paper && !BarStyle.styled && !BarStyle.bottomBar
+                && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
             clip: true
 
             GradientBorder {
@@ -715,7 +781,8 @@ PanelWindow {
         }
 
         Repeater {
-            model: !BarStyle.bottomBar && !launcherWindow.wallpaperGallery && !BarStyle.styled && (!launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach) ? 2 : 0
+            model: !AppearanceStyle.paper && !BarStyle.bottomBar && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
+                && !BarStyle.styled && (!launcherWindow.edgeBarRailPresent || launcherWindow.edgeBarPanelsAttach) ? 2 : 0
 
             delegate: AttachedCorner {
                 required property int index
@@ -724,8 +791,8 @@ PanelWindow {
                 edge: launcherWindow.edgeBarPanelsAttach ? "bottom" : "top"
                 side: first ? "left" : "right"
                 flareRadius: Design.attachedCornerRadius
-                anchors.right: first ? panel.left : undefined
-                anchors.left: first ? undefined : panel.right
+                anchors.right: first ? parent.left : undefined
+                anchors.left: first ? undefined : parent.right
                 y: launcherWindow.edgeBarPanelsAttach ? panel.height - flareRadius : 0
                 fillColour: BarRoles.popoutFill
                 borderWidth: Design.borderWidth
@@ -737,13 +804,108 @@ PanelWindow {
 
         Column {
             id: contentColumn
-            parent: launcherWindow.wallpaperGallery ? galleryStage : panel
+            parent: launcherWindow.wallpaperGallery ? galleryStage : panel.page
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.margins: launcherWindow.wallpaperGallery ? 0 : 16
             anchors.topMargin: launcherWindow.wallpaperGallery ? Math.max(0, (galleryStage.height - contentColumn.implicitHeight) / 2) : 16
             spacing: launcherWindow.wallpaperGallery ? 0 : 12
+
+            PaperTitle {
+                id: paperTitle
+                visible: AppearanceStyle.paper && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
+                width: parent.width
+                title: LauncherState.mode === LauncherState.modeMenu ? "Menu"
+                    : LauncherState.mode === LauncherState.modeApps ? "Applications" : "Atlas Shell"
+                onCloseRequested: launcherWindow._beginDismiss()
+            }
+            HomeTitle {
+                id: homeTitle
+                visible: AppearanceStyle.homeComputer && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
+                width: parent.width
+                title: LauncherState.mode === LauncherState.modeMenu ? "Super menu"
+                    : LauncherState.mode === LauncherState.modeApps ? "Applications" : "Atlas Shell"
+                glyph: LauncherState.mode === LauncherState.modeMenu ? "folder" : "apps"
+                closable: true
+                onCloseRequested: launcherWindow._beginDismiss()
+            }
+
+            Item {
+                id: themeHeader
+                visible: launcherWindow.themeBrowser
+                width: parent.width
+                height: customize.visible ? customize.height : 34
+
+                AtlasButton {
+                    id: themesBack
+                    visible: LauncherState.mode === "palette" && launcherWindow.desktopPickerReturn !== null
+                    anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+                    width: 30
+                    height: 30
+                    Accessible.name: "Back to desktop themes"
+                    contentItem: ShellText {
+                        symbol: "arrow_back"
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        font.pixelSize: 20
+                        color: Colours.onSurface
+                    }
+                    onClicked: launcherWindow.backToDesktopPicker()
+                }
+                ShellText {
+                    anchors {
+                        left: themesBack.visible ? themesBack.right : parent.left
+                        leftMargin: themesBack.visible ? 8 : 0
+                        right: customize.visible ? customize.left : parent.right
+                        rightMargin: customize.visible ? 10 : 0
+                        verticalCenter: parent.verticalCenter
+                    }
+                    text: LauncherState.mode === "theme" ? "Desktop themes"
+                        : "Colors for " + (AppearanceStyle.manifest.name || "Atlas")
+                    heading: true
+                    font.pixelSize: 24
+                    font.weight: Font.DemiBold
+                    color: Colours.onSurface
+                    elide: Text.ElideRight
+                }
+                SurfaceAction {
+                    id: customize
+                    visible: LauncherState.mode === "theme"
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    height: 38
+                    emphasized: true
+                    glyph: "palette"
+                    text: "Customize colors"
+                    hint: "Customize colors for " + (AppearanceStyle.manifest.name || "Atlas")
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 3
+                        radius: AppearanceStyle.controlRadius(height / 2)
+                        color: "transparent"
+                        border.width: 1
+                        border.color: customize.ink
+                        visible: customize.visualFocus
+                    }
+                    onClicked: launcherWindow.openPaletteCustomization()
+                }
+            }
+
+            Shortcut {
+                enabled: launcherWindow.themeBrowser && !searchField.activeFocus
+                sequence: "Escape"
+                onActivated: launcherWindow.escapeLauncher()
+            }
+
+            QuestTitleBar {
+                id: questTitle
+                visible: AppearanceStyle.pixel && !launcherWindow.wallpaperGallery
+                    && (LauncherState.mode === LauncherState.modeMenu || LauncherState.mode === LauncherState.modeApps)
+                width: parent.width
+                title: LauncherState.mode === LauncherState.modeMenu ? "Main menu" : "Apps"
+                glyph: LauncherState.mode === LauncherState.modeMenu ? "quest_compass" : "apps"
+                onCloseRequested: launcherWindow._beginDismiss()
+            }
 
             // ── Search row (quick task 260822-sht, Task 1 REWORK ROUND 3)
             //    ─ the field plus the sort toggle at its right edge, wrapped
@@ -757,7 +919,7 @@ PanelWindow {
                 clip: true
                 height: launcherWindow.wallpaperGallery && !launcherWindow.wallpaperSearch && !searchField.text ? 0 : Math.max(searchField.implicitHeight, sortToggle.height)
 
-                TextField {
+                AtlasTextField {
                     id: searchField
                     anchors.left: parent.left
                     anchors.right: sortToggle.visible ? sortToggle.left : parent.right
@@ -766,16 +928,19 @@ PanelWindow {
                     // Mode-aware: a sticky mode filters ITSELF, so promising
                     // "apps" while the panel shows a wallpaper strip is a lie
                     // about what typing will do.
-                    placeholderText: LauncherState.mode === "wallpaper" ? "Search wallpapers…"
-                        : LauncherState.mode === "theme" ? "Search themes…" : "Search..."
+                    placeholderText: LauncherState.mode === "fastfetchlogo" ? "Search text logos…"
+                        : LauncherState.mode === "keybinds" ? "Search shortcuts…"
+                        : LauncherState.mode === "wallpaper" ? "Search wallpapers…"
+                        : LauncherState.mode === "theme" ? "Search desktop themes…" : LauncherState.mode === "palette" ? "Search color palettes…" : BarStyle.mac ? "Spotlight Search" : AppearanceStyle.pixel && LauncherState.mode === LauncherState.modeMenu ? "Search applications…" : "Search..."
                     color: Colours.onSurface
                     font.pixelSize: 18
                     selectByMouse: true
                     background: Rectangle {
-                        radius: 10
-                        color: Colours.surfaceVariant
+                        radius: AppearanceStyle.controlRadius(10)
+                        color: AppearanceStyle.pixel ? AppearanceStyle.questWell : Colours.surfaceVariant
                         border.width: 1
-                        border.color: Colours.outline
+                        border.color: AppearanceStyle.pixel
+                            ? (searchField.activeFocus ? AppearanceStyle.questBronze : AppearanceStyle.questSeam) : Colours.outline
                     }
 
                     // Two-way with LauncherState.query so a future mode can seed
@@ -810,7 +975,7 @@ PanelWindow {
                     // own leftPadding/topPadding rather than assumed. Only
                     // the prefix span is drawn, so the rest of the query is
                     // the field's own untouched rendering.
-                    Text {
+                    ShellText {
                         id: routeToken
                         x: searchField.leftPadding
                         y: searchField.topPadding
@@ -837,7 +1002,7 @@ PanelWindow {
                     }
 
                     Keys.onEscapePressed: function (event) {
-                        launcherWindow._beginDismiss();
+                        launcherWindow.escapeLauncher();
                         event.accepted = true;
                     }
                     Keys.onReturnPressed: function (event) {
@@ -965,16 +1130,16 @@ PanelWindow {
                 //    declared before `panel` and never triggers it.
                 Item {
                     id: sortToggle
-                    visible: LauncherState.mode !== "theme" && !launcherWindow.wallpaperGallery
+                    visible: !launcherWindow.themeBrowser && !launcherWindow.wallpaperGallery
+                        && LauncherState.mode !== "keybinds" && LauncherState.mode !== "fastfetchlogo"
                     anchors.right: parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     width: Design.iconSizeMd + Design.spacingSm * 2
                     height: Design.iconSizeMd + Design.spacingSm * 2
 
-                    Text {
+                    ShellText {
                         anchors.centerIn: parent
-                        text: launcherWindow.sortMode === launcherWindow.sortModeFrecency ? "trending_up" : "sort_by_alpha"
-                        font.family: Design.symbolFontFamily
+                        symbol: launcherWindow.sortMode === launcherWindow.sortModeFrecency ? "trending_up" : "sort_by_alpha"
                         font.pixelSize: Design.iconSizeMd
                         textFormat: Text.PlainText
                         color: sortToggleMouseArea.containsMouse ? Colours.onSurface : Colours.onSurfaceVariant
@@ -1020,9 +1185,41 @@ PanelWindow {
             // keeps reflowing correctly as the loaded item's own height
             // varies mode to mode, exactly as it did when `resultsList` was
             // this Column's direct child.
+            Flickable {
+                id: resultsViewport
+                width: parent.width
+                readonly property real naturalHeight: resultsLoader.item?.implicitHeight ?? 0
+                readonly property real homeTitleHeight: AppearanceStyle.homeComputer && homeTitle.visible ? homeTitle.height + contentColumn.spacing : 0
+                readonly property real paperTitleHeight: paperTitle.visible ? paperTitle.height + contentColumn.spacing : 0
+                readonly property real heightLimit: Math.max(1, launcherWindow.height - searchRow.height - contentColumn.spacing - 32
+                        - homeTitleHeight - paperTitleHeight
+                        - (questTitle.visible ? questTitle.height + contentColumn.spacing : 0)
+                        - (questHint.visible ? questHint.height + contentColumn.spacing : 0)
+                        - (themeHeader.visible ? themeHeader.height + contentColumn.spacing : 0))
+                height: launcherWindow.wallpaperGallery ? naturalHeight : Math.min(naturalHeight, heightLimit)
+                contentWidth: width
+                contentHeight: resultsLoader.height
+                clip: interactive
+                interactive: contentHeight > height
+                boundsBehavior: Flickable.StopAtBounds
+            }
+            ShellText {
+                id: questHint
+                visible: questTitle.visible && !launcherWindow.shortQuest
+                text: LauncherState.mode === "keybinds" ? "↑ ↓ Select     Enter Copy     Esc Close" : "↑ ↓ Select     Enter Open     Esc Close"
+                font.pixelSize: Design.fontLabel
+                color: Colours.onSurfaceVariant
+            }
             Loader {
                 id: resultsLoader
-                width: parent.width
+                parent: resultsViewport.contentItem
+                width: resultsViewport.width
+                // Lists scroll their own selection. Fixed compositions scroll as a unit.
+                height: sourceComponent === captureComponent || sourceComponent === themePickerComponent || sourceComponent === desktopPickerComponent
+                    || sourceComponent === iconModeComponent || sourceComponent === appGridComponent
+                    || sourceComponent === clipboardWipeConfirmComponent
+                    ? resultsViewport.naturalHeight : resultsViewport.height
+                onSourceComponentChanged: resultsViewport.contentY = 0
                 sourceComponent: {
                     if (LauncherState.query.trim() && (LauncherState.mode === LauncherState.modeApps
                         || (LauncherState.mode === LauncherState.modeMenu && !LauncherState.navStack.length)))
@@ -1074,7 +1271,8 @@ PanelWindow {
                         return wallpaperComponent;
                     case "systeminfo":
                         return systemInfoComponent;
-                    case "theme":
+                    case "theme": return desktopPickerComponent;
+                    case "palette":
                         return themePickerComponent;
                     case "barorientation":
                         return barOrientationPickerComponent;
@@ -1094,8 +1292,10 @@ PanelWindow {
                     // raw-literal, MenuTree-only-reachable shape.
                     case "keybinds":
                         return keybindsComponent;
+                    case "fastfetchlogo":
+                        return fastfetchLogoComponent;
                     default:
-                        return BarStyle.bottomBar && !LauncherState.query.trim() ? appGridComponent : appsComponent;
+                        return BarStyle.windows && !AppearanceStyle.homeComputer && !LauncherState.query.trim() ? appGridComponent : appsComponent;
                     }
                 }
             }
@@ -1117,7 +1317,7 @@ PanelWindow {
                 ListView {
                     id: resultsList
                     width: resultsLoader.width
-                    height: Math.min(360, count * 48)
+                    implicitHeight: Math.min(BarStyle.mac ? 240 : 360, count * 48)
                     clip: true
                     model: launcherWindow.filteredApps
                     currentIndex: 0
@@ -1142,8 +1342,16 @@ PanelWindow {
 
                         width: resultsList.width
                         height: 48
-                        radius: 8
-                        color: resultsList.currentIndex === resultDelegate.index ? Colours.surfaceVariant : "transparent"
+                        radius: AppearanceStyle.controlRadius(8)
+                        readonly property bool paperSelected: AppearanceStyle.paper && resultsList.currentIndex === resultDelegate.index
+                        color: paperSelected ? Colours.primaryContainer
+                            : resultsList.currentIndex === resultDelegate.index ? Colours.surfaceVariant : "transparent"
+                        Rectangle {
+                            visible: AppearanceStyle.paper
+                            width: 2
+                            anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
+                            color: resultDelegate.paperSelected ? Colours.primary : Colours.outline
+                        }
 
                         // ── App icon (quick task 260822-sht, Task 1 REWORK
                         //    ROUND 2, defect 2) — sized from Design.iconSizeMd,
@@ -1155,6 +1363,14 @@ PanelWindow {
                         //    a generic glyph placeholder so a row with no
                         //    resolvable icon still renders cleanly and stays
                         //    aligned with rows that do have one.
+                        HomeBevel {
+                            visible: AppearanceStyle.homeComputer
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            face: resultsList.currentIndex === resultDelegate.index ? Colours.primaryContainer : Colours.surface
+                            inset: resultsList.currentIndex === resultDelegate.index
+                            focused: inset
+                        }
                         Item {
                             id: iconSlot
                             anchors.left: parent.left
@@ -1165,24 +1381,28 @@ PanelWindow {
 
                             readonly property string _iconSrc: launcherWindow.resolveAppIconSource(resultDelegate.modelData.icon || "")
 
+                            HomeIcon {
+                                anchors.fill: parent
+                                visible: AppearanceStyle.homeComputer
+                                glyph: HomeComputer.glyphFor(resultDelegate.modelData)
+                            }
                             Image {
                                 id: iconImage
                                 anchors.fill: parent
-                                visible: iconSlot._iconSrc.length > 0 && status !== Image.Error
+                                visible: !AppearanceStyle.homeComputer && !AppearanceStyle.paper && iconSlot._iconSrc.length > 0 && status !== Image.Error
                                 sourceSize: Qt.size(iconSlot.width, iconSlot.height)
                                 source: iconSlot._iconSrc
                                 fillMode: Image.PreserveAspectFit
                                 asynchronous: true
                             }
 
-                            Text {
+                            ShellText {
                                 anchors.centerIn: parent
-                                visible: !iconImage.visible
-                                text: "apps"
-                                font.family: Design.symbolFontFamily
+                                visible: !AppearanceStyle.homeComputer && !iconImage.visible
+                                symbol: "apps"
                                 font.pixelSize: Design.iconSizeMd
                                 textFormat: Text.PlainText
-                                color: Colours.onSurfaceVariant
+                                color: resultDelegate.paperSelected ? Colours.onPrimaryContainer : Colours.onSurfaceVariant
                             }
                         }
 
@@ -1192,15 +1412,15 @@ PanelWindow {
                             anchors.leftMargin: Design.spacingSm
                             spacing: 0
 
-                            Text {
+                            ShellText {
                                 text: resultDelegate.modelData.name || ""
-                                color: Colours.onSurface
+                                color: resultDelegate.paperSelected ? Colours.onPrimaryContainer : Colours.onSurface
                                 font.pixelSize: 15
                             }
-                            Text {
+                            ShellText {
                                 visible: (resultDelegate.modelData.comment || "") !== ""
                                 text: resultDelegate.modelData.comment || ""
-                                color: Colours.onSurfaceVariant
+                                color: resultDelegate.paperSelected ? Colours.onPrimaryContainer : Colours.onSurfaceVariant
                                 font.pixelSize: 11
                             }
                         }
@@ -1341,11 +1561,25 @@ PanelWindow {
             }
 
             Component {
+                id: desktopPickerComponent
+                DesktopPicker {
+                    query: LauncherState.query
+                    preferredDesktop: launcherWindow.desktopPickerReturn?.desktop || AppearanceStyle.desktop
+                    availableHeight: resultsViewport.heightLimit
+                    onDesktopRequested: desktop => {
+                        AppearanceStyle.apply("--desktop", desktop);
+                        launcherWindow._beginDismiss();
+                    }
+                }
+            }
+
+            Component {
                 id: themePickerComponent
 
                 ThemeMode {
                     query: LauncherState.query
                     previewEnabled: !launcherWindow._dismissing
+                    returnToDesktopThemes: launcherWindow.desktopPickerReturn !== null
                     dismissCallback: launcherWindow._beginDismiss
                 }
             }
@@ -1389,11 +1623,16 @@ PanelWindow {
                 }
             }
 
-            // ── Learn ▸ Keybinds (quick task 260822-sht, Task 9) — a
-            //    table reference, not a launcher (T-07-26); dismisses on
-            //    activate() the same one-shot shape as the retired
-            //    surface (select once, close), whether the pick was a
-            //    chord copy or the pinned View-all row. ─────────────────
+            Component {
+                id: fastfetchLogoComponent
+
+                PickerMode {
+                    pickerId: "fastfetchlogo"
+                    dismissCallback: launcherWindow._beginDismiss
+                }
+            }
+
+            // Learn → Keybinds opens the full shortcut catalogue.
             Component {
                 id: keybindsComponent
 
@@ -1416,7 +1655,7 @@ PanelWindow {
                 Item {
                     id: providerListRoot
                     width: resultsLoader.width
-                    height: Math.min(320, Math.max(providerListRoot._entries.length, 1) * 40)
+                    implicitHeight: Math.min(320, Math.max(providerListRoot._entries.length, 1) * 40)
 
                     readonly property var _entries: [
                         {
@@ -1486,13 +1725,13 @@ PanelWindow {
                                 anchors.leftMargin: 12
                                 spacing: Design.spacingSm
 
-                                Text {
+                                ShellText {
                                     text: providerDelegate.modelData.prefix
                                     color: launcherWindow.menuAccent
                                     font.pixelSize: 15
                                     font.bold: true
                                 }
-                                Text {
+                                ShellText {
                                     text: providerDelegate.modelData.label
                                     color: Colours.onSurface
                                     font.pixelSize: 15
@@ -1550,8 +1789,10 @@ PanelWindow {
     // ── Click-outside dismiss — Overview.qml's proven grab shape,
     //    reused verbatim (this task's own plan text names this line). ────
     SurfaceFocusGrab {
-        requested: !BarStyle.windows
+        requested: !BarStyle.bottomBar
         surface: launcherWindow
+        companion: launcherWindow.wallpaperGallery || launcherWindow.themeBrowser ? null
+            : launcherWindow.paperButton?.paperBar ?? launcherWindow.questRail
         onDismissed: launcherWindow._beginDismiss()
     }
 
@@ -1561,6 +1802,7 @@ PanelWindow {
     // the field itself is the equivalent target (see header note).
     Component.onCompleted: {
         LauncherState.reset();
+        if (!launcherWindow.hoverSummoned) InterfaceSounds.play("launch");
         searchField.forceActiveFocus();
         // Operator round 12 — construction IS the open event (the surface
         // is built fresh on every summon), so the summon's provenance is

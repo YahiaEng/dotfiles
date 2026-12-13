@@ -17,12 +17,13 @@ import QtQuick
 import Quickshell.Io
 import ".."
 import "."
+import "../dashboard"
 
 Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: 56
+    implicitHeight: 56
 
     readonly property string expression: LauncherState.queryArg.trim()
     property string resultText: ""
@@ -84,7 +85,7 @@ Item {
         color: Colours.surfaceVariant
         visible: root.expression.length > 0
 
-        Text {
+        ShellText {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter

@@ -143,6 +143,7 @@ hl.config({
         -- Super+RMB drag keeps working exactly as before; this only adds
         -- the borderless-looking path an ordinary app window offers.
         resize_on_border = true,
+        hover_icon_on_border = os.getenv("ATLAS_TILE_EDGE_CURSOR") == "1",
     },
 
     -- input block — hyprland.conf lines 38-45, reproduced exactly. No
@@ -173,7 +174,7 @@ hl.config({
         -- (blur.enabled, shadow.enabled) go through the `~= nil`-checked
         -- locals above, never `or`, for the same reason
         -- naturalScrollOverride does.
-        rounding = overrides.decoration.rounding or 12,
+        rounding = overrides.decoration.rounding or tokens.corner_radius or 12,
         active_opacity = 1.0,
         inactive_opacity = overrides.decoration.inactive_opacity or 0.92,
         fullscreen_opacity = 1.0,
@@ -233,7 +234,7 @@ hl.config({
         animate_manual_resizes = true,
         animate_mouse_windowdragging = true,
         enable_swallow = true,
-        swallow_regex = "^(kitty)$",
+        swallow_regex = "^(kitty|foot)$",
     },
 
     -- ── render (quick task 260818-nwo) ────────────────────────────────
@@ -262,6 +263,26 @@ hl.config({
         expand_undersized_textures = false,
     },
 })
+
+-- Stock Hyprland exposes one global border-hover switch. With Atlas's
+-- focus-follows-mouse setup, enable its border hints for floating windows.
+if os.getenv("ATLAS_TILE_EDGE_CURSOR") ~= "1" then
+    local last
+    local function updateBorderHint()
+        local window = hl.get_active_window()
+        local enabled = window ~= nil and window.floating == true
+        if enabled ~= last then
+            last = enabled
+            hl.config({ general = { hover_icon_on_border = enabled } })
+        end
+    end
+    hl.on("window.active", updateBorderHint)
+    hl.on("window.update_state", function(_, change)
+        if change.float ~= nil then updateBorderHint() end
+    end)
+    updateBorderHint()
+end
+
 
 -- ── Per-device overrides (quick-260821-6z1 Task 6, D-08/F-03/R-5) ──────
 -- `hl.device()` is a distinct API from `hl.config()` (RESEARCH.md §5.3)

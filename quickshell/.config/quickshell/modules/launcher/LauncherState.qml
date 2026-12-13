@@ -107,6 +107,7 @@ Singleton {
             "menu": true,
             "wallpaper": true,
             "theme": true,
+            "palette": true,
             // "updates" RETIRED 2026-08-28 — System > Updates now opens the
             // package workbench (MenuTree `workbench: "updates"`).
             "systeminfo": true
@@ -138,7 +139,7 @@ Singleton {
         const q = root.query;
         if (q.length === 0)
             return "";
-        if (root.mode === "keybinds") return "";
+        if (root.mode === "keybinds" || root.mode === "fastfetchlogo") return "";
         const lower = q.toLowerCase();
         for (const word in root._wordRoutes) {
             if (lower === word || lower.indexOf(word + " ") === 0)
@@ -174,7 +175,7 @@ Singleton {
         // menu-filter keystroke ("c", "col", "settings") can never
         // collide with a route word by accident.
         const q = root.query;
-        if (root.mode === "keybinds") return;
+        if (root.mode === "keybinds" || root.mode === "fastfetchlogo") return;
         const lower = q.toLowerCase();
         for (const word in root._wordRoutes) {
             if (lower === word || lower.indexOf(word + " ") === 0) {

@@ -1,0 +1,302 @@
+diff --git a/src/main.cpp b/src/main.cpp
+index ac4a42e..c6d61d2 100644
+--- a/src/main.cpp
++++ b/src/main.cpp
+@@ -60,6 +60,7 @@ int main(int argc, char** argv) {
+     for (int i = 1; i < argc; ++i)
+         cmd += std::string(" ") + argv[i];
+ 
++    setenv("ATLAS_TILE_EDGE_CURSOR", "1", 1);
+     setenv("HYPRLAND_CMD", cmd.c_str(), 1);
+     setenv("XDG_BACKEND", "wayland", 1);
+     setenv("XDG_SESSION_TYPE", "wayland", 1);
+diff --git a/src/managers/input/InputManager.cpp b/src/managers/input/InputManager.cpp
+index b39f439..e38306e 100644
+--- a/src/managers/input/InputManager.cpp
++++ b/src/managers/input/InputManager.cpp
+@@ -1,4 +1,5 @@
+ #include "InputManager.hpp"
++#include "../../layout/space/Space.hpp"
+ #include "../../desktop/view/window/WindowPresentation.hpp"
+ #include "../../Compositor.hpp"
+ #include <aquamarine/output/Output.hpp>
+@@ -2287,6 +2288,21 @@ void CInputManager::setCursorIconOnBorder(PHLWINDOW w) {
+         }
+     }
+ 
++    // Only an interior tiling boundary can change the split ratio. At a
++    // corner, retain the axis that actually borders the next tile.
++    if (const auto target = w->layoutTarget(); direction != BORDERICON_NONE && target && !target->floating() && target->space()) {
++        const auto tile = target->position();
++        const auto area = target->space()->workArea();
++        const bool left = tile.x > area.x + 1 && (direction == BORDERICON_LEFT || direction == BORDERICON_UP_LEFT || direction == BORDERICON_DOWN_LEFT);
++        const bool right = tile.x + tile.w < area.x + area.w - 1 && (direction == BORDERICON_RIGHT || direction == BORDERICON_UP_RIGHT || direction == BORDERICON_DOWN_RIGHT);
++        const bool up = tile.y > area.y + 1 && (direction == BORDERICON_UP || direction == BORDERICON_UP_LEFT || direction == BORDERICON_UP_RIGHT);
++        const bool down = tile.y + tile.h < area.y + area.h - 1 && (direction == BORDERICON_DOWN || direction == BORDERICON_DOWN_LEFT || direction == BORDERICON_DOWN_RIGHT);
++        if (!(left || right))
++            direction = up ? BORDERICON_UP : down ? BORDERICON_DOWN : BORDERICON_NONE;
++        else if (!(up || down))
++            direction = left ? BORDERICON_LEFT : BORDERICON_RIGHT;
++    }
++
+     if (direction == m_borderIconDirection)
+         return;
+ 
+diff --git a/src/pointer/PointerManager.cpp b/src/pointer/PointerManager.cpp
+index 54eb8cb..7e15c22 100644
+--- a/src/pointer/PointerManager.cpp
++++ b/src/pointer/PointerManager.cpp
+@@ -1,4 +1,5 @@
+ #include "PointerManager.hpp"
++#include "cursor/CursorManager.hpp"
+ #include "PointerTransformer.hpp"
+ #include "../Compositor.hpp"
+ #include "../config/ConfigValue.hpp"
+@@ -927,6 +928,8 @@ void CPointerManager::move(const Vector2D& deltaLogical) {
+         return;
+ 
+     warpTo(newPos);
++    if (!g_pInputManager->isLocked())
++        Cursor::mgr()->pointerMoved(m_pointerPos.x - oldPos.x);
+ }
+ 
+ void CPointerManager::warpAbsolute(Vector2D abs, SP<IHID> dev, WP<Aquamarine::IOutput> output) {
+@@ -1011,6 +1014,7 @@ void CPointerManager::warpAbsolute(Vector2D abs, SP<IHID> dev, WP<Aquamarine::IO
+         }
+     }
+ 
++    const double oldX = m_pointerPos.x;
+     damageIfSoftware();
+ 
+     if (std::isnan(abs.x) || std::isnan(abs.y)) {
+@@ -1021,6 +1025,8 @@ void CPointerManager::warpAbsolute(Vector2D abs, SP<IHID> dev, WP<Aquamarine::IO
+         m_pointerPos      = mappedToSourceOutput ? mappedArea.closestPoint(MAPPED) : MAPPED;
+     }
+ 
++    if (!g_pInputManager->isLocked())
++        Cursor::mgr()->pointerMoved(m_pointerPos.x - oldX);
+     onCursorMoved();
+     recheckEnteredOutputs();
+ 
+diff --git a/src/pointer/cursor/CursorManager.cpp b/src/pointer/cursor/CursorManager.cpp
+index aafc953..22d59a6 100644
+--- a/src/pointer/cursor/CursorManager.cpp
++++ b/src/pointer/cursor/CursorManager.cpp
+@@ -8,6 +8,7 @@
+ #include "../../event/EventBus.hpp"
+ #include "../../state/MonitorState.hpp"
+ #include <map>
++#include <numbers>
+ 
+ using namespace Pointer;
+ using namespace Pointer::Cursor;
+@@ -42,6 +43,23 @@ CCursorBuffer::CCursorBuffer(const uint8_t* pixelData, const Vector2D& size_, co
+     m_data = std::vector<uint8_t>(pixelData, pixelData + (sc<int>(size_.y) * m_stride));
+ }
+ 
++SP<CCursorBuffer> CCursorBuffer::tilted(int degrees, const Vector2D& pivot) {
++    const int side = sc<int>(size.x);
++    auto* src = cairo_image_surface_create_for_data(m_data.data(), CAIRO_FORMAT_ARGB32, side, side, m_stride);
++    auto* dst = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, 2 * side, 2 * side);
++    auto* cr = cairo_create(dst);
++    const Vector2D hotspot{side, side / 2};
++    cairo_translate(cr, hotspot.x, hotspot.y);
++    cairo_rotate(cr, degrees * std::numbers::pi / 180.0);
++    cairo_set_source_surface(cr, src, -pivot.x, -pivot.y);
++    cairo_paint(cr);
++    cairo_destroy(cr);
++    auto buffer = makeShared<CCursorBuffer>(dst, Vector2D{2 * side, 2 * side}, hotspot);
++    cairo_surface_destroy(dst);
++    cairo_surface_destroy(src);
++    return buffer;
++}
++
+ Aquamarine::eBufferCapability CCursorBuffer::caps() {
+     return Aquamarine::eBufferCapability::BUFFER_CAPABILITY_DATAPTR;
+ }
+@@ -80,6 +98,7 @@ void CCursorBuffer::endDataPtr() {
+ }
+ 
+ CCursorManager::CCursorManager() {
++    setenv("ATLAS_NATIVE_CURSOR_MOTION", "1", 1);
+     m_hyprcursor               = makeUnique<Hyprcursor::CHyprcursorManager>(m_theme.empty() ? nullptr : m_theme.c_str(), hcLogger);
+     m_xcursor                  = makeUnique<CXCursorManager>();
+     static auto PUSEHYPRCURSOR = CConfigValue<Config::INTEGER>("cursor:enable_hyprcursor");
+@@ -147,6 +166,7 @@ void CCursorManager::setCursorSurface(SP<Desktop::View::CWLSurface> surf, const
+         Pointer::mgr()->setCursorSurface(surf, hotspot);
+ 
+     m_ourBufferConnected = false;
++    m_tilted.clear();
+ }
+ 
+ void CCursorManager::setCursorBuffer(SP<CCursorBuffer> buf, const Vector2D& hotspot, const float& scale) {
+@@ -174,7 +194,25 @@ void CCursorManager::setAnimationTimer(const int& frame, const int& delay) {
+ void CCursorManager::setCursorFromName(const std::string& name) {
+ 
+     static auto PUSEHYPRCURSOR = CConfigValue<Config::INTEGER>("cursor:enable_hyprcursor");
+-    m_lastCursorName           = name;
++    const bool sameState = m_ourBufferConnected && name == m_lastCursorName;
++    if (sameState && !m_scaledShapes.empty() && Pointer::mgr()->currentCursorImage().pBuffer == getCursorBuffer())
++        return;
++    m_lastCursorName = name;
++    m_atlasTransition = false;
++    m_atlasLean = false;
++    m_tilted.clear();
++    std::string artworkName = name;
++    const auto envTheme = getenv("HYPRCURSOR_THEME");
++    const std::string_view theme = !m_theme.empty() ? m_theme.c_str() : (envTheme ? envTheme : "");
++    if (theme.starts_with("Atlas-Facet-") && *PUSEHYPRCURSOR && m_hyprcursor->valid()) {
++        const bool tilt = theme.starts_with("Atlas-Facet-tilt-");
++        m_atlasLean = tilt && (name == "default" || name == "left_ptr" || name == "pointer" || name == "hand2");
++        const auto enter = "atlas-enter-" + name;
++        if (!m_hyprcursor->getShape(enter.c_str(), m_currentStyleInfo).images.empty()) {
++            artworkName = enter;
++            m_atlasTransition = true;
++        }
++    }
+ 
+     auto setXCursor = [this](auto const& name) {
+         float scale = std::ceil(m_cursorScale);
+@@ -194,10 +232,11 @@ void CCursorManager::setCursorFromName(const std::string& name) {
+         setAnimationTimer(frame, delay);
+     };
+ 
+-    if (!m_hyprcursor->valid() || !*PUSEHYPRCURSOR || !prepareHyprcursor(name))
++    if (!m_hyprcursor->valid() || !*PUSEHYPRCURSOR || !prepareHyprcursor(artworkName))
+         setXCursor(name);
+     else {
+-        m_animationStarted   = Time::steadyNow();
++        if (!sameState)
++            m_animationStarted = Time::steadyNow();
+         m_ourBufferConnected = true;
+         publishHyprcursor();
+     }
+@@ -239,18 +278,62 @@ bool CCursorManager::prepareHyprcursor(const std::string& name) {
+     return !m_scaledShapes.empty();
+ }
+ 
++static int64_t motionTick() {
++    return std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow().time_since_epoch()).count() / 10;
++}
++
++void CCursorManager::pointerMoved(double dx) {
++    if (!m_atlasLean || !m_ourBufferConnected || m_scaledShapes.empty() || dx == 0)
++        return;
++    const auto tick = motionTick();
++    auto& [stamp, distance] = m_motion[tick % m_motion.size()];
++    if (stamp != tick) {
++        stamp = tick;
++        distance = 0;
++    }
++    distance += dx;
++    publishHyprcursor();
++}
++
+ void CCursorManager::publishHyprcursor() {
+-    const auto                                     elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_animationStarted);
++    auto                                           elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(Time::steadyNow() - m_animationStarted);
+     std::optional<std::chrono::milliseconds>       nextFrame;
+     std::vector<CPointerManager::SCursorImageData> images;
+     images.reserve(m_scaledShapes.size());
+-
++    // Atlas entry strips use four 30 ms steps and then hold frame four.
++    const bool settled = m_atlasTransition && elapsed >= std::chrono::milliseconds(120);
++    if (settled)
++        elapsed = std::chrono::milliseconds(120);
++
++    int angle = 0;
++    bool moving = false;
++    if (m_atlasLean) {
++        const auto now = motionTick();
++        double dx = 0;
++        for (const auto& [tick, distance] : m_motion) {
++            if (now - tick < 10 && distance != 0) {
++                dx += distance;
++                moving = true;
++            }
++        }
++        const double v = std::min(std::abs(dx) / 500.0, 1.0);
++        angle = 6 * std::lround(std::copysign(10 * v * (2 - v), dx));
++    }
+     for (const auto& variant : m_scaledShapes) {
+         const auto& frame = variant.shape->frame(variant.shape->frameAt(elapsed));
++        auto buf = frame.buffer;
++        auto hot = frame.hotspot;
++        if (angle) {
++            auto& pose = m_tilted[{buf.get(), angle}];
++            if (!pose)
++                pose = buf->tilted(angle, hot);
++            hot = {buf->size.x, std::floor(buf->size.x / 2)};
++            buf = pose;
++        }
+         images.emplace_back(CPointerManager::SCursorImageData{
+-            .pBuffer = frame.buffer,
+-            .hotspot = frame.hotspot / variant.scale,
+-            .size    = frame.buffer->size,
++            .pBuffer = buf,
++            .hotspot = hot / variant.scale,
++            .size    = buf->size,
+             .scale   = variant.scale,
+         });
+ 
+@@ -260,9 +343,17 @@ void CCursorManager::publishHyprcursor() {
+     }
+ 
+     // Keep the legacy getter representative, without owning an additional copy of every frame.
+-    const auto representative = std::ranges::max_element(m_scaledShapes, {}, &SScaledShape::scale);
+-    m_cursorBuffers           = {representative->shape->frame(representative->shape->frameAt(elapsed)).buffer};
+-    Pointer::mgr()->setCursorBuffers(images);
++    const auto representative = std::ranges::max_element(images, {}, &CPointerManager::SCursorImageData::scale);
++    auto rendered = m_scaledShapes[std::distance(images.begin(), representative)].shape;
++    const auto& normal = rendered->frame(rendered->frameAt(elapsed)).buffer;
++    auto current = angle ? m_tilted.at({normal.get(), angle}) : normal;
++    if (!m_atlasLean || m_cursorBuffers.empty() || m_cursorBuffers.back() != current || Pointer::mgr()->currentCursorImage().pBuffer != current) {
++        m_cursorBuffers = {current};
++        Pointer::mgr()->setCursorBuffers(images);
++    }
++    if (settled) nextFrame.reset();
++    if (moving && (!nextFrame || nextFrame->count() > 10))
++        nextFrame = std::chrono::milliseconds(10);
+     m_animationTimer->updateTimeout(nextFrame);
+ }
+ 
+diff --git a/src/pointer/cursor/CursorManager.hpp b/src/pointer/cursor/CursorManager.hpp
+index e383a37..cda3ed0 100644
+--- a/src/pointer/cursor/CursorManager.hpp
++++ b/src/pointer/cursor/CursorManager.hpp
+@@ -1,6 +1,7 @@
+ #pragma once
+ 
+ #include <string>
++#include <map>
+ #include <hyprcursor/hyprcursor.hpp>
+ #include "../../includes.hpp"
+ #include "../../desktop/view/WLSurface.hpp"
+@@ -23,6 +24,7 @@ namespace Pointer::Cursor {
+         CCursorBuffer(cairo_surface_t* surf, const Vector2D& size, const Vector2D& hotspot);
+         CCursorBuffer(const uint8_t* pixelData, const Vector2D& size, const Vector2D& hotspot);
+         ~CCursorBuffer() = default;
++        SP<CCursorBuffer> tilted(int degrees, const Vector2D& pivot);
+ 
+         virtual Aquamarine::eBufferCapability          caps();
+         virtual Aquamarine::eBufferType                type();
+@@ -58,6 +60,7 @@ namespace Pointer::Cursor {
+         void                    syncGsettings();
+ 
+         void                    tickAnimatedCursor();
++        void                    pointerMoved(double dx);
+ 
+         float                   getScaledSize() const;
+ 
+@@ -91,6 +94,11 @@ namespace Pointer::Cursor {
+ 
+         SP<CEventLoopTimer>                       m_animationTimer;
+         int                                       m_currentAnimationFrame = 0;
++        bool                                      m_atlasTransition = false;
++        bool                                      m_atlasLean = false;
++        std::array<std::pair<int64_t, double>, 10> m_motion{};
++        std::map<std::pair<CCursorBuffer*, int>, SP<CCursorBuffer>> m_tilted;
++
+     };
+ 
+     UP<CCursorManager>& mgr();

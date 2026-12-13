@@ -1,0 +1,120 @@
+{
+  "colors": {
+    "primary": {
+      "default": {
+        "color": "#6c2922"
+      }
+    },
+    "on_primary": {
+      "default": {
+        "color": "#e0d1b6"
+      }
+    },
+    "primary_container": {
+      "default": {
+        "color": "#43302a"
+      }
+    },
+    "on_primary_container": {
+      "default": {
+        "color": "#ded0b7"
+      }
+    },
+    "secondary": {
+      "default": {
+        "color": "#423e31"
+      }
+    },
+    "on_secondary": {
+      "default": {
+        "color": "#dccdb2"
+      }
+    },
+    "secondary_container": {
+      "default": {
+        "color": "#b2a286"
+      }
+    },
+    "on_secondary_container": {
+      "default": {
+        "color": "#262017"
+      }
+    },
+    "tertiary": {
+      "default": {
+        "color": "#503a25"
+      }
+    },
+    "on_tertiary": {
+      "default": {
+        "color": "#e0cdb1"
+      }
+    },
+    "tertiary_container": {
+      "default": {
+        "color": "#b89b73"
+      }
+    },
+    "on_tertiary_container": {
+      "default": {
+        "color": "#2c2116"
+      }
+    },
+    "surface": {
+      "default": {
+        "color": "#c9b99e"
+      }
+    },
+    "on_surface": {
+      "default": {
+        "color": "#211b15"
+      }
+    },
+    "surface_variant": {
+      "default": {
+        "color": "#bfad90"
+      }
+    },
+    "on_surface_variant": {
+      "default": {
+        "color": "#3e3428"
+      }
+    },
+    "background": {
+      "default": {
+        "color": "#c2b093"
+      }
+    },
+    "on_background": {
+      "default": {
+        "color": "#221c15"
+      }
+    },
+    "outline": {
+      "default": {
+        "color": "#665744"
+      }
+    },
+    "error": {
+      "default": {
+        "color": "#6e251e"
+      }
+    },
+    "on_error": {
+      "default": {
+        "color": "#e3ceb4"
+      }
+    },
+    "error_container": {
+      "default": {
+        "color": "#c6a08c"
+      }
+    },
+    "on_error_container": {
+      "default": {
+        "color": "#46221b"
+      }
+    },
+    "image": ""
+  }
+}

@@ -28,7 +28,6 @@ import "../common"
 import "../../"
 import "../../dashboard"
 import "../../security"
-import "../../filepicker"
 
 PageBase {
     id: root
@@ -90,36 +89,20 @@ PageBase {
         NavRow {
             label: "Scan target"
             icon: "folder"
-            // Was a SelectRow with four fixed choices (operator round 6:
-            // "a dropdown list with limited options instead of opening a
-            // dialog box to select scan directory"). Now it opens the
-            // shell's own FilePicker in the directory mode this task
-            // added to it — no second picker implementation.
             subtext: SecurityBackend.scanTargetMissing ? SecurityBackend.scanTarget + " — this folder no longer exists" : SecurityBackend.scanTarget
             onActivated: targetPicker.open()
         }
 
-        FilePicker {
+        SettingsFileChooser {
             id: targetPicker
+
+            settingsState: root.sState
 
             title: "Choose a folder to scan"
             selectDirectories: true
             startPath: SecurityBackend.scanTarget
 
             onAccepted: path => Prefs.setValue("security.scanTarget", String(path))
-
-            // The picker is a second toplevel and Settings' focus grab is
-            // exclusive, so it must join the grab while open or its clicks
-            // land on the window behind. Reassignment, not an in-place
-            // push: `extraGrabWindows` is a plain JS array behind a
-            // `property var` and mutating it emits no change signal.
-            // Keyed on `item`, not `active` — the window only exists once
-            // the LazyLoader has built it, and registering a null would
-            // put a null in the grab's list. Same shape WallpaperPage's
-            // Browse picker already uses.
-            onItemChanged: {
-                root.sState.extraGrabWindows = targetPicker.item ? [targetPicker.item] : [];
-            }
         }
 
         InfoRow {
@@ -140,7 +123,8 @@ PageBase {
         InfoRow {
             label: "Privileged actions"
             icon: "admin_panel_settings"
-            subtext: "Enable, Install and Refresh each ask for your password through polkit, every time. Nothing here runs unattended."
+            subtext: "System changes require your password."
+            helpText: "Enable, Install and Refresh use polkit authorization each time. They run only when requested."
         }
     }
 }

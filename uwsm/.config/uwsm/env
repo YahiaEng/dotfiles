@@ -23,8 +23,6 @@ export CLUTTER_BACKEND=wayland
 export MOZ_ENABLE_WAYLAND=1
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 export ELECTRON_ENABLE_WAYLAND=1
-export XCURSOR_SIZE=24
-export XCURSOR_THEME=BreezeX-RosePine-Linux
-export HYPRCURSOR_SIZE=24
-export HYPRCURSOR_THEME=rose-pine-hyprcursor
+[ ! -r "$HOME/.local/state/theme/cursor.env" ] || . "$HOME/.local/state/theme/cursor.env"
 export XDG_SESSION_TYPE=wayland
+if [ -f "$HOME/.local/state/theme/AtlasPixel/AtlasPixel.kvconfig" ]; then export QT_STYLE_OVERRIDE=kvantum; fi

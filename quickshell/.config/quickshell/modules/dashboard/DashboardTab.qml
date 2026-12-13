@@ -522,7 +522,7 @@ Item {
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: root.spacingXs
 
-                        Text {
+                        ShellText {
                             anchors.right: parent.right
                             text: heroWeather.current && root.hasWeather
                                 ? root.weatherBackend.formatTemperature(heroWeather.current.temperature)
@@ -532,7 +532,7 @@ Item {
                             color: Colours.primary
                         }
 
-                        Text {
+                        ShellText {
                             anchors.right: parent.right
                             text: {
                                 if (!root.hasWeather)
@@ -599,7 +599,7 @@ Item {
                     readonly property string datePrefix: heroTextColumn.dayNumberIndex >= 0 ? heroTextColumn.dateFull.substring(0, heroTextColumn.dayNumberIndex) : heroTextColumn.dateFull
                     readonly property string dateSuffix: heroTextColumn.dayNumberIndex >= 0 ? heroTextColumn.dateFull.substring(heroTextColumn.dayNumberIndex + heroTextColumn.dayNumberText.length) : ""
 
-                    Text {
+                    ShellText {
                         id: timeLabel
                         // Locale-derived short time format — follows the
                         // machine's own locale rather than hardcoding a
@@ -619,20 +619,20 @@ Item {
                         id: dateLabel
                         spacing: 0
 
-                        Text {
+                        ShellText {
                             text: heroTextColumn.datePrefix
                             font.pixelSize: root.fontBody
                             font.weight: root.weightBody
                             color: Colours.onSurfaceVariant
                         }
-                        Text {
+                        ShellText {
                             visible: heroTextColumn.dayNumberIndex >= 0
                             text: heroTextColumn.dayNumberText
                             font.pixelSize: root.fontBody
                             font.weight: root.weightEmphasis
                             color: Colours.tertiary
                         }
-                        Text {
+                        ShellText {
                             text: heroTextColumn.dateSuffix
                             font.pixelSize: root.fontBody
                             font.weight: root.weightBody
@@ -643,7 +643,7 @@ Item {
             }
 
             // ── 2. Calendar month grid (D-34, D-18) ──────────────────────
-            Rectangle {
+            ShellTile {
                 id: calendarCard
                 width: parent.width
                 height: root.calendarCardHeight
@@ -761,7 +761,7 @@ Item {
                     anchors.margins: root.calendarCardPadding
                     height: root.calendarHeaderHeight
 
-                    Text {
+                    ShellText {
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         text: calendarCard.monthLabel
@@ -790,7 +790,7 @@ Item {
                             Rectangle {
                                 id: chevronCircle
                                 anchors.fill: parent
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 color: "transparent"
                                 clip: true
 
@@ -798,16 +798,15 @@ Item {
                                     id: rippleCircle
                                     width: 0
                                     height: 0
-                                    radius: width / 2
+                                    radius: AppearanceStyle.controlRadius(width / 2)
                                     color: Colours.onSurfaceVariant
                                     opacity: 0
                                 }
                             }
 
-                            Text {
+                            ShellText {
                                 anchors.centerIn: parent
-                                text: chevron.glyph
-                                font.family: root.symbolFontFamily
+                                symbol: chevron.glyph
                                 font.pixelSize: root.iconSizeMd
                                 color: Colours.onSurfaceVariant
                             }
@@ -887,7 +886,7 @@ Item {
 
                         Repeater {
                             model: calendarCard.weekdayLabels
-                            delegate: Text {
+                            delegate: ShellText {
                                 width: calendarCard.cellWidth
                                 height: weekdayRow.height
                                 horizontalAlignment: Text.AlignHCenter
@@ -941,7 +940,7 @@ Item {
                                 anchors.centerIn: parent
                                 width: Math.min(parent.width, parent.height) - 4
                                 height: width
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 color: dayCell.isToday ? Colours.primary : Qt.alpha(Colours.primary, 0)
                                 Behavior on color {
                                     enabled: Motion.motionEnabled
@@ -953,7 +952,7 @@ Item {
                                 }
                             }
 
-                            Text {
+                            ShellText {
                                 anchors.centerIn: parent
                                 text: dayCell.dayNumber
                                 font.pixelSize: root.fontBody
@@ -1038,7 +1037,7 @@ Item {
             // media band and the resources strip below, is what makes
             // this the deep-link convention Phase 15 inherits rather than
             // two similar widgets.
-            component DeepLinkSurface: Rectangle {
+            component DeepLinkSurface: ShellTile {
                 id: linkSurface
                 radius: root.cardRadius
                 color: Colours.surfaceVariant
@@ -1050,7 +1049,7 @@ Item {
                     id: linkRippleCircle
                     width: 0
                     height: 0
-                    radius: width / 2
+                    radius: AppearanceStyle.controlRadius(width / 2)
                     color: Colours.onSurfaceVariant
                     opacity: 0
                 }
@@ -1218,7 +1217,7 @@ Item {
                             Rectangle {
                                 id: compactArtBackground
                                 anchors.fill: parent
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 color: Colours.surfaceVariant
                             }
 
@@ -1253,7 +1252,7 @@ Item {
                             Rectangle {
                                 id: compactArtMaskShape
                                 anchors.fill: parent
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 visible: false
                                 layer.enabled: true
                             }
@@ -1269,12 +1268,11 @@ Item {
                                 visible: compactArtImage.status === Image.Ready
                             }
 
-                            Text {
+                            ShellText {
                                 id: compactArtPlaceholder
                                 anchors.centerIn: parent
                                 visible: compactArtImage.status !== Image.Ready
-                                text: "music_note"
-                                font.family: root.symbolFontFamily
+                                symbol: "music_note"
                                 font.pixelSize: root.compactArtCircleSize * 0.42
                                 color: Colours.onSurfaceVariant
                             }
@@ -1296,7 +1294,7 @@ Item {
                         width: root.compactTextWidth
                         spacing: root.spacingXs
 
-                        Text {
+                        ShellText {
                             id: compactTitle
                             width: parent.width
                             elide: Text.ElideRight
@@ -1312,7 +1310,7 @@ Item {
                         // `text` renders nothing but keeps its reserved line
                         // height, which is D-41's "hidden without collapsing"
                         // rule, not a Column exclusion.
-                        Text {
+                        ShellText {
                             id: compactArtist
                             width: parent.width
                             elide: Text.ElideRight
@@ -1366,14 +1364,13 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 color: Colours.surfaceVariant
                                 opacity: compactMedia.isPopulated ? 1 : 0.5
 
-                                Text {
+                                ShellText {
                                     anchors.centerIn: parent
-                                    text: "skip_previous"
-                                    font.family: root.symbolFontFamily
+                                    symbol: "skip_previous"
                                     font.pixelSize: root.iconSizeMd - 4
                                     color: Colours.onSurfaceVariant
                                 }
@@ -1397,7 +1394,7 @@ Item {
                             Rectangle {
                                 id: compactPlayPauseCircle
                                 anchors.fill: parent
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 color: compactMedia.isPopulated ? Colours.primary : Colours.surfaceVariant
                                 opacity: compactMedia.isPopulated ? 1 : 0.5
                                 Behavior on color {
@@ -1409,10 +1406,9 @@ Item {
                                     }
                                 }
 
-                                Text {
+                                ShellText {
                                     anchors.centerIn: parent
-                                    text: compactPlayPause.playing ? "pause" : "play_arrow"
-                                    font.family: root.symbolFontFamily
+                                    symbol: compactPlayPause.playing ? "pause" : "play_arrow"
                                     font.pixelSize: root.iconSizeMd
                                     color: compactMedia.isPopulated ? Colours.onPrimary : Colours.onSurfaceVariant
                                 }
@@ -1433,14 +1429,13 @@ Item {
 
                             Rectangle {
                                 anchors.fill: parent
-                                radius: width / 2
+                                radius: AppearanceStyle.controlRadius(width / 2)
                                 color: Colours.surfaceVariant
                                 opacity: compactMedia.isPopulated ? 1 : 0.5
 
-                                Text {
+                                ShellText {
                                     anchors.centerIn: parent
-                                    text: "skip_next"
-                                    font.family: root.symbolFontFamily
+                                    symbol: "skip_next"
                                     font.pixelSize: root.iconSizeMd - 4
                                     color: Colours.onSurfaceVariant
                                 }

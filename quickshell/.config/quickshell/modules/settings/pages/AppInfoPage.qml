@@ -66,6 +66,7 @@ PageBase {
 
             ShellText {
                 text: root.app ? root.app.name : ""
+                fontRole: "heading"
                 font.pixelSize: Design.settingsFontTitle
                 font.weight: Design.weightEmphasis
                 color: Colours.onSurface

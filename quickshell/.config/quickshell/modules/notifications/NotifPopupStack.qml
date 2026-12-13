@@ -30,17 +30,15 @@
 // `_verticalRightMargin` use for the identical reason.
 //
 // ── QNOTIF-02 — stack and reflow ──────────────────────────────────────────
-// A `ListView` bound to a CLAMPED view of `NotifServer.popups` with
-// `add`/`move`/`displaced`/`remove` transitions so cards enter and reflow
-// on animation rather than snapping. New arrivals prepend (NotifServer.qml's
+// A `ListView` bound to the current popup model with stable delegates and entry/exit
+// transitions. New arrivals prepend (NotifServer.qml's
 // own `onNotification` handler), so the ListView's default top-to-bottom
 // layout renders the newest card at the top of the stack.
 //
 // ── D-19-03 depth clamp + "+N more" summary card (Phase 19 Plan 04) ──────
-// `NotifServer.popups` itself is NEVER truncated — every notification stays
-// real data. Only the DISPLAYED slice is bounded: `_displayModel` below is
-// the first `visibleCount` wrappers, plus one plain-JS-object overflow
-// marker appended when the remainder is non-empty. `overflowCard`'s own
+// The server limits the active popups and keeps overflow in the inbox.
+// The model adds a summary when the overflow count is nonzero. The
+// overflow card's
 // delegate renders that marker with the SAME `notifSurface` chrome as a
 // real card (centred text, `GradientBorder` rim) and opens the centre via
 // the identical `NotifServer.openCentre()` verb the bar bell uses — one way
@@ -75,10 +73,7 @@ PanelWindow {
     // A stack of independently-floating cards reserves nothing —
     // matches PanelDialog/SectionPopout's own `exclusiveZone: 0`.
     exclusiveZone: 0
-    // Ignore, matching SectionPopout.qml's own choice and reasoning
-    // (this file's header comment above) — inert either way since this
-    // surface's own exclusiveZone is 0, kept for family consistency.
-    exclusionMode: ExclusionMode.Ignore
+    exclusionMode: ExclusionMode.Normal
 
     // ── Position (quick-260821-6z1 Task 9, D-01 bundle 2/D-02) — a
     //    four-corner Prefs.notifs.position value, default "top-right"
@@ -107,7 +102,7 @@ PanelWindow {
     }
 
     margins.top: popupStack._anchorTop ? Design.barSideMargin : 0
-    margins.bottom: !popupStack._anchorTop ? Design.barSideMargin : 0
+    margins.bottom: !popupStack._anchorTop ? (BarStyle.bottomBar ? BarStyle.bottomGap : Design.barSideMargin) : 0
     margins.left: popupStack._anchorLeft ? Design.barSideMargin : 0
     margins.right: !popupStack._anchorLeft ? Design.barSideMargin : 0
 
@@ -123,15 +118,15 @@ PanelWindow {
         interval: Motion.emphasizedOutDuration
     }
 
-    implicitWidth: Design.notifSurfaceWidth
-    implicitHeight: Math.max(0, notifListView.contentHeight)
+    implicitWidth: Math.min(Design.notifPopupWidth, Math.max(1, (screen?.width ?? 340) - 2 * Design.barSideMargin))
+    implicitHeight: Math.max(_totalCount > 0 ? _perCardHeight : 0, notifListView.contentHeight)
 
     // ── D-19-03 depth clamp math ──────────────────────────────────────────
     readonly property real _availableHeight: (popupStack.screen ? popupStack.screen.height : 1080) * 2 / 3
     // Compact-card height estimate (icon slot + top/bottom padding) plus
     // the ListView's own inter-card spacing — the same shape a real
     // compact NotifCard resolves to via its own `implicitHeight` formula.
-    readonly property real _perCardHeight: Design.notifImageSize + Design.spacingMd * 2 + Design.spacingSm
+    readonly property real _perCardHeight: Design.notifImageSize + Design.spacingSm * 2 + Design.spacingSm
     // GATE-02 gap-closure (round 7, item 3 — "reduce the max limit of popup
     // notifications that can appear at a time"). Previously this was the
     // geometric fit alone: on this host's monitor that resolves to roughly
@@ -144,20 +139,22 @@ PanelWindow {
     // automatically, so nothing is dropped or hidden: the surplus is
     // summarised exactly as it already was when the screen ran out of room.
     readonly property int _rawMaxVisible: Math.min(Design.notifMaxVisiblePopups, Math.max(1, Math.floor(popupStack._availableHeight / popupStack._perCardHeight)))
-    readonly property int _totalCount: NotifServer.popups.length
-    readonly property bool _needsClamp: popupStack._totalCount > popupStack._rawMaxVisible
-    // One slot is reserved for the "+N more" card itself when clamped.
-    readonly property int visibleCount: popupStack._needsClamp ? Math.max(1, popupStack._rawMaxVisible - 1) : popupStack._totalCount
-    readonly property int overflowCount: popupStack._needsClamp ? (popupStack._totalCount - popupStack.visibleCount) : 0
+    readonly property int _totalCount: NotifServer.popups.length + NotifServer.overflowCount
+    Binding {
+        target: NotifServer
+        property: "popupCapacity"
+        value: popupStack._rawMaxVisible
+    }
 
-    readonly property var _displayModel: {
-        var visible = NotifServer.popups.slice(0, popupStack.visibleCount);
-        if (popupStack.overflowCount > 0)
-            return visible.concat([{
-                isOverflow: true,
-                overflowCount: popupStack.overflowCount
-            }]);
-        return visible;
+    QtObject {
+        id: overflowRow
+        readonly property bool isOverflow: true
+        readonly property int overflowCount: NotifServer.overflowCount
+    }
+    ScriptModel {
+        id: popupModel
+        values: overflowRow.overflowCount > 0
+            ? NotifServer.popups.concat([overflowRow]) : NotifServer.popups
     }
 
     ListView {
@@ -165,7 +162,7 @@ PanelWindow {
         anchors.fill: parent
         interactive: false
         spacing: Design.spacingSm
-        model: popupStack._displayModel
+        model: popupModel
         // Task 9: for a bottom-anchored position, the newest card (index
         // 0 — NotifServer.qml's own onNotification handler prepends)
         // renders nearest the anchored edge, matching the existing
@@ -173,34 +170,29 @@ PanelWindow {
         verticalLayoutDirection: popupStack._anchorTop ? ListView.TopToBottom : ListView.BottomToTop
 
         add: Transition {
+            enabled: !AppearanceStyle.pixel || Motion.motionEnabled
             NumberAnimation {
                 property: "opacity"
                 from: 0
                 to: 1
-                duration: Motion.standardDuration
+                duration: AppearanceStyle.pixel ? Motion.emphasizedInDuration : Motion.standardDuration
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.standardEasing
+                easing.bezierCurve: AppearanceStyle.pixel ? Motion.emphasizedInEasing : Motion.standardEasing
             }
-        }
-        // quick-260821-swp (R-2): "y" is spatial (position) — both
-        // retargeted onto spatial-move.
-        move: Transition {
             NumberAnimation {
-                properties: "y"
-                duration: Motion.spatialMoveDuration
+                property: "questOffset"
+                from: AppearanceStyle.pixel ? (popupStack._anchorLeft ? -8 : 8) : 0
+                to: 0
+                duration: Motion.spatialInDuration
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.spatialMoveEasing
+                easing.bezierCurve: Motion.spatialInEasing
             }
         }
-        displaced: Transition {
-            NumberAnimation {
-                properties: "y"
-                duration: Motion.spatialMoveDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.spatialMoveEasing
-            }
-        }
+        // Let the layout move surviving cards into their new slots before
+        // a new card fades in. Otherwise a burst paints multiple cards in
+        // the same slot during the move and removal transitions.
         remove: Transition {
+            enabled: popupStack._totalCount === 0 && (!AppearanceStyle.pixel || Motion.motionEnabled)
             NumberAnimation {
                 property: "opacity"
                 to: 0
@@ -232,6 +224,9 @@ PanelWindow {
         // idiom for passing data into a dynamically-selected `sourceComponent`.
         delegate: Loader {
             id: cardLoader
+            width: notifListView.width
+            property real questOffset: 0
+            transform: Translate { x: cardLoader.questOffset }
             required property var modelData
             readonly property bool _isOverflow: cardLoader.modelData && cardLoader.modelData.isOverflow === true
             sourceComponent: cardLoader._isOverflow ? overflowCardComponent : realCardComponent
@@ -256,36 +251,27 @@ PanelWindow {
 
     Component {
         id: overflowCardComponent
-        Rectangle {
+        Item {
             id: overflowCardRoot
             property int overflowCount: 0
 
-            width: Design.notifSurfaceWidth
-            implicitHeight: Design.notifImageSize + Design.spacingMd * 2
+            width: Design.notifPopupWidth
+            implicitHeight: Design.notifImageSize + Design.spacingSm * 2
             height: implicitHeight
-            radius: Design.popoutCornerRadius
-            color: BarRoles.notifSurface
+            NotifFrame { anchors.fill: parent }
 
-            GradientBorder {
-                anchors.fill: parent
-                borderWidth: Design.notifRingStrokeWidth
-                topLeftRadius: Design.popoutCornerRadius
-                topRightRadius: Design.popoutCornerRadius
-                bottomLeftRadius: Design.popoutCornerRadius
-                bottomRightRadius: Design.popoutCornerRadius
-            }
-
-            Text {
+            ShellText {
                 anchors.centerIn: parent
                 text: qsTr("+%1 more").arg(overflowCardRoot.overflowCount)
                 textFormat: Text.PlainText
+                fontRole: "heading"
                 font.pixelSize: Design.fontHeading
                 font.weight: Design.weightEmphasis
                 color: BarRoles.notifSurfaceFg
             }
 
             TapHandler {
-                onTapped: NotifServer.openCentre()
+                onTapped: NotifServer.inboxRequested(popupStack.screen)
             }
         }
     }

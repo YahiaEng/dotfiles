@@ -68,6 +68,10 @@ PanelWindow {
     // this becomes a summon (see <binding_corrections> / Flagged
     // Assumption 2).
     signal panelRequested(string name)
+    property int questDetailsTab: -1
+    property var questRail: null
+    readonly property bool questAttached: AppearanceStyle.pixel
+    readonly property bool fromBottom: BarStyle.bottomBar || questAttached
 
     // ── Animated dismiss (quick task 260818-nwo) ────────────────────────
     // Reported: the dismiss reads as too slow. Measured: the surface itself
@@ -221,7 +225,7 @@ PanelWindow {
     // reversed slide at a third of its travel.
     Timer {
         id: exitTimer
-        interval: Motion.motionEnabled ? Math.max(Motion.spatialInDuration, Motion.emphasizedInDuration) : 0
+        interval: Motion.motionEnabled ? Motion.spatialOutDuration : 0
         repeat: false
         onTriggered: dashboardWindow.dismissRequested()
     }
@@ -305,14 +309,21 @@ PanelWindow {
     anchors.right: true
 
     property Bar hostBar: null
+    property Item paperButton: null
     property bool edgeBarPanelsAttach: false
 
-    readonly property bool pacmanAttached: !BarStyle.styled && edgeBarPanelsAttach
+    readonly property bool pacmanAttached: !AppearanceStyle.paper && !BarStyle.styled && edgeBarPanelsAttach
     readonly property bool spineJoined: BarStyle.joinsTop(hostBar, drawerWidth)
 
-    margins.bottom: BarStyle.bottomBar ? BarStyle.bottomGap : 0
+    readonly property bool shortQuest: AppearanceStyle.pixel && (screen?.height ?? 720) < 460
+    readonly property int drawerInset: AppearanceStyle.pixel ? 14 : spacingLg
+
+    margins.bottom: questAttached ? AppearanceStyle.questRailPopupMargin(Prefs.getValue("bar.rpgBottomBar"),
+        exclusionMode === ExclusionMode.Ignore ? 0 : (questRail?.exclusiveZone ?? 0))
+        : BarStyle.bottomBar ? BarStyle.bottomGap : 0
     margins.right: BarStyle.windows ? 10 : 0
-    margins.top: BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : (pacmanAttached ? 0 : 10)
+    margins.top: paperButton ? 0 : shortQuest ? (hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8 : 8)
+        : AppearanceStyle.pixel ? 12 : BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : (pacmanAttached ? 0 : 10)
 
     // ── Dynamic per-tab geometry (D-02/D-04 SUPERSEDED, render-gate
     //    checkpoint feedback 2026-07-29) ───────────────────────────────────
@@ -322,8 +333,8 @@ PanelWindow {
     // even if some future tab's content turns out tiny.
     // Shared with the top strip's bulge (operator round 7) — see
     // Design.dashboardMinWidth.
-    readonly property int drawerMinWidth: Design.dashboardMinWidth
-    readonly property int drawerMinHeight: 420
+    readonly property int drawerMinWidth: AppearanceStyle.homeComputer ? 680 : AppearanceStyle.pixel ? 720 : Design.dashboardMinWidth
+    readonly property int drawerMinHeight: AppearanceStyle.pixel ? (pager.currentIndex === 0 ? 440 : 332) : 420
 
     // Reads whichever tab's Loader is currently active — RESEARCH Pattern 4
     // guarantees exactly one of the four ever holds a live `item` at a time,
@@ -365,9 +376,9 @@ PanelWindow {
     // already reads off `header.width` reactively, so nothing downstream
     // needed a change to follow this resize.
     readonly property real drawerWidth: Math.min(
-        Math.max(280, (screen?.width || Quickshell.screens[0]?.width || drawerMinWidth) - spacingLg * 2),
-        Math.max(drawerMinWidth, activeContentWidth + spacingLg * 2))
-    readonly property real drawerHeight: Math.max(drawerMinHeight, tabBarHeight + activeContentHeight + spacingLg * 2)
+        Math.max(280, (screen?.width || Quickshell.screens[0]?.width || drawerMinWidth) - drawerInset * 2),
+        Math.max(drawerMinWidth, activeContentWidth + drawerInset * 2))
+    readonly property real drawerHeight: Math.max(drawerMinHeight, tabBarHeight + activeContentHeight + drawerInset * 2)
     // No implicitWidth/implicitHeight: the surface takes its extent from the
     // four anchors and never resizes. `panel` carries both size animations.
 
@@ -386,7 +397,7 @@ PanelWindow {
     // `contentColumn` note for the failure it fixes. Any tab may opt in, but
     // only WeatherTab does today — a tab that ignores it keeps the previous
     // fill-the-animating-frame behaviour unchanged.
-    readonly property real settledPaneWidth: drawerWidth - spacingLg * 2
+    readonly property real settledPaneWidth: drawerWidth - drawerInset * 2
 
     // The height counterpart, added by quick task 260818-nwo — the axis
     // WeatherTab.qml's own entrance-jitter note deliberately left tracking
@@ -403,7 +414,7 @@ PanelWindow {
     // `activeContentHeight` -> `drawerHeight` -> this value — never depends
     // on the height handed back to it. Verified by reading every band's
     // height binding before adding this, not assumed from the width case.
-    readonly property real settledPaneHeight: drawerHeight - tabBarHeight - spacingLg * 2
+    readonly property real settledPaneHeight: drawerHeight - tabBarHeight - drawerInset * 2
 
     // Animated on the SAME token pair, triggered by the SAME event
     // (pager.currentIndex changing), as the pager's own highlightMoveDuration
@@ -418,13 +429,19 @@ PanelWindow {
     // still respects what the bar already reserves, so the compositor
     // places the drawer flush below the bar automatically.
     exclusiveZone: 0
-    exclusionMode: ExclusionMode.Normal
+    exclusionMode: shortQuest ? ExclusionMode.Ignore : ExclusionMode.Normal
+    mask: questRail ? questInputMask : null
+    QuestMenuMask {
+        id: questInputMask
+        surface: dashboardWindow
+        rail: dashboardWindow.questRail
+    }
 
     // ── Layer posture (D-42/D-43) — the namespace scheme Phases 15/16
     //    inherit by naming their own surfaces `quickshell-<surface>`. ─────
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-dashboard"
-    WlrLayershell.keyboardFocus: (Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+    WlrLayershell.keyboardFocus: (AppearanceStyle.pixel || AppearanceStyle.paper || Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     // Leave the desktop visible around the drawer.
     color: "transparent"
@@ -490,10 +507,10 @@ PanelWindow {
     // An unrecognised value falls through to the `default:` branch below
     // rather than leaving `sourceComponent` undefined — a hand-edited
     // prefs.json therefore cannot blank a pane.
-    readonly property string dashLayout: Prefs.getValue("dashboard.layout.dash")
+    readonly property string dashLayout: AppearanceStyle.pixel ? "lanes" : Prefs.getValue("dashboard.layout.dash")
     readonly property string performanceLayout: Prefs.getValue("dashboard.layout.performance")
 
-    readonly property int tabBarHeight: 64
+    readonly property int tabBarHeight: shortQuest ? 76 : AppearanceStyle.pixel ? 100 : AppearanceStyle.homeComputer ? 87 : AppearanceStyle.paper ? 114 : 64
     // MD3 primary-tab active-indicator thickness.
     readonly property int tabIndicatorHeight: 3
     readonly property int iconSizeMd: Design.iconSizeMd
@@ -552,6 +569,8 @@ PanelWindow {
     // the runner's own mirrored `armed`) is already false, so `run()` is
     // a no-op — the fence, not a second branch of it.
     function runCascadeForActivePane() {
+        if (AppearanceStyle.pixel || AppearanceStyle.paper)
+            return;
         var item = null;
         if (pager.currentIndex === dashboardWindow.tabIndexDashboard)
             item = dashboardTabLoader.item;
@@ -603,6 +622,7 @@ PanelWindow {
 
     SurfaceFocusGrab {
         surface: dashboardWindow
+        companion: dashboardWindow.paperButton?.paperBar ?? dashboardWindow.questRail
         onDismissed: dashboardWindow._beginDismiss()
     }
 
@@ -630,14 +650,18 @@ PanelWindow {
     // only thing that resizes. Centred in QML rather than by the compositor,
     // so position and size always update in the same frame — the property
     // the compositor could not give us (see the layer-posture note above).
-    Item {
+    PaperScroll {
         id: panel
+        edge: dashboardWindow.fromBottom ? Qt.BottomEdge : Qt.TopEdge
         width: dashboardWindow.drawerWidth
-        height: BarStyle.bottomBar && dashboardWindow.height > 0
+        height: dashboardWindow.height > 0
             ? Math.min(dashboardWindow.drawerHeight, dashboardWindow.height - 8) : dashboardWindow.drawerHeight
-        anchors.horizontalCenter: BarStyle.windows ? undefined : parent.horizontalCenter
+        anchors.horizontalCenter: dashboardWindow.paperButton || BarStyle.windows ? undefined : parent.horizontalCenter
+        anchors.left: dashboardWindow.paperButton ? parent.left : undefined
+        anchors.leftMargin: dashboardWindow.paperButton
+            ? AppearanceStyle.paperPanelLeft(dashboardWindow.paperButton, width, parent.width) : 0
         anchors.right: BarStyle.windows ? parent.right : undefined
-        anchors.bottom: BarStyle.bottomBar ? parent.bottom : undefined
+        anchors.bottom: dashboardWindow.fromBottom ? parent.bottom : undefined
 
         // ── Drop-down entrance, in QML (reported: Super+D slid up from the
         //    bottom) ────────────────────────────────────────────────────────
@@ -667,47 +691,25 @@ PanelWindow {
         }
 
         property bool opened: false
-        property real slideOffset: opened ? 0 : (BarStyle.bottomBar ? height : -height)
-        anchors.bottomMargin: BarStyle.bottomBar ? -slideOffset : 0
-        y: BarStyle.bottomBar ? 0 : slideOffset
-        Behavior on slideOffset {
+        property real revealProgress: opened ? 1 : 0
+        readonly property real displayedProgress: Motion.panelProgress(revealProgress)
+        progress: displayedProgress
+        opacity: scrollEnabled ? 1 : displayedProgress
+        Behavior on revealProgress {
             enabled: Motion.motionEnabled
             NumberAnimation {
-                duration: Motion.spatialInDuration
+                duration: dashboardWindow._dismissing ? Motion.spatialOutDuration : Motion.spatialInDuration
                 easing.type: Easing.BezierSpline
-                easing.bezierCurve: dashboardWindow._dismissing ? Motion.spatialInReverseEasing : Motion.spatialInEasing
+                easing.bezierCurve: dashboardWindow._dismissing ? Motion.spatialOutReverseEasing : Motion.spatialInEasing
             }
         }
-        opacity: opened ? 1 : 0
+
+        readonly property real slideOffset: scrollEnabled ? 0 : Motion.panelOffset(displayedProgress, dashboardWindow.fromBottom ? 1 : -1)
+        anchors.bottomMargin: dashboardWindow.fromBottom ? -slideOffset : 0
+        y: dashboardWindow.fromBottom ? 0 : slideOffset
         Component.onCompleted: {
             dashboardWindow._commitResizeOrigin();
             panel.opened = true;
-        }
-
-        // quick-260821-swp (R-2): "y" is a spatial (position) property — the
-        // panel's own entry/dismiss slide — so it is retargeted onto the
-        // spatial-in/spatial-out pair rather than the effects
-        // emphasized-in/emphasized-out pair every fade in this file keeps.
-        //
-        // OPERATOR ROUND 9 (quick task 260823-9ak): the dismiss branch now
-        // reads the REVERSED entrance pair, not the out pair. Measured, the
-        // out pair was never a mirror of anything — 150ms on a plain
-        // accelerate against a 450ms decelerate-with-overshoot entrance, so
-        // the drawer left three times faster than it arrived and on a
-        // different curve family. `spatialReverse*` is the entrance easing
-        // point-reflected through (0.5, 0.5), i.e. the same shape played
-        // backwards; see Motion.qml's own note for why it is derived from
-        // the in-token rather than authored. The entrance overshoot
-        // consequently surfaces as a brief inward recoil at the START of
-        // the dismiss — that is the reversal, not a defect.
-
-        Behavior on opacity {
-            enabled: Motion.motionEnabled
-            NumberAnimation {
-                duration: Motion.emphasizedInDuration
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: dashboardWindow._dismissing ? Motion.emphasizedInReverseEasing : Motion.emphasizedInEasing
-            }
         }
 
         // clip — MOVED to `content` below (quick task 260823-9ak, Task 2).
@@ -737,9 +739,20 @@ PanelWindow {
             }
         }
 
+    HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer }
+    PaperFrame {
+        anchors.fill: parent
+        visible: AppearanceStyle.paper
+    }
+
+    QuestFrame {
+        anchors.fill: parent
+        visible: AppearanceStyle.pixel
+    }
+
     Loader {
         anchors.fill: parent
-        active: BarStyle.styled
+        active: BarStyle.styled && !AppearanceStyle.pixel
         sourceComponent: BarPlate {
             openEdge: dashboardWindow.spineJoined
         }
@@ -747,13 +760,14 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        visible: !BarStyle.styled
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper && !BarStyle.styled
         radius: Design.popoutCornerRadius
         topLeftRadius: dashboardWindow.pacmanTopRadius
         topRightRadius: dashboardWindow.pacmanTopRadius
         border.width: BarStyle.bottomBar ? 1 : 0
         border.color: Qt.alpha(Colours.onSurface, 0.22)
-        color: BarRoles.popoutFill
+        color: AppearanceStyle.windows && Prefs.getValue("appearance.windowMaterial") !== "liquid-glass"
+            ? Colours.surfaceContainer : BarRoles.popoutFill
 
         Behavior on color {
             enabled: Motion.motionEnabled
@@ -770,7 +784,7 @@ PanelWindow {
         id: dashboardBorderClip
         anchors.fill: parent
         anchors.topMargin: dashboardWindow.pacmanAttached ? Design.attachedCornerRadius : 0
-        visible: !BarStyle.styled && !BarStyle.bottomBar
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.paper && !BarStyle.styled && !BarStyle.bottomBar
         clip: true
 
         GradientBorder {
@@ -797,9 +811,9 @@ PanelWindow {
             edge: "top"
             side: first ? "left" : "right"
             flareRadius: Design.attachedCornerRadius
-            anchors.right: first ? panel.left : undefined
-            anchors.left: first ? undefined : panel.right
-            anchors.top: panel.top
+            anchors.right: first ? parent.left : undefined
+            anchors.left: first ? undefined : parent.right
+            anchors.top: parent.top
             fillColour: BarRoles.popoutFill
             borderWidth: Design.borderWidth
             angle: dashboardGradientBorder.startAngle + dashboardGradientBorder.angle
@@ -850,7 +864,7 @@ PanelWindow {
     Item {
         id: content
         anchors.fill: parent
-        anchors.margins: dashboardWindow.spacingLg
+        anchors.margins: dashboardWindow.drawerInset
         focus: true
 
         // clip — moved here from `panel` (quick task 260823-9ak, Task 2,
@@ -866,7 +880,10 @@ PanelWindow {
         // pager's own clipping byte-identical while unblocking the flares.
         clip: true
 
-        Keys.onEscapePressed: dashboardWindow._beginDismiss()
+        Keys.onEscapePressed: {
+            if (dashboardWindow.questDetailsTab >= 0) dashboardWindow.questDetailsTab = -1;
+            else dashboardWindow._beginDismiss();
+        }
 
         // D-18: arrow keys are keyboard swipes — one spatial model for
         // both inputs — so they route through the same setCurrentIndex
@@ -906,7 +923,7 @@ PanelWindow {
                 // opt-in via `security.showDashboardTab`. Appended LAST
                 // so the four fixed indices above never move.
                 function _syncSecurityTab() {
-                    var want = Prefs.getValue("security.showDashboardTab");
+                    var want = !AppearanceStyle.pixel && Prefs.getValue("security.showDashboardTab");
                     var hasIt = tabModel.count > 4;
                     if (want && !hasIt) {
                         tabModel.append({
@@ -926,9 +943,119 @@ PanelWindow {
                 Component.onCompleted: tabModel._syncSecurityTab()
             }
 
+            PaperTitle {
+                id: paperHeader
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                visible: AppearanceStyle.paper
+                height: visible ? implicitHeight : 0
+                title: "Dashboard"
+                onCloseRequested: dashboardWindow._beginDismiss()
+            }
+            HomeTitle {
+                id: homeHeader
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                visible: AppearanceStyle.homeComputer
+                height: visible ? implicitHeight : 0
+                title: "System Console"
+                glyph: "terminal"
+                closable: true
+                onCloseRequested: dashboardWindow._beginDismiss()
+            }
+
+            QuestTitleBar {
+                id: questHeader
+                visible: AppearanceStyle.pixel
+                height: visible ? (dashboardWindow.shortQuest ? 40 : implicitHeight) : 0
+                anchors { top: parent.top; left: parent.left; right: parent.right }
+                title: "Dashboard"
+                glyph: "quest_journal"
+                onCloseRequested: dashboardWindow._beginDismiss()
+            }
+
+            Rectangle {
+                visible: AppearanceStyle.pixel
+                anchors { left: parent.left; right: parent.right; bottom: questTabs.bottom }
+                height: 1
+                color: AppearanceStyle.questSeam
+            }
+
+            Row {
+                id: questTabs
+                visible: AppearanceStyle.pixel
+                anchors { top: questHeader.bottom; left: parent.left; topMargin: 4 }
+                spacing: 4
+
+                Repeater {
+                    model: AppearanceStyle.pixel ? tabModel : null
+                    delegate: AbstractButton {
+                        id: questTab
+                        required property int index
+                        required property string label
+                        required property string symbol
+                        readonly property bool selected: index === pager.currentIndex
+                        width: Math.min(tabLabel.implicitWidth + 16
+                            + (tabIcon.visible ? tabIcon.implicitWidth + titleLine.spacing : 0),
+                            (header.width - (dashboardWindow.tabCount - 1) * questTabs.spacing
+                                - (questDetails.visible ? questDetails.width + 8 : 0)) / dashboardWindow.tabCount)
+                        height: 32
+                        Accessible.name: index === 0 ? "Activity" : label
+                        Accessible.selected: selected
+                        onClicked: pager.setCurrentIndex(index)
+                        background: ShellTile {
+                            color: questTab.selected ? AppearanceStyle.questFace(AppearanceStyle.questWell, Colours.primary, 0.25)
+                                : questTab.hovered ? AppearanceStyle.questCase : AppearanceStyle.questHeader
+                            accent: questTab.selected || questTab.visualFocus ? Colours.primary : AppearanceStyle.questSeam
+                            Rectangle {
+                                visible: questTab.selected
+                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                anchors.margins: 4
+                                anchors.bottomMargin: 1
+                                height: 2
+                                color: Colours.primary
+                            }
+                        }
+                        contentItem: Item {
+                            Row {
+                                id: titleLine
+                                anchors.centerIn: parent
+                                spacing: 5
+                                ShellText {
+                                    id: tabIcon
+                                    visible: header.width >= 480
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    symbol: questTab.index === 0 ? "quest_journal" : questTab.symbol
+                                    font.pixelSize: 18
+                                    color: questTab.selected ? Colours.primary : Colours.secondary
+                                }
+                                ShellText {
+                                    id: tabLabel
+                                    width: Math.min(implicitWidth, Math.max(0, questTab.width - 12
+                                        - (tabIcon.visible ? tabIcon.width + titleLine.spacing : 0)))
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: questTab.index === 0 ? "Activity" : questTab.label
+                                    font.pixelSize: header.width < 350 ? 12 : Design.fontLabel
+                                    color: questTab.selected ? Colours.primary : Colours.onSurface
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            AtlasButton {
+                id: questDetails
+                visible: AppearanceStyle.pixel && pager.currentIndex > 0 && header.width > 510
+                anchors { right: parent.right; verticalCenter: questTabs.verticalCenter }
+                text: dashboardWindow.questDetailsTab === pager.currentIndex ? "Summary" : "Details"
+                onClicked: dashboardWindow.questDetailsTab = dashboardWindow.questDetailsTab === pager.currentIndex
+                    ? -1 : pager.currentIndex
+            }
+
             TabBar {
                 id: tabBar
+                visible: !AppearanceStyle.pixel
                 anchors.fill: parent
+                anchors.topMargin: questHeader.height + homeHeader.height + paperHeader.height
 
                 // Render-gate regression fix (checkpoint feedback
                 // 2026-07-29): once the frame's width/height became per-tab
@@ -1014,16 +1141,49 @@ PanelWindow {
                         width: header.width / dashboardWindow.tabCount
 
                         // No ripple rectangle paints an untokenised colour.
-                        background: Item {}
+                        background: Rectangle {
+                            visible: AppearanceStyle.paper || AppearanceStyle.homeComputer || AppearanceStyle.windows || AppearanceStyle.mac
+                            anchors.margins: 2
+                            radius: AppearanceStyle.mac ? 14 : 5
+                            color: AppearanceStyle.paper ? "transparent" : tabButtonDelegate.checked ? Colours.secondaryContainer
+                                : tabButtonDelegate.hovered ? Colours.surfaceContainerHighest : "transparent"
+                            border.width: !AppearanceStyle.paper && tabButtonDelegate.visualFocus ? 2 : 0
+                            border.color: Colours.primary
+                            PaperFrame {
+                                anchors.fill: parent
+                                anchors.margins: 3
+                                visible: AppearanceStyle.paper
+                                    && (tabButtonDelegate.checked || tabButtonDelegate.hovered || tabButtonDelegate.visualFocus)
+                                folded: tabButtonDelegate.checked && width >= 55
+                                foldSize: 12
+                                face: tabButtonDelegate.checked ? Colours.secondaryContainer : Colours.surfaceVariant
+                                edge: tabButtonDelegate.visualFocus ? Colours.primary : Colours.outline
+                                stroke: tabButtonDelegate.visualFocus ? 2 : 1
+                            }
+                            HomeBevel {
+                                anchors.fill: parent
+                                visible: AppearanceStyle.homeComputer
+                                face: tabButtonDelegate.checked ? Colours.primaryContainer : Colours.surfaceVariant
+                                inset: tabButtonDelegate.checked
+                                focused: tabButtonDelegate.visualFocus
+                            }
+                        }
 
                         contentItem: Column {
                             spacing: dashboardWindow.spacingXs
 
-                            Text {
-                                id: iconGlyph
+                            HomeIcon {
+                                visible: AppearanceStyle.homeComputer
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: tabButtonDelegate.symbol
-                                font.family: dashboardWindow.symbolFontFamily
+                                glyph: tabButtonDelegate.symbol
+                                width: 19
+                                height: 19
+                            }
+                            ShellText {
+                                id: iconGlyph
+                                visible: !AppearanceStyle.homeComputer
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                symbol: tabButtonDelegate.symbol
                                 font.pixelSize: dashboardWindow.iconSizeMd
                                 // D-25/D-26's outlined-to-filled lit-state
                                 // language, applied to tabs — 14-02-SUMMARY.md
@@ -1043,7 +1203,9 @@ PanelWindow {
                                 // Colour reads the pager, never this
                                 // button's own `checked` state (D-16) — the
                                 // two can never disagree.
-                                color: tabButtonDelegate.index === pager.currentIndex ? Colours.onSurface : Colours.onSurfaceVariant
+                                color: tabButtonDelegate.checked && (AppearanceStyle.windows || AppearanceStyle.mac)
+                                    ? Colours.onSecondaryContainer
+                                    : tabButtonDelegate.index === pager.currentIndex ? Colours.onSurface : Colours.onSurfaceVariant
                                 Behavior on color {
                                     enabled: Motion.motionEnabled
                                     ColorAnimation {
@@ -1054,9 +1216,9 @@ PanelWindow {
                                 }
                             }
 
-                            Text {
+                            ShellText {
                                 anchors.horizontalCenter: parent.horizontalCenter
-                                text: tabButtonDelegate.label
+                                text: AppearanceStyle.homeComputer && tabButtonDelegate.index === 0 ? "System" : tabButtonDelegate.label
                                 font.pixelSize: dashboardWindow.fontLabel
                                 font.weight: dashboardWindow.weightBody
                                 color: tabButtonDelegate.index === pager.currentIndex ? Colours.onSurface : Colours.onSurfaceVariant
@@ -1087,13 +1249,13 @@ PanelWindow {
             // the indicator lag the content it reports.
             Rectangle {
                 id: tabIndicator
-                height: dashboardWindow.tabIndicatorHeight
+                height: AppearanceStyle.pixel ? 0 : dashboardWindow.tabIndicatorHeight
                 // header.width, not tabBar.width — same binding-loop
                 // avoidance rationale as the TabButton width above.
                 width: (header.width / dashboardWindow.tabCount) / 2
                 y: header.height - height
-                topLeftRadius: 4
-                topRightRadius: 4
+                topLeftRadius: AppearanceStyle.controlRadius(4)
+                topRightRadius: AppearanceStyle.controlRadius(4)
                 bottomLeftRadius: 0
                 bottomRightRadius: 0
                 color: dashboardWindow.tabAccent
@@ -1113,6 +1275,7 @@ PanelWindow {
         Connections {
             target: pager
             function onCurrentIndexChanged() {
+                dashboardWindow.questDetailsTab = -1;
                 pageViewport.contentY = 0;
                 tabBar.setCurrentIndex(pager.currentIndex);
                 dashboardWindow.tabSelected(pager.currentIndex);
@@ -1136,7 +1299,7 @@ PanelWindow {
             id: pager
             parent: pageViewport.contentItem
             width: pageViewport.width
-            height: BarStyle.bottomBar ? Math.max(pageViewport.height, dashboardWindow.settledPaneHeight) : pageViewport.height
+            height: Math.max(pageViewport.height, dashboardWindow.settledPaneHeight)
             // Zero spacing so the contentItem's scroll offset maps to the
             // tab index with no correction term (swipeProgress relies on
             // this).
@@ -1178,7 +1341,8 @@ PanelWindow {
                 // as the Performance loader below: the chain ends on the
                 // default so an unrecognised value in a hand-edited
                 // prefs.json cannot blank the pane.
-                sourceComponent: dashboardWindow.dashLayout === "column"
+                sourceComponent: AppearanceStyle.homeComputer ? homeConsoleComponent
+                    : dashboardWindow.dashLayout === "column"
                     ? dashColumnComponent
                     : dashboardWindow.dashLayout === "bento"
                     ? dashBentoComponent
@@ -1192,6 +1356,21 @@ PanelWindow {
             // the tab's own not-yet-assigned property under QML's
             // innermost-scope-wins lookup (the live-reproduced shadowing bug
             // this file's own header records for systemResources).
+            Component {
+                id: homeConsoleComponent
+                HomeSystemPanel {
+                    resources: dashboardWindow.systemResources
+                    player: dashboardWindow.mediaBackend
+                    sound: dashboardWindow.audioBackend
+                    wifi: dashboardWindow.wifiBackend
+                    bluetooth: dashboardWindow.bluetoothBackend
+                    mediaIndex: dashboardWindow.tabIndexMedia
+                    performanceIndex: dashboardWindow.tabIndexPerformance
+                    onTabRequested: index => pager.setCurrentIndex(index)
+                    onPanelRequested: name => dashboardWindow.panelRequested(name)
+                }
+            }
+
             Component {
                 id: dashColumnComponent
 
@@ -1233,6 +1412,7 @@ PanelWindow {
                     bluetoothBackend: dashboardWindow.bluetoothBackend
                     mediaTabIndex: dashboardWindow.tabIndexMedia
                     performanceTabIndex: dashboardWindow.tabIndexPerformance
+                    weatherTabIndex: dashboardWindow.tabIndexWeather
                     onTabRequested: (index) => pager.setCurrentIndex(index)
                     onPanelRequested: (name) => dashboardWindow.panelRequested(name)
                 }
@@ -1259,12 +1439,24 @@ PanelWindow {
                 id: mediaTabLoader
                 active: pager.currentIndex === dashboardWindow.tabIndexMedia
                 asynchronous: false
-                sourceComponent: Component {
-                    MediaTab {
-                        mediaBackend: dashboardWindow.mediaBackend
-                    }
-                }
+                sourceComponent: AppearanceStyle.pixel && dashboardWindow.questDetailsTab !== dashboardWindow.tabIndexMedia
+                    ? questMediaComponent : fullMediaComponent
                 onLoaded: Qt.callLater(dashboardWindow.runCascadeForActivePane)
+            }
+
+            Component {
+                id: questMediaComponent
+                QuestMedia {
+                    backend: dashboardWindow.mediaBackend
+                    audioBackend: dashboardWindow.audioBackend
+                    onDetailsRequested: dashboardWindow.questDetailsTab = dashboardWindow.tabIndexMedia
+                }
+            }
+            Component {
+                id: fullMediaComponent
+                MediaTab {
+                    mediaBackend: dashboardWindow.mediaBackend
+                }
             }
 
             Loader {
@@ -1277,7 +1469,9 @@ PanelWindow {
                 // ends on telemetry rather than on a lookup table so an
                 // unrecognised value in a hand-edited prefs.json falls back
                 // to the default instead of leaving an empty pane.
-                sourceComponent: dashboardWindow.performanceLayout === "dials"
+                sourceComponent: AppearanceStyle.pixel && dashboardWindow.questDetailsTab !== dashboardWindow.tabIndexPerformance
+                    ? questPerformanceComponent
+                    : dashboardWindow.performanceLayout === "dials"
                     ? perfDialsComponent
                     : dashboardWindow.performanceLayout === "arcs"
                     ? perfArcsComponent
@@ -1287,6 +1481,13 @@ PanelWindow {
                 onLoaded: Qt.callLater(dashboardWindow.runCascadeForActivePane)
             }
 
+            Component {
+                id: questPerformanceComponent
+                QuestPerformance {
+                    resources: dashboardWindow.systemResources
+                    onDetailsRequested: dashboardWindow.questDetailsTab = dashboardWindow.tabIndexPerformance
+                }
+            }
             Component {
                 id: perfDialsComponent
 
@@ -1323,14 +1524,24 @@ PanelWindow {
                 id: weatherTabLoader
                 active: pager.currentIndex === dashboardWindow.tabIndexWeather
                 asynchronous: false
-                sourceComponent: Component {
-                    WeatherTab {
-                        weatherBackend: dashboardWindow.weatherBackend
-                        settledPaneWidth: dashboardWindow.settledPaneWidth
-                        settledPaneHeight: dashboardWindow.settledPaneHeight
-                    }
-                }
+                sourceComponent: AppearanceStyle.pixel && dashboardWindow.questDetailsTab !== dashboardWindow.tabIndexWeather
+                    ? questWeatherComponent : fullWeatherComponent
                 onLoaded: Qt.callLater(dashboardWindow.runCascadeForActivePane)
+            }
+            Component {
+                id: questWeatherComponent
+                QuestWeather {
+                    backend: dashboardWindow.weatherBackend
+                    onDetailsRequested: dashboardWindow.questDetailsTab = dashboardWindow.tabIndexWeather
+                }
+            }
+            Component {
+                id: fullWeatherComponent
+                WeatherTab {
+                    weatherBackend: dashboardWindow.weatherBackend
+                    settledPaneWidth: dashboardWindow.settledPaneWidth
+                    settledPaneHeight: dashboardWindow.settledPaneHeight
+                }
             }
 
             // Plate D1 (quick task 260827-np1). `active` also gates on

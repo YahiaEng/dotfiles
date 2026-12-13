@@ -42,6 +42,7 @@ PanelWindow {
     // measured by PopoutTrigger when the panel opens.
     property real triggerCentre: 0
     property bool pinned: false
+    readonly property color questAccent: AppearanceStyle.questAccent(sectionId)
     default property alias body: bodyColumn.data
 
     // ── Task 3 — the four-state body vocabulary, copied from
@@ -209,7 +210,9 @@ PanelWindow {
     readonly property real panelWidth: Math.max(Design.popoutMinWidth, Math.min(Design.popoutMaxWidth, bodyColumn.implicitWidth + Design.spacingMd * 2))
     // Header, body, ONE spacing gap, the foot band, and a final spacing
     // gap below it (Task 3 appends the foot band to this sum).
-    readonly property real panelHeight: Design.popoutHeaderHeight + bodyColumn.implicitHeight + Design.spacingMd + popoutFoot.height + Design.spacingMd
+    readonly property real panelHeight: Math.min(
+        Design.popoutHeaderHeight + bodyViewport.contentHeight + popoutFoot.height + 2 * Design.spacingMd,
+        (screen?.height || 720) - (vertical ? 2 * flareRadius : acrossStart + slabDepth) - 8)
 
     readonly property bool attached: PopoutController.rootAttached
     readonly property int flareRadius: attached ? Design.attachedCornerRadius : 0
@@ -230,7 +233,8 @@ PanelWindow {
         // open flip, which was near enough to simultaneous to not matter.
         // The flip now waits for the settle, so leaving the cascade behind
         // would play the first band's fade while the panel is still off-view.
-        popoutWindow.entranceCascade.run();
+        if (!AppearanceStyle.pixel)
+            popoutWindow.entranceCascade.run();
         Qt.callLater(function () {
             if (!popoutWindow._dismissing)
                 popoutWindow.opened = true;
@@ -270,7 +274,8 @@ PanelWindow {
         id: popoutInput
         x: spawnClip.x + Math.max(0, panel.x)
         y: spawnClip.y + Math.max(0, panel.y)
-        width: Math.max(0, Math.min(spawnClip.width, panel.x + panel.width) - Math.max(0, panel.x))
+        width: AppearanceStyle.pixel && !popoutWindow.opened ? 0
+            : Math.max(0, Math.min(spawnClip.width, panel.x + panel.width) - Math.max(0, panel.x))
         height: Math.max(0, Math.min(spawnClip.height, panel.y + panel.height) - Math.max(0, panel.y))
     }
 
@@ -280,17 +285,26 @@ PanelWindow {
         width: popoutWindow.panelWidth + (popoutWindow.vertical ? 0 : 2 * popoutWindow.flareRadius)
         height: popoutWindow.panelHeight + (popoutWindow.vertical ? 2 * popoutWindow.flareRadius : 0)
         clip: true
+        opacity: !AppearanceStyle.pixel || popoutWindow.opened ? 1 : 0
+        Behavior on opacity {
+            enabled: AppearanceStyle.pixel && Motion.motionEnabled && popoutWindow._armed
+            NumberAnimation {
+                duration: Motion.emphasizedInDuration
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: popoutWindow._dismissing ? Motion.emphasizedInReverseEasing : Motion.emphasizedInEasing
+            }
+        }
 
     Item {
         id: panel
         width: popoutWindow.panelWidth
         height: popoutWindow.panelHeight
         x: popoutWindow.vertical
-            ? (popoutWindow.opened ? 0 : width)
+            ? (popoutWindow.opened ? 0 : AppearanceStyle.pixel ? 8 : width)
             : popoutWindow.flareRadius
         y: popoutWindow.vertical
             ? popoutWindow.flareRadius
-            : (popoutWindow.opened ? 0 : -height)
+            : (popoutWindow.opened ? 0 : AppearanceStyle.pixel ? -8 : -height)
 
         Behavior on x {
             enabled: Motion.motionEnabled && popoutWindow._armed
@@ -316,7 +330,7 @@ PanelWindow {
     Rectangle {
         id: popoutBackground
         anchors.fill: panel
-        visible: !BarStyle.styled
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !BarStyle.styled
         // Uniform on all four corners while UNATTACHED — the original
         // reasoning, still true then: the surface floats clear of every
         // screen edge and has none to sit flush against.
@@ -368,7 +382,7 @@ PanelWindow {
     Item {
         id: popoutBorderClip
         anchors.fill: panel
-        visible: !BarStyle.styled
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !BarStyle.styled
         anchors.rightMargin: popoutWindow.vertical ? popoutWindow.flareRadius : 0
         anchors.topMargin: popoutWindow.vertical ? 0 : popoutWindow.flareRadius
         clip: true
@@ -390,9 +404,17 @@ PanelWindow {
         }
     }
 
+    HomeBevel { anchors.fill: panel; visible: AppearanceStyle.homeComputer; face: Colours.surfaceContainerHigh }
+
+    QuestFrame {
+        anchors.fill: panel
+        visible: AppearanceStyle.pixel
+        accent: popoutWindow.questAccent
+    }
+
     Loader {
         anchors.fill: panel
-        active: BarStyle.styled
+        active: BarStyle.styled && !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
         sourceComponent: BarPlate {
             vertical: popoutWindow.vertical
             corners: BarShape.corners(BarStyle.shape, popoutWindow.hostPlate?.part ?? "full")
@@ -445,22 +467,43 @@ PanelWindow {
             anchors.right: parent.right
             height: Design.popoutHeaderHeight
 
+            HomeTitle {
+                visible: AppearanceStyle.homeComputer
+                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 5 }
+                height: implicitHeight
+                title: popoutWindow.popoutTitle
+                glyph: popoutWindow.popoutGlyph
+                closable: true
+                onCloseRequested: popoutWindow.handleEscape()
+            }
+
+            QuestTitleBar {
+                visible: AppearanceStyle.pixel
+                anchors.fill: parent
+                anchors.margins: 3
+                title: popoutWindow.popoutTitle
+                glyph: popoutWindow.popoutGlyph
+                accent: popoutWindow.questAccent
+                onCloseRequested: popoutWindow.handleEscape()
+            }
+
             Row {
+                visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
                 anchors.left: parent.left
                 anchors.leftMargin: Design.spacingMd
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Design.spacingSm
 
                 ShellText {
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: Design.iconSizeMd
-                    text: BarStyle.glyph(popoutWindow.sectionId === "resources" ? "cpu" : popoutWindow.sectionId,
+                    symbol: BarStyle.glyph(popoutWindow.sectionId === "resources" ? "cpu" : popoutWindow.sectionId,
                         popoutWindow.popoutGlyph)
                     textFormat: Text.PlainText
                     color: BarRoles.popoutFg
                 }
                 ShellText {
                     text: popoutWindow.popoutTitle
+                    fontRole: "heading"
                     font.pixelSize: Design.fontHeading
                     font.weight: Design.weightEmphasis
                     textFormat: Text.PlainText
@@ -476,19 +519,47 @@ PanelWindow {
         //    (that would be circular) — a glance surface's content is
         //    bounded by construction, so this never needs to grow past
         //    Design.popoutMaxWidth. ───────────────────────────────────
-        Column {
-            id: bodyColumn
-            transformOrigin: popoutWindow.vertical ? Item.Right : Item.Top
-            scale: popoutWindow.opened ? 1 : 0.94
-            Behavior on scale {
-                enabled: Motion.motionEnabled && popoutWindow._armed
-                NumberAnimation { duration: Motion.spatialInDuration; easing.type: Easing.OutCubic }
-            }
+        ShellTile {
+            visible: AppearanceStyle.pixel
+            anchors.fill: bodyViewport
+            anchors.leftMargin: -5
+            anchors.rightMargin: -5
+            anchors.bottomMargin: -3
+            color: AppearanceStyle.questWell
+            accent: AppearanceStyle.questSeam
+        }
+        HomeBevel {
+            anchors.fill: bodyViewport
+            anchors.margins: -5
+            visible: AppearanceStyle.homeComputer
+            face: Colours.surface
+            inset: true
+        }
+        Flickable {
+            id: bodyViewport
             anchors.top: popoutHeader.bottom
+            anchors.bottom: popoutFoot.top
+            anchors.bottomMargin: Design.spacingMd
             anchors.left: parent.left
             anchors.leftMargin: Design.spacingMd
-            width: Design.popoutMaxWidth - Design.spacingMd * 2
-            spacing: Design.spacingMd
+            width: AppearanceStyle.pixel
+                ? Math.min(bodyColumn.width, panel.width - Design.spacingMd * 2) : bodyColumn.width
+            contentHeight: Math.max(bodyColumn.implicitHeight, statePlaceholder.visible ? statePlaceholder.implicitHeight : 0)
+            interactive: contentHeight > height
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ScrollBar { policy: bodyViewport.interactive ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff }
+            Column {
+                id: bodyColumn
+                transformOrigin: popoutWindow.vertical ? Item.Right : Item.Top
+                scale: AppearanceStyle.pixel || popoutWindow.opened ? 1 : 0.94
+                Behavior on scale {
+                    enabled: Motion.motionEnabled && popoutWindow._armed
+                    NumberAnimation { duration: Motion.spatialInDuration; easing.type: Easing.OutCubic }
+                }
+                width: Design.popoutMaxWidth - Design.spacingMd * 2
+                spacing: Design.spacingMd
+            }
         }
 
         // ── Task 3 — the frame-owned state placeholder. Anchored to the
@@ -500,7 +571,8 @@ PanelWindow {
         //    one line, never a blank body. ─────────────────────────────
         Column {
             id: statePlaceholder
-            anchors.centerIn: bodyColumn
+            anchors.centerIn: bodyViewport
+            width: AppearanceStyle.pixel ? Math.max(0, bodyViewport.width - 16) : implicitWidth
             visible: popoutWindow.bodyState !== "populated"
             spacing: Design.spacingSm
 
@@ -513,8 +585,7 @@ PanelWindow {
 
             ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: statePlaceholder._glyph
-                font.family: Design.symbolFontFamily
+                symbol: statePlaceholder._glyph
                 font.pixelSize: Design.iconSizeMd
                 textFormat: Text.PlainText
                 color: popoutWindow.stateColour(popoutWindow.bodyState)
@@ -522,6 +593,9 @@ PanelWindow {
             ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: statePlaceholder._text
+                width: AppearanceStyle.pixel ? statePlaceholder.width : implicitWidth
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: AppearanceStyle.pixel ? Text.Wrap : Text.NoWrap
                 font.pixelSize: Design.fontBody
                 textFormat: Text.PlainText
                 color: popoutWindow.stateColour(popoutWindow.bodyState)
@@ -540,8 +614,8 @@ PanelWindow {
         // the frame's inner width.
         Item {
             id: popoutFoot
-            anchors.top: bodyColumn.bottom
-            anchors.topMargin: Design.spacingMd
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Design.spacingMd
             anchors.left: parent.left
             anchors.leftMargin: Design.spacingMd
             anchors.right: parent.right
@@ -550,7 +624,7 @@ PanelWindow {
 
             readonly property real disabledOpacity: 0.38
 
-            Rectangle {
+            ShellTile {
                 id: wayfindingPill
                 // Was label-width-driven; now a fixed pill sized off the
                 // glyph it holds, so all seven popouts show an identically
@@ -560,7 +634,8 @@ PanelWindow {
                 height: parent.height
                 anchors.horizontalCenter: parent.horizontalCenter
                 radius: height / 2
-                color: BarRoles.popoutSurfaceVariant
+                color: AppearanceStyle.pixel ? AppearanceStyle.questHeader : BarRoles.popoutSurfaceVariant
+                accent: AppearanceStyle.pixel ? popoutWindow.questAccent : Colours.outline
                 opacity: popoutWindow.wayfindingAvailable ? 1 : popoutFoot.disabledOpacity
 
                 ShellText {
@@ -575,8 +650,7 @@ PanelWindow {
                     // this site is now the ONLY thing in the foot, so that
                     // failure would leave the word "more_horiz" sitting in
                     // every popout.
-                    text: "more_horiz"
-                    font.family: Design.symbolFontFamily
+                    symbol: "more_horiz"
                     font.pixelSize: Design.iconSizeMd
                     textFormat: Text.PlainText
                     color: BarRoles.capsuleFg

@@ -1,0 +1,63 @@
+{
+  "fonts": [
+    {
+      "id": "quest",
+      "src": [
+        {
+          "path": "./quest-display.ttf",
+          "format": "truetype"
+        }
+      ]
+    }
+  ],
+  "iconDefinitions": {
+    "files": {
+      "fontCharacter": "\ue000"
+    },
+    "search": {
+      "fontCharacter": "\ue001"
+    },
+    "gear": {
+      "fontCharacter": "\ue002"
+    },
+    "terminal": {
+      "fontCharacter": "\ue003"
+    },
+    "bell": {
+      "fontCharacter": "\ue004"
+    },
+    "play": {
+      "fontCharacter": "\ue005"
+    },
+    "home": {
+      "fontCharacter": "\ue006"
+    },
+    "star": {
+      "fontCharacter": "\ue007"
+    },
+    "heart": {
+      "fontCharacter": "\ue008"
+    },
+    "chevron-right": {
+      "fontCharacter": "\ue009"
+    },
+    "check": {
+      "fontCharacter": "\ue00a"
+    },
+    "close": {
+      "fontCharacter": "\ue00b"
+    },
+    "folder": {
+      "fontCharacter": "\ue00c"
+    },
+    "extensions": {
+      "fontCharacter": "\ue00d"
+    },
+    "source-control": {
+      "fontCharacter": "\ue00e"
+    },
+    "debug-alt": {
+      "fontCharacter": "\ue00f"
+    }
+  }
+}

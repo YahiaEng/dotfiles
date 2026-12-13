@@ -3,6 +3,7 @@
 // plus a flickable body, matching PanelDialog.qml's own header+Flickable
 // shape rather than inventing a second frame idiom in this shell.
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import ".."
 import "../../"
@@ -14,6 +15,12 @@ Item {
     required property string title
     required property SettingsState sState
     default property alias contentChild: bodyColumn.data
+    readonly property var sections: bodyColumn.children.filter(item => item.settingsSection && item.visible && item.title.length > 0)
+
+    function jumpToSection(section) {
+        const y = section.mapToItem(bodyFlick.contentItem, 0, 0).y;
+        bodyFlick.contentY = Math.min(y, Math.max(0, bodyFlick.contentHeight - bodyFlick.height));
+    }
 
     // Sub-page marker (quick task 260825-wj2 Task 1, D-2) — set true only
     // by a page instantiated as `pages[1..N]` inside a StackPage. Shows the
@@ -65,17 +72,32 @@ Item {
     // sits beside the title without a second anchored block (which would
     // need its own contentInset math to stay aligned with the rows below).
     readonly property var page: PageRegistry.pages[sState.currentPageIdx]
-    readonly property bool showWallpaper: !isSubPage && page?.category === "appearance"
+    readonly property bool showWallpaper: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper && wallpaper.status === Image.Ready
     Rectangle {
         id: banner
         anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: root.showWallpaper ? Math.min(158, Math.round(root.height * 0.24)) : 85
-        color: Colours.surfaceContainerHigh
+        height: AppearanceStyle.paper ? 77 : AppearanceStyle.homeComputer ? 70 : AppearanceStyle.pixel ? 63 : 76
+        color: AppearanceStyle.paper ? "transparent" : Colours.surfaceContainerHigh
         clip: true
+        PaperFrame {
+            anchors.fill: parent
+            visible: AppearanceStyle.paper
+            folded: true
+            foldSize: 20
+            face: Colours.surfaceVariant
+        }
+        HomeBevel {
+            anchors.fill: parent
+            anchors.margins: 4
+            visible: AppearanceStyle.homeComputer
+            face: Colours.secondaryContainer
+            inset: true
+        }
         Image {
             anchors.fill: parent
+            id: wallpaper
             visible: root.showWallpaper
-            source: visible ? "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg" : ""
+            source: "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg"
             asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize.width: 1080
         }
         Rectangle {
@@ -84,15 +106,17 @@ Item {
             gradient: Gradient {
                 orientation: Gradient.Horizontal
                 GradientStop { position: 0; color: "#e5181920" }
-                GradientStop { position: 0.68; color: "#67181920" }
+                GradientStop { position: 0.68; color: "#bd181920" }
                 GradientStop { position: 1; color: "#25181920" }
             }
         }
         ShellText {
-            x: Design.panelPadding + root.contentInset
+            x: Design.panelPadding + root.contentInset + (AppearanceStyle.homeComputer ? 44 : 0)
+            visible: !AppearanceStyle.homeComputer || !root.isSubPage
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: 50
-            text: PageRegistry.categoryLabels[root.page?.category] || ""
+            anchors.bottomMargin: AppearanceStyle.paper ? 55 : AppearanceStyle.homeComputer ? 44 : 50
+            text: PageRegistry.categoryLabels[PageRegistry.groupFor(root.sState.currentPageIdx)] || ""
+            fontRole: "heading"
             font.pixelSize: 12; font.weight: Font.DemiBold
             color: root.showWallpaper ? "#f1ebec" : Colours.onSurfaceVariant
         }
@@ -116,53 +140,115 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             active: root.isSubPage
             visible: active
-            sourceComponent: Item {
+            sourceComponent: AtlasButton {
                 id: backButton
                 implicitWidth: Design.settingsIconSize + Design.spacingSm * 2
-                implicitHeight: Design.settingsIconSize + Design.spacingSm * 2
-
-                Rectangle {
-                    anchors.fill: parent
+                implicitHeight: implicitWidth
+                Accessible.name: "Back"
+                onClicked: root.sState.closeSubPage()
+                Keys.onReturnPressed: click()
+                background: Rectangle {
                     radius: height / 2
-                    color: "transparent"
-                    border.width: 2
-                    border.color: (backHover.hovered) ? Colours.primary : Qt.alpha(Colours.primary, 0)
-
-                    Behavior on border.color {
-                        enabled: Motion.motionEnabled
-                        ColorAnimation {
-                            duration: Motion.colourDuration
-                            easing.type: Easing.BezierSpline
-                            easing.bezierCurve: Motion.colourEasing
-                        }
-                    }
+                    color: root.showWallpaper ? "#80181920" : Colours.surfaceContainerHigh
+                    border.width: backButton.hovered || backButton.visualFocus ? 2 : 0
+                    border.color: root.showWallpaper ? "white" : Colours.primary
                 }
-
-                ShellText {
-                    anchors.centerIn: parent
-                    font.family: Design.symbolFontFamily
+                contentItem: ShellText {
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                     font.pixelSize: Design.settingsIconSize
-                    text: "arrow_back"
-                    color: Colours.onSurface
-                }
-
-                HoverHandler {
-                    id: backHover
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.sState.closeSubPage()
+                    symbol: "arrow_back"
+                    color: root.showWallpaper ? "white" : Colours.onSurface
                 }
             }
         }
 
+        HomeIcon {
+            id: pageIcon
+            visible: AppearanceStyle.homeComputer && !root.isSubPage
+            glyph: root.page?.icon || "settings"
+            width: 34
+            height: width
+        }
         ShellText {
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, headerColumn.width - (backLoader.active ? backLoader.width + headerColumn.spacing : 0)
+                - (pageIcon.visible ? pageIcon.width + headerColumn.spacing : 0)
+                - (sectionButton.visible ? sectionButton.width + headerColumn.spacing : 0))
+            elide: Text.ElideRight
             text: root.title
-            font.pixelSize: 28
+            fontRole: "heading"
+            font.pixelSize: AppearanceStyle.paper ? 37 : AppearanceStyle.homeComputer ? 25 : 28
             font.weight: Design.weightEmphasis
             color: root.showWallpaper ? "#ffffff" : Colours.onSurface
+        }
+        AtlasButton {
+            id: sectionButton
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.sections.length >= 2 && bodyFlick.contentHeight > bodyFlick.height
+            text: root.width >= 480 ? "Sections" : ""
+            Accessible.name: "Jump to section"
+            implicitWidth: Math.max(36, implicitContentWidth + leftPadding + rightPadding)
+            implicitHeight: Math.max(32, implicitContentHeight + topPadding + bottomPadding)
+            contentItem: Item {
+                implicitWidth: sectionLabel.implicitWidth
+                implicitHeight: sectionLabel.implicitHeight
+
+                Row {
+                    id: sectionLabel
+                    anchors.centerIn: parent
+                    spacing: 5
+                    ShellText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        symbol: "toc"
+                        font.pixelSize: 18
+                        color: Colours.onSurface
+                    }
+                    ShellText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: sectionButton.text.length > 0
+                        text: sectionButton.text
+                        color: Colours.onSurface
+                    }
+                }
+            }
+            onClicked: sectionMenu.open()
+            Keys.onReturnPressed: click()
+
+            AtlasMenu {
+                id: sectionMenu
+                margins: Design.spacingXs
+                width: Math.min(252, root.width - 2 * Design.spacingXs)
+                x: sectionButton.width - width
+                y: sectionButton.height + Design.spacingXs
+
+                background: Rectangle {
+                    radius: AppearanceStyle.controlRadius(10)
+                    color: Colours.surfaceVariant
+                    border.width: 1
+                    border.color: Colours.outline
+                }
+
+                Repeater {
+                    model: root.sections
+                    MenuItem {
+                        id: entry
+                        required property var modelData
+                        text: modelData.title
+                        implicitHeight: 34
+                        onTriggered: root.jumpToSection(modelData)
+                        contentItem: ShellText {
+                            text: entry.text
+                            color: Colours.onSurface
+                            verticalAlignment: Text.AlignVCenter
+                            elide: Text.ElideRight
+                        }
+                        background: Rectangle {
+                            color: entry.highlighted ? Colours.secondaryContainer : "transparent"
+                        }
+                    }
+                }
+            }
         }
     }
 

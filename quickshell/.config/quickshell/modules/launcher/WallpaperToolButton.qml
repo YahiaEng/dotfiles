@@ -20,10 +20,9 @@ Rectangle {
 
     ShellText {
         anchors.centerIn: parent
-        font.family: Design.symbolFontFamily
         font.pixelSize: 18
         color: Colours.onSurface
-        text: button.glyph
+        symbol: button.glyph
     }
 
     HoverHandler { id: hover }

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# Clear the soft block on the requested BlueZ controller only.
+set -eu
+controller=${1:-}
+[[ $controller =~ ^hci[0-9]+$ ]] || exit 1
+for radio in "/sys/class/bluetooth/$controller"/rfkill*; do
+    [[ -r $radio/hard ]] || continue
+    [[ $(<"$radio/hard") == 0 ]] || exit 2
+    rfkill unblock "${radio##*rfkill}" || exit 1
+done
+
+# BlueZ receives the kernel change asynchronously.
+for attempt in {1..12}; do
+    if busctl --system set-property org.bluez "/org/bluez/$controller" org.bluez.Adapter1 Powered b true; then
+        exit 0
+    fi
+    sleep 0.15
+done
+exit 1

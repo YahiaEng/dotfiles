@@ -91,7 +91,7 @@ Item {
     // Local, non-hoisted constant — QuickToggles.qml's own `chipRadius`
     // precedent (16-UI-SPEC.md's Spacing Scale "Exceptions" note). No other
     // consumer needs a tile-scaled radius yet.
-    readonly property int tileRadius: 12
+    readonly property int tileRadius: AppearanceStyle.pixel ? 3 : 12
 
     // Whether this slot has anything to show — drives the background fill
     // split and the empty-state visibility. A single source of truth so the
@@ -230,7 +230,7 @@ Item {
     Image {
         anchors.fill: parent
         anchors.margins: 4
-        visible: BarStyle.bottomBar && !root.isScratchpad && !root.dropTargetActive
+        visible: (AppearanceStyle.pixel || BarStyle.bottomBar) && !root.isScratchpad && !root.dropTargetActive
         source: visible ? "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg" : ""
         sourceSize.width: 240
         asynchronous: true
@@ -240,7 +240,7 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: BarStyle.styled
+        active: BarStyle.styled && !AppearanceStyle.pixel
         sourceComponent: BarPlate {
             fill: root.dropTargetActive ? Colours.primary : BarRoles.shapeSurface
             rim: root.keyboardSelected ? Colours.secondary
@@ -249,6 +249,8 @@ Item {
                 : (root.isFocusedWorkspace ? Design.borderWidth : 1)
         }
     }
+
+    PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: root.dropTargetActive ? Colours.primaryContainer : "transparent"; light: root.keyboardSelected ? Colours.secondary : Colours.outline }
 
     // Whole-tile click target BEHIND the thumbnails (D-16-20's "click a
     // tile's empty area focuses the workspace" meaning). Declared before
@@ -318,10 +320,9 @@ Item {
         width: emptyGlyph.implicitWidth
         height: emptyGlyph.implicitHeight
 
-        Text {
+        ShellText {
             id: emptyGlyph
-            text: root.isScratchpad ? "inventory_2" : "apps"
-            font.family: Design.symbolFontFamily
+            symbol: root.isScratchpad ? "inventory_2" : "apps"
             font.pixelSize: Design.iconSizeMd
             color: Colours.onSurfaceVariant
         }
@@ -358,14 +359,14 @@ Item {
     Rectangle {
         id: identityPill
         anchors {
-            top: BarStyle.bottomBar ? undefined : parent.top
-            bottom: BarStyle.bottomBar ? parent.bottom : undefined
+            top: AppearanceStyle.pixel || BarStyle.bottomBar ? undefined : parent.top
+            bottom: AppearanceStyle.pixel || BarStyle.bottomBar ? parent.bottom : undefined
             left: parent.left
             margins: BarStyle.bottomBar ? 4 : Design.spacingSm
         }
         width: identityLabel.implicitWidth + Design.spacingXs * 2
         height: identityLabel.implicitHeight + Design.spacingXs * 2
-        radius: height / 2
+        radius: AppearanceStyle.controlRadius(height / 2)
         color: Qt.rgba(root.pillBase.r, root.pillBase.g, root.pillBase.b, root.pillOpacity)
         // Hairline, not Design.borderWidth (3) — this is a chip outline
         // holding a shape, not a structural tile edge, and at 3px it would
@@ -373,12 +374,12 @@ Item {
         border.width: 1
         border.color: Colours.outline
 
-        Text {
+        ShellText {
             id: identityLabel
             anchors.centerIn: parent
             text: BarStyle.bottomBar ? (root.isScratchpad ? "Scratchpad" : (BarStyle.mac ? "Space " : "Desktop ") + root.slotLabel) : (root.isScratchpad ? "inventory_2" : root.slotLabel)
-            font.family: root.isScratchpad && !BarStyle.bottomBar ? Design.symbolFontFamily : Qt.application.font.family
-            font.pixelSize: BarStyle.bottomBar ? 11 : Design.fontHeading
+            font.family: root.isScratchpad && !BarStyle.bottomBar ? Design.symbolFontFamily : AppearanceStyle.bodyFamily
+            font.pixelSize: AppearanceStyle.pixel || BarStyle.bottomBar ? Design.fontLabel : Design.fontHeading
             font.weight: Design.weightEmphasis
             color: Colours.onSurface
         }
@@ -538,7 +539,7 @@ Item {
         radius: height / 2
         color: Colours.surfaceVariant
 
-        Text {
+        ShellText {
             id: badgeLabel
             anchors.centerIn: parent
             width: Math.min(implicitWidth, root.width / 3)

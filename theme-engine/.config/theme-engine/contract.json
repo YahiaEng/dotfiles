@@ -93,12 +93,25 @@
     "mode"
   ],
   "presence_only_files": [
+    "appearance.json",
     "kitty-font.conf",
+    "foot-appearance.ini",
+    "ui-font",
+    "mono-font",
+    "fonts.conf",
     "niri.kdl",
+    "cursor.env",
+    "cursor.json",
+    "niri-cursor.kdl",
+    "mango-cursor.conf",
+    "umbriel-cursor.toml",
     "mango-motion.conf",
     "umbriel-motion.toml",
+    "umbriel-workspace.glsl",
     "starship.toml",
-    "starship-prompt.toml"
+    "starship-prompt.toml",
+    "luciole-colors.toml",
+    "luciole-icons.json"
   ],
   "engine_owned_files": [
     "logs",
@@ -115,7 +128,6 @@
     "news-sources.json",
     "news-cache.json",
     "wallpaper-frames",
-    "fastfetch",
     "fastfetch-logo"
   ]
 }

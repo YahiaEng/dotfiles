@@ -72,6 +72,7 @@ import "../dashboard"
 
 BarCapsule {
     id: root
+    signal quickSettingsRequested()
 
     capsuleId: "mediaConnectivity"
 
@@ -92,7 +93,7 @@ BarCapsule {
     // closes that gap: with zero internal padding to add, this capsule's
     // contentGap alone must equal the OTHER capsule's already-16px effective
     // pitch, not merely match its raw contentGap number.
-    contentGap: Design.spacingMd
+    contentGap: AppearanceStyle.pixel ? AppearanceStyle.questHudGap : Design.spacingMd
 
     // ── The one reusable readout element — same visual language as
     //    SystemCapsule.qml's own Readout: glyph + Design.spacingXs gap +
@@ -111,6 +112,7 @@ BarCapsule {
         id: readoutItem
 
         property string glyph: ""
+        property string questSymbol: ""
         // Phase 18.1 GATE-02 item (d) addition: the volume/network/
         // bluetooth drawer glyphs below are literal Nerd Font codepoints
         // (config-athena.jsonc's own glyph set), not Material Symbols
@@ -166,7 +168,7 @@ BarCapsule {
         // detected for property implicitWidth", so it was reverted — a loop is
         // worse than 3px. The real fix is for the value Text to reserve its width
         // through a property the Grid can see without a cycle.
-        implicitWidth: entryGrid.implicitWidth
+        implicitWidth: AppearanceStyle.pixel ? AppearanceStyle.questHudCell : entryGrid.implicitWidth
         implicitHeight: entryGrid.implicitHeight
 
         TextMetrics {
@@ -203,6 +205,7 @@ BarCapsule {
 
         Grid {
             id: entryGrid
+            x: AppearanceStyle.pixel ? (readoutItem.width - implicitWidth) / 2 : 0
             rows: readoutItem.vertical ? -1 : 1
             columns: readoutItem.vertical ? 1 : -1
             spacing: Design.spacingXs
@@ -218,9 +221,11 @@ BarCapsule {
             verticalItemAlignment: Grid.AlignVCenter
 
             ShellText {
-                font.family: readoutItem.glyphFontFamily
+                symbol: AppearanceStyle.pixel ? (readoutItem.questSymbol ||
+                    (readoutItem.glyphFontFamily === Design.symbolFontFamily ? readoutItem.glyph : "")) : ""
+                font.family: symbol ? (pixelGlyph ? AppearanceStyle.pixelIconFamily : Design.symbolFontFamily) : readoutItem.glyphFontFamily
                 font.pixelSize: Design.barGlyphSize
-                text: readoutItem.glyph
+                text: symbol ? (pixelGlyph || symbol) : readoutItem.glyph
                 color: readoutItem.glyphColour
             }
 
@@ -365,7 +370,7 @@ BarCapsule {
         // condition it already carried. Same single resolution point and the
         // same shape SystemCapsule.qml:400-451 and ClockActionsCapsule.qml:97
         // already use — never a second re-derivation at the call site.
-        visible: BarEntryModel.entryVisible("media") && (root.mediaBackend ? root.mediaBackend.hasPlayer : false)
+        visible: !AppearanceStyle.pixel && BarEntryModel.entryVisible("media") && (root.mediaBackend ? root.mediaBackend.hasPlayer : false)
         sectionId: "media"
         popoutComponent: Component {
             MediaPopout {
@@ -874,9 +879,11 @@ BarCapsule {
 
                 ShellText {
                     anchors.centerIn: parent
-                    font.family: root.drawerGlyphFontFamily
+                    readonly property bool muted: root.audioBackend?.inputMuted ?? false
+                    symbol: AppearanceStyle.pixel ? (muted ? "mic_off" : "mic") : ""
+                    font.family: pixelGlyph ? AppearanceStyle.pixelIconFamily : root.drawerGlyphFontFamily
                     font.pixelSize: Design.barGlyphSize
-                    text: (root.audioBackend && root.audioBackend.inputMuted) ? "\u{f131}" : "\u{f130}"
+                    text: pixelGlyph || (muted ? "\u{f131}" : "\u{f130}")
                     color: audioMicMouseArea.containsMouse ? BarRoles.accent : root.contentColour
 
                     Behavior on color {
@@ -925,6 +932,8 @@ BarCapsule {
     //    "{icon}" (config-athena.jsonc:306), never a percentage badge.
     PopoutTrigger {
         id: audioPopoutTrigger
+        useQuickSettings: AppearanceStyle.pixel
+        onQuickSettingsRequested: root.quickSettingsRequested()
         visible: BarEntryModel.entryVisible("audio")
         sectionId: "audio"
         popoutComponent: Component {
@@ -935,6 +944,7 @@ BarCapsule {
 
         Readout {
             id: audioReadout
+            questSymbol: root.audioMuted ? "volume_off" : "volume_up"
             readonly property bool styledAudio: BarStyle.styled && !root.audioMuted
             glyph: styledAudio ? BarStyle.glyph("audio", root.audioGlyph) : root.audioGlyph
             glyphFontFamily: styledAudio ? Design.symbolFontFamily : root.drawerGlyphFontFamily
@@ -1026,7 +1036,7 @@ BarCapsule {
     // that looks live but cannot act.
     Readout {
         id: brightnessReadout
-        visible: BarEntryModel.entryVisible("brightness") && BrightnessBackend.present
+        visible: !AppearanceStyle.pixel && BarEntryModel.entryVisible("brightness") && BrightnessBackend.present
         glyph: "brightness_medium"
         maxValueText: "100%"
         populated: true
@@ -1204,7 +1214,7 @@ BarCapsule {
         // Rides the "bluetooth" entry: this host exists solely to reveal
         // bluetoothPopoutTrigger on hover, and its own extent is literally
         // `bluetoothPopoutTrigger.implicitWidth` (connectionsStripExtent).
-        visible: BarEntryModel.entryVisible("bluetooth")
+        visible: !AppearanceStyle.pixel && BarEntryModel.entryVisible("bluetooth")
         clip: true
         width: root.vertical ? root.drawerCellPitch : (root.connectionsDrawerExpanded ? root.connectionsStripExtent : 0)
         // Same fix and same reasoning as audioStripHost's own comment above
@@ -1312,6 +1322,7 @@ BarCapsule {
 
                 Readout {
                     glyph: root.bluetoothGlyph
+                    questSymbol: root.bluetoothBackend?.powered ? "bluetooth" : "bluetooth_disabled"
                     glyphFontFamily: root.drawerGlyphFontFamily
                     showValue: false
                 }
@@ -1379,6 +1390,8 @@ BarCapsule {
     //    unchanged. ───────────────────────────────────────────────────
     PopoutTrigger {
         id: wifiPopoutTrigger
+        useQuickSettings: AppearanceStyle.pixel
+        onQuickSettingsRequested: root.quickSettingsRequested()
         visible: BarEntryModel.entryVisible("network")
         sectionId: "wifi"
         popoutComponent: Component {
@@ -1390,11 +1403,16 @@ BarCapsule {
         Readout {
             readonly property bool styledWifi: BarStyle.styled && (root.wifiDeviceConnected
                 || (WindowsConnectivity.enabled && WindowsConnectivity.wifi?.state === "connected"))
+            readonly property bool radioEnabled: WindowsConnectivity.enabled && !root.wifiDevice
+                ? ["on", "connected"].includes(WindowsConnectivity.wifi?.state)
+                : root.wifiHwEnabled && root.wifiEnabled
+            questSymbol: radioEnabled ? "wifi" : "wifi_off"
             glyph: styledWifi ? BarStyle.glyph("wifi", root.networkGlyph) : root.networkGlyph
             glyphFontFamily: styledWifi ? Design.symbolFontFamily : root.drawerGlyphFontFamily
             glyphColour: {
                 if (!styledWifi)
-                    return errored ? BarRoles.danger : root.contentColour;
+                    return AppearanceStyle.pixel ? Colours.outline
+                        : errored ? BarRoles.danger : root.contentColour;
                 const net = root.wifiCurrentNetwork ?? WindowsConnectivity.wifi;
                 const strength = net?.signalStrength;
                 return Qt.alpha(root.contentColour, typeof strength === "number" && strength >= 0
@@ -1435,10 +1453,12 @@ BarCapsule {
     // extent depend on whether a cable is plugged in.
     PopoutTrigger {
         id: ethernetPopoutTrigger
+        useQuickSettings: AppearanceStyle.pixel
+        onQuickSettingsRequested: root.quickSettingsRequested()
         // Ethernet is the wired half of the same "network" entry, not a
         // seventh entry — one toggle covers both, matching the single
         // "Network" row the settings page offers.
-        visible: BarEntryModel.entryVisible("network") && root.ethernetConnected
+        visible: BarEntryModel.entryVisible("network") && (AppearanceStyle.pixel || root.ethernetConnected)
         sectionId: "ethernet"
         popoutComponent: Component {
             EthernetPopout {
@@ -1448,6 +1468,9 @@ BarCapsule {
 
         Readout {
             glyph: "\u{f0200}"
+            questSymbol: "lan"
+            glyphColour: AppearanceStyle.pixel && !root.ethernetConnected
+                ? Colours.outline : root.contentColour
             glyphFontFamily: root.drawerGlyphFontFamily
             showValue: false
         }
@@ -1489,7 +1512,7 @@ BarCapsule {
     }
 
     Readout {
-        visible: BarEntryModel.entryVisible("battery") && root.batteryPresent
+        visible: !AppearanceStyle.pixel && BarEntryModel.entryVisible("battery") && root.batteryPresent
         glyph: root.batteryGlyph
         glyphColour: root.batteryColour
         maxValueText: "100%"

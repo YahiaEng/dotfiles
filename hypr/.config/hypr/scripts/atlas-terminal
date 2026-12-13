@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# Launch an Atlas shell or pass an argv vector to the configured terminal.
+set -euo pipefail
+
+default_prefs="$HOME/.local/state/quickshell/prefs.json"
+prefs=$default_prefs
+if [[ ! -e $prefs && -n ${XDG_STATE_HOME:-} ]]; then
+    prefs="$XDG_STATE_HOME/quickshell/prefs.json"
+fi
+
+has_foot() { [[ -n ${WAYLAND_DISPLAY:-} ]] && command -v foot >/dev/null; }
+has_kitty() { command -v kitty >/dev/null; }
+
+if [[ ${1:-} == --available ]]; then
+    if has_foot; then printf '%s\n' foot; fi
+    if has_kitty; then printf '%s\n' kitty; fi
+    exit 0
+fi
+
+requested=$(jq -r '.apps.terminal | strings' "$prefs" 2>/dev/null || true)
+case "$requested" in
+    ""|foot|foot.desktop|*/foot|*/foot.desktop) requested=foot ;;
+    kitty|kitty.desktop|*/kitty|*/kitty.desktop) requested=kitty ;;
+esac
+
+terminal=$requested
+case "$requested" in
+    foot) has_foot || terminal= ;;
+    kitty) has_kitty || terminal= ;;
+    -*) terminal= ;;
+    *) command -v "$requested" >/dev/null || terminal= ;;
+esac
+if [[ -z $terminal ]]; then
+    if has_foot; then terminal=foot
+    elif has_kitty; then terminal=kitty
+    else
+        printf '%s\n' 'Atlas terminal: no compatible terminal is available.' >&2
+        exit 1
+    fi
+fi
+if [[ ${1:-} == --resolved ]]; then printf '%s\n' "$terminal"; exit; fi
+
+app_id= title= directory= hold=false direct=false compact=false
+while (( $# )); do
+    case "$1" in
+        --app-id|--title|--working-directory)
+            if (( $# < 2 )); then printf 'Missing value for %s\n' "$1" >&2; exit 2; fi
+            case "$1" in
+                --app-id) app_id=$2 ;;
+                --title) title=$2 ;;
+                --working-directory) directory=$2 ;;
+            esac
+            shift ;;
+        --hold) hold=true ;;
+        --direct) direct=true ;;
+        --compact) compact=true ;;
+        --) shift; break ;;
+        -*) printf 'Unknown terminal option: %s\n' "$1" >&2; exit 2 ;;
+        *) break ;;
+    esac
+    shift
+done
+
+options=()
+case "$terminal" in
+    foot|kitty)
+        if [[ -n $app_id ]]; then
+            if [[ $terminal == foot ]]; then options+=("--app-id=$app_id")
+            else options+=("--class=$app_id"); fi
+        fi
+        if [[ -n $title ]]; then options+=("--title=$title"); fi
+        if [[ -n $directory ]]; then options+=("--working-directory=$directory"); fi
+        if $hold; then options+=(--hold); fi
+        if $compact; then
+            if [[ $terminal == kitty ]]; then
+                options+=(-o font_size=11)
+            else
+                family=$(cat "$HOME/.local/state/theme/mono-font" 2>/dev/null || printf monospace)
+                options+=("--font=$family:size=11")
+            fi
+        fi
+        if (( $# )); then options+=(-- "$@"); fi
+        if ! $direct && (( ${#options[@]} == 0 )); then terminal+=.desktop; fi ;;
+    *)
+        if [[ -n $directory ]]; then cd -- "$directory"; fi
+        if (( $# )); then options+=(-e "$@"); fi ;;
+esac
+
+if $direct; then
+    export ATLAS_GRAPHICAL_TERMINAL=1
+    exec "$terminal" "${options[@]}"
+else
+    script=$(realpath -- "$0")
+    exec "${script%/*}/app-launch" "$terminal" "${options[@]}"
+fi

@@ -7,11 +7,7 @@
 // tapping a category tile on WallpaperPage, which sets
 // `sState.selectedWallpaperCategory` and calls `openSubPage(1)`.
 //
-// Deliberately owns NO data plumbing: the list, the active marker and the
-// --set call all live on WallpaperPage's `wallpaperSection` and are passed
-// down through `sState`. Duplicating the Process blocks here would give the
-// two pages independent, silently divergent copies of the same state — the
-// failure this repo already paid for once with the theme trackers.
+// The Settings pages and launcher share WallpaperLibrary.
 //
 // NO ROW PRIMITIVES BY DESIGN: this page is a grid, so it declares zero
 // rows and therefore has zero RowIndex entries. settings-index-check CHECK A
@@ -33,24 +29,11 @@ PageBase {
     }
     isSubPage: true
 
-    // The owning page's section, handed down so this page reads ONE source
-    // of truth. Assigned by PageCompRegistry's StackPage wiring is not
-    // possible (sub-pages are constructed independently), so it is resolved
-    // through sState instead — see `entries` below.
-    readonly property var categoryEntries: {
-        const cat = String(root.sState.selectedWallpaperCategory || "");
-        const all = root.sState.wallpaperEntries || [];
-        const out = [];
-        for (let i = 0; i < all.length; i++)
-            if (String(all[i].relpath).split("/")[0] === cat)
-                out.push(all[i]);
-        out.sort(function (a, b) {
-            return String(a.relpath).localeCompare(String(b.relpath));
-        });
-        return out;
-    }
+    readonly property var categoryEntries: WallpaperLibrary.entries
+        .filter(path => path.split("/")[0] === root.sState.selectedWallpaperCategory)
+        .sort((a, b) => a.localeCompare(b))
 
-    readonly property string wallpaperDir: Quickshell.env("HOME") + "/Pictures/Wallpapers"
+    onVisibleChanged: if (visible) WallpaperLibrary.refresh()
 
     // Same late-delegate problem as the root page, though this page's data
     // arrives via sState rather than its own Process.
@@ -63,6 +46,16 @@ PageBase {
     SettingsSection {
         title: root.title
         icon: "wallpaper"
+
+        ShellText {
+            width: parent.width
+            text: WallpaperLibrary.busy ? "Applying wallpaper…" : WallpaperLibrary.applyError
+            visible: !!text
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            font.pixelSize: Design.settingsFontSub
+            color: WallpaperLibrary.busy ? Colours.onSurface : Colours.error
+        }
 
         // Eager Grid for the same reason as the root page's — a single
         // theme folder is a bounded set (18 at most here) and real children
@@ -86,12 +79,12 @@ PageBase {
 
                     width: grid.tileWidth
 
-                    thumbnail: tile.modelData.thumbnail
-                    source: root.wallpaperDir + "/" + tile.modelData.relpath
-                    poster: root.posterFor(tile.modelData.relpath)
-                    caption: tile.modelData.displayName
-                    live: tile.modelData.isLive
-                    active: root.sState.wallpaperActiveRelpath === tile.modelData.relpath
+                    thumbnail: WallpaperLibrary.thumbnails[tile.modelData] || ""
+                    source: WallpaperLibrary.directory + "/" + tile.modelData
+                    poster: root.posterFor(tile.modelData)
+                    caption: tile.modelData.split("/").pop()
+                    live: tile.modelData.includes("/live/")
+                    active: WallpaperLibrary.activePath === tile.modelData
 
                     playing: inViewport
                     inViewport: {
@@ -102,7 +95,7 @@ PageBase {
                         return pos.y + tile.height > f.contentY && pos.y < f.contentY + f.height;
                     }
 
-                    onClicked: root.sState.requestWallpaper(tile.modelData.relpath)
+                    onClicked: WallpaperLibrary.apply(tile.modelData)
                 }
             }
         }

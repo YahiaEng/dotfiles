@@ -109,7 +109,7 @@ Rectangle {
         anchors.margins: Design.spacingMd
         spacing: Design.spacingXs
 
-        Text {
+        ShellText {
             anchors.horizontalCenter: parent.horizontalCenter
             bottomPadding: Design.spacingMd
             text: "Files"
@@ -150,14 +150,13 @@ Rectangle {
                     anchors.leftMargin: Design.spacingMd
                     spacing: Design.spacingSm
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
-                        font.family: Design.symbolFontFamily
                         font.pixelSize: 20
                         color: place.selected ? Colours.onSurface : Colours.onSurfaceVariant
-                        text: place.modelData.glyph
+                        symbol: place.modelData.glyph
                     }
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: place.modelData.name
                         color: place.selected ? Colours.onSurface : Colours.onSurfaceVariant

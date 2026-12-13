@@ -9,11 +9,12 @@ import "../dashboard"
 
 PanelWindow {
     id: dock
+    readonly property real startCenter: launcher.x + launcher.width / 2
     signal launcherRequested
     signal notificationsRequested
     signal recentRequested(real inset)
     signal overviewRequested
-    signal audioRequested
+    signal audioRequested(real inset)
     signal settingsRequested
     signal dismissRequested()
     signal calendarRequested()
@@ -21,6 +22,7 @@ PanelWindow {
     property bool popoutOpen: false
     property bool idleHidden: false
     property bool taskbar: false
+    property bool bluetoothEnabled: false
     property var lastActiveWindow: ({})
     Connections {
         target: ToplevelManager
@@ -143,20 +145,10 @@ PanelWindow {
     exclusiveZone: autoHide ? 0 : taskbar ? 50 : 64
     LazyLoader {
         active: dock.popoutOpen
-        PanelWindow {
+        TaskbarDismissArea {
             screen: dock.screen
-            anchors { top: true; bottom: true; left: true; right: true }
-            margins.bottom: dock.visible ? dock.implicitHeight : 0
-            exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.layer: WlrLayer.Top
-            WlrLayershell.namespace: "atlas-taskbar-dismiss"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            color: "transparent"
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-                onPressed: dock.dismissRequested()
-            }
+            barInset: dock.visible ? dock.implicitHeight : 0
+            onDismissRequested: dock.dismissRequested()
         }
     }
     HoverHandler {
@@ -184,7 +176,8 @@ PanelWindow {
     color: "transparent"
     Rectangle {
         anchors.fill: parent
-        radius: dock.taskbar ? 0 : dock.glass ? 25 : 19
+        radius: AppearanceStyle.pixel ? 0 : dock.taskbar ? 0 : dock.glass ? 25 : 19
+        PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel }
         color: Qt.alpha(Colours.surface, dock.glass ? (dock.taskbar ? 0.66 : 0.42) : dock.taskbar ? 0.97 : 0.90)
         border.color: Qt.alpha(Colours.onSurface, 0.32)
         border.width: dock.taskbar || dock.glass ? 0 : 1
@@ -199,7 +192,7 @@ PanelWindow {
     }
     readonly property int navigationWidth: launcher.width + (workspaceButton.visible ? workspaceButton.width : 0)
     readonly property real groupWidth: Math.max(0, Math.min(groups.length * cell,
-        width - navigationWidth - (taskbar ? 2 * (status.width + 12) : status.width + 28)))
+        width - navigationWidth - status.width - (taskbar ? 20 : 28)))
     AtlasButton {
         id: workspaceButton
         x: launcher.x + launcher.width; anchors.verticalCenter: parent.verticalCenter
@@ -217,7 +210,7 @@ PanelWindow {
     AtlasButton {
         id: launcher
         visible: !dock.collapsed
-        x: dock.taskbar ? Math.max(5, (dock.width - dock.groupWidth - dock.navigationWidth) / 2) : 8
+        x: dock.taskbar ? Math.max(5, Math.min((dock.width - dock.groupWidth - dock.navigationWidth) / 2, status.x - dock.groupWidth - dock.navigationWidth - 8)) : 8
         anchors.verticalCenter: parent.verticalCenter
         width: dock.taskbar ? 44 : 46; height: width
         Accessible.name: dock.taskbar ? "Start" : "Applications"
@@ -332,8 +325,9 @@ PanelWindow {
                     visible: app.modelData.windows.length > 0
                 }
             }
-            Menu {
+            AtlasMenu {
                 id: actions
+                palette: AtlasPalette {}
                 onAboutToShow: { dock.hintTarget = null; dock.dismissRequested(); }
                 popupType: Popup.Window
                 y: -implicitHeight
@@ -363,7 +357,12 @@ PanelWindow {
     Row {
         id: status
         palette: AtlasPalette {}
-        readonly property int trayLimit: Math.max(1, Math.floor((dock.width * 0.26 - 110) / 28))
+        readonly property real fixedWidth: control.width + bell.width + dateButton.width
+            + (powerButton.visible ? powerButton.width : 0)
+            + (focusButton.visible ? focusButton.width : 0) + (recordButton.visible ? recordButton.width : 0)
+            + (privacy.visible ? privacy.width : 0)
+        readonly property int traySlots: Math.max(0, Math.floor((dock.width / 2 - fixedWidth - 12) / 28))
+        readonly property int trayLimit: trayItems.length > traySlots ? Math.max(0, traySlots - 1) : traySlots
         readonly property var trayItems: dock.taskbar ? SystemTray.items.values : []
         visible: !dock.collapsed
         anchors.right: parent.right
@@ -372,14 +371,21 @@ PanelWindow {
         Repeater {
             model: status.trayItems.slice(0, status.trayLimit)
             AtlasButton {
+                id: trayButton
                 required property var modelData
                 width: 28
                 height: 32
-                contentItem: Image {
-                    source: modelData.icon
-                    fillMode: Image.PreserveAspectFit
+                anchors.verticalCenter: parent.verticalCenter
+                contentItem: TaskbarTrayGlyph { id: trayGlyph; entry: trayButton.modelData; bluetoothEnabled: dock.bluetoothEnabled }
+                background: Rectangle {
+                    radius: 7
+                    color: trayButton.down ? Colours.primaryContainer : trayButton.hovered ? Colours.surfaceContainerHighest
+                        : trayGlyph.bluetooth ? "transparent" : Colours.surfaceContainerHigh
+                    border.width: trayButton.visualFocus ? 2 : 0
+                    border.color: Colours.primary
                 }
-                Accessible.name: modelData.title
+                Accessible.name: trayGlyph.bluetooth ? "Bluetooth" : modelData.title
+                onHoveredChanged: dock.updateHint(this)
                 onClicked: {
                     dock.dismissRequested();
                     if (!modelData.onlyMenu)
@@ -400,25 +406,58 @@ PanelWindow {
             }
         }
         AtlasButton {
+            id: overflowButton
             visible: status.trayItems.length > status.trayLimit
             width: 28
             text: "⋯"
             Accessible.name: "More tray icons"
             onClicked: { dock.dismissRequested(); overflow.open(); }
-            Menu {
+            AtlasMenu {
                 id: overflow
+                palette: AtlasPalette {}
                 popupType: Popup.Window
-                y: -implicitHeight
+                height: Math.min(implicitHeight, (dock.screen?.height || 720) - dock.height - 12)
+                y: -height
+                background: Rectangle {
+                    implicitWidth: 216
+                    implicitHeight: 36
+                    radius: 8
+                    color: Colours.surfaceContainerHigh
+                    border.color: Colours.outline
+                }
                 Instantiator {
                     model: status.trayItems.slice(status.trayLimit)
                     MenuItem {
+                        id: trayEntry
                         required property var modelData
-                        text: modelData.title || modelData.id
+                        text: modelData.id === "blueman" ? "Bluetooth" : modelData.title || modelData.id
+                        Accessible.name: text
+                        contentItem: Row {
+                            spacing: 8
+                            TaskbarTrayGlyph {
+                                width: 20; height: 20
+                                anchors.verticalCenter: parent.verticalCenter
+                                entry: trayEntry.modelData
+                                bluetoothEnabled: dock.bluetoothEnabled
+                            }
+                            ShellText {
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.max(0, parent.width - 26)
+                                text: trayEntry.text
+                                color: Colours.onSurface
+                                elide: Text.ElideRight
+                            }
+                        }
+                        background: Rectangle {
+                            implicitHeight: 32
+                            radius: 6
+                            color: trayEntry.highlighted ? Colours.surfaceContainerHighest : "transparent"
+                        }
                         onTriggered: {
                             if (!modelData.onlyMenu)
                                 modelData.activate();
                             else
-                                modelData.display(dock, dock.width - 36, 0);
+                                modelData.display(dock, status.x + overflowButton.x, overflowButton.y + status.y);
                         }
                     }
                     onObjectAdded: (i, entry) => overflow.insertItem(i, entry)
@@ -437,10 +476,10 @@ PanelWindow {
             id: control
             anchors.verticalCenter: parent.verticalCenter
             width: 42; height: 40
-            Accessible.name: dock.taskbar ? "Audio mixer" : "Settings"
-            onClicked: dock.taskbar ? dock.audioRequested() : dock.settingsRequested()
+            Accessible.name: dock.taskbar ? "Quick Settings" : "Settings"
+            onClicked: dock.taskbar ? dock.audioRequested(dock.width - status.x - control.x - control.width) : dock.settingsRequested()
             onHoveredChanged: dock.updateHint(this)
-            contentItem: ShellText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; text: dock.taskbar ? "volume_up" : "tune"; font.family: Design.symbolFontFamily; font.pixelSize: 23; color: Colours.onSurface }
+            contentItem: ShellText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; symbol: dock.taskbar ? "volume_up" : "tune"; font.pixelSize: 23; color: Colours.onSurface }
             background: Rectangle { radius: 10; color: control.hovered || !dock.taskbar ? Colours.surfaceContainerHigh : "transparent" }
         }
         AtlasButton {
@@ -461,8 +500,29 @@ PanelWindow {
             background: Rectangle { radius: 9; color: bell.hovered ? Colours.surfaceContainerHigh : "transparent" }
         }
         AtlasButton {
+            id: powerButton
+            anchors.verticalCenter: parent.verticalCenter
+            visible: dock.taskbar && BarEntryModel.entryVisible("power")
+            width: 38; height: 40
+            activationSound: ""
+            Accessible.name: "Power Menu"
+            onHoveredChanged: dock.updateHint(this)
+            onClicked: {
+                dock.hintTarget = null;
+                PopoutController.requestPowerMenu(dock.screen);
+            }
+            contentItem: ShellText {
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                symbol: "power_settings_new"
+                font.pixelSize: 21
+                color: Colours.onSurface
+            }
+            background: Rectangle { radius: 9; color: powerButton.hovered ? Colours.surfaceContainerHigh : "transparent" }
+        }
+        AtlasButton {
             id: dateButton
-            visible: dock.taskbar; width: 79; height: 42
+            visible: dock.taskbar; width: Math.min(144, Math.max(79, dateLabel.implicitWidth + horizontalPadding * 2)); height: 42
             Accessible.name: "Clock and calendar"
             onClicked: dock.calendarRequested()
             LazyLoader {
@@ -477,7 +537,7 @@ PanelWindow {
             }
             contentItem: Column {
                 ShellText { width: parent.width; horizontalAlignment: Text.AlignRight; text: Qt.formatTime(clock.date, "HH:mm"); font.pixelSize: 14; font.weight: Font.DemiBold; color: Colours.onSurface }
-                ShellText { width: parent.width; horizontalAlignment: Text.AlignRight; text: Qt.formatDate(clock.date, "ddd, d MMM"); font.pixelSize: 11; color: Colours.onSurfaceVariant }
+                ShellText { id: dateLabel; width: parent.width; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; text: Qt.formatDate(clock.date, "ddd, d MMM"); font.pixelSize: 11; color: Colours.onSurfaceVariant }
             }
             background: Rectangle { radius: 7; color: dateButton.hovered ? Colours.surfaceContainerHigh : "transparent" }
         }

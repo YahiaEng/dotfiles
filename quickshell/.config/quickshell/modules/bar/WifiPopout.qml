@@ -141,10 +141,9 @@ SectionPopout {
         ShellText {
             id: currentGlyph
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
             textFormat: Text.PlainText
-            text: root.windowsManaged ? root.popoutGlyph : "network_wifi"
+            symbol: root.windowsManaged ? root.popoutGlyph : "network_wifi"
             opacity: root._strengthOpacity(root._currentNetwork)
             color: BarRoles.capsuleFg
         }
@@ -172,7 +171,7 @@ SectionPopout {
 
         Rectangle {
             anchors.fill: parent
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: BarRoles.popoutSurfaceVariant
         }
         ShellText {
@@ -228,7 +227,7 @@ SectionPopout {
 
                     Rectangle {
                         anchors.fill: parent
-                        radius: Design.spacingSm
+                        radius: AppearanceStyle.controlRadius(Design.spacingSm)
                         color: savedRowMouseArea.containsMouse ? BarRoles.popoutSurfaceVariant : "transparent"
                     }
 
@@ -237,10 +236,9 @@ SectionPopout {
                         anchors.left: parent.left
                         anchors.leftMargin: Design.spacingSm
                         anchors.verticalCenter: parent.verticalCenter
-                        font.family: Design.symbolFontFamily
                         font.pixelSize: Design.iconSizeMd
                         textFormat: Text.PlainText
-                        text: (root.wifiBackend && root.wifiBackend.securityKind(savedRow.modelData) === "open") ? "lock_open" : "lock"
+                        symbol: (root.wifiBackend && root.wifiBackend.securityKind(savedRow.modelData) === "open") ? "lock_open" : "lock"
                         color: BarRoles.capsuleFg
                     }
 

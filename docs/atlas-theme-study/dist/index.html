@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="An interactive Atlas Shell design review for three retro desktops and Pastel Stationery.">
+  <meta name="color-scheme" content="light">
+  <title>Atlas · Desktop Theme Study</title>
+  <link rel="icon" href="assets/atlas.png" type="image/png">
+  <link rel="stylesheet" href="study.css">
+  <link rel="stylesheet" href="desktop.css?v=4">
+  <link rel="stylesheet" href="stationery.css?v=4">
+  <script src="study.js?v=4" type="module"></script>
+</head>
+<body>
+  <a class="skip-link" href="#retro">Skip to prototypes</a>
+  <header class="site-head">
+    <div class="wrap head-inner">
+      <a class="brand" href="#top"><span class="atlas-mark" aria-hidden="true"><i></i><i></i><i></i></span> Atlas Shell</a>
+      <nav aria-label="Study sections">
+        <a href="#pastel">Pastel Stationery</a><a href="#retro">Old-School OS</a><a href="#handoff">Technical notes</a>
+      </nav>
+    </div>
+  </header>
+  <main id="top" class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <div class="hero-copy">
+        <h1 id="page-title">Desktop<br>theme study<span>.</span></h1>
+        <p>Try the new Pastel Stationery desktop or revisit the approved Home Computer direction.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <span class="signal signal-one"></span><span class="signal signal-two"></span>
+        <i class="art-window art-blue"></i><i class="art-window art-violet"></i>
+        <i class="art-paper art-back"></i><i class="art-paper art-front"><b></b><b></b><b></b></i>
+      </div>
+    </section>
+
+    <section class="study-section pastel-section" id="pastel" aria-labelledby="pastel-title">
+      <div class="section-lead">
+        <h2 id="pastel-title">Pastel Stationery</h2>
+        <p>Open <strong>Menu</strong> to see the printed panels. Switch between <strong>Work</strong> and <strong>Media</strong> to see workspace notes, or use the speaker button to try the paper sounds.</p>
+      </div>
+      <div id="paper-prototype"></div>
+      <p class="caption" id="paper-credit"></p>
+    </section>
+
+    <section class="study-section" id="retro" aria-labelledby="retro-title">
+      <div class="section-lead">
+        <h2 id="retro-title">Old-School OS</h2>
+        <p>Switch from <strong>Work</strong> to <strong>Media</strong> to compare pinned tools and running windows. Choose a surface to open it across the three desktops.</p>
+      </div>
+      <div class="comparison-controls" aria-label="Retro comparison controls">
+        <div class="control-group"><span>Workspace</span><div class="switch" id="comparison-workspaces" role="group" aria-label="Compare workspaces"></div></div>
+        <div class="control-group"><span>Surface</span><div class="switch" id="comparison-surfaces" role="group" aria-label="Compare surfaces"></div></div>
+      </div>
+      <div id="retro-grid" class="retro-grid"></div>
+      <p class="keyboard-help">Inside a desktop, use <kbd>1</kbd> and <kbd>2</kbd> for workspaces, <kbd>Tab</kbd> to move, <kbd>Enter</kbd> to select, and <kbd>Esc</kbd> to close a panel. The VGA strip shows its function-key shortcuts.</p>
+    </section>
+
+    <section class="study-section notes-section" id="handoff" aria-labelledby="handoff-title">
+      <div class="section-lead">
+        <h2 id="handoff-title">Technical notes</h2>
+        <p>Each desktop uses the same sample apps, workspace assignments, and system readings.</p>
+      </div>
+      <dl class="note-grid">
+        <div><dt>Desktop theme</dt><dd>Owns the panel layout, control shapes, typography, icon artwork, and default wallpaper. The selected theme can use the existing desktop manifest to choose compatible motion, sound, and cursor presets.</dd></div>
+        <div><dt>Palette</dt><dd>Supplies surface, text, accent, focus, selection, and status colors through Atlas’s shared color roles. Try <strong>Settings → Appearance</strong> in any preview to change the accent. The wallpaper selector is a separate control in Pastel Stationery.</dd></div>
+        <div><dt>Workspace tools</dt><dd>Store pinned app IDs by stable workspace identity. Resolve running windows through Atlas’s existing compositor and workspace overview models. Reuse the app launcher for pinned items and the compositor’s focus actions for open windows.</dd></div>
+        <div><dt>Workspace notes</dt><dd>Store note text, color, and workspace association in local user state. Reuse <code>DesktopWidgets</code> and <code>DesktopLayout</code> for per-output placement. The active workspace filters note visibility, and pinning controls whether a note sits on the wallpaper.</dd></div>
+      </dl>
+      <div class="review-summary">
+        <h3>Approval</h3>
+        <p><strong>Unix workstation</strong> keeps the most controls in sight. <strong>Home computer</strong> makes groups easiest to recognize by icon, with an extra step to reach an app. <strong>VGA desktop</strong> makes the keyboard route explicit and puts more weight on text. <strong>Pastel Stationery</strong> keeps workspace context visible through notes and uses more room for paper margins.</p>
+        <p>Home Computer is the selected retro direction. The serif desktop and paper menus are awaiting approval.</p>
+      </div>
+      <div class="references">
+        <h3>Design references</h3>
+        <p><a href="https://github.com/NsCDE/NsCDE#not-so-common-desktop-environment-nscde">NsCDE</a> for the workstation front panel. <a href="https://github.com/grassmunk/Chicago95#screenshots">Chicago95</a> for raised utility controls. <a href="https://ftp6.gwdg.de/pub/misc/freedos/files/gui/opengem/screenshots/_GEM_Desktop.jpg">OpenGEM</a> for directory views and a restrained palette.</p>
+        <p>The sxwm desktop informed the etched illustration and slim panel. The Niri desktop informed the serif workspace title, wide margins, and optional Ink stock. <a href="https://www.reddit.com/r/unixporn/comments/1p1tycd/sxwm_semi_paperlike_rice_for_the_glorified/">sxwm paper desktop</a> · <a href="https://www.reddit.com/r/unixporn/comments/1xxupde/niri_first_time_creating_a_rice_without_importing/">Niri Paper and Ink</a></p>
+        <p>The selection bars and fine double rules draw on PlatinumGames’ menu design notes. <a href="https://www.platinumgames.com/official-blog/article/9624">UI design in NieR:Automata</a></p>
+      </div>
+    </section>
+  </main>
+  <footer class="site-foot"><div class="wrap"><a class="brand" href="#top"><span class="atlas-mark" aria-hidden="true"><i></i><i></i><i></i></span> Atlas Shell</a></div></footer>
+</body>
+</html>

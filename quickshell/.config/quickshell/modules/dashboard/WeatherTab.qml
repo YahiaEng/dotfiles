@@ -377,7 +377,7 @@ Item {
                             // tab's advisory size formula stays untouched
                             // (the no-placeholder behaviour of resolution
                             // step 4 is preserved: hidden, never a dash).
-                            Text {
+                            ShellText {
                                 text: root.hasBackend ? root.weatherBackend.cityLabel : ""
                                 visible: !root.showPlaceholder && text !== ""
                                 font.pixelSize: root.fontBody
@@ -385,14 +385,14 @@ Item {
                                 color: Colours.onSurfaceVariant
                             }
 
-                            Text {
+                            ShellText {
                                 text: root.showPlaceholder ? "—" : root.weatherBackend.formatTemperature(root.weatherBackend.current.temperature)
                                 font.pixelSize: root.fontDisplay
                                 font.weight: root.weightDisplay
                                 color: Colours.onSurface
                             }
 
-                            Text {
+                            ShellText {
                                 text: root.showPlaceholder ? "" : root.weatherBackend.current.label
                                 font.pixelSize: root.fontHeading
                                 font.weight: root.weightEmphasis
@@ -408,13 +408,12 @@ Item {
 
                         Row {
                             spacing: root.spacingXs
-                            Text {
-                                text: "thermostat"
-                                font.family: root.symbolFontFamily
+                            ShellText {
+                                symbol: "thermostat"
                                 font.pixelSize: root.iconSizeMd
                                 color: Colours.primary
                             }
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.showPlaceholder ? "—" : root.weatherBackend.formatTemperature(root.weatherBackend.current.feelsLike)
                                 font.pixelSize: root.fontBody
@@ -425,13 +424,12 @@ Item {
 
                         Row {
                             spacing: root.spacingXs
-                            Text {
-                                text: "water_drop"
-                                font.family: root.symbolFontFamily
+                            ShellText {
+                                symbol: "water_drop"
                                 font.pixelSize: root.iconSizeMd
                                 color: Colours.secondary
                             }
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.showPlaceholder ? "—" : (isFinite(root.weatherBackend.current.humidity) ? Math.round(root.weatherBackend.current.humidity) + "%" : "—")
                                 font.pixelSize: root.fontBody
@@ -442,13 +440,12 @@ Item {
 
                         Row {
                             spacing: root.spacingXs
-                            Text {
-                                text: "air"
-                                font.family: root.symbolFontFamily
+                            ShellText {
+                                symbol: "air"
                                 font.pixelSize: root.iconSizeMd
                                 color: Colours.tertiary
                             }
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: root.showPlaceholder ? "—" : root.weatherBackend.formatWind(root.weatherBackend.current.wind)
                                 font.pixelSize: root.fontBody
@@ -467,9 +464,8 @@ Item {
 
                         Row {
                             spacing: root.spacingXs
-                            Text {
-                                text: "wb_twilight"
-                                font.family: root.symbolFontFamily
+                            ShellText {
+                                symbol: "wb_twilight"
                                 font.pixelSize: root.fontLabel + 4
                                 // 14-09 Task 4: sunrise glyph colour
                                 // (WeatherPalette, D-11 exemption) — the
@@ -484,7 +480,7 @@ Item {
                                     }
                                 }
                             }
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: (!root.showPlaceholder && root.weatherBackend.current.sunrise) ? root.weatherBackend.formatClock(root.weatherBackend.current.sunrise) : "—:—"
                                 font.pixelSize: root.fontLabel
@@ -495,9 +491,8 @@ Item {
 
                         Row {
                             spacing: root.spacingXs
-                            Text {
-                                text: "bedtime"
-                                font.family: root.symbolFontFamily
+                            ShellText {
+                                symbol: "bedtime"
                                 font.pixelSize: root.fontLabel + 4
                                 // 14-09 Task 4: sunset glyph colour
                                 // (WeatherPalette, D-11 exemption) — the
@@ -512,7 +507,7 @@ Item {
                                     }
                                 }
                             }
-                            Text {
+                            ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: (!root.showPlaceholder && root.weatherBackend.current.sunset) ? root.weatherBackend.formatClock(root.weatherBackend.current.sunset) : "—:—"
                                 font.pixelSize: root.fontLabel
@@ -525,7 +520,7 @@ Item {
                         // between the two thresholds, warning tone at and
                         // past staleWarnMs. Copy is byte-identical in both
                         // tones; only `badgeColor` changes (D-33).
-                        Text {
+                        ShellText {
                             id: staleBadge
                             readonly property bool showBadge: !root.showPlaceholder && root.weatherBackend.isStale && root.weatherBackend.ageMs >= root.weatherBackend.staleBadgeMs
                             readonly property bool warnTone: showBadge && root.weatherBackend.ageMs >= root.weatherBackend.staleWarnMs
@@ -568,7 +563,7 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: root.separatorWidth
                 height: root.separatorHeight
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 color: Colours.outline
             }
 
@@ -617,7 +612,7 @@ Item {
                             TapHandler { onTapped: if (dayCell.entry) hourStrip.day = dayCell.entry.date }
                             Rectangle {
                                 anchors.fill: parent
-                                radius: 8
+                                radius: AppearanceStyle.controlRadius(8)
                                 color: hourStrip.day === dayCell.entry?.date ? Colours.surfaceContainerHighest : "transparent"
                             }
                             Column {
@@ -625,7 +620,7 @@ Item {
                                 anchors.horizontalCenter: parent.horizontalCenter
                                 spacing: root.spacingXs
 
-                                Text {
+                                ShellText {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: dayCell.entry ? root.weatherBackend.formatDayLabel(dayCell.entry.date) : "—"
                                     font.pixelSize: root.fontBody
@@ -652,7 +647,7 @@ Item {
                                     tooltipDelay: root.tooltipDelayMs
                                 }
 
-                                Text {
+                                ShellText {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     text: (dayCell.entry && !root.showPlaceholder) ? (root.weatherBackend.formatTemperature(dayCell.entry.tempMax) + " / " + root.weatherBackend.formatTemperature(dayCell.entry.tempMin)) : "—"
                                     font.pixelSize: root.fontLabel
@@ -690,15 +685,14 @@ Item {
             }
             spacing: root.spacingSm
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "cloud_off"
-                font.family: root.symbolFontFamily
+                symbol: "cloud_off"
                 font.pixelSize: root.heroSymbolSize
                 color: Colours.onSurfaceVariant
             }
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: "Weather unavailable"
                 font.pixelSize: root.fontBody

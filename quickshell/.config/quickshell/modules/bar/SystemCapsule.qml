@@ -39,6 +39,7 @@ BarCapsule {
     id: root
 
     capsuleId: "system"
+    property bool updatesOnly: false
 
     // Phase 18.1 spacing-probe task, measured via mapToItem: LauncherCapsule's
     // trigger glyph sits at a fixed spacingSm/spacingXs-independent 16px from
@@ -78,6 +79,7 @@ BarCapsule {
         id: readoutItem
 
         property string glyph: ""
+        property string metricLabel: ""
         property string valueText: ""
         property string maxValueText: "100%"
         property bool populated: true
@@ -113,7 +115,8 @@ BarCapsule {
         // click and a value-reveal click), amending the previous "one
         // interactive element total" rule stated in the header above.
         property bool valueToggleable: false
-        property bool valueRevealed: false
+        property bool valueRevealed: AppearanceStyle.pixel && valueToggleable
+        readonly property bool questBadge: AppearanceStyle.pixel && root.updatesOnly
 
         function toggleValue() {
             readoutItem.valueRevealed = !readoutItem.valueRevealed;
@@ -178,8 +181,8 @@ BarCapsule {
         // implicitWidth (matching implicitHeight's own shape below) — the
         // real compensation now lives on root.contentGap, see that
         // property's own comment for the corrected arithmetic.
-        implicitWidth: entryGrid.implicitWidth
-        implicitHeight: entryGrid.implicitHeight
+        implicitWidth: questBadge ? AppearanceStyle.questHudCell : entryGrid.implicitWidth
+        implicitHeight: questBadge ? AppearanceStyle.questHudCell : entryGrid.implicitHeight
 
         // Declared BEFORE entryGrid so it renders behind this entry's
         // glyph/value content by declaration order alone (no explicit z
@@ -199,7 +202,7 @@ BarCapsule {
             anchors.centerIn: parent
             width: readoutItem.width + Design.spacingSm
             height: readoutItem.height + Design.spacingXs
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             visible: readoutItem.filled
             color: BarRoles.fillUpdates
             Behavior on color {
@@ -217,36 +220,59 @@ BarCapsule {
             font.pixelSize: Design.barBodySize
             font.weight: Design.weightBody
             text: readoutItem.maxValueText
+            font.family: AppearanceStyle.readoutFamily
         }
 
         Grid {
             id: entryGrid
+            x: readoutItem.questBadge ? (readoutItem.width - implicitWidth) / 2 : 0
+            y: readoutItem.questBadge ? (readoutItem.height - implicitHeight) / 2 : 0
             rows: readoutItem.vertical ? -1 : 1
             columns: readoutItem.vertical ? 1 : -1
             spacing: Design.spacingXs
+            verticalItemAlignment: Grid.AlignVCenter
 
             ShellText {
-                font.family: Design.symbolFontFamily
                 font.pixelSize: Design.barGlyphSize
-                text: readoutItem.glyph
+                symbol: readoutItem.glyph
                 color: readoutItem.severityColour
+                width: AppearanceStyle.pixel ? Design.barGlyphSize : implicitWidth
+                horizontalAlignment: Text.AlignHCenter
             }
 
-            ShellText {
-                font.pixelSize: Design.barBodySize
-                font.weight: Design.weightBody
-                color: readoutItem.severityColour
-                horizontalAlignment: Text.AlignRight
-                // Hidden (not merely blank) AND zero-width when not
-                // revealed — QtQuick positioners already exclude
-                // non-visible children and their spacing (the same
-                // mechanism BarCapsule and the updates entry rely on), so
-                // this is what actually shrinks the pill rather than
-                // leaving the value's worst-case width reserved.
-                visible: readoutItem.valueRevealed
-                width: valueRevealed ? valueReserve.width : 0
-                text: readoutItem.populated ? readoutItem.valueText : "—"
+            Column {
+                visible: !readoutItem.questBadge && (readoutItem.valueRevealed
+                    || (AppearanceStyle.pixel && readoutItem.valueToggleable))
+                opacity: readoutItem.valueRevealed ? 1 : 0
+                width: visible ? valueReserve.width : 0
+
+                ShellText {
+                    readout: true
+                    width: parent.width
+                    font.pixelSize: Design.barBodySize
+                    font.weight: Design.weightBody
+                    color: readoutItem.severityColour
+                    horizontalAlignment: AppearanceStyle.pixel ? Text.AlignLeft : Text.AlignRight
+                    text: readoutItem.populated ? readoutItem.valueText : "—"
+                }
+
+                ShellText {
+                    visible: AppearanceStyle.pixel && readoutItem.metricLabel.length > 0
+                    text: readoutItem.metricLabel
+                    font.pixelSize: 11
+                    color: Colours.onSurfaceVariant
+                }
             }
+        }
+
+        ShellText {
+            visible: readoutItem.questBadge
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            readout: true
+            text: root.pendingUpdatesCount > 99 ? "99+" : readoutItem.valueText
+            font.pixelSize: 10
+            color: readoutItem.severityColour
         }
 
         // One hit area, not two: extended (never duplicated) to cover
@@ -367,6 +393,8 @@ BarCapsule {
     //    nested one. ───────────────────────────────────────────────────
     PopoutTrigger {
         id: resourcesPopoutTrigger
+        visible: available
+        available: !root.updatesOnly
         sectionId: "resources"
         popoutComponent: Component {
             ResourcesPopout {
@@ -388,10 +416,11 @@ BarCapsule {
             // that (8.0px cpu->ram and ram->disk, both confirmed via the
             // probe) while every other left-side boundary sat at 16 or
             // higher, which is what the operator reported as uneven.
-            spacing: Design.spacingMd
+            spacing: AppearanceStyle.pixel ? AppearanceStyle.questHudGap : Design.spacingMd
 
             Readout {
                 glyph: BarStyle.glyph("cpu", "memory")
+                metricLabel: "CPU"
                 maxValueText: "100%"
                 // Operator fix wave finding 3 — per-entry hiding, one
                 // resolution point (BarEntryModel.entryVisible()); the
@@ -411,6 +440,7 @@ BarCapsule {
 
             Readout {
                 glyph: "memory_alt"
+                metricLabel: "RAM"
                 maxValueText: "100%"
                 visible: BarEntryModel.entryVisible("ram")
                 populated: root.memoryStateValue === "populated"
@@ -425,6 +455,7 @@ BarCapsule {
 
             Readout {
                 glyph: "hard_drive_2"
+                metricLabel: "Disk"
                 maxValueText: "100%"
                 valueToggleable: true
                 visible: BarEntryModel.entryVisible("disk")
@@ -448,8 +479,9 @@ BarCapsule {
                 // failure mode is a nonexistent ligature rendering as its own
                 // name in plain text.
                 glyph: "view_in_ar"
+                metricLabel: "GPU"
                 maxValueText: "100%"
-                visible: root.gpuPresent && BarEntryModel.entryVisible("gpu")
+                visible: !AppearanceStyle.pixel && root.gpuPresent && BarEntryModel.entryVisible("gpu")
                 populated: root.gpuStateValue === "populated"
                 errored: root.gpuStateValue === "empty"
                 valueToggleable: true
@@ -521,6 +553,8 @@ BarCapsule {
     // unchanged.
     PopoutTrigger {
         id: updatesPopoutTrigger
+        visible: available
+        available: root.updatesOnly === AppearanceStyle.pixel
         sectionId: "updates"
         popoutComponent: Component {
             UpdatesPopout {
@@ -531,17 +565,18 @@ BarCapsule {
         Readout {
             glyph: BarStyle.glyph("updates", "deployed_code_update")
             maxValueText: "999"
-            visible: root.pendingUpdatesCount > 0 && BarEntryModel.entryVisible("updates")
+            valueRevealed: AppearanceStyle.pixel
+            visible: (AppearanceStyle.pixel || root.pendingUpdatesCount > 0) && BarEntryModel.entryVisible("updates")
             populated: true
             errored: false
             clickable: false
-            filled: true
+            filled: !AppearanceStyle.pixel
             // Fixed on-fill colour (D-12), not a threshold tint: warnThreshold/
             // dangerThreshold are left at their inert -1 default, so
             // severityColour's threshold branches never fire for this
             // instance and it falls straight to the override below.
             useContentOverride: true
-            contentOverride: BarRoles.fillUpdatesFg
+            contentOverride: AppearanceStyle.pixel ? Colours.tertiary : BarRoles.fillUpdatesFg
             valueText: root.pendingUpdatesCount.toString()
             onActivated: root.launchUpgrade()
             // Tooltip removed on operator request (2026-08-28). The updates
@@ -581,7 +616,7 @@ BarCapsule {
         // to the literal "kitty" this Process always launched, via Prefs'
         // own hardcoded default, so an install that never opens the Apps
         // page behaves exactly as today.
-        command: [Prefs.getValue("apps.terminal"), "-e", "paru", "-Syu"]
+        command: [AppLaunch.terminalLauncher, "--", "paru", "-Syu"]
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0) {
                 notifyProcess.running = true;

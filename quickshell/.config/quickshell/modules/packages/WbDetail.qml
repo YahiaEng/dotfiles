@@ -21,6 +21,7 @@
 // itself — see PackagesBackend's header for why that is the design.
 import QtQuick
 import QtQuick.Controls
+import Quickshell.Io
 import ".."
 import "../dashboard"
 
@@ -38,6 +39,23 @@ Item {
     readonly property var pkg: root.row ? root.backend.packageByName(root.row.name) : null
 
     readonly property bool hasQueue: root.bench.selected.length > 0
+    readonly property string requestedTerminal: Prefs.getValue("apps.terminal")
+    property string terminalLabel: "terminal"
+    onRequestedTerminalChanged: Qt.callLater(resolveTerminal)
+    onVisibleChanged: if (visible) Qt.callLater(resolveTerminal)
+    Component.onCompleted: resolveTerminal()
+
+    function resolveTerminal() { terminalProbe.running = true; }
+
+    Process {
+        id: terminalProbe
+        command: [AppLaunch.terminalLauncher, "--resolved"]
+        stdout: StdioCollector { id: terminalOutput }
+        onExited: code => {
+            const launcher = code === 0 ? terminalOutput.text.trim().split("/").pop() : "";
+            root.terminalLabel = ({ foot: "Foot", kitty: "Kitty" })[launcher] || launcher || "terminal";
+        }
+    }
 
     // ── Per-package update, two-step arm ────────────────────────────
     // ABSORBED VERBATIM IN BEHAVIOUR from the retired UpdatesPage.qml,
@@ -226,7 +244,7 @@ Item {
                 spacing: Design.spacingSm
                 visible: root.hasQueue
 
-                Text {
+                ShellText {
                     text: "QUEUE · " + root.bench.selected.length + " selected"
                     font.pixelSize: 10
                     font.letterSpacing: 0.8
@@ -249,7 +267,7 @@ Item {
                         Repeater {
                             model: root.bench.selected
 
-                            delegate: Text {
+                            delegate: ShellText {
                                 required property var modelData
                                 width: queueCol.width
                                 text: modelData
@@ -266,7 +284,7 @@ Item {
                         }
 
                         // ── The cascade ─────────────────────────────
-                        Text {
+                        ShellText {
                             width: queueCol.width
                             visible: root.backend.previewRunning
                             text: "Resolving what this removes…"
@@ -275,7 +293,7 @@ Item {
                             wrapMode: Text.WordWrap
                         }
 
-                        Text {
+                        ShellText {
                             width: queueCol.width
                             visible: root.backend.previewError.length > 0
                             text: root.backend.previewError
@@ -297,7 +315,7 @@ Item {
                                 Row {
                                     width: parent.width
 
-                                    Text {
+                                    ShellText {
                                         text: "Removes"
                                         font.pixelSize: Design.settingsFontSub
                                         color: Colours.onSurfaceVariant
@@ -308,7 +326,7 @@ Item {
                                         height: 1
                                     }
 
-                                    Text {
+                                    ShellText {
                                         text: root.backend.previewCascade.length + " packages"
                                         font.pixelSize: Design.settingsFontSub
                                         color: root.backend.previewCascade.length > root.bench.selected.length ? Colours.primary : Colours.onSurfaceVariant
@@ -318,7 +336,7 @@ Item {
                                 // Named plainly when the cascade is wider
                                 // than the selection — the whole reason
                                 // this preview exists.
-                                Text {
+                                ShellText {
                                     width: cascadeCol.width
                                     visible: root.backend.previewCascade.length > root.bench.selected.length
                                     text: "Also removes " + (root.backend.previewCascade.length - root.bench.selected.length) + " package(s) nothing else needs: " + root._extraNames()
@@ -330,7 +348,7 @@ Item {
                                 Row {
                                     width: parent.width
 
-                                    Text {
+                                    ShellText {
                                         text: "Reclaims"
                                         font.pixelSize: Design.settingsFontSub
                                         color: Colours.onSurfaceVariant
@@ -341,7 +359,7 @@ Item {
                                         height: 1
                                     }
 
-                                    Text {
+                                    ShellText {
                                         text: root.backend.formatSize(root.backend.previewReclaimMiB)
                                         font.pixelSize: Design.settingsFontSub
                                         color: Colours.onSurface
@@ -357,7 +375,7 @@ Item {
                     spacing: Design.spacingSm
 
                     WbButton {
-                        label: root.backend.dbLocked ? "pacman is busy" : "Review in " + Prefs.getValue("apps.terminal")
+                        label: root.backend.dbLocked ? "pacman is busy" : "Review in " + root.terminalLabel
                         tone: "primary"
                         enabled: !root.backend.dbLocked && root.backend.previewError.length === 0
                         onActivated: {
@@ -381,7 +399,7 @@ Item {
             }
 
             // ── Focused package ─────────────────────────────────────
-            Text {
+            ShellText {
                 width: parent.width
                 visible: !root.row
                 text: "Select a package to see what it is, what needs it, and what removing it would take with it."
@@ -395,7 +413,7 @@ Item {
                 spacing: Design.spacingSm
                 visible: !!root.row
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: root.row ? root.row.name : ""
                     font.pixelSize: Design.settingsFontRow
@@ -404,7 +422,7 @@ Item {
                     elide: Text.ElideRight
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     visible: !!root.pkg && root.pkg.description.length > 0
                     text: root.pkg ? root.pkg.description : ""
@@ -420,7 +438,7 @@ Item {
                     spacing: Design.spacingSm
                     visible: !!root.row && !root.row.installed
 
-                    Text {
+                    ShellText {
                         width: parent.width
                         text: "Not installed · available in " + (root.row ? root.row.source : "")
                         font.pixelSize: Design.settingsFontSub
@@ -428,7 +446,7 @@ Item {
                     }
 
                     WbButton {
-                        label: root.backend.dbLocked ? "pacman is busy" : "Install in " + Prefs.getValue("apps.terminal")
+                        label: root.backend.dbLocked ? "pacman is busy" : "Install in " + root.terminalLabel
                         tone: "primary"
                         enabled: !root.backend.dbLocked
                         onActivated: root.backend.install([root.row.name])
@@ -450,14 +468,14 @@ Item {
                             width: parent ? parent.width : 0
                             spacing: Design.spacingSm
 
-                            Text {
+                            ShellText {
                                 width: 92
                                 text: fieldRow.modelData.k
                                 font.pixelSize: Design.settingsFontSub
                                 color: Colours.outline
                             }
 
-                            Text {
+                            ShellText {
                                 width: fieldRow.width - 92 - Design.spacingSm
                                 text: fieldRow.modelData.v
                                 font.pixelSize: Design.settingsFontSub
@@ -488,7 +506,7 @@ Item {
                         onActivated: root._updateClicked(root.row.name)
                     }
 
-                    Text {
+                    ShellText {
                         width: parent.width
                         visible: root._armedUpdate === (root.row ? root.row.name : "")
                         text: "Updates only this package — a partial upgrade, which can break Arch. Use Update all when in doubt."

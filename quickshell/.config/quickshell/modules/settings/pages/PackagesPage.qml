@@ -59,7 +59,8 @@ PageBase {
             label: "Orphans"
             icon: "delete_sweep"
             visible: Prefs.getValue("packages.warnOrphans") && PackagesBackend.orphans.length > 0
-            subtext: PackagesBackend.orphans.length + " packages are installed that nothing depends on: " + PackagesBackend.orphans.join(", ") + ". Open the package manager and pick Orphans to see what removing them would take with them."
+            subtext: PackagesBackend.orphans.length + " unneeded dependencies"
+            helpText: "Open the package manager and choose Orphans to review package names and what their removal would affect."
         }
     }
 
@@ -73,7 +74,7 @@ PageBase {
         // package settings instead of among the weather and news timers.
         StepperRow {
             label: "Update check"
-            subtext: "How often to check for pending package updates (minutes)"
+            subtext: "Minutes between update checks"
             from: 5
             to: 240
             stepSize: 5
@@ -83,14 +84,16 @@ PageBase {
 
         ToggleRow {
             label: "Include AUR updates"
-            subtext: "Also run paru -Qua, so AUR packages are counted. Off, the count covers repo packages only — which is what the bar did before this was added, and it under-reported."
+            subtext: "Include updates from the AUR"
+            helpText: "Runs paru -Qua alongside the repository update check. Turn this off to count repository updates only."
             checked: Prefs.getValue("packages.includeAur")
             onToggled: checked => Prefs.setValue("packages.includeAur", checked)
         }
 
         ToggleRow {
             label: "Warn about orphans"
-            subtext: "Show a row above when packages are installed that nothing depends on."
+            subtext: "Show packages with no dependents"
+            helpText: "An orphan is a dependency that is no longer required by another installed package. Review the removal list in the package manager."
             checked: Prefs.getValue("packages.warnOrphans")
             onToggled: checked => Prefs.setValue("packages.warnOrphans", checked)
         }
@@ -100,7 +103,7 @@ PageBase {
         // one to keep in sync.
         ToggleRow {
             label: "Show the updates pill on the bar"
-            subtext: "The pill appears only when something is pending, and opens a card listing it."
+            subtext: "Show a badge when updates are available"
             checked: Prefs.getValue("bar.entries.updates")
             onToggled: checked => Prefs.setValue("bar.entries.updates", checked)
         }
@@ -112,7 +115,8 @@ PageBase {
         InfoRow {
             label: "How changes are applied"
             icon: "terminal"
-            subtext: "Installing, removing and upgrading always open " + Prefs.getValue("apps.terminal") + " on the real paru command, so pacman prints what it will do and asks before doing it. Nothing here runs as root, and no polkit rule is installed for packages."
+            subtext: "Your terminal asks before applying changes."
+            helpText: "Atlas opens " + Prefs.getValue("apps.terminal") + " with paru. Review the transaction summary and confirm it there."
         }
     }
 }

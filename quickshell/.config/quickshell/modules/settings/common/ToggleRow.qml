@@ -19,6 +19,7 @@ Control {
     // `label` is dynamic (e.g. a Repeater over live data).
     property string indexLabel: root.label
     property string subtext: ""
+    property string helpText: ""
     property bool checked: false
     signal toggled(value: bool)
     onToggled: value => Qt.callLater(() => InterfaceSounds.play(value ? "on" : "off"))
@@ -160,11 +161,9 @@ Control {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
-            ShellText {
+            SettingsLabel {
                 text: root.label
-                font.pixelSize: Design.settingsFontRow
-                color: Colours.onSurface
-                elide: Text.ElideRight
+                helpText: root.helpText
                 width: parent.width
             }
             ShellText {
@@ -189,7 +188,7 @@ Control {
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: 48
             implicitHeight: 28
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: root.checked ? Colours.primary : Colours.surfaceVariant
             border.width: 1
             border.color: Colours.outline
@@ -212,7 +211,7 @@ Control {
                 id: handle
                 width: 22
                 height: 22
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.checked ? parent.width - width - 3 : 3
                 color: root.checked ? Colours.onPrimary : Colours.onSurfaceVariant

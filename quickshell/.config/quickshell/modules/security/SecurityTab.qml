@@ -51,7 +51,7 @@ Item {
         Rectangle {
             width: parent.width
             height: verdictCol.implicitHeight + Design.spacingMd * 2
-            radius: 16
+            radius: AppearanceStyle.controlRadius(16)
             color: Colours.surfaceVariant
             border.width: 1
             border.color: Severity.rim(SecurityBackend.worstRank)
@@ -80,11 +80,11 @@ Item {
                     Rectangle {
                         width: 8
                         height: 8
-                        radius: 4
+                        radius: AppearanceStyle.controlRadius(4)
                         anchors.verticalCenter: parent.verticalCenter
                         color: Severity.fg(SecurityBackend.worstRank)
                     }
-                    Text {
+                    ShellText {
                         text: "POSTURE"
                         font.pixelSize: Design.fontLabel
                         font.weight: Design.weightEmphasis
@@ -92,7 +92,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: {
                         if (!SecurityBackend.everythingProbed)
@@ -102,13 +102,14 @@ Item {
                             return "Nothing needs attention";
                         return top.title;
                     }
+                    fontRole: "heading"
                     font.pixelSize: Design.fontHeading
                     font.weight: Design.weightEmphasis
                     color: SecurityBackend.worstRank <= Severity.rankLow ? Severity.fg(SecurityBackend.worstRank) : Colours.onSurface
                     elide: Text.ElideRight
                 }
 
-                Text {
+                ShellText {
                     width: parent.width
                     text: SecurityBackend.scanRunning ? "Virus scan running · " + SecurityBackend.scanFilesSeen + " files" : SecurityBackend.actionableCount + " actionable · " + SecurityBackend.absentCount + " not set up · " + SecurityBackend.healthyCount + " healthy"
                     font.pixelSize: Design.fontLabel
@@ -142,7 +143,7 @@ Item {
 
                     width: (bento.width - Design.spacingSm) / 2
                     height: cellCol.implicitHeight + Design.spacingMd * 2
-                    radius: 16
+                    radius: AppearanceStyle.controlRadius(16)
                     color: Colours.surfaceVariant
 
                     Column {
@@ -160,11 +161,11 @@ Item {
                             Rectangle {
                                 width: 8
                                 height: 8
-                                radius: 4
+                                radius: AppearanceStyle.controlRadius(4)
                                 anchors.verticalCenter: parent.verticalCenter
                                 color: Severity.fg(cell.cellRank)
                             }
-                            Text {
+                            ShellText {
                                 text: cell.modelData.toUpperCase()
                                 font.pixelSize: Design.fontLabel
                                 font.weight: Design.weightEmphasis
@@ -172,16 +173,17 @@ Item {
                             }
                         }
 
-                        Text {
+                        ShellText {
                             width: parent.width
                             text: Severity.label(cell.cellRank)
+                            fontRole: "heading"
                             font.pixelSize: Design.fontHeading
                             font.weight: Design.weightEmphasis
                             color: Colours.onSurface
                             elide: Text.ElideRight
                         }
 
-                        Text {
+                        ShellText {
                             width: parent.width
                             text: cell.topFinding ? cell.topFinding.title : "Nothing to report"
                             font.pixelSize: Design.fontLabel

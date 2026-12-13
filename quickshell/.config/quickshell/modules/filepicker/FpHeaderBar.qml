@@ -77,12 +77,11 @@ Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             color: upHover.containsMouse && upBtn.enabled_ ? Colours.surface : "transparent"
 
-            Text {
+            ShellText {
                 anchors.centerIn: parent
-                font.family: Design.symbolFontFamily
                 font.pixelSize: 20
                 color: upBtn.enabled_ ? Colours.onSurface : Colours.outline
-                text: "drive_folder_upload"
+                symbol: "drive_folder_upload"
             }
 
             MouseArea {
@@ -122,7 +121,7 @@ Rectangle {
 
                         spacing: 0
 
-                        Text {
+                        ShellText {
                             anchors.verticalCenter: parent.verticalCenter
                             visible: crumb.index > 0
                             text: "/"
@@ -146,15 +145,14 @@ Rectangle {
                                 anchors.centerIn: parent
                                 spacing: Design.spacingXs
 
-                                Text {
+                                ShellText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     visible: crumb.modelData.isHome
-                                    font.family: Design.symbolFontFamily
                                     font.pixelSize: 17
                                     color: crumb.last ? Colours.onSurface : Colours.onSurfaceVariant
-                                    text: "home"
+                                    symbol: "home"
                                 }
-                                Text {
+                                ShellText {
                                     anchors.verticalCenter: parent.verticalCenter
                                     text: crumb.modelData.label
                                     color: crumb.last ? Colours.onSurface : Colours.onSurfaceVariant

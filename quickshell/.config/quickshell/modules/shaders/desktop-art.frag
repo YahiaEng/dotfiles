@@ -3,7 +3,7 @@ layout(location=0) in vec2 qt_TexCoord0;
 layout(location=0) out vec4 fragColor;
 layout(std140,binding=0) uniform buf {
     mat4 qt_Matrix; float qt_Opacity; float phase; float scene; vec2 extent;
-    vec4 accent; vec4 highlight; vec4 paper;
+    vec4 accent; vec4 highlight; vec4 paper; float localHour;
 };
 layout(binding=1) uniform sampler2D glyphs;
 float hash(float n) { return fract(sin(n*12.9898)*4375.5453); }
@@ -35,38 +35,58 @@ void main(){
         float floorMask=smoothstep(ridge-.008,ridge+.01,uv.y);
         color=mix(highlight.rgb,mix(paper.rgb,accent.rgb,mesh),floorMask);
         alpha=mix(sun,.09+.90*mesh,floorMask);
-    }else{
-        vec2 p=vec2((uv.x-.5)*2.65,uv.y);
-        p.x-=mix(-1.96,2.76,fract(phase/15.+.39));
-        float body=box(p-vec2(.06,.55),vec2(.42,.108))+box(p-vec2(-.38,.48),vec2(.14,.18));
-        body*=1.-box(p-vec2(-.38,.415),vec2(.082,.065));
-        body+=box(p-vec2(-.38,.285),vec2(.18,.02))+box(p-vec2(.30,.39),vec2(.042,.085))+box(p-vec2(.30,.303),vec2(.065,.018));
-        body+=box(p-vec2(-.04,.68),vec2(.54,.025));
-        // Tender, coal load, coupling, dome and the pilot ahead of the boiler.
-        body+=box(p-vec2(-.89,.60),vec2(.23,.10))+box(p-vec2(-.60,.68),vec2(.1,.012));
-        body+=disc((p-vec2(-.88,.52))*vec2(.6,1.),.095);
-        body+=disc(p-vec2(.02,.45),.058)+box(p-vec2(.46,.55),vec2(.023,.14));
-        float pilot=step(.45,p.x)*step(p.x,.65)*step(.56+(p.x-.45)*.85,p.y)*step(p.y,.73);
-        body+=pilot;
-        float wheels=0.;
+    }else if(scene<2.5){
+        // A square sprite pixel retains its aspect as the viewport widens.
+        float unit=max(1.,floor(extent.y/44.));
+        vec2 px=floor(uv*extent/unit);
+        vec2 span=extent/unit;
+        float ground=floor(span.y*.8);
+        vec2 p=vec2(px.x-floor(mix(-12.,span.x+76.,fract(phase/15.+.48))), ground-px.y);
+        float hill=ground-8.-floor(4.*sin(px.x*.07)+2.*cos(px.x*.11));
+        color=mix(paper.rgb,accent.rgb,.35);
+        alpha=px.y>=hill ? .48 : 0.;
+        if(px.y==ground+1. || (px.y==ground+2. && mod(px.x,5.)<3.)){
+            color=accent.rgb; alpha=.8;
+        }
+        bool boiler=p.x>=-13. && p.x<=5. && p.y>=4. && p.y<=10.;
+        bool cab=p.x>=-22. && p.x<=-14. && p.y>=3. && p.y<=14.;
+        bool roof=p.x>=-23. && p.x<=-13. && p.y==15.;
+        bool chimney=p.x>=1. && p.x<=3. && p.y>=10. && p.y<=14.;
+        bool chassis=p.x>=-68. && p.x<=6. && p.y==3.;
+        float coachX=mod(-p.x-25.,22.);
+        bool coach=p.x<=-25. && p.x>=-68. && coachX<20. && p.y>=4. && p.y<=12.;
+        bool window=(coach && mod(coachX,5.)<3. && p.y>=8. && p.y<=10.)
+            || (cab && p.x>=-20. && p.x<=-17. && p.y>=10. && p.y<=13.);
+        if(boiler || cab || roof || chimney || chassis || coach){
+            color=window ? highlight.rgb : accent.rgb; alpha=1.;
+        }
+        if(p.x>=-67. && p.x<=5. && length(vec2(mod(p.x+2.,7.)-3.,p.y-2.))<2.4){
+            color=highlight.rgb; alpha=1.;
+        }
         for(int i=0;i<4;i++){
-            vec2 w=p-vec2(-.42+float(i)*.23,.72);
-            float ring=disc(w,.091)-disc(w,.066);
-            float spoke=box(vec2(dot(w,vec2(cos(phase*5.),sin(phase*5.))),dot(w,vec2(-sin(phase*5.),cos(phase*5.)))),vec2(.012,.08));
-            wheels+=ring+spoke;
+            float age=fract(phase*.48+float(i)*.25);
+            if(length(p-floor(vec2(2.-age*12.,16.+age*9.)))<1.+age*2.){
+                color=highlight.rgb; alpha=.75*(1.-age);
+            }
         }
-        wheels+=disc(p-vec2(-1.05,.72),.064)+disc(p-vec2(-.74,.72),.064);
-        vec2 crank=.035*vec2(cos(phase*5.),sin(phase*5.));
-        wheels+=box(p-vec2(-.075,.72)-crank,vec2(.35,.009));
-        float smoke=0.;
-        for(int i=0;i<5;i++){
-            float age=fract(phase*.6+float(i)/5.);
-            smoke+=disc(p-vec2(.30-age*.50,.26-age*.23),.018+age*.057)*(1.-age)*.65;
+    }else{
+        float daylight=smoothstep(5.,8.,localHour)*(1.-smoothstep(17.,20.,localHour));
+        float twilight=max(0.,1.-abs(localHour-6.5)/2.)+max(0.,1.-abs(localHour-18.5)/2.);
+        color=mix(paper.rgb,mix(accent.rgb,highlight.rgb,twilight),.12+uv.y*(.25+.35*daylight));
+        float x=uv.x*extent.x/max(1.,extent.y);
+        vec2 orb=vec2((uv.x-.72)*extent.x/extent.y,uv.y-.23);
+        if(length(orb)<.075) color=highlight.rgb;
+        for(int i=0;i<2;i++){
+            float column=x*(7.+float(i)*3.)+float(i)*19.;
+            float top=.72-.30*hash(floor(column))+.19*float(i);
+            if(uv.y>top){
+                color=mix(paper.rgb,accent.rgb,.36-.23*float(i));
+                if(fract(column*4.)<.27 && fract(uv.y*30.)<.35)
+                    color=mix(color,highlight.rgb,.65*(1.-daylight));
+            }
         }
-        float track=box(uv-vec2(.5,.825),vec2(.47,.006));
-        color=mix(accent.rgb,highlight.rgb,clamp(wheels+smoke,0.,1.));
-        alpha=clamp(body+wheels+smoke+track*.6,0.,1.);
+        alpha=1.;
     }
-    alpha*=smoothstep(0.,.08,min(uv.x,1.-uv.x))*smoothstep(0.,.08,min(uv.y,1.-uv.y))*qt_Opacity;
+    alpha*=qt_Opacity;
     fragColor=vec4(color*alpha,alpha);
 }

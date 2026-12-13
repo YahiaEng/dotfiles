@@ -32,7 +32,7 @@ Item {
     }
 
     width: parent ? parent.width : 0
-    height: Math.min(360, Math.max(root.count, 1) * 64)
+    implicitHeight: Math.min(360, Math.max(root.count, 1) * 64)
 
     property int currentIndex: 0
     readonly property int count: root.filtered.length
@@ -85,14 +85,14 @@ Item {
                 Row {
                     spacing: Design.spacingSm
 
-                    Text {
+                    ShellText {
                         text: row.modelData.family
                         color: row.modelData.active ? Colours.primary : Colours.onSurface
                         font.pixelSize: Design.settingsFontSub
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    ShellText {
                         visible: row.modelData.behaviour.length > 0
                         text: row.modelData.behaviour === "mono" ? "Mono" : (row.modelData.behaviour === "propo" ? "Propo" : "")
                         font.pixelSize: 10
@@ -101,7 +101,7 @@ Item {
                     }
                 }
 
-                Text {
+                ShellText {
                     text: "The quick brown fox jumps over the lazy dog"
                     font.family: row.modelData.rawName
                     font.pixelSize: Design.fontBody
@@ -120,7 +120,7 @@ Item {
         flickable: fontList
     }
 
-    Text {
+    ShellText {
         anchors.centerIn: parent
         visible: root.count === 0
         text: root.pattern.length === 0 ? "No nerd fonts found" : ("Nothing matches “" + root.pattern + "”")

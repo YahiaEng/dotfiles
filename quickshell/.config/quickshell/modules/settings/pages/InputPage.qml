@@ -24,6 +24,8 @@ PageBase {
 
     title: "Input"
 
+    CursorControls {}
+
     SettingsSection {
         id: inputSection
         title: "Input"
@@ -139,7 +141,8 @@ PageBase {
         }
         SelectRow {
             label: "Follow mouse"
-            subtext: "How window focus follows your mouse — an advanced setting, values 0-3"
+            subtext: "Mouse-driven window focus"
+            helpText: "Sets Hyprland’s follow_mouse mode. 0 keeps click-to-focus and 1 focuses the hovered window. Modes 2 and 3 allow pointer and keyboard focus to differ."
             model: [
                 { value: "0", display: "0" },
                 { value: "1", display: "1" },
@@ -151,7 +154,8 @@ PageBase {
         }
         SliderRow {
             label: "Pointer sensitivity"
-            subtext: "-1.0 (slowest) to 1.0 (fastest). Applies to all pointers."
+            subtext: "Pointer speed from −1 to +1"
+            helpText: "On this compositor, changing this adjusts all connected pointers."
             from: -1.0
             to: 1.0
             stepSize: 0.05
@@ -164,7 +168,7 @@ PageBase {
         // briefly rendering a guessed state.
         ToggleRow {
             label: "Natural scroll (touchpad)"
-            subtext: "Reverse scroll direction to match touch gestures — applies to all pointers"
+            subtext: "Reverse scrolling on all pointers"
             checked: inputSection.naturalScroll
             showState: inputSection.naturalScrollLoaded
             onToggled: (value) => inputSection.apply("--natural-scroll", value ? "true" : "false")
@@ -174,7 +178,7 @@ PageBase {
         // write against) lives at this file's own header above, unchanged.
         InfoRow {
             label: "No per-device sensitivity setting"
-            subtext: "Pointer speed and natural scroll apply to all pointers on this system, not per device."
+            subtext: "Pointer speed and scroll direction apply to all devices."
         }
     }
 
@@ -186,7 +190,7 @@ PageBase {
 
         ToggleRow {
             label: "Show all devices"
-            subtext: "Off shows only your main keyboard and pointers. On shows every connected device."
+            subtext: "Include secondary keyboards and pointers"
             checked: Prefs.getValue("input.showAllDevices")
             onToggled: (value) => Prefs.setValue("input.showAllDevices", value)
         }

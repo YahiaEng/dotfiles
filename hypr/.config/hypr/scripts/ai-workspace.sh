@@ -31,7 +31,7 @@ case ${desktop,,} in
 esac
 
 if ! grep -Fxq ai-claude-code <<< "$present"; then
-    uwsm app -- kitty --class ai-claude-code --title 'Claude Code' -- claude || notify-send -a "AI Workspace" "Claude Code did not start" || true
+    atlas-terminal --app-id ai-claude-code --title 'Claude Code' -- claude || notify-send -a "AI Workspace" "Claude Code did not start" || true
 fi
 if ! grep -Fxq ai-local-models <<< "$present"; then
     "$HOME/.config/hypr/scripts/ai-local-models.sh"

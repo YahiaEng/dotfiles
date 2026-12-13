@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Mango (stock recovery)
+Exec=uwsm start -e -D mango -- /usr/bin/mango
+TryExec=/usr/bin/mango
+Type=Application
+DesktopNames=mango

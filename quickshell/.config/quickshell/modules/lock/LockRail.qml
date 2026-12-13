@@ -30,6 +30,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../"
+import "../dashboard"
 
 Item {
     id: root
@@ -126,15 +127,17 @@ Item {
             ColumnLayout {
                 spacing: -root.cqw * 0.3
 
-                Text {
+                ShellText {
                     text: Qt.formatDateTime(railClock.date, "hh")
                     color: Colours.primary
+                    fontRole: "heading"
                     font.pixelSize: root.cqw * 3.4
                     font.bold: true
                 }
-                Text {
+                ShellText {
                     text: Qt.formatDateTime(railClock.date, "mm")
                     color: Colours.secondary
+                    fontRole: "heading"
                     font.pixelSize: root.cqw * 3.4
                     font.bold: true
                 }
@@ -146,7 +149,7 @@ Item {
                 precision: SystemClock.Hours
             }
 
-            Text {
+            ShellText {
                 text: Qt.formatDateTime(railDateClock.date, "ddd").toUpperCase() + " · " + Qt.formatDateTime(railDateClock.date, "d MMMM").toUpperCase()
                 color: Colours.onSurfaceVariant
                 font.pixelSize: root.cqw * 0.66
@@ -181,13 +184,13 @@ Item {
                 ColumnLayout {
                     spacing: root.cqw * 0.18
 
-                    Text {
+                    ShellText {
                         text: Quickshell.env("USER")
                         color: Colours.onSurface
                         font.pixelSize: root.cqw * 0.78
                         font.weight: Font.Medium
                     }
-                    Text {
+                    ShellText {
                         text: qsTr("Arch · Hyprland")
                         color: Colours.onSurfaceVariant
                         font.pixelSize: root.cqw * 0.6
@@ -237,13 +240,13 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            Text {
+                            ShellText {
                                 text: modelData.label
                                 color: Colours.onSurfaceVariant
                                 font.pixelSize: root.cqw * 0.6
                             }
                             Item { Layout.fillWidth: true }
-                            Text {
+                            ShellText {
                                 text: Math.round(modelData.frac * 100) + "%"
                                 color: Colours.onSurfaceVariant
                                 font.pixelSize: root.cqw * 0.6
@@ -290,14 +293,14 @@ Item {
                         Layout.fillWidth: true
                         spacing: root.cqw * 0.15
 
-                        Text {
+                        ShellText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: root.mediaBackend ? root.mediaBackend.displayTitle : ""
                             color: Colours.onSurface
                             font.pixelSize: root.cqw * 0.66
                         }
-                        Text {
+                        ShellText {
                             Layout.fillWidth: true
                             elide: Text.ElideRight
                             text: root.mediaBackend ? root.mediaBackend.displayArtist : ""

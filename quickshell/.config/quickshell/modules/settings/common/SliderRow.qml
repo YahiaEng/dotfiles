@@ -35,6 +35,7 @@ Control {
     // `label` is dynamic (e.g. a Repeater over live data).
     property string indexLabel: root.label
     property string subtext: ""
+    property string helpText: ""
     property real from: 0
     property real to: 1
     property real value: 0
@@ -113,12 +114,10 @@ Control {
             width: parent.width
             spacing: Design.spacingMd
 
-            ShellText {
+            SettingsLabel {
                 width: parent.width - valueLabel.implicitWidth - Design.spacingMd - (root.resettable ? resetIcon.implicitWidth + Design.spacingMd : 0)
                 text: root.label
-                font.pixelSize: Design.settingsFontRow
-                color: Colours.onSurface
-                elide: Text.ElideRight
+                helpText: root.helpText
             }
             ShellText {
                 id: valueLabel
@@ -135,9 +134,8 @@ Control {
             ShellText {
                 id: resetIcon
                 visible: root.resettable
-                font.family: Design.symbolFontFamily
                 font.pixelSize: Design.iconSizeMd
-                text: "restart_alt"
+                symbol: "restart_alt"
                 color: resetHover.hovered ? Colours.primary : Colours.onSurfaceVariant
 
                 HoverHandler {
@@ -178,7 +176,7 @@ Control {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width
                 height: 4
-                radius: 2
+                radius: AppearanceStyle.controlRadius(2)
                 color: Colours.surfaceVariant
                 border.width: 1
                 border.color: Colours.outline
@@ -195,7 +193,7 @@ Control {
                 id: handle
                 width: 18
                 height: 18
-                radius: height / 2
+                radius: AppearanceStyle.controlRadius(height / 2)
                 anchors.verticalCenter: parent.verticalCenter
                 x: track.ratio * (track.width - width)
                 color: Colours.primary

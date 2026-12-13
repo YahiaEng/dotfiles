@@ -11,6 +11,7 @@ Own the source templates for generated desktop and application colors.
 ## Local Contracts
 
 - Both preset and wallpaper-derived palettes render through these templates. The theme engine stages and publishes their output.
+- Zen's Linux transparency setting gates the shared tint for chrome and transparent web content. Keep the compact sidebar readable over pages and preserve site backgrounds, private windows, fullscreen, and active letterboxing.
 
 ## Work Guidance
 

@@ -52,6 +52,7 @@ import QtQuick
 import ".."
 import "../dashboard"
 import "../packages"
+import "../"
 
 SectionPopout {
     id: root
@@ -155,7 +156,7 @@ SectionPopout {
             visible: root._updates.length > 0
             width: parent.width
             height: 30
-            radius: height / 2
+            radius: AppearanceStyle.controlRadius(height / 2)
             color: PackagesBackend.dbLocked ? Qt.alpha(BarRoles.accent, 0) : (upgradeArea.containsMouse ? Qt.lighter(BarRoles.accent, 1.1) : BarRoles.accent)
             border.width: 1
             border.color: PackagesBackend.dbLocked ? Qt.alpha(BarRoles.outlineColour, 0.4) : BarRoles.accent

@@ -40,11 +40,12 @@
 // fact.
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import "../"
 import "../dashboard"
 import "../bar"
 
-Row {
+Column {
     id: root
 
     property string glyph: "volume_up"
@@ -52,67 +53,129 @@ Row {
     signal moved(real value)
     signal wheelStepped(int direction)
 
-    spacing: Design.spacingMd
-    height: Design.iconSizeMd
+    spacing: AppearanceStyle.pixel ? 3 : 0
+    height: AppearanceStyle.pixel || AppearanceStyle.homeComputer ? 49 : Design.iconSizeMd
 
-    Text {
-        id: rowGlyph
-        anchors.verticalCenter: parent.verticalCenter
-        font.family: Design.symbolFontFamily
-        font.pixelSize: Design.iconSizeMd
-        color: BarRoles.notifSurfaceFg
-        text: root.glyph
+    RowLayout {
+        visible: AppearanceStyle.pixel || AppearanceStyle.homeComputer
+        width: parent.width
+        ShellText {
+            Layout.fillWidth: true
+            text: root.glyph.startsWith("mic") ? "Input volume" : root.glyph.startsWith("brightness") ? "Brightness" : "Output volume"
+            font.pixelSize: Design.fontLabel
+            color: Colours.onSurface
+        }
+        ShellText {
+            readout: true
+            text: Math.round(root.value * 100) + "%"
+            font.pixelSize: Design.fontLabel
+            color: Colours.primary
+        }
     }
 
-    Slider {
-        id: rowSlider
-        anchors.verticalCenter: parent.verticalCenter
-        width: root.width - rowGlyph.width - Design.spacingMd
-        height: rowGlyph.height
-        from: 0
-        to: 1
-        // Always bound to the caller's own `value` (D-22 truth-driven,
-        // the same discipline AudioPopout.qml's identical control
-        // follows) — never a locally-held copy, so an external change
-        // (a bar scroll, an external wpctl call) shows up here with no
-        // interaction of its own.
-        value: root.value
-        onMoved: root.moved(Math.max(0, Math.min(1, rowSlider.value)))
+    Row {
+        width: root.width
+        height: Design.iconSizeMd
+        spacing: Design.spacingMd
 
-        background: Rectangle {
-            x: rowSlider.leftPadding
-            y: rowSlider.topPadding + rowSlider.availableHeight / 2 - height / 2
-            width: rowSlider.availableWidth
-            height: 8
-            radius: 4
-            color: BarRoles.capsuleTrack
+        Item {
+            id: rowGlyph
+            anchors.verticalCenter: parent.verticalCenter
+            width: Design.iconSizeMd
+            height: width
+            HomeIcon { anchors.fill: parent; visible: AppearanceStyle.homeComputer; glyph: root.glyph }
+            ShellText {
+                anchors.fill: parent
+                visible: !AppearanceStyle.homeComputer
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                font.pixelSize: Design.iconSizeMd
+                color: BarRoles.notifSurfaceFg
+                symbol: root.glyph
+            }
+        }
 
-            Rectangle {
-                id: rowFill
-                width: rowSlider.visualPosition * parent.width
-                height: parent.height
-                radius: parent.radius
+        Slider {
+            id: rowSlider
+            anchors.verticalCenter: parent.verticalCenter
+            width: root.width - rowGlyph.width - Design.spacingMd
+            height: rowGlyph.height
+            from: 0
+            to: 1
+            // Always bound to the caller's own `value` (D-22 truth-driven,
+            // the same discipline AudioPopout.qml's identical control
+            // follows) — never a locally-held copy, so an external change
+            // (a bar scroll, an external wpctl call) shows up here with no
+            // interaction of its own.
+            value: root.value
+            onMoved: root.moved(Math.max(0, Math.min(1, rowSlider.value)))
+
+            background: Rectangle {
+                x: rowSlider.leftPadding
+                y: rowSlider.topPadding + rowSlider.availableHeight / 2 - height / 2
+                width: rowSlider.availableWidth
+                height: 8
+                radius: AppearanceStyle.controlRadius(4)
+                color: BarRoles.capsuleTrack
+
+                Rectangle {
+                    id: rowFill
+                    width: rowSlider.visualPosition * parent.width
+                    height: parent.height
+                    radius: parent.radius
+                    color: BarRoles.accent
+
+                    // ── The OSD's one motion gap (quick task 260825-v3u) ──────
+                    // This file carried no `Behavior on` at all, so every
+                    // volume/brightness step snapped the fill and the handle to
+                    // their new positions in a single frame while every other
+                    // surface in the shell eased. The OSD's own *appearance* was
+                    // never the gap — `Toast.qml` animates the frame this row
+                    // lives in — which is exactly why a green `motion-lint`
+                    // (552 passed / 0 failed) never flagged it: CHECK B looks
+                    // for raw literals at animation sites, and an absent
+                    // animation has no site to inspect.
+                    //
+                    // DISABLED WHILE THE HANDLE IS HELD, deliberately. A
+                    // `Behavior` on a dragged property interpolates toward the
+                    // pointer instead of tracking it, so the fill would lag the
+                    // thumb for the whole gesture. Keyboard, wheel and the
+                    // XF86Audio*/XF86MonBrightness* binds — every path that
+                    // changes the value in a jump rather than continuously — all
+                    // still ease.
+                    Behavior on width {
+                        enabled: Motion.motionEnabled && !rowSlider.pressed
+                        NumberAnimation {
+                            duration: Motion.standardDuration
+                            easing.type: Easing.BezierSpline
+                            easing.bezierCurve: Motion.standardEasing
+                        }
+                    }
+                }
+                Repeater {
+                    model: AppearanceStyle.pixel ? 9 : 0
+                    Rectangle {
+                        required property int index
+                        x: Math.round(parent.width * (index + 1) / 10)
+                        width: 2
+                        height: parent.height
+                        color: Colours.surface
+                    }
+                }
+            }
+            handle: Rectangle {
+                id: rowHandle
+                x: rowSlider.leftPadding + rowSlider.visualPosition * (rowSlider.availableWidth - width)
+                y: rowSlider.topPadding + rowSlider.availableHeight / 2 - height / 2
+                width: 20
+                height: 20
+                radius: AppearanceStyle.controlRadius(10)
                 color: BarRoles.accent
+                HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; face: Colours.surfaceContainerHighest; inset: rowSlider.pressed }
 
-                // ── The OSD's one motion gap (quick task 260825-v3u) ──────
-                // This file carried no `Behavior on` at all, so every
-                // volume/brightness step snapped the fill and the handle to
-                // their new positions in a single frame while every other
-                // surface in the shell eased. The OSD's own *appearance* was
-                // never the gap — `Toast.qml` animates the frame this row
-                // lives in — which is exactly why a green `motion-lint`
-                // (552 passed / 0 failed) never flagged it: CHECK B looks
-                // for raw literals at animation sites, and an absent
-                // animation has no site to inspect.
-                //
-                // DISABLED WHILE THE HANDLE IS HELD, deliberately. A
-                // `Behavior` on a dragged property interpolates toward the
-                // pointer instead of tracking it, so the fill would lag the
-                // thumb for the whole gesture. Keyboard, wheel and the
-                // XF86Audio*/XF86MonBrightness* binds — every path that
-                // changes the value in a jump rather than continuously — all
-                // still ease.
-                Behavior on width {
+                // Same token pair and the same drag exemption as the fill above,
+                // so the two never separate mid-travel.
+                Behavior on x {
                     enabled: Motion.motionEnabled && !rowSlider.pressed
                     NumberAnimation {
                         duration: Motion.standardDuration
@@ -122,26 +185,7 @@ Row {
                 }
             }
         }
-        handle: Rectangle {
-            id: rowHandle
-            x: rowSlider.leftPadding + rowSlider.visualPosition * (rowSlider.availableWidth - width)
-            y: rowSlider.topPadding + rowSlider.availableHeight / 2 - height / 2
-            width: 20
-            height: 20
-            radius: 10
-            color: BarRoles.accent
 
-            // Same token pair and the same drag exemption as the fill above,
-            // so the two never separate mid-travel.
-            Behavior on x {
-                enabled: Motion.motionEnabled && !rowSlider.pressed
-                NumberAnimation {
-                    duration: Motion.standardDuration
-                    easing.type: Easing.BezierSpline
-                    easing.bezierCurve: Motion.standardEasing
-                }
-            }
-        }
     }
 
     // ── Scroll-to-adjust — covers the WHOLE row (glyph + slider), not

@@ -24,6 +24,7 @@ PACKAGES=(
     gtk
     hypr
     kitty
+    foot
     matugen
     nvim
     quickshell
@@ -57,7 +58,10 @@ echo "╚═══════════════════════�
 HYPR_CONF="$HOME/.config/hypr/hyprland.conf"
 HYPR_BAK="$HOME/.config/hyprland.conf.bak"
 if [[ -e "$HYPR_CONF" && ! -L "$HYPR_CONF" ]]; then
-    mv "$HYPR_CONF" "$HYPR_BAK"
+    if [[ -e "$HYPR_BAK" || -L "$HYPR_BAK" ]]; then
+        HYPR_BAK=$(mktemp "$HYPR_BAK.XXXXXXXX")
+    fi
+    mv -T -- "$HYPR_CONF" "$HYPR_BAK"
 fi
 
 # Pre-create fish's plugin dirs as real directories so stow links individual
@@ -292,6 +296,7 @@ for pkg in "${PACKAGES[@]}"; do
         # systemd discovers the session drop-ins inside real .service.d directories.
         case "$pkg" in
             niri|mango|umbriel) stow_options+=(--no-folding) ;;
+            yazi) stow_options+=(--no-folding --ignore='(^|/)theme\.toml$') ;;
         esac
         if [[ "$pkg" == vscodium ]]; then
             stow_options+=(--no-folding --ignore='(^|/)settings\.json$' --ignore='(^|/)(intent|mimeinfo)\.cache$')
@@ -355,37 +360,15 @@ mkdir -p "$HOME/.cache"
 # override file empty from Phase 8 onward, since every one of its
 # stylesheets @import'd this file LAST and an unresolvable @import made
 # GTK3 discard the WHOLE stylesheet. By Phase 18 Plan 15/QBAR-07 the file
-# had no writer at all left besides this seed — the owner (renamed
-# bar-visibility.sh) actuates the QML bar over Quickshell IPC instead and
-# never touched this path. RETIRE-02 (18-20) deleted the retired bar, this
+# had no writer left besides this seed. The QML bar reads its visibility
+# state from bar-visibility.sh. RETIRE-02 (18-20) deleted the retired bar, this
 # state file, its contract.json entry and this seed together, which is
 # why only the state-dir creation below survives — the remaining seeds in
 # this section still need it.
 mkdir -p "$HOME/.local/state/theme"
 
-# Seed-only-when-absent, same discipline as the gaming-mode seed above:
-# without this the icon-theme axis defaults to "Adwaita", which
-# theme_engine_apply_icon_theme early-returns on — so a fresh install would
-# get no icon theming and no accent-tracked folders at all, and this host
-# would only work because the file had been written by hand (host-only
-# state, which this repo forbids). Papirus-Dark is the value the folder
-# overlay in lib/gtk.sh tracks; re-running stow.sh must never clobber a
-# theme the operator has since chosen in the picker.
-[[ -f "$HOME/.local/state/theme/icon-theme" ]] || echo "Papirus-Dark" > "$HOME/.local/state/theme/icon-theme"
-
-# A fresh install uses the animation renderer's default style.
-MOTION_LIB_SEED="$DOTFILES_DIR/theme-engine/.config/theme-engine/lib/motion.sh"
-if [[ -f "$MOTION_LIB_SEED" ]]; then
-    (
-        set -uo pipefail
-        # shellcheck source=theme-engine/.config/theme-engine/lib/motion.sh
-        source "$MOTION_LIB_SEED"
-        theme_engine_seed_motion_style
-    ) || echo "  ⚠ motion-state seed did not complete — see error above" >&2
-else
-    echo "  ⚠ $MOTION_LIB_SEED not found — skipping motion-state seed" >&2
-    [[ -f "$HOME/.local/state/theme/motion-style" ]] || echo "atlas" > "$HOME/.local/state/theme/motion-style"
-fi
+"$DOTFILES_DIR/hypr/.config/hypr/scripts/luciole-setup"
+[[ -f "$HOME/.local/state/theme/icon-theme" ]] || echo "Atlas-Desktop" > "$HOME/.local/state/theme/icon-theme"
 
 # D-30/D-31: seed the weather location/units state axis, same seed-only-
 # when-absent idiom as above (state dir already created further up — no
@@ -570,8 +553,7 @@ ln -sf "../../../.local/state/hypr/overrides.lua" "$HOME/.config/hypr/state/over
 # ── Bar idle hide (BAR-01/D-05, repointed Phase 18 Plan 15/QBAR-07) ──
 # Declares the "idle" intent to the visibility owner; the owner computes
 # the resulting state (D-01's OR-union across idle/fullscreen/gaming) and
-# actuates the QML bar over Quickshell IPC. Never calls `qs ipc call bar`
-# directly. 120s is deliberately shorter than the 300s dim listener below
+# publishes it for the QML bar. 120s is deliberately shorter than the 300s dim listener below
 # it: D-01's OLED concern is "a static bar lit for hours while you read or
 # code," so the bar's own idle threshold must be meaningfully shorter than
 # the screen-dim listener or it never fires during exactly the scenario it
@@ -752,16 +734,34 @@ fi
 
 # Seed new profiles and fill in generated files added by an upgrade.
 echo ""
+first_run_ready=true
+if command -v zen-browser >/dev/null 2>&1; then
+    "$HOME/.config/theme-engine/zen-first-run" || {
+        echo "  ⚠ Zen profile setup failed. Rerun stow.sh to retry." >&2
+        first_run_ready=false
+    }
+fi
+if ! "$HOME/.config/quickshell/scripts/codex-notify" --configure; then
+    echo "  ⚠ Codex notification setup failed. Rerun stow.sh to retry." >&2
+    first_run_ready=false
+fi
 theme_dir="$HOME/.local/state/theme"
 theme_ready=false
 if [[ -s "$theme_dir/current-theme" && -s "$theme_dir/hyprland-tokens.lua" &&
-      -s "$theme_dir/starship-prompt.toml" && -s "$theme_dir/fastfetch.jsonc" ]]; then
+      -s "$theme_dir/starship-prompt.toml" && -s "$theme_dir/fastfetch.jsonc" &&
+      -s "$theme_dir/luciole-colors.toml" && -s "$theme_dir/luciole-icons.json" &&
+      -e "$HOME/.config/yazi/theme.toml" &&
+      -s "${XDG_CONFIG_HOME:-$HOME/.config}/luciole/colors.toml" &&
+      -s "${XDG_DATA_HOME:-$HOME/.local/share}/icons/Atlas-Files-atlas/index.theme" ]] &&
+    jq -e '.profile.fonts and .colors and .cursor and .motion.desktop == .desktop' "$theme_dir/appearance.json" >/dev/null 2>&1 &&
+    { [[ "$(<"$theme_dir/icon-theme")" != Atlas-Desktop ]] ||
+      grep -q '^gtk-icon-theme-name=Atlas-Files-' "$theme_dir/gtk-4.0-settings.ini"; }; then
     theme_ready=true
 else
     echo "Rendering the desktop theme..."
     theme_name=catppuccin
     if [[ -s "$theme_dir/current-theme" ]]; then
-        theme_name="$(<"$theme_dir/current-theme")"
+        theme_name=--resume
     fi
     if THEME_APPLY_QUIET=1 "$HOME/.config/theme-engine/theme-apply" "$theme_name"; then
         theme_ready=true
@@ -821,6 +821,9 @@ if (( ${#stow_failures[@]} > 0 )); then
 fi
 if ! "$theme_ready"; then
     echo "Theme rendering failed. Check ~/.local/state/theme/.last-render-error.log and rerun stow.sh." >&2
+    exit 1
+fi
+if ! "$first_run_ready"; then
     exit 1
 fi
 

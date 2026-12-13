@@ -1,0 +1,39 @@
+{
+  "id": "home-computer",
+  "name": "Home Computer",
+  "fonts": {
+    "ui": "Noto Sans",
+    "body": "CozetteVector",
+    "mono": "Cozette Terminal",
+    "heading": "CozetteVector",
+    "readout": "CozetteVector",
+    "kittySize": 14.5,
+    "symbol": "Material Symbols Sharp"
+  },
+  "layout": "taskbar",
+  "bar": "cabinet",
+  "launcher": "cabinet",
+  "panel": "dashboard",
+  "palette": "home-computer",
+  "wallpaper": "Circuit Grid.png",
+  "cursors": [
+    "home-computer"
+  ],
+  "sounds": [
+    "home-computer"
+  ],
+  "cornerRadius": 0,
+  "shapes": [
+    "cabinet"
+  ],
+  "materials": [
+    "blur"
+  ],
+  "orientations": [
+    "horizontal"
+  ],
+  "autoHideOptions": [
+    false
+  ],
+  "prompt": "home-computer"
+}

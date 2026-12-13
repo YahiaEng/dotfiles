@@ -10,6 +10,7 @@ import "../../dashboard"
 Column {
     id: root
 
+    readonly property bool settingsSection: true
     property string title: ""
     property string icon: ""
     default property alias content: contentColumn.data
@@ -30,19 +31,32 @@ Column {
 
     spacing: Design.spacingSm
 
+    Item {
+        visible: AppearanceStyle.homeComputer && root.title.length > 0
+        width: root.width
+        height: visible ? 30 : 0
+        HomeBevel { anchors.fill: parent; face: Colours.secondaryContainer }
+        Row {
+            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
+            spacing: 6
+            HomeIcon { visible: root.icon.length > 0; glyph: root.icon; width: 20; height: 20 }
+            ShellText { text: root.title; fontRole: "heading"; font.pixelSize: 14; font.weight: Design.weightEmphasis; color: Colours.onSurface }
+        }
+    }
+
     Row {
         spacing: Design.spacingSm
-        visible: root.title.length > 0
+        visible: !AppearanceStyle.homeComputer && root.title.length > 0
 
         ShellText {
             visible: root.icon.length > 0
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
-            text: root.icon
+            symbol: root.icon
             color: Colours.onSurfaceVariant
         }
         ShellText {
             text: root.title
+            fontRole: "heading"
             font.pixelSize: Design.settingsFontRow
             font.weight: Design.weightEmphasis
             color: Colours.onSurfaceVariant

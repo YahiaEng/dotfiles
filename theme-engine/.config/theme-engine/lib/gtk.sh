@@ -49,6 +49,22 @@ theme_engine_gtk_reload() {
 
     # gsettings toggle — works when xdg-desktop-portal-gtk is running.
     gsettings set org.gnome.desktop.interface color-scheme "$color_scheme" 2>/dev/null || true
+    # Luciole uses this interface font and size in both browser and chooser
+    # windows, with the generated GTK settings.ini as its fallback.
+    local gtk_font ui_font mono_font
+    gtk_font=$(sed -n 's/^gtk-font-name=//p' "$HOME/.local/state/theme/gtk-4.0-settings.ini" 2>/dev/null || true)
+    if [[ -z "$gtk_font" ]] && read -r ui_font < "$HOME/.local/state/theme/ui-font"; then
+        gtk_font="$ui_font 11"
+    fi
+    if [[ -n "$gtk_font" ]]; then
+        gsettings set org.gnome.desktop.interface font-name "$gtk_font" 2>/dev/null || true
+        if pgrep -u "$UID" -x xfsettingsd >/dev/null; then
+            xfconf-query -c xsettings -p /Gtk/FontName -s "$gtk_font" 2>/dev/null || true
+        fi
+    fi
+    if read -r mono_font < "$HOME/.local/state/theme/mono-font"; then
+        gsettings set org.gnome.desktop.interface monospace-font-name "$mono_font 11" 2>/dev/null || true
+    fi
     gsettings set org.gnome.desktop.interface gtk-theme "" 2>/dev/null || true
     sleep 0.1
     gsettings set org.gnome.desktop.interface gtk-theme "$gtk3_theme" 2>/dev/null || true
@@ -287,8 +303,11 @@ PYEOF
 # return-0-on-any-error discipline as theme_engine_gtk4_accent above).
 theme_engine_apply_icon_theme() {
     local icon_theme
-    icon_theme="$(cat "$HOME/.local/state/theme/icon-theme" 2>/dev/null || echo Adwaita)"
-    [[ -z "$icon_theme" || "$icon_theme" == "Adwaita" ]] && return 0
+    icon_theme="$(cat "$HOME/.local/state/theme/icon-theme" 2>/dev/null || echo Atlas-Desktop)"
+    if [[ "$icon_theme" == Atlas-Desktop ]]; then
+        icon_theme=$(sed -n 's/^gtk-icon-theme-name=//p' "$HOME/.local/state/theme/gtk-4.0-settings.ini")
+    fi
+    [[ -z "$icon_theme" ]] && return 0
 
     local colors_file="$HOME/.local/state/theme/gtk-4.0-colors.css"
     local hex=""

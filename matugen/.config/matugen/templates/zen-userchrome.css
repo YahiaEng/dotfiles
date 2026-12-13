@@ -69,3 +69,51 @@
 .tabbrowser-tab:not([selected="true"]) .tab-label {
     color: var(--on_surface_variant) !important;
 }
+
+/* Zen paints this backdrop above the compositor, behind the tab and chrome.
+ * Give it native alpha when Linux transparency is enabled. Keep a theme tint
+ * above the wallpaper so text stays readable even without compositor blur. */
+@media (-moz-platform: linux) and -moz-pref("zen.widget.linux.transparency") {
+    #main-window[windowtype="navigator:browser"]:not([popup-window], [privatebrowsingmode="temporary"], [inDOMFullscreen="true"]) {
+        --atlas-zen-glass: color-mix(in srgb, var(--surface) 76%, transparent);
+
+        @media not -moz-pref("mod.sameerasw.zen_bg_color_enabled") {
+            --toolbox-textcolor: var(--on_surface) !important;
+            --toolbar-text-color: var(--on_surface) !important;
+
+            & #zen-browser-background {
+                --zen-main-browser-background: var(--atlas-zen-glass) !important;
+                --zen-main-browser-background-old: var(--atlas-zen-glass) !important;
+            }
+        }
+
+        & :is(#nav-bar, #TabsToolbar, #sidebar-box, #sidebar, #zen-toolbar-background) {
+            background-color: transparent !important;
+        }
+
+        & #zen-toolbar-background {
+            --zen-main-browser-background-toolbar: transparent !important;
+            --zen-main-browser-background-toolbar-old: transparent !important;
+        }
+
+        &[zen-compact-mode="true"] :is(#navigator-toolbox, #zen-appcontent-navbar-wrapper) .zen-toolbar-background {
+            background-color: var(--surface) !important;
+        }
+
+        & #tabbrowser-tabpanels .browserSidebarContainer {
+            --zen-transparent-browser-background: transparent !important;
+        }
+
+        /* Better Letterboxing paints this gradient behind the page even
+         * when the tab is exempt from letterboxing. */
+        & .browserContainer:has(> .browserStack > browser[type="content"][transparent="true"]) {
+            @media not -moz-pref("privacy.resistFingerprinting.letterboxing") {
+                background: transparent !important;
+            }
+
+            &:has(> .browserStack.exclude-letterboxing) {
+                background: transparent !important;
+            }
+        }
+    }
+}

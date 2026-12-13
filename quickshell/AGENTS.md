@@ -7,11 +7,15 @@ Own the Atlas Shell surfaces and shared session-facing UI.
 ## Ownership
 
 - `.config/quickshell/shell.qml` assembles the shell, exposes IPC surfaces, and selects the output for panels. `.config/systemd/user/` owns user service definitions.
+- `.config/quickshell/scripts/codex-notify` connects Codex completion events to the desktop notification service independently of the terminal.
 - Unindexed module directories inherit this contract. The child docs cover shared behavior and the more specialized surfaces.
 
 ## Local Contracts
 
 - `quickshell.service` is the normal runtime. Check the current reload in `~/.cache/quickshell.log` for `Configuration Loaded` before reviewing behavior.
+- The desktop notification name activates the same Quickshell unit when a Wayland session is available.
+- Keep the Codex completion alert free of prompts and reply text. Preserve an existing explicit Codex `notify` command.
+- Give every action in a sound pack a distinct rhythm, pitch contour, or texture that fits the theme. Keep the Pixel Quest notification brief and subdued. Stowed system themes point to the shell's recordings.
 
 ## Work Guidance
 
@@ -21,6 +25,7 @@ Own the Atlas Shell surfaces and shared session-facing UI.
 ## Verification
 
 - Use `hypr/.config/hypr/scripts/quickshell-doctor --self-test` for the shell invariants.
+- Run `python verify/sound-packs-test.py` for sound pack coverage, cue similarity, and system theme links.
 
 ## Child DOX Index
 

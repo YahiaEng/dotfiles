@@ -22,9 +22,6 @@
 
 set -euo pipefail
 
-FONT_STATE="$HOME/.local/state/theme/font-choice"
-CURRENT_THEME_FILE="$HOME/.local/state/theme/current-theme"
-VSCODIUM_SETTINGS="$HOME/.config/VSCodium/User/settings.json"
 
 # ── The whole surface this script offers now (quick-260821-6z1 Task 10,
 #    R-6; interactive half retired in quick task 260828-ah9, D-03) —
@@ -47,33 +44,7 @@ _list_fonts() {
 _persist_and_apply() {
     local selected="$1"
 
-    mkdir -p "$(dirname "$FONT_STATE")"
-    printf '%s\n' "$selected" > "$FONT_STATE.tmp" && mv "$FONT_STATE.tmp" "$FONT_STATE"
-
-    if command -v jq >/dev/null 2>&1; then
-        mkdir -p "$(dirname "$VSCODIUM_SETTINGS")"
-        [[ -f "$VSCODIUM_SETTINGS" ]] || echo '{}' > "$VSCODIUM_SETTINGS"
-
-        local fragment_file
-        fragment_file=$(mktemp /tmp/font-vscodium-fragment-XXXXXX.json)
-        jq -n --arg editor "'${selected}', 'Fira Code', monospace" \
-              --arg term "'${selected}'" \
-              '{ "editor.fontFamily": $editor, "terminal.integrated.fontFamily": $term }' \
-            > "$fragment_file"
-
-        jq -s '.[0] * .[1]' "$VSCODIUM_SETTINGS" "$fragment_file" > "${VSCODIUM_SETTINGS}.tmp" 2>/dev/null \
-            && mv "${VSCODIUM_SETTINGS}.tmp" "$VSCODIUM_SETTINGS" \
-            || rm -f "${VSCODIUM_SETTINGS}.tmp"
-        rm -f "$fragment_file"
-    fi
-
-    local active_preset
-    active_preset=$(cat "$CURRENT_THEME_FILE" 2>/dev/null || echo "")
-    if [[ -n "$active_preset" ]]; then
-        ~/.config/theme-engine/theme-apply "$active_preset"
-    else
-        echo "font-switcher: no active theme recorded yet — font-choice saved, will apply on the next theme-apply run" >&2
-    fi
+    "$HOME/.config/theme-engine/theme-apply" --font "$selected"
 
     notify-send -a "Font Switcher" "Font Changed" \
         "Applied $selected — restart apps to see the full effect" \

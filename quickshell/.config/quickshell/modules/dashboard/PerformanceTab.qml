@@ -451,7 +451,7 @@ Item {
             width: parent.width
             height: rateCard.height
 
-            Rectangle {
+            ShellTile {
                 id: rateCard
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: root.rateCardWidth
@@ -521,17 +521,16 @@ Item {
             spacing: root.spacingXs
             visible: root.batteryPresent
 
-            Text {
+            ShellText {
                 width: root.iconSizeMd
                 horizontalAlignment: Text.AlignHCenter
-                text: (root.hasReader && root.systemResources.batteryState === "populated")
+                symbol: (root.hasReader && root.systemResources.batteryState === "populated")
                     ? "battery_full" : "battery_unknown"
-                font.family: root.symbolFontFamily
                 font.pixelSize: root.iconSizeMd
                 color: Colours.outline
             }
 
-            Text {
+            ShellText {
                 anchors.verticalCenter: parent.verticalCenter
                 text: {
                     if (!root.hasReader)
@@ -573,11 +572,10 @@ Item {
             Row {
                 spacing: root.spacingXs
 
-                Text {
+                ShellText {
                     width: root.iconSizeMd
                     horizontalAlignment: Text.AlignHCenter
-                    text: rc.symbol
-                    font.family: root.symbolFontFamily
+                    symbol: rc.symbol
                     font.pixelSize: root.iconSizeMd
                     color: rc.accent
                 }
@@ -587,7 +585,7 @@ Item {
                 // `rateCellWidth` is MEASURED off the widest realistic rate
                 // string via TextMetrics, never guessed — carried across from
                 // the five-dial layout unchanged.
-                Text {
+                ShellText {
                     width: root.rateCellWidth - root.iconSizeMd - root.spacingXs
                     horizontalAlignment: Text.AlignRight
                     text: rc.value_
@@ -597,7 +595,7 @@ Item {
                 }
             }
 
-            Text {
+            ShellText {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: rc.caption
                 font.pixelSize: root.fontLabel

@@ -102,11 +102,12 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             id: focusClockText
             Layout.alignment: Qt.AlignHCenter
             text: Qt.formatDateTime(focusClock.date, "hh:mm")
             color: Colours.primary
+            fontRole: "heading"
             font.pixelSize: root.revealed ? root.cqw * 6 : root.cqw * 13
             font.bold: true
 
@@ -119,7 +120,7 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             Layout.alignment: Qt.AlignHCenter
             text: Qt.formatDateTime(focusDateClock.date, "dddd d MMMM").toUpperCase()
             color: Colours.onSurfaceVariant
@@ -161,11 +162,10 @@ Item {
                 asynchronous: true
             }
 
-            Text {
+            ShellText {
                 anchors.centerIn: parent
                 visible: focusFace.status !== Image.Ready
-                text: "person"
-                font.family: Design.symbolFontFamily
+                symbol: "person"
                 font.pixelSize: root.cqw * 3
                 color: Colours.onSurfaceVariant
             }
@@ -202,15 +202,14 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             Layout.alignment: Qt.AlignHCenter
-            text: "lock"
-            font.family: Design.symbolFontFamily
+            symbol: "lock"
             font.pixelSize: root.cqw * 1.4
             color: Colours.onSurfaceVariant
         }
 
-        Text {
+        ShellText {
             Layout.alignment: Qt.AlignHCenter
             text: qsTr("PRESS ANY KEY TO UNLOCK")
             color: Colours.onSurfaceVariant

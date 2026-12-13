@@ -8,6 +8,29 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 11 session checkpoint
+
+The working tree contains the recent work on top of `19f2d0e1` and earlier local changes. Inspect it before editing. The root and nearest child [DOX contracts](../AGENTS.md) are the active instructions. The private checkpoint under `~/.local/state/atlas-handoff/` records the base revision, working-tree changes, deletions, and review captures.
+
+- **Settings.** The shared window opens at 1200×800 logical pixels when the display has room. Drag the divider to resize the sidebar. The width persists in `settings.sidebarWidth` and the content keeps a usable minimum. The Sections button fits the themed label or centers its icon on narrow pages. Physical Hyprland on DP-1 at 2560×1440 and 100% confirmed **Super+,**, both drag limits, reopening, section jumping, and 430×650 compact search. An isolated 1600×1050 Mango session covered all six styles and Paper’s bar-attached panel. Settings index passed 252 checks and Quickshell Doctor passed 62. [Settings contract](../quickshell/.config/quickshell/modules/settings/AGENTS.md)
+- **Notifications.** The installed Codex config uses the stowed completion hook for new or restarted CLI processes. Quickshell takes the D-Bus name on demand and keeps unread inbox entries after popup expiry. Stable popup delegates, coalesced atomic history writes, and durable notification identity cover bursts and reloads. A local Codex CLI turn reached physical Hyprland, and ordinary notification delivery started Quickshell from a stopped state in 1.4 seconds. Isolated Mango covered all six styles, actions, replacements, expiration, gaming mode, Do Not Disturb, and reload. [Notification regression](../verify/notification-pipeline-test.sh)
+- **Zen.** The shared stylesheet enables a themed Linux backdrop and lets transparent pages show through. The live profile keeps footers and disables forced and hover-to-reveal styling. Red/blue backdrop swaps covered native transparency on all four window managers in isolated sessions, with a separate physical Hyprland check. Stow provisions the flags, stylesheet link, and signed Zen Internet defaults on the first install. The clean-profile test exercised a normal launch and preservation on rerun. [Fresh Zen regression](../verify/zen-first-run-test.sh)
+- **Terminals and appearance.** Foot is the default and Kitty remains selectable in Settings. Fastfetch uses text logos, and the shortcut catalogue opens in Quickshell. The [migration inventory](terminal-migration-plan.md) records the affected entry points. The [reliability audit](reliability-audit.md) records broader theming, publication, and hardware checks.
+
+The recent first-run checks used a disposable home with Zen already installed. A full native install, live WSL2 and Windows viewer checks, and the physical compositor checks listed in the reliability audit remain open.
+
+## December 13 interface sound packs
+
+The user accepted the six desktop sound sets and four alternate Atlas profiles. Each maps 11 distinct cues. The audio check verified 550 within-pack comparisons, played all cues through isolated PipeWire, and exercised 33 freedesktop events through libcanberra. A live Pixel Quest notification also reached PipeWire on physical Hyprland. The Windows and macOS system sound links were installed on this desktop. [Sound design and credits](../quickshell/.config/quickshell/assets/sounds/SOURCES.md) · [Sound regression](../verify/sound-packs-test.py)
+
+## December 13 Luciole icon packs
+
+The user approved the revised Atlas, Home Computer, Pixel Quest, Windows, macOS, and Paper artwork. The theme engine publishes 38 distinct drawings and 95 lookup names per pack. Each pack uses its approved colors. The shared mode switches Paper to Ink in dark mode. All 266 drawings match the approved preview, including Ink. [Approved icon review](https://luciole-icon-redesign-review.nuttyspice512.chatgpt.site) · [Artwork and credits](../theme-engine/.config/theme-engine/file-icons/SOURCES.md)
+
+The icon regression covered 16, 24, and 32 px in light and dark modes. Theme publication and parity passed. The Luciole browser and Open File chooser showed all six packs in isolated Mango at 1600×1000 and 100% and 125% scaling, with an additional Ink pass at 125%. Captures are under `~/.cache/atlas-live-review/luciole-approved/`. The first-run `catppuccin` seed in a disposable home installed all six packs and selected Atlas.
+
+`theme-apply --current` installed all six packs on physical Hyprland with DP-1 at 2560×1440, 165 Hz, and 100% scaling. All 570 installed lookup files matched the dark-mode output. GSettings and the portal reported Pixel Quest as the active pack. The visual review used the isolated Mango session. [Icon regression](../verify/file-icon-packs-test.py)
+
 ## Shared theme, wallpaper, and output state
 
 The user approved this batch on 2026-12-07. The committed theme snapshot carries light or dark mode, Settings and the launcher share the wallpaper catalog and apply path, and the bar gradient pauses under lock. The popout controller resets an attachment when its output disappears. The primary bar remounts and the open detail mixer transfers to a surviving output. Niri uses the shared compositor backoff.

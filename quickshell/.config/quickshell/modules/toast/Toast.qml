@@ -126,6 +126,11 @@ PanelWindow {
         var wasActive = toastWindow.toastActive;
         toastWindow.toastActive = true;
         toastWindow._armDismissTimer(toastWindow.dismissDurationMs);
+        if (exitAnim.running) {
+            exitAnim.stop();
+            content.opacity = 1;
+            contentTranslate.y = 0;
+        }
         if (wasActive)
             return; // already showing — only the timer restarts (see header)
         if (!Motion.motionEnabled) {
@@ -139,6 +144,8 @@ PanelWindow {
     }
 
     function hide() {
+        toastDismissTimer.stop();
+        entranceAnim.stop();
         if (!Motion.motionEnabled) {
             toastWindow.toastActive = false;
             return;
@@ -213,11 +220,34 @@ PanelWindow {
     Rectangle {
         id: toastBackground
         anchors.fill: parent
+        visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper
         radius: Design.popoutCornerRadius
-        color: BarRoles.notifSurface
+        color: AppearanceStyle.windows ? Colours.surfaceContainerHigh
+            : AppearanceStyle.mac ? Qt.alpha(Colours.surface, 0.94) : BarRoles.notifSurface
+        border.width: AppearanceStyle.windows || AppearanceStyle.mac ? 1 : 0
+        border.color: Colours.outlineVariant
+    }
+
+    PaperFrame { anchors.fill: parent; visible: AppearanceStyle.paper }
+
+    HomeBevel {
+        anchors.fill: parent
+        visible: AppearanceStyle.homeComputer
+        face: Colours.surfaceContainerHigh
+    }
+
+    PixelFrame {
+        anchors.fill: parent
+        visible: AppearanceStyle.pixel
+        surface: Colours.surface
+        light: Colours.primary
+        shade: Colours.surfaceVariant
+        deepRim: true
     }
 
     GradientBorder {
+        visible: AppearanceStyle.desktop === "atlas"
+        active: visible && toastWindow.toastActive
         anchors.fill: parent
         borderWidth: Design.borderWidth
         topLeftRadius: Design.popoutCornerRadius

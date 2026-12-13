@@ -129,20 +129,26 @@ PanelWindow {
     readonly property bool _continuousWeldH: barWindow._continuousStyle && !barWindow.vertical
     readonly property bool _welded: barWindow._continuousWeld || barWindow._continuousWeldH
 
-    readonly property real _shapePadding: Design.spacingMd
-    readonly property real _shapeGap: Design.spacingXs
-    readonly property real _shapeBaseDepth: barWindow._weldCoreDepth + Design.spacingXs
+    readonly property bool questTwoRows: AppearanceStyle.pixel && (screen?.width ?? width) < 800
+    readonly property real _shapePadding: questTwoRows ? 7 : AppearanceStyle.pixel ? 9 : Design.spacingMd
+    readonly property real _shapeGap: questTwoRows ? 8 : AppearanceStyle.pixel ? 16 : Design.spacingXs
+    readonly property real _shapeBaseDepth: (barWindow._weldCoreDepth + Design.spacingXs)
     readonly property real _shapeExtraDepth: barWindow._styled && centerZone.implicitWidth > 0 && centerZone.implicitHeight > 0
         ? BarStyle.profile.extraDepth : 0
     readonly property real _shapeDepth: barWindow._shapeBaseDepth + barWindow._shapeExtraDepth
+        + (barWindow.questTwoRows ? barWindow._shapeBaseDepth + 4 : 0)
     readonly property int _shapeOuterMargin: BarStyle.shape === "spine" && barWindow.edgeBarStyle === "off"
-        ? 0 : Design.barEdgeMargin + BarStyle.railDepth(barWindow.edgeBarStyle, barWindow.vertical)
+        ? 0 : AppearanceStyle.pixel ? 12 : Design.barEdgeMargin + BarStyle.railDepth(barWindow.edgeBarStyle, barWindow.vertical)
     readonly property real _shapeRun: barWindow.vertical ? barWindow.height : barWindow.width
     readonly property real _shapeScale: {
         if (!barWindow._styled)
             return 1;
-        const used = barWindow.zoneExtent(startZone) + barWindow.zoneExtent(centerZone) + barWindow.zoneExtent(endZone);
-        const available = barWindow._shapeRun - 6 * barWindow._shapePadding - 2 * barWindow._shapeGap;
+        const edges = barWindow.zoneExtent(startZone) + barWindow.zoneExtent(endZone);
+        const centre = barWindow.zoneExtent(centerZone);
+        const used = barWindow.questTwoRows ? Math.max(edges, centre) : edges + centre;
+        const available = barWindow.questTwoRows
+            ? barWindow._shapeRun - 4 * barWindow._shapePadding - barWindow._shapeGap
+            : barWindow._shapeRun - 6 * barWindow._shapePadding - 2 * barWindow._shapeGap;
         return used > 0 ? Math.max(0, Math.min(1, available / used)) : 1;
     }
 
@@ -161,6 +167,8 @@ PanelWindow {
         if (zone === "end")
             return last;
         const extent = barWindow.zoneExtent(centerZone) * barWindow._shapeScale;
+        if (barWindow.questTwoRows)
+            return (barWindow._shapeRun - extent) / 2;
         const separation = 2 * barWindow._shapePadding + barWindow._shapeGap;
         return Math.max(startEnd + separation, Math.min((barWindow._shapeRun - extent) / 2, last - separation - extent));
     }
@@ -169,7 +177,8 @@ PanelWindow {
         const depth = barWindow._shapeBaseDepth + (zone === "center" ? barWindow._shapeExtraDepth : 0);
         return barWindow.vertical
             ? barWindow._shapeDepth - (depth + item.implicitWidth * barWindow._shapeScale) / 2
-            : (depth - item.implicitHeight * barWindow._shapeScale) / 2;
+            : (depth - item.implicitHeight * barWindow._shapeScale) / 2
+                + (barWindow.questTwoRows && zone === "center" ? barWindow._shapeBaseDepth + 4 : 0);
     }
 
     readonly property var shapePlates: {
@@ -180,6 +189,16 @@ PanelWindow {
             const first = barWindow.shapeZoneStart(part);
             return { part, first, last: first + barWindow.zoneExtent(item) * barWindow._shapeScale };
         });
+        if (barWindow.questTwoRows) {
+            return zones.filter(zone => zone.last > zone.first).map(zone => ({
+                part: zone.part,
+                first: zone.first - barWindow._shapePadding,
+                last: zone.last + barWindow._shapePadding,
+                depth: barWindow._shapeBaseDepth + (zone.part === "center" ? barWindow._shapeExtraDepth : 0),
+                offset: zone.part === "center" ? barWindow._shapeBaseDepth + 4 : 0,
+                corners: BarShape.corners(BarStyle.shape, zone.part)
+            }));
+        }
         return BarShape.plates(BarStyle.shape, barWindow._shapeRun, barWindow._shapeBaseDepth,
             barWindow._shapeExtraDepth, zones, barWindow._shapePadding, barWindow._shapeGap);
     }
@@ -236,16 +255,16 @@ PanelWindow {
     // leaving a 25px wedge of nothing under the last stretch of rail. Run to
     // the corner instead and the strip's end sits 10px inside the cap, where
     // the slab has already climbed to within ~5px of it.
-    margins.top: barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
+    margins.top: AppearanceStyle.pixel ? 8 : barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
     margins.right: barWindow.vertical ? (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
-        : (barWindow._continuousWeldH ? Design.edgeBarCornerInset : Design.barSideMargin)
+        : (AppearanceStyle.pixel ? 12 : barWindow._continuousWeldH ? Design.edgeBarCornerInset : Design.barSideMargin)
     // margins.LEFT keeps `barSideMargin` in every case. Round 1 of this task
     // dropped it to 0 so the slab reached the screen corner, on the reasoning
     // that the top strip's own end would otherwise sit inside the slab's cap.
     // That strip is no longer mounted in this orientation (shell.qml), so the
     // left end is now the silhouette's ONE OPEN END — and it should line up
     // with the bottom rail's own 10px inset rather than run past it.
-    margins.left: barWindow.vertical ? 0 : Design.barSideMargin
+    margins.left: AppearanceStyle.pixel ? 12 : barWindow.vertical ? 0 : Design.barSideMargin
     margins.bottom: barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : 0
 
     // ── Extent — the free axis is the one both opposite edges anchor, so
@@ -420,17 +439,9 @@ PanelWindow {
     readonly property bool requiresMedia: BarEntryModel.requiresMedia
     readonly property bool requiresResources: BarEntryModel.requiresResources
 
-    // ── Summon seams — 18-05 froze this at exactly two for wave 3 and
-    //    wave 6 alike, and a later plan needing a third seam would find an
-    //    18-05 scope correction: this is that correction (Phase 20 Plan 06
-    //    Task 2, QPOWER-01/D-20-22). Nothing emits from any of the three
-    //    here — 18-11's actions and 18-14's wayfinding links are the
-    //    callers for the first two; PopoutController.requestPowerMenu()
-    //    (called from `powerCell.onClicked` below) is the caller for the
-    //    third — `powerCell.onClicked` in ClockActionsCapsule.qml. ───────
+    // Relay requests from the capsules on this bar to the shell.
     signal panelRequested(string name)
     signal dashboardRequested(int tabIndex)
-    signal powerMenuRequested()
     signal settingsRequested()
 
     // ── Visibility state (Phase 18 Plan 15, QBAR-07) — this file's own
@@ -499,7 +510,6 @@ PanelWindow {
         enabled: barWindow.ownsPopout
         function onPanelRequested(name) { barWindow.panelRequested(name); }
         function onDashboardRequested(tabIndex) { barWindow.dashboardRequested(tabIndex); }
-        function onPowerMenuRequested() { barWindow.powerMenuRequested(); }
         function onSettingsRequested() { barWindow.settingsRequested(); }
     }
 
@@ -512,6 +522,8 @@ PanelWindow {
             return launcherComponent;
         if (capsuleId === "system")
             return systemComponent;
+        if (capsuleId === "questUpdates")
+            return questUpdatesComponent;
         if (capsuleId === "workspaces")
             return workspaceComponent;
         if (capsuleId === "idleInhibitor")
@@ -553,6 +565,10 @@ PanelWindow {
         }
     }
     Component {
+        id: questUpdatesComponent
+        SystemCapsule { updatesOnly: true }
+    }
+    Component {
         id: workspaceComponent
         WorkspaceCapsule {
             audioBackend: barWindow.audioBackend
@@ -575,6 +591,7 @@ PanelWindow {
     Component {
         id: mediaConnectivityComponent
         MediaConnectivityCapsule {
+            onQuickSettingsRequested: barWindow.panelRequested("quest-controls")
             audioBackend: barWindow.audioBackend
             mediaBackend: barWindow.mediaBackend
             systemResources: barWindow.systemResources
@@ -840,7 +857,13 @@ PanelWindow {
                 - (barWindow.zoneReserved ? barWindow.reservedZoneExtent + barWindow.margins.right : 0)
             : barWindow.screen.width - 2 * Design.edgeBarSideMargin)
         : 1
-    readonly property real _stripGradX1: GradientPhase.phase * barWindow._stripPeriod - (barWindow._barSurfaceX - Design.edgeBarSideMargin)
+    readonly property bool gradientVisible: visible && _welded && !AppearanceStyle.pixel
+        && !!screen && !Compositor.fullscreenOn(screen)
+    readonly property real _gradientPhase: gradientVisible ? GradientPhase.phase : 0
+    onGradientVisibleChanged: GradientPhase.setVisible(barWindow, gradientVisible)
+    Component.onCompleted: GradientPhase.setVisible(barWindow, gradientVisible)
+    Component.onDestruction: GradientPhase.setVisible(barWindow, false)
+    readonly property real _stripGradX1: _gradientPhase * barWindow._stripPeriod - (barWindow._barSurfaceX - Design.edgeBarSideMargin)
 
     // ── The popout's root: a bulge on the bar's own edge (quick task
     //    260825-pyf, Task 3) ───────────────────────────────────────────
@@ -1096,7 +1119,7 @@ PanelWindow {
     //    cap rather than butting against it).
     Shape {
         id: weldStubTop
-        visible: barWindow._continuousWeld
+        visible: !AppearanceStyle.pixel && barWindow._continuousWeld
         x: 0
         y: 0
         // Deep enough to CONTAIN the flare, rather than relying on
@@ -1140,7 +1163,7 @@ PanelWindow {
     }
     Shape {
         id: weldStubBottom
-        visible: barWindow._continuousWeld
+        visible: !AppearanceStyle.pixel && barWindow._continuousWeld
         x: 0
         // Moved UP by the flare depth (and grown by it), so the box still
         // ends flush with the screen edge while containing the flare — the
@@ -1187,7 +1210,7 @@ PanelWindow {
     //    h:H, rx:22}` in the study).
     Shape {
         id: weldSlab
-        visible: barWindow._continuousWeld
+        visible: !AppearanceStyle.pixel && barWindow._continuousWeld
         x: barWindow._weldSlabX
         y: 0
         width: barWindow._weldSlabWidth
@@ -1199,9 +1222,9 @@ PanelWindow {
             strokeColor: "transparent"
             fillGradient: LinearGradient {
                 x1: 0
-                y1: GradientPhase.phase * Math.max(1, weldSlab.height)
+                y1: barWindow._gradientPhase * Math.max(1, weldSlab.height)
                 x2: 0
-                y2: GradientPhase.phase * Math.max(1, weldSlab.height) + Math.max(1, weldSlab.height)
+                y2: barWindow._gradientPhase * Math.max(1, weldSlab.height) + Math.max(1, weldSlab.height)
                 spread: ShapeGradient.RepeatSpread
                 GradientStop {
                     position: 0.0
@@ -1289,7 +1312,7 @@ PanelWindow {
     // 1b. The horizontal slab includes the dashboard bulge and the
     // concave corner where its underside turns into the right rail.
     Shape {
-        visible: barWindow._continuousWeldH
+        visible: !AppearanceStyle.pixel && barWindow._continuousWeldH
         x: 0
         y: 0
         width: barWindow.width
@@ -1391,7 +1414,7 @@ PanelWindow {
     //    always takes `_weldCoreRunInset`, which is the ONLY term that
     //    differs between them (see that property for why).
     Rectangle {
-        visible: barWindow._welded
+        visible: !AppearanceStyle.pixel && barWindow._welded
         // The vertical cap must be AT LEAST as deep as the rail it swallows,
         // which is why its run inset is not the plain rim. The weld run is
         // `edgeBarThickness` deep and is drawn UNDER the slab so the slab
@@ -1520,10 +1543,11 @@ PanelWindow {
                 required property int index
                 readonly property var plate: barWindow.shapePlates[index]
                 x: barWindow.vertical ? barWindow.width - plate.depth : plate.first
-                y: barWindow.vertical ? plate.first : 0
+                y: barWindow.vertical ? plate.first : (plate.offset ?? 0)
                 width: barWindow.vertical ? plate.depth : plate.last - plate.first
                 height: barWindow.vertical ? plate.last - plate.first : plate.depth
                 vertical: barWindow.vertical
+                hudPart: AppearanceStyle.pixel ? plate.part : ""
                 corners: plate.corners
                 fill: plate.part === "center" ? BarRoles.shapeRaised : BarRoles.shapeSurface
                 z: -1
@@ -1561,7 +1585,7 @@ PanelWindow {
         // exactly its content and the positioner does the rest.
         Grid {
             id: startZone
-            spacing: Design.barCapsuleGap
+            spacing: AppearanceStyle.pixel ? AppearanceStyle.questHudGap : Design.barCapsuleGap
             rows: barWindow.vertical ? -1 : 1
             columns: barWindow.vertical ? 1 : -1
             // start = left edge horizontally, top edge vertically.
@@ -1578,14 +1602,17 @@ PanelWindow {
                 model: BarEntryModel.capsulesForZone(BarEntryModel.zoneStart)
                 delegate: Loader {
                     required property var modelData
-                    sourceComponent: barWindow.componentFor(modelData.id)
+                    sourceComponent: barWindow.questTwoRows
+                        && modelData.id === "system"
+                        ? null : barWindow.componentFor(modelData.id)
+                    visible: item !== null
                 }
             }
         }
 
         Grid {
             id: centerZone
-            spacing: Design.barCapsuleGap
+            spacing: AppearanceStyle.pixel ? (barWindow.questTwoRows ? 4 : 5) : Design.barCapsuleGap
             rows: barWindow.vertical ? -1 : 1
             columns: barWindow.vertical ? 1 : -1
             // center = the middle on the laid-out axis, in both orientations.
@@ -1615,14 +1642,17 @@ PanelWindow {
                 model: BarEntryModel.capsulesForZone(BarEntryModel.zoneCenter)
                 delegate: Loader {
                     required property var modelData
-                    sourceComponent: barWindow.componentFor(modelData.id)
+                    sourceComponent: barWindow.questTwoRows
+                        && modelData.id === "system"
+                        ? null : barWindow.componentFor(modelData.id)
+                    visible: item !== null
                 }
             }
         }
 
         Grid {
             id: endZone
-            spacing: Design.barCapsuleGap
+            spacing: AppearanceStyle.pixel ? AppearanceStyle.questHudGap : Design.barCapsuleGap
             rows: barWindow.vertical ? -1 : 1
             columns: barWindow.vertical ? 1 : -1
             // end = right edge horizontally, bottom edge vertically.
@@ -1642,7 +1672,10 @@ PanelWindow {
                 model: BarEntryModel.capsulesForZone(BarEntryModel.zoneEnd)
                 delegate: Loader {
                     required property var modelData
-                    sourceComponent: barWindow.componentFor(modelData.id)
+                    sourceComponent: barWindow.questTwoRows
+                        && modelData.id === "system"
+                        ? null : barWindow.componentFor(modelData.id)
+                    visible: item !== null
                 }
             }
         }

@@ -56,6 +56,7 @@ def stage(name, directory, captures, cleanup):
         DBUS_SYSTEM_BUS_ADDRESS=f"unix:path={directory}/no-system-bus",
     )
     (config / "quickshell").symlink_to(REPO / "quickshell/.config/quickshell")
+    (config / "theme-engine").symlink_to(REPO / "theme-engine/.config/theme-engine")
     shutil.copytree(REPO / "hypr/.config/hypr", config / "hypr", symlinks=True)
     theme = Path(os.environ["ATLAS_TEST_THEME"])
     if theme.exists():
@@ -190,6 +191,7 @@ def stage(name, directory, captures, cleanup):
         return Image.open(io.BytesIO(data)).convert("RGB")
 
     out = output()
+    bottom_bar = cmd("qs", "ipc", "call", "prefs", "get", "bar.layout") in ("dock", "taskbar")
     cases = [
         ("clipboard", "Super+C", "quickshell-launcher"),
         ("capture", "Print", "quickshell-launcher"),
@@ -197,7 +199,7 @@ def stage(name, directory, captures, cleanup):
         ("settings", "Super+Comma", "Settings"),
         ("dashboard", "Super+D", "quickshell-dashboard"),
         ("inbox", "Super+N", "quickshell-notif-centre"),
-        ("overview", "Super+Tab", "quickshell-overview"),
+        ("overview", "Super+Tab", "quickshell-desktop-switcher" if bottom_bar else "quickshell-overview"),
     ]
 
     def visible(surface):

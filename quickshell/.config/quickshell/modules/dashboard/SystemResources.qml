@@ -283,6 +283,7 @@ Scope {
     // At the default 2000ms fast poll, 60 samples is a two-minute window.
     readonly property int historyLength: 60
     property var cpuHistory: []
+    property var memoryHistory: []
     property var gpuHistory: []
     property var netRxHistory: []
     property var netTxHistory: []
@@ -339,6 +340,7 @@ Scope {
         // Once per session (this function's own contract) — see the note in
         // `_clearSamplingState()` for why the re-summon path must not do this.
         root.cpuHistory = [];
+        root.memoryHistory = [];
         root.gpuHistory = [];
         root.netRxHistory = [];
         root.netTxHistory = [];
@@ -816,6 +818,7 @@ Scope {
                 root.memoryTotalBytes = mem.totalBytes;
                 root.memoryUsedBytes = usedBytes;
                 root.memoryFraction = Math.max(0, Math.min(1, usedBytes / mem.totalBytes));
+                root.memoryHistory = root._pushHistory(root.memoryHistory, root.memoryFraction);
                 root.memoryState = "populated";
                 root.widgetState = "populated";
             } else {

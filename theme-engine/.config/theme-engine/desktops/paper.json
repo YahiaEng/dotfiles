@@ -1,0 +1,37 @@
+{
+  "id": "paper",
+  "name": "Paper",
+  "fonts": {
+    "ui": "Liberation Sans",
+    "heading": "EB Garamond",
+    "mono": "Liberation Mono",
+    "readout": "Liberation Mono",
+    "symbol": "Material Symbols Rounded"
+  },
+  "layout": "paper",
+  "bar": "paper",
+  "launcher": "paper",
+  "panel": "paper",
+  "palette": "paper",
+  "wallpaper": "Volna.jpg",
+  "cursors": [
+    "nib"
+  ],
+  "sounds": [
+    "paper"
+  ],
+  "cornerRadius": 0,
+  "shapes": [
+    "paper"
+  ],
+  "materials": [
+    "blur"
+  ],
+  "orientations": [
+    "horizontal"
+  ],
+  "autoHideOptions": [
+    false
+  ],
+  "prompt": "paper"
+}

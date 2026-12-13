@@ -1,0 +1,49 @@
+{
+  "id": "atlas",
+  "name": "Atlas",
+  "layout": "rails",
+  "bar": "pacman",
+  "launcher": "menu",
+  "panel": "dashboard",
+  "palette": "catppuccin",
+  "wallpaper": "1-totoro.png",
+  "cursors": [
+    "facet",
+    "comet"
+  ],
+  "sounds": [
+    "atlas",
+    "oxygen",
+    "felt",
+    "yaru",
+    "prism"
+  ],
+  "cornerRadius": 12,
+  "shapes": [
+    "pacman",
+    "bevel",
+    "notch",
+    "orbit",
+    "split",
+    "spine"
+  ],
+  "materials": [
+    "blur",
+    "liquid-glass"
+  ],
+  "orientations": [
+    "horizontal",
+    "vertical"
+  ],
+  "autoHideOptions": [
+    false
+  ],
+  "fonts": {
+    "ui": "Adwaita Sans",
+    "mono": "FiraCode Nerd Font Mono",
+    "heading": "Adwaita Sans",
+    "readout": "FiraCode Nerd Font Mono",
+    "symbol": "Material Symbols Rounded"
+  },
+  "prompt": "atlas"
+}

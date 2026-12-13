@@ -86,21 +86,10 @@ if hl.plugin.dynamic_cursors then
     hl.config({
         plugin = {
             dynamic_cursors = {
-                enabled = true,
+                enabled = os.getenv("ATLAS_NATIVE_CURSOR_MOTION") ~= "1" and os.getenv("ATLAS_CURSOR_TILT") ~= "0",
 
-                -- D-37: mode is read once at plugin load and is provably
-                -- not runtime-switchable (verified live: setting it via
-                -- `hyprctl eval` updates the stored getoption value while
-                -- the plugin keeps rendering the old one, and toggling
-                -- `enabled` off/on does not re-initialise it). So the
-                -- three values genuinely cannot be A/B'd live — the only
-                -- honest way to choose is to ship them all trivially
-                -- switchable here and let a human judge one real render
-                -- per restart. Uncomment exactly one, restart, look.
-                mode = "tilt",
-                -- mode = "rotate",
-                -- mode = "stretch",
-
+                -- Named arrow and link shapes opt in below.
+                mode = "none",
                 shake = {
                     -- D-36: upstream ships shake-to-find ON. At its
                     -- default threshold it fired on ordinary pointer
@@ -112,4 +101,9 @@ if hl.plugin.dynamic_cursors then
             },
         },
     })
+    if hl.plugin.dynamic_cursors.shape_rule then
+        for _, shape in ipairs({"default", "left_ptr", "pointer", "hand2"}) do
+            hl.plugin.dynamic_cursors.shape_rule({shape = shape, mode = "tilt"})
+        end
+    end
 end

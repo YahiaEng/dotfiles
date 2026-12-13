@@ -1,0 +1,120 @@
+{
+  "colors": {
+    "image": "",
+    "primary": {
+      "default": {
+        "color": "#efce82"
+      }
+    },
+    "on_primary": {
+      "default": {
+        "color": "#302d29"
+      }
+    },
+    "primary_container": {
+      "default": {
+        "color": "#4b4940"
+      }
+    },
+    "on_primary_container": {
+      "default": {
+        "color": "#f8edd1"
+      }
+    },
+    "secondary": {
+      "default": {
+        "color": "#98c8a3"
+      }
+    },
+    "on_secondary": {
+      "default": {
+        "color": "#20362d"
+      }
+    },
+    "secondary_container": {
+      "default": {
+        "color": "#374d43"
+      }
+    },
+    "on_secondary_container": {
+      "default": {
+        "color": "#c8e6bf"
+      }
+    },
+    "tertiary": {
+      "default": {
+        "color": "#f4ae93"
+      }
+    },
+    "on_tertiary": {
+      "default": {
+        "color": "#3b2927"
+      }
+    },
+    "tertiary_container": {
+      "default": {
+        "color": "#69483e"
+      }
+    },
+    "on_tertiary_container": {
+      "default": {
+        "color": "#f9dbc1"
+      }
+    },
+    "surface": {
+      "default": {
+        "color": "#242f34"
+      }
+    },
+    "on_surface": {
+      "default": {
+        "color": "#fff3da"
+      }
+    },
+    "surface_variant": {
+      "default": {
+        "color": "#36484a"
+      }
+    },
+    "on_surface_variant": {
+      "default": {
+        "color": "#d5dbca"
+      }
+    },
+    "background": {
+      "default": {
+        "color": "#242f34"
+      }
+    },
+    "on_background": {
+      "default": {
+        "color": "#fff3da"
+      }
+    },
+    "outline": {
+      "default": {
+        "color": "#879b8e"
+      }
+    },
+    "error": {
+      "default": {
+        "color": "#ffa18a"
+      }
+    },
+    "on_error": {
+      "default": {
+        "color": "#431e17"
+      }
+    },
+    "error_container": {
+      "default": {
+        "color": "#633c35"
+      }
+    },
+    "on_error_container": {
+      "default": {
+        "color": "#ffe2d9"
+      }
+    }
+  }
+}

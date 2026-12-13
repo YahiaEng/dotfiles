@@ -3,23 +3,6 @@ function __fastfetch_setup_greeting
         return
     end
 
-    set -l logo arch
-    set -l logo_file "$HOME/.local/state/theme/fastfetch-logo"
-    if test -r "$logo_file"
-        set logo (string trim < "$logo_file")
-    end
-    if set -q KITTY_WINDOW_ID; and command -q kitten
-        and string match -rq '^(random|pulse|sweep|glitch|scan|assemble|orbit)$' -- "$logo"
-        # Graphics are sent directly to the terminal, outside Fish's editable prompt.
-        function fish_greeting
-            fastfetch
-        end
-        return
-    end
-    if test "$logo" = random
-        set logo (random choice arch star cyberpunk_mask illuminati)
-    end
-    set -g __fastfetch_greeting_logo "$logo"
     functions -q fish_prompt
     functions -c fish_prompt __fastfetch_original_prompt
     if set -q -g fish_transient_prompt
@@ -29,7 +12,7 @@ function __fastfetch_setup_greeting
 
     function fish_prompt
         set -l prompt (__fastfetch_original_prompt $argv | string collect)
-        # Keep the opening screen out of scrollback so Kitty cannot rewrap it.
+        # Keep the opening screen out of scrollback when the first command runs.
         if contains -- --final-rendering $argv
             printf '%s' "$prompt"
             return
@@ -37,10 +20,16 @@ function __fastfetch_setup_greeting
         set -l size "$COLUMNS/$LINES"
         if not set -q __fastfetch_greeting_size; or test "$__fastfetch_greeting_size" != "$size"
             set -g __fastfetch_greeting_size "$size"
-            set -g __fastfetch_greeting_text (
-                command python3 (path dirname "$__fish_config_dir")/fastfetch/render.py \
-                    --prompt --columns "$COLUMNS" --lines "$LINES" --logo "$__fastfetch_greeting_logo" | string collect
-            )
+            set -l renderer (path dirname "$__fish_config_dir")/fastfetch/render.py
+            if not set -q __fastfetch_greeting_source
+                set -l snapshot (command python3 -S "$renderer" --snapshot \
+                    --columns "$COLUMNS" --lines "$LINES" | string split0)
+                set -g __fastfetch_greeting_source "$snapshot[1]"
+                set -g __fastfetch_greeting_text "$snapshot[2]"
+            else if test -n "$__fastfetch_greeting_source"
+                set -g __fastfetch_greeting_text (printf '%s' "$__fastfetch_greeting_source" | \
+                    command python3 -S "$renderer" --layout --columns "$COLUMNS" --lines "$LINES" | string collect)
+            end
         end
         if test -n "$__fastfetch_greeting_text"
             printf '%s\n' "$__fastfetch_greeting_text"
@@ -52,7 +41,7 @@ function __fastfetch_setup_greeting
         functions -e fish_prompt
         functions -c __fastfetch_original_prompt fish_prompt
         functions -e __fastfetch_original_prompt __fastfetch_end_greeting
-        set -e __fastfetch_greeting_size __fastfetch_greeting_text __fastfetch_greeting_logo
+        set -e __fastfetch_greeting_size __fastfetch_greeting_text __fastfetch_greeting_source
         if set -q __fastfetch_saved_transient
             set -g fish_transient_prompt "$__fastfetch_saved_transient"
             set -e __fastfetch_saved_transient

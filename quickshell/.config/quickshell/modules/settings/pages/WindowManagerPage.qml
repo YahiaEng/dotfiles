@@ -355,7 +355,7 @@ PageBase {
         // silently revert on the next switch.
         InfoRow {
             label: "Border colour"
-            subtext: "Border colour follows your theme. Change it in Appearance → Theme."
+            subtext: "Uses the active palette"
         }
     }
 
@@ -381,7 +381,8 @@ PageBase {
         }
         ToggleRow {
             label: "Frost shell surfaces"
-            subtext: "Frosted glass behind the bar, drawers, notifications and OSD. Off leaves them plainly transparent."
+            subtext: "Blur behind translucent shell surfaces"
+            helpText: "Applies to the bar, drawers, notifications and on-screen indicators. Turn it off for clear transparency."
             checked: root.frostValue
             onToggled: (v) => {
                 root.frostValue = v;
@@ -401,7 +402,7 @@ PageBase {
         }
         SliderRow {
             label: "Blur passes"
-            subtext: "More passes deepen the blur at a performance cost"
+            subtext: "Higher values increase blur and GPU work"
             from: 1; to: 5; stepSize: 1
             value: root.blurPassesValue
             enabled: !root.applying
@@ -433,54 +434,15 @@ PageBase {
 
         ToggleRow {
             label: "Workspace back-and-forth"
-            subtext: "Switching to the already-active workspace returns to the previous one"
+            subtext: "Select the active workspace again to go back"
             checked: root.wbfValue
             onToggled: (v) => root.applyLook("workspace-back-and-forth", "--workspace-back-and-forth", v ? "true" : "false")
         }
         ToggleRow {
             label: "Allow workspace cycles"
-            subtext: "Cycling past the last workspace wraps around to the first"
+            subtext: "Wrap between the first and last workspaces"
             checked: root.awcValue
             onToggled: (v) => root.applyLook("allow-workspace-cycles", "--allow-workspace-cycles", v ? "true" : "false")
-        }
-    }
-
-    property var motionStyleOptions: []
-
-    Process {
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", "--list-details"]
-        stdout: StdioCollector { id: motionListCollector }
-        onExited: (exitCode) => {
-            if (exitCode === 0)
-                root.motionStyleOptions = JSON.parse(motionListCollector.text);
-        }
-        Component.onCompleted: running = true
-    }
-
-    Process {
-        id: motionApplyProc
-        command: [Quickshell.env("HOME") + "/.config/hypr/scripts/motion-switch.sh", root.pendingMotionStyle]
-    }
-    property string pendingMotionStyle: ""
-
-    SettingsSection {
-        id: motionSection
-        title: "Animation"
-        icon: "tune"
-
-        SelectRow {
-            label: "Animation style"
-            subtext: root.motionStyleOptions.find(option => option.value === Motion.motionStyle)?.description
-                ?? "Choose how windows, workspaces and shell panels move."
-            model: root.motionStyleOptions
-            currentValue: Motion.motionStyle
-            enabled: !motionApplyProc.running
-            onSelected: (value) => {
-                if (value !== Motion.motionStyle) {
-                    root.pendingMotionStyle = value;
-                    motionApplyProc.running = true;
-                }
-            }
         }
     }
 

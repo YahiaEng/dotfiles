@@ -21,7 +21,7 @@ Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: Math.min(320, Math.max(root._rows.length, 1) * 32)
+    implicitHeight: Math.min(320, Math.max(root._rows.length, 1) * 32)
 
     property var _rows: [
         {
@@ -164,13 +164,13 @@ Item {
                 anchors.margins: 12
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     width: 80
                     text: infoDelegate.modelData.label
                     color: Colours.onSurfaceVariant
                     font.pixelSize: 13
                 }
-                Text {
+                ShellText {
                     text: infoDelegate.modelData.value
                     color: Colours.onSurface
                     font.pixelSize: 13

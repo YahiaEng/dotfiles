@@ -34,7 +34,7 @@ Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: Math.min(320, Math.max(root.count, 1) * 34)
+    implicitHeight: Math.min(320, Math.max(root.count, 1) * 34)
 
     readonly property string pattern: LauncherState.queryArg.trim().toLowerCase()
 
@@ -150,7 +150,7 @@ Item {
                 anchors.rightMargin: Design.spacingMd
                 spacing: Design.spacingSm
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     width: Math.min(implicitWidth, pkgList.width * 0.42)
                     text: pkgDelegate.modelData.name
@@ -160,7 +160,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: !!pkgDelegate.modelData.update
                     text: "update"
@@ -169,7 +169,7 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Text {
+                ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: pkgDelegate.modelData.version
                     font.pixelSize: Design.fontLabel
@@ -187,7 +187,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     spacing: Design.spacingSm
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         text: pkgDelegate.modelData.sizeText
                         font.pixelSize: Design.fontLabel
@@ -195,7 +195,7 @@ Item {
                         textFormat: Text.PlainText
                     }
 
-                    Text {
+                    ShellText {
                         anchors.verticalCenter: parent.verticalCenter
                         // "not installed" rather than the repo name alone:
                         // the repo name on its own reads as a fact about
@@ -217,7 +217,7 @@ Item {
         flickable: pkgList
     }
 
-    Text {
+    ShellText {
         anchors.centerIn: parent
         visible: root.results.length === 0
         text: root.pattern.length === 0 ? "Type a package name" : ("Nothing matches “" + root.pattern + "”")

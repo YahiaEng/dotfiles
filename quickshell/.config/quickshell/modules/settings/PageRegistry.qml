@@ -42,40 +42,39 @@ Singleton {
     id: root
 
     readonly property var categoryLabels: ({
-        appearance: "Personalization",
-        connectivity: "Sound & connections",
+        appearance: "Look & feel",
+        connectivity: "Sound & connectivity",
         display: "Displays & input",
-        shell: "Desktop",
-        system: "System",
-        about: "Information"
+        shell: "Desktop & apps",
+        system: "System tools"
     })
 
     readonly property list<var> pages: [
         {
             label: "Appearance",
             icon: "palette",
-            description: "Theme, icon theme, font",
+            description: "Themes, icons and fonts",
             category: "appearance",
             slug: "appearance"
         },
         {
             label: "Wallpaper",
             icon: "wallpaper",
-            description: "Wallpaper and wallpaper motion",
+            description: "Backgrounds and motion",
             category: "appearance",
             slug: "wallpaper"
         },
         {
             label: "Bar",
             icon: "dock_to_bottom",
-            description: "Orientation, visibility, capsules",
+            description: "Layout, visibility and controls",
             category: "appearance",
             slug: "bar"
         },
         {
             label: "Audio",
             icon: "volume_up",
-            description: "Volume, devices, per-app mixer",
+            description: "Devices and per-app volume",
             category: "connectivity",
             slug: "audio"
         },
@@ -85,7 +84,7 @@ Singleton {
             // Bluetooth left this page for its own (quick task 260825-wj2
             // Task 4, D-8) — Caelestia's own Network description, now that
             // it is accurate again.
-            description: "Wi-Fi, ethernet, VPN",
+            description: "Wi-Fi, Ethernet and VPN",
             category: "connectivity",
             slug: "network"
         },
@@ -93,23 +92,23 @@ Singleton {
         // at 5, shifting every page below it +1. StackPage-wrapped: one
         // sub-page, device info.
         {
-            label: "Connected devices",
+            label: "Bluetooth",
             icon: "devices_other",
-            description: "Bluetooth pairing and device management",
+            description: "Pair and manage devices",
             category: "connectivity",
             slug: "bluetooth"
         },
         {
             label: "Display",
             icon: "desktop_windows",
-            description: Compositor.isNiri ? "Connected displays and Niri output settings" : "Monitor resolution, refresh, scale, position",
+            description: Compositor.isNiri ? "Connected displays and scaling" : "Resolution, scaling and layout",
             category: "display",
             slug: "display"
         },
         {
             label: "Input",
             icon: "keyboard",
-            description: Compositor.isNiri ? "Niri keyboard, mouse and touchpad settings" : "Keyboard and mouse, per-device settings",
+            description: "Keyboard, mouse and touchpad",
             category: "display",
             slug: "input"
         },
@@ -123,14 +122,14 @@ Singleton {
         {
             label: "Notifications",
             icon: "notifications",
-            description: "Popups, OSD, dashboard panels",
+            description: "Popups and indicators",
             category: "shell",
             slug: "notifications"
         },
         {
-            label: "Session",
+            label: "Session & power",
             icon: "lock_clock",
-            description: Compositor.isNiri ? "Switch compositor, idle lock and power menu" : "Idle, lock, gaming mode, recording, power menu",
+            description: "Idle, lock and power",
             category: "shell",
             slug: "session"
         },
@@ -212,8 +211,44 @@ Singleton {
             description: "System information, credits",
             category: "about",
             slug: "about"
+        },
+        {
+            label: "Overview",
+            icon: "settings",
+            description: "Common settings",
+            category: "",
+            slug: "overview"
         }
     ]
+
+    // Keep IPC and search indices stable while presenting pages by task.
+    readonly property var navigationGroups: [
+        { key: "", entries: ["overview"] },
+        { key: "appearance", entries: ["appearance", "wallpaper", "bar"] },
+        { key: "connectivity", entries: ["audio", "network", "bluetooth"] },
+        { key: "display", entries: ["display", "input", "window-manager"] },
+        { key: "shell", entries: ["notifications", "apps", "session", "language-region"] },
+        { key: "system", entries: ["packages", "security", "checkpoints", "services", "virtualization", "about"] }
+    ]
+    readonly property var navigationPages: {
+        const ordered = [];
+        for (const group of navigationGroups) {
+            for (const name of group.entries) {
+                const pageIdx = indexOfSlug(name);
+                ordered.push(Object.assign({}, pages[pageIdx], { pageIdx, group: group.key }));
+            }
+        }
+        return ordered;
+    }
+    readonly property int overviewIndex: indexOfSlug("overview")
+
+    function indexOfSlug(name) {
+        return pages.findIndex(page => page.slug === name);
+    }
+
+    function groupFor(pageIdx) {
+        return navigationPages.find(page => page.pageIdx === pageIdx)?.group ?? "";
+    }
 
     // Legacy category keys that resolved a page before this split — every
     // one of these must still resolve to an in-range `pages[]` index via
@@ -229,6 +264,10 @@ Singleton {
     }
 
     Component.onCompleted: {
+        const shownPages = new Set(root.navigationPages.map(page => page.pageIdx));
+        if (shownPages.has(-1) || shownPages.size !== root.pages.length || root.navigationPages.length !== root.pages.length)
+            console.warn("PageRegistry: every Settings page must appear once in navigation");
+
         for (var i = 0; i < root._legacyCategoryKeys.length; i++) {
             var key = root._legacyCategoryKeys[i];
             var idx = root._resolveCategory(key);

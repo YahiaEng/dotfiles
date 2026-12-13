@@ -20,6 +20,7 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import "../"
+import "../dashboard"
 
 Item {
     id: root
@@ -64,6 +65,22 @@ Item {
             }
         }
 
+        ShellTile {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: 42
+            Layout.preferredHeight: 42
+            visible: AppearanceStyle.pixel
+            color: Colours.surface
+            accent: Colours.primary
+
+            ShellText {
+                anchors.centerIn: parent
+                symbol: "lock"
+                font.pixelSize: Design.iconSizeMd
+                color: Colours.primary
+            }
+        }
+
         LockClock {
             Layout.alignment: Qt.AlignHCenter
             scale: 1.0
@@ -96,7 +113,7 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             Layout.alignment: Qt.AlignHCenter
             text: Qt.formatDateTime(dateClock.date, "dddd, MMMM d")
             color: Colours.onSurface
@@ -130,7 +147,7 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             Layout.alignment: Qt.AlignHCenter
             visible: root.mediaBackend && root.mediaBackend.hasPlayer === true
             text: root.mediaBackend ? (root.mediaBackend.displayArtist + " — " + root.mediaBackend.displayTitle) : ""
@@ -165,9 +182,10 @@ Item {
             }
         }
 
-        Text {
+        ShellText {
             Layout.alignment: Qt.AlignHCenter
-            text: qsTr("Hi, %1").arg(Quickshell.env("USER"))
+            readonly property string loginName: Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
+            text: loginName ? qsTr("Hi, %1").arg(loginName) : qsTr("Welcome")
             color: Colours.secondary
             font.pixelSize: 18
             Layout.topMargin: 8

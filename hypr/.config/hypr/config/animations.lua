@@ -15,7 +15,7 @@ for _, name in ipairs(sorted_keys(motion.curves)) do
     hl.curve("motion-" .. name, motion.curves[name])
 end
 
--- Only register the active preset's overrides so Hyprland can inherit the
+-- Register the desktop profile's overrides and inherit the
 -- remaining leaves from their parents, including fade and fadeLayers.
 local leaves = motion.hypr_leaves or {}
 for _, key in ipairs(sorted_keys(leaves)) do
@@ -24,7 +24,7 @@ for _, key in ipairs(sorted_keys(leaves)) do
     if motion.curves[entry.curve] and motion.speed[speed] then
         hl.animation({
             leaf = key:gsub("_(%l)", string.upper),
-            enabled = true,
+            enabled = entry.enabled ~= false,
             speed = motion.speed[speed],
             bezier = "motion-" .. entry.curve,
             style = entry.style,

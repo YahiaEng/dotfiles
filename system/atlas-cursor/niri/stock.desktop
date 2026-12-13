@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Niri (stock recovery)
+Exec=uwsm start -e -D niri -- /usr/bin/niri --session
+TryExec=/usr/bin/niri
+Type=Application
+DesktopNames=niri

@@ -226,10 +226,9 @@ Item {
 
                 ShellText {
                     anchors.centerIn: parent
-                    font.family: Design.symbolFontFamily
                     font.pixelSize: 15
                     color: Colours.primary
-                    text: "play_arrow"
+                    symbol: "play_arrow"
                 }
             }
 
@@ -253,10 +252,9 @@ Item {
 
                     ShellText {
                         anchors.verticalCenter: parent.verticalCenter
-                        font.family: Design.symbolFontFamily
                         font.pixelSize: 13
                         color: Colours.onSurface
-                        text: "folder_copy"
+                        symbol: "folder_copy"
                     }
                     ShellText {
                         anchors.verticalCenter: parent.verticalCenter

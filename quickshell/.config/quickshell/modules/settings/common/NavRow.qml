@@ -27,8 +27,11 @@ Control {
     // `label` is dynamic (e.g. a Repeater over live data).
     property string indexLabel: root.label
     property string subtext: ""
+    property string helpText: ""
     property string icon: ""
+    property string activationSound: "click"
     signal activated()
+    onActivated: if (activationSound) InterfaceSounds.play(activationSound)
 
     // Two-pane keyboard focus — see Pages.qml's header for the full
     // design; ToggleRow.qml's own header has the geometry-stability
@@ -45,6 +48,14 @@ Control {
         id: rowContent
         implicitHeight: Math.max(labelCol.implicitHeight, chevron.implicitHeight)
 
+        MouseArea {
+            id: hoverArea
+            anchors.fill: parent
+            anchors.margins: -root.padding
+            hoverEnabled: true
+            onClicked: root.activated()
+        }
+
         // Reserves no space at all when `icon` is empty (the default) —
         // `labelCol` anchors straight to `parent.left` in that case,
         // identical to this row's shape before this property existed.
@@ -53,9 +64,8 @@ Control {
             visible: root.icon.length > 0
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
-            text: root.icon
+            symbol: root.icon
             color: Colours.onSurfaceVariant
         }
 
@@ -68,11 +78,9 @@ Control {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
-            ShellText {
+            SettingsLabel {
                 text: root.label
-                font.pixelSize: Design.settingsFontRow
-                color: Colours.onSurface
-                elide: Text.ElideRight
+                helpText: root.helpText
                 width: parent.width
             }
             ShellText {
@@ -89,9 +97,8 @@ Control {
             id: chevron
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            font.family: Design.symbolFontFamily
             font.pixelSize: Design.iconSizeMd
-            text: "chevron_right"
+            symbol: "chevron_right"
             color: Colours.onSurfaceVariant
         }
     }
@@ -117,10 +124,4 @@ Control {
         pressed: hoverArea.pressed
     }
 
-    MouseArea {
-        id: hoverArea
-        anchors.fill: parent
-        hoverEnabled: true
-        onClicked: root.activated()
-    }
 }

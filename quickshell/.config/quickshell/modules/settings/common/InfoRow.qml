@@ -34,13 +34,15 @@ Item {
     // `label` is dynamic (e.g. a Repeater over live data).
     property string indexLabel: root.label
     property string subtext: ""
+    property string helpText: ""
     property string icon: "info"
 
+    property bool compact: false
     readonly property bool focusable: true
     property bool rowFocused: false
 
     implicitWidth: parent ? parent.width : 400
-    implicitHeight: contentCol.implicitHeight + Design.spacingMd * 2
+    implicitHeight: contentCol.implicitHeight + (compact ? 10 : Design.spacingMd * 2)
     width: parent ? parent.width : 400
 
     // No `pressed:` wire — this row is explicitly non-interactive (see
@@ -64,16 +66,14 @@ Item {
             spacing: Design.spacingXs
 
             ShellText {
-                font.family: Design.symbolFontFamily
                 font.pixelSize: Design.iconSizeMd
-                text: root.icon
+                symbol: root.icon
                 color: Colours.onSurfaceVariant
             }
-            ShellText {
+            SettingsLabel {
                 width: parent.width - Design.iconSizeMd - Design.spacingXs
                 text: root.label
-                font.pixelSize: Design.settingsFontRow
-                color: Colours.onSurface
+                helpText: root.helpText
                 wrapMode: Text.WordWrap
             }
         }

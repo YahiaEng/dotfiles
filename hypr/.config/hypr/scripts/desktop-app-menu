@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""Read the focused application's exported menu on the current session bus."""
+import json
+import sys
+
+from gi.repository import Gio, GLib
+
+bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+readonly = Gio.DBusCallFlags.NO_AUTO_START
+
+
+def call(service, path, interface, method, signature=None, args=()):
+    parameters = GLib.Variant(signature, args) if signature else None
+    return bus.call_sync(service, path, interface, method, parameters, None, readonly, 750, None)
+
+
+def exported_menu(app):
+    if not Gio.dbus_is_name(app) or app.startswith(":"):
+        return []
+    # Pin the owner for the lifetime of this lookup, including action delivery.
+    owner, = call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus",
+                  "GetNameOwner", "(s)", (app,)).unpack()
+    try:
+        registrations, = call("com.canonical.AppMenu.Registrar", "/com/canonical/AppMenu/Registrar",
+                              "com.canonical.AppMenu.Registrar", "GetMenus").unpack()
+    except GLib.Error:
+        registrations = []
+    menus = [(service, path) for _, service, path in registrations if service in (app, owner)]
+    rows = []
+    if len(menus) == 1:
+        _, path = menus[0]
+        _, tree = call(owner, path, "com.canonical.dbusmenu", "GetLayout", "(iias)",
+                       (0, -1, ["label", "enabled", "visible", "type"])).unpack()
+
+        def visit(node, prefix):
+            item, attributes, children = node
+            if not attributes.get("visible", True) or not attributes.get("enabled", True):
+                return
+            label = attributes.get("label", "").replace("_", "")
+            labels = prefix + ([label] if label else [])
+            if children:
+                for child in children:
+                    visit(child, labels)
+            elif label and attributes.get("type") != "separator":
+                rows.append(dict(label=" › ".join(labels), owner=owner, path=path, item=item))
+        visit(tree, [])
+    if rows:
+        return rows
+    # GApplication publishes org.gtk.Menus and org.gtk.Actions under its app id.
+    root = "/" + app.replace(".", "/").replace("-", "_")
+    for suffix in ("/menus/menubar", "/menus/appmenu"):
+        path = root + suffix
+        try:
+            groups, = call(owner, path, "org.gtk.Menus", "Start", "(au)", ([0],)).unpack()
+        except GLib.Error:
+            continue
+        models = {(g, m): entries for g, m, entries in groups}
+        def visit_gtk(group, menu, prefix, seen):
+            if (group, menu) in seen:
+                return
+            if (group, menu) not in models:
+                extra, = call(owner, path, "org.gtk.Menus", "Start", "(au)", ([group],)).unpack()
+                models.update({(g, m): entries for g, m, entries in extra})
+            for entry in models.get((group, menu), []):
+                label = entry.get("label", "").replace("_", "")
+                labels = prefix + ([label] if label else [])
+                link = entry.get(":submenu") or entry.get(":section")
+                if link:
+                    visit_gtk(*link, labels, seen | {(group, menu)})
+                elif label and entry.get("action", "").startswith("app.") and "target" not in entry:
+                    rows.append(dict(label=" › ".join(labels), owner=owner, path=root, action=entry["action"][4:]))
+        visit_gtk(0, 0, [], set())
+        if rows:
+            break
+    return rows
+
+
+try:
+    entries = exported_menu(sys.argv[1])
+    if len(sys.argv) == 2:
+        print(json.dumps(entries))
+    else:
+        selected = json.loads(sys.argv[2])
+        if selected in entries:
+            if "item" in selected:
+                call(selected["owner"], selected["path"], "com.canonical.dbusmenu", "Event",
+                     "(isvu)", (selected["item"], "clicked", GLib.Variant("i", 0), 0))
+            else:
+                call(selected["owner"], selected["path"], "org.gtk.Actions", "Activate",
+                     "(sava{sv})", (selected["action"], [], {}))
+except GLib.Error:
+    if len(sys.argv) == 2:
+        print("[]")

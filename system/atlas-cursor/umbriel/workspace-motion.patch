@@ -1,0 +1,215 @@
+diff --git a/src/output/output.cpp b/src/output/output.cpp
+index 60f7cac..dc34cc2 100644
+--- a/src/output/output.cpp
++++ b/src/output/output.cpp
+@@ -2280,6 +2280,13 @@ namespace umbriel {
+       if (sceneOptions.require_animation_success) {
+         sceneOptions.workspace_from = m_workspaceGroup->revealRoot(false);
+         sceneOptions.workspace_to = m_workspaceGroup->revealRoot(true);
++        sceneOptions.retain_workspace_frame = config().animation.workspaces.effect == "atlas_workspace";
++        sceneOptions.workspace_overlay = &m_server->shellLayerTree(ZWLR_LAYER_SHELL_V1_LAYER_OVERLAY)->node;
++        // In fullscreen, the top layer stays below the fullscreen view. In
++        // normal workspaces the bar and panels are drawn over the effect.
++        if (!fullscreenAboveTopLayer()) {
++          sceneOptions.workspace_top = &m_server->shellLayerTree(ZWLR_LAYER_SHELL_V1_LAYER_TOP)->node;
++        }
+       }
+       bool built = false;
+       {
+diff --git a/umbrielfx/include/umbrielfx/types/wlr_scene.h b/umbrielfx/include/umbrielfx/types/wlr_scene.h
+index 91714d4..cbdfdac 100644
+--- a/umbrielfx/include/umbrielfx/types/wlr_scene.h
++++ b/umbrielfx/include/umbrielfx/types/wlr_scene.h
+@@ -421,6 +421,11 @@ struct wlr_scene_output {
+     struct wlr_scene_buffer* direct_scanout_buffer;
+     // A screen or cursor effect is set on this output.
+     bool output_effects_configured;
++    struct {
++      struct wlr_buffer *last, *frozen;
++      uint64_t transition_id;
++      enum wl_output_transform transform;
++    } workspace_motion;
+     float hdr_white_point[3];
+     bool hdr_white_point_active;
+     bool hdr_white_point_cursor_locked;
+@@ -1204,6 +1209,9 @@ struct wlr_scene_output_state_options {
+   // Participating roots supply the workspace isolation identities and transition slot.
+   // Render each complete output scene, then composite the pair once.
+   struct wlr_scene_node *workspace_from, *workspace_to;
++  // Persistent UI from these roots is drawn after the workspace effect.
++  struct wlr_scene_node *workspace_overlay, *workspace_top;
++  bool retain_workspace_frame;
+ };
+ 
+ /**
+diff --git a/umbrielfx/types/scene/wlr_scene.c b/umbrielfx/types/scene/wlr_scene.c
+index 306698a..0e57756 100644
+--- a/umbrielfx/types/scene/wlr_scene.c
++++ b/umbrielfx/types/scene/wlr_scene.c
+@@ -1000,6 +1000,8 @@ struct render_data {
+   const void* backdrop_group;
+   const void* workspace_group;
+   bool workspace_second, workspace_same;
++  struct wlr_scene_node *workspace_overlay, *workspace_top;
++  bool workspace_shell_only;
+   // The scene's effect state for this frame, NULL when it has none. Nothing may
+   // add or remove slots while entries render: output_sample listeners run then.
+   struct scene_effects* effects;
+@@ -4685,7 +4687,10 @@ static void render_animated_range(
+   struct fx_gles_render_pass* pass = fx_get_render_pass(data->render_pass);
+   struct shadow_cached_capture cached = {0};
+   for (int i = high; i >= low;) {
+-    if (excluded_from_backdrop(entries[i].node, data->backdrop_group)
++    bool shell = (data->workspace_overlay && node_belongs_to(entries[i].node, data->workspace_overlay))
++        || (data->workspace_top && node_belongs_to(entries[i].node, data->workspace_top));
++    if ((shell && !data->workspace_shell_only) || (!shell && data->workspace_shell_only)
++        || excluded_from_backdrop(entries[i].node, data->backdrop_group)
+         || excluded_from_backdrop(entries[i].node, data->workspace_group)) {
+       i--;
+       continue;
+@@ -5072,6 +5077,43 @@ scene_output_acknowledge_damage(struct wlr_scene_output* scene_output, const str
+   }
+ }
+ 
++static void release_workspace_frame(struct wlr_scene_output* output) {
++  if (output->workspace_motion.last != NULL) {
++    wlr_buffer_unlock(output->workspace_motion.last);
++  }
++  if (output->workspace_motion.frozen != NULL) {
++    wlr_buffer_unlock(output->workspace_motion.frozen);
++  }
++  memset(&output->workspace_motion, 0, sizeof(output->workspace_motion));
++}
++
++static void remember_workspace_frame(struct wlr_scene_output* output, struct fx_gles_render_pass* pass) {
++  struct fx_framebuffer* source = pass->buffer;
++  struct wlr_buffer** last = &output->workspace_motion.last;
++  struct fx_framebuffer* saved = NULL;
++  if (*last == NULL) {
++    bool failed = output->output->allocator == NULL;
++    fx_framebuffer_get_or_create_custom(
++        source->renderer, output->output->allocator, source->buffer->width, source->buffer->height,
++        source->drm_format, &saved, &failed
++    );
++    if (!failed && saved != NULL) {
++      *last = wlr_buffer_lock(saved->buffer);
++      wlr_buffer_drop(saved->buffer);
++    }
++  } else {
++    saved = fx_framebuffer_get_or_create(source->renderer, *last);
++  }
++  if (saved == NULL) {
++    pass->animation_failed = true;
++    return;
++  }
++  pixman_region32_t whole;
++  pixman_region32_init_rect(&whole, 0, 0, source->buffer->width, source->buffer->height);
++  fx_render_pass_read_to_buffer(pass, &whole, saved, source);
++  pixman_region32_fini(&whole);
++}
++
+ static void
+ render_workspace_scene(const struct wlr_scene_output_state_options* options, const struct render_data* data) {
+   if (options->workspace_from == NULL) {
+@@ -5105,6 +5147,27 @@ render_workspace_scene(const struct wlr_scene_output_state_options* options, con
+       .replace = true,
+       .role = data->effect_capture ? 1 : 0,
+   };
++  // Keep protected display frames out of the screencopy/cast paths.
++  const bool retain = options->retain_workspace_frame && !data->effect_capture;
++  struct wlr_scene_output* output = data->output;
++  if (retain) {
++    struct wlr_buffer* prior = output->workspace_motion.last;
++    const uint64_t id = composite.parameters->transition_id;
++    if (prior != NULL && (prior->width != composite.box.width || prior->height != composite.box.height
++                         || output->workspace_motion.transform != data->transform)) {
++      release_workspace_frame(output);
++      prior = NULL;
++    }
++    if (id != output->workspace_motion.transition_id) {
++      if (output->workspace_motion.frozen != NULL) {
++        wlr_buffer_unlock(output->workspace_motion.frozen);
++      }
++      output->workspace_motion.frozen = prior;
++      output->workspace_motion.last = NULL;
++      output->workspace_motion.transition_id = id;
++    }
++    output->workspace_motion.transform = data->transform;
++  }
+   for (unsigned face = 0; face < 2; face++) {
+     if (!fx_render_pass_begin_animation(pass)) {
+       if (face != 0) {
+@@ -5113,8 +5176,28 @@ render_workspace_scene(const struct wlr_scene_output_state_options* options, con
+       }
+       return;
+     }
++    if (face == 0 && retain && output->workspace_motion.frozen != NULL) {
++      struct wlr_texture* texture = fx_texture_from_buffer(
++          &pass->buffer->renderer->wlr_renderer, output->workspace_motion.frozen
++      );
++      if (texture != NULL) {
++        const struct wlr_render_texture_options copy = {
++            .texture = texture,
++            .dst_box = composite.box,
++            .filter_mode = WLR_SCALE_FILTER_NEAREST,
++            .blend_mode = WLR_RENDER_BLEND_MODE_NONE,
++            .transfer_function = pass->has_color_transform ? WLR_COLOR_TRANSFER_FUNCTION_EXT_LINEAR : 0,
++        };
++        wlr_render_pass_add_texture(data->render_pass, &copy);
++        wlr_texture_destroy(texture);
++        continue;
++      }
++      pass->animation_failed = true;
++    }
+     struct render_data source = *data;
+     source.workspace_group = face == 0 ? from->isolation_group : to->isolation_group;
++    source.workspace_overlay = options->workspace_overlay;
++    source.workspace_top = options->workspace_top;
+     source.workspace_second = face != 0;
+     source.workspace_same = from->isolation_group == to->isolation_group;
+     render_background(
+@@ -5123,6 +5206,16 @@ render_workspace_scene(const struct wlr_scene_output_state_options* options, con
+     render_animated_range(data->entries, data->entry_count - 1, 0, NULL, &source);
+   }
+   fx_render_pass_end_workspace(pass, &composite);
++  if (retain && !pass->animation_failed) {
++    remember_workspace_frame(output, pass);
++  }
++  if (options->workspace_overlay || options->workspace_top) {
++    struct render_data shell = *data;
++    shell.workspace_overlay = options->workspace_overlay;
++    shell.workspace_top = options->workspace_top;
++    shell.workspace_shell_only = true;
++    render_animated_range(data->entries, data->entry_count - 1, 0, NULL, &shell);
++  }
+ }
+ 
+ struct scene_output_effects {
+@@ -5741,6 +5834,7 @@ void wlr_scene_output_destroy(struct wlr_scene_output* scene_output) {
+     scene_output->hdr_white_point_cursor_locked = false;
+   }
+ 
++  release_workspace_frame(scene_output);
+   wl_signal_emit_mutable(&scene_output->events.destroy, NULL);
+ 
+   if (scene_output->output->renderer != NULL && wlr_renderer_is_fx(scene_output->output->renderer)) {
+@@ -7797,6 +7891,9 @@ bool wlr_scene_output_build_state(
+     struct wlr_scene_output* scene_output, struct wlr_output_state* state,
+     const struct wlr_scene_output_state_options* options
+ ) {
++  if (options == NULL || !options->retain_workspace_frame || options->workspace_from == NULL) {
++    release_workspace_frame(scene_output);
++  }
+   struct wlr_output* output = scene_output->output;
+   const bool enabled = state->committed & WLR_OUTPUT_STATE_ENABLED ? state->enabled : output->enabled;
+   // Lock before collecting cursors for a pending HDR frame, then restore the
+@@ -7804,6 +7901,9 @@ bool wlr_scene_output_build_state(
+   // a hardware plane, so the pending frame keeps its composited cursor.
+   scene_output_update_hdr_white_point_cursor(scene_output, output_pending_image_description(output, state), enabled);
+   const bool success = scene_output_build_state(scene_output, state, options);
++  if (!success) {
++    release_workspace_frame(scene_output);
++  }
+   scene_output_update_hdr_white_point_cursor(scene_output, output->image_description, output->enabled);
+   return success;
+ }

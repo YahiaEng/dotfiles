@@ -10,6 +10,8 @@ Item {
     required property string modelData
     required property int index
     property bool galleryTile: false
+    readonly property bool paperPrint: galleryTile && AppearanceStyle.paper
+    readonly property real skew: galleryTile && !paperPrint ? 0.33 : 0
     readonly property bool chosen: tile.pickerView.selection === modelData
     readonly property bool movingImage: galleryTile && chosen && modelData === pickerView.settledSelection
         && !tile.pickerView.gridMode && !tile.pickerView.posterOnly && modelData.includes("/live/")
@@ -46,21 +48,39 @@ Item {
             if (entry !== tile.cacheKey) Qt.callLater(tile.loadThumbnail);
         }
     }
+    PaperFrame {
+        anchors.fill: parent
+        anchors.margins: 2
+        visible: tile.paperPrint
+        edge: tile.chosen ? Colours.primary : Colours.outline
+        stroke: tile.chosen ? 2 : 1
+        ShellText {
+            id: printCaption
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 4; bottomMargin: 5 }
+            visible: tile.chosen
+            horizontalAlignment: Text.AlignHCenter
+            fontRole: "readout"
+            text: tile.filename.replace(/\.[^.]+$/, "")
+            elide: Text.ElideMiddle
+            color: Colours.onSurface
+        }
+    }
     Rectangle {
         id: frame
         anchors.fill: parent
-        anchors.margins: tile.galleryTile ? 1 : 6
-        anchors.bottomMargin: tile.galleryTile ? 1 : caption.height + 6
+        anchors.margins: tile.paperPrint ? 9 : tile.galleryTile ? 1 : 6
+        anchors.bottomMargin: tile.paperPrint ? printCaption.implicitHeight + 12
+            : tile.galleryTile ? 1 : caption.height + 6
         clip: true
         color: tile.galleryTile && still.status !== Image.Ready ? "transparent" : Colours.surfaceVariant
         transform: Matrix4x4 {
-            matrix: Qt.matrix4x4(1, tile.galleryTile ? -0.33 : 0, 0, tile.galleryTile ? frame.height * 0.165 : 0,
+            matrix: Qt.matrix4x4(1, -tile.skew, 0, frame.height * tile.skew / 2,
                                  0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
         }
         Image {
             id: still
             anchors.fill: parent
-            anchors.leftMargin: tile.galleryTile ? -frame.height * 0.17 : 0
+            anchors.leftMargin: tile.skew ? -frame.height * 0.17 : 0
             anchors.rightMargin: anchors.leftMargin
             source: tile.thumb.toString() || (tile.liveEntry ? "" : tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)))
             sourceSize.width: tile.largePoster ? 1920 : tile.galleryTile ? 640 : 360
@@ -68,7 +88,7 @@ Item {
             fillMode: Image.PreserveAspectCrop
             transform: Matrix4x4 {
                 id: unskew
-                matrix: Qt.matrix4x4(1, tile.galleryTile ? 0.33 : 0, 0, tile.galleryTile ? -frame.height * 0.165 : 0,
+                matrix: Qt.matrix4x4(1, tile.skew, 0, -frame.height * tile.skew / 2,
                                      0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
             }
         }
@@ -79,7 +99,7 @@ Item {
                 ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : ""
             // Decode for the largest settled card. Moving between slots only changes the crop.
             sourceSize.width: Math.ceil((tile.pickerView.posterWidth
-                + tile.pickerView.posterHeight * 0.34) * Screen.devicePixelRatio)
+                + tile.pickerView.posterHeight * (tile.skew ? 0.34 : 0)) * Screen.devicePixelRatio)
             sourceSize.height: Math.ceil(tile.pickerView.posterHeight * Screen.devicePixelRatio)
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
@@ -87,12 +107,9 @@ Item {
         Loader {
             active: tile.movingImage
             anchors.fill: parent
-            anchors.leftMargin: -frame.height * 0.17
+            anchors.leftMargin: still.anchors.leftMargin
             anchors.rightMargin: anchors.leftMargin
-            transform: Matrix4x4 {
-                matrix: Qt.matrix4x4(1, 0.33, 0, -frame.height * 0.165,
-                                     0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
-            }
+            transform: Matrix4x4 { matrix: unskew.matrix }
             sourceComponent: tile.videoEntry ? videoComponent : animatedComponent
         }
         Component {

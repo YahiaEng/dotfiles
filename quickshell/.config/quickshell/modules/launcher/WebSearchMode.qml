@@ -11,12 +11,13 @@
 import QtQuick
 import ".."
 import "."
+import "../dashboard"
 
 Item {
     id: root
 
     width: parent ? parent.width : 0
-    height: 56
+    implicitHeight: 56
 
     readonly property string searchQuery: LauncherState.queryArg.trim()
 
@@ -35,7 +36,7 @@ Item {
         color: Colours.surfaceVariant
         visible: root.searchQuery.length > 0
 
-        Text {
+        ShellText {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter

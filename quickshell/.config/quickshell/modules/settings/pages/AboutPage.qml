@@ -162,12 +162,13 @@ PageBase {
         InfoRow {
             label: "Shell"
             icon: "dashboard"
-            subtext: "Atlas Shell v3 runs the bar, notifications, launcher and Settings in a shared Quickshell process. Its configuration lives in ~/.config/quickshell."
+            subtext: "The desktop shell and its configuration"
+            helpText: "Atlas Shell runs the bar, notifications, launcher and Settings in Quickshell. Its configuration lives in ~/.config/quickshell."
         }
         InfoRow {
             label: "Credits"
             icon: "info"
-            subtext: "This settings window's structure is borrowed from Caelestia and end-4/dots-hyprland, two reference Hyprland shells."
+            subtext: "Inspired by Caelestia and end-4/dots-hyprland"
         }
     }
 }

@@ -16,7 +16,6 @@
 # leaving the desktop unthemed at login — a worse outcome than the
 # `awww` call itself failing quietly. Left un-set on purpose, not an
 # oversight.
-STATE_FILE="$HOME/.local/state/theme/current-theme"
 # D-19-45: pointer moved from the stow-managed Wallpapers directory into
 # engine-owned state — same symlink, new home.
 WALLPAPER="$HOME/.local/state/theme/current.jpg"
@@ -38,8 +37,6 @@ if [[ ${1:-} == --restore-wallpaper ]]; then
     exit 1
 fi
 
-THEME=$(cat "$STATE_FILE" 2>/dev/null || echo "catppuccin")
-
 # Wallpaper-setting is owned by the picker/init, never by matugen (D-19).
 if [[ ${1:-} != --theme-only && -f "$WALLPAPER" ]]; then
     awww img "$WALLPAPER" \
@@ -53,4 +50,4 @@ if [[ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]]; then
     ~/.config/hypr/scripts/hyprpm-complete.sh >/dev/null 2>&1 &
 fi
 
-THEME_APPLY_QUIET=1 exec "$THEME_APPLY" "$THEME"
+THEME_APPLY_QUIET=1 exec "$THEME_APPLY" --resume
