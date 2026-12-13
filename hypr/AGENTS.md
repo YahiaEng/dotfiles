@@ -11,6 +11,7 @@ Own the Hyprland configuration and shared desktop command entry points.
 ## Local Contracts
 
 - The native and Weaselway paths share the profile. Weaselway display geometry comes from its runtime handoff files.
+- Keep the full package-update terminal centered, floating, and sized within the active output.
 
 ## Work Guidance
 

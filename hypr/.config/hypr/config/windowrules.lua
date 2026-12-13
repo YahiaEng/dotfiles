@@ -68,6 +68,14 @@ hl.window_rule({
     center = true,
 })
 
+hl.window_rule({
+    name = "float-package-update",
+    match = { class = [[^atlas-package-update$]] },
+    float = true,
+    size = { "min(monitor_w * 0.6, 1000)", "min(monitor_h * 0.65, 620)" },
+    center = true,
+})
+
 hl.window_rule({ match = { class = [[^(nm-applet)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(nm-connection-editor)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(xdg-desktop-portal-gtk)$]] }, float = true })

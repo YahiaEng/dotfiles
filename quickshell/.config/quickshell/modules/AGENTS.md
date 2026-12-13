@@ -14,6 +14,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 
 - Use shared theme tokens and native themed controls for overlays, tooltips, fonts, and motion. Scope output state to the monitor that owns the surface.
 - Preserve launch lifetime independently of the dismissible UI. Use `AppLaunch` or `Quickshell.execDetached` as appropriate for commands that must survive dismissal.
+- Give the Package Workbench's full update the `atlas-package-update` application ID so the compositor opens it in a floating terminal over the existing workspace.
 
 ## Work Guidance
 

@@ -226,7 +226,7 @@ Stock Hyprland loads the dynamic cursors plugin at startup. After a Hyprland upg
 
 Open **Settings → System checkpoints** to save a manual checkpoint, change the retention period, or select a checkpoint and confirm a restore for the next boot. Use **Cancel scheduled restore** before restarting if you change your mind.
 
-The installer creates a protected baseline. Every pacman install, upgrade and removal then saves a checkpoint before changing installed packages. Pacman stops if checkpoint creation fails. Daily cleanup defaults to 30 days and preserves the baseline, the newest checkpoint, and any checkpoint queued for restore.
+The installer creates a protected baseline. Pacman saves a checkpoint before changing installed packages and stops if checkpoint creation fails. The pacman transactions inside a single `paru -Syu` run share its first usable checkpoint. Separate package operations get their own checkpoints. Daily cleanup defaults to 30 days and preserves the baseline, the newest checkpoint, and any checkpoint queued for restore.
 
 The first checkpoint copies the managed files to `/.arch-checkpoints`. Later checkpoints reuse unchanged files. A restore replaces system configuration, software, kernels and boot files, the installed pacman database, and DKMS state. Home directories and application data such as databases under `/var/lib` are outside the rollback scope. Checkpoints share the system disk, so recovery from disk failure requires a separate backup.
 

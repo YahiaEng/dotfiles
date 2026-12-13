@@ -20,6 +20,7 @@ WSL_PATHS = ("usr/lib/wsl", "usr/lib/modules", "etc/hosts", "etc/hostname",
              "etc/resolv.conf", "etc/localtime", "usr/share/zoneinfo/UTC")
 DEFAULT_DAYS = 30
 MIB = 1024 * 1024
+PROC = Path("/proc")
 
 
 def fail(message):
@@ -137,6 +138,41 @@ def check_image(tree):
             fail(f"Incomplete Arch system tree: missing {rel}.")
 
 
+def package_update():
+    """Identify the running Paru full update that owns this pacman hook."""
+    pid = os.getppid()
+    while pid > 1:
+        process = PROC / str(pid)
+        try:
+            # /proc/<pid>/stat starts with a parenthesized name that may contain spaces.
+            fields = (process / "stat").read_text().rsplit(")", 1)[1].split()
+            parent = int(fields[1])
+        except (OSError, ValueError, IndexError):
+            return None
+        try:
+            executable = str((process / "exe").readlink()).removesuffix(" (deleted)")
+            if executable == "/usr/bin/paru" and b"-Syu" in (process / "cmdline").read_bytes().split(b"\0")[1:]:
+                boot = (PROC / "sys/kernel/random/boot_id").read_text().strip()
+                return f"{boot}:{pid}:{fields[19]}"
+        except (OSError, IndexError):
+            pass
+        pid = parent
+    return None
+
+
+def update_checkpoint(store, previous, update, mounts, host_mounts):
+    for name in reversed(previous):
+        try:
+            record = json.loads((store / name / "manifest").read_text())
+            if (isinstance(record, dict) and record.get("version") == 1 and record.get("package_update") == update
+                    and record.get("mounts") == mounts and record.get("host_mounts") == host_mounts):
+                check_image(store / name / "tree")
+                return name
+        except (OSError, ValueError):
+            continue
+    return None
+
+
 def create(root, store, kind):
     previous = entries(store)
     if kind == "baseline" and previous:
@@ -146,6 +182,12 @@ def create(root, store, kind):
     check_image(root)
     wsl = "microsoft" in Path("/proc/sys/kernel/osrelease").read_text().lower()
     mounts, host_mounts = layout(root, wsl)
+    update = package_update() if kind == "packages" else None
+    if update:
+        existing = update_checkpoint(store, previous, update, mounts, host_mounts)
+        if existing:
+            print(f"Reusing checkpoint {existing} for this Paru update.")
+            return
     rules = filters(host_mounts)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     name = stamp + "-" + (kind if previous else "baseline")
@@ -161,7 +203,10 @@ def create(root, store, kind):
         check_image(data)
         if (mounts, host_mounts) != layout(root, wsl):
             fail("System mounts changed during capture.")
-        (stage / "manifest").write_text(json.dumps(dict(version=1, mounts=mounts, host_mounts=host_mounts, wsl=wsl)))
+        manifest = dict(version=1, mounts=mounts, host_mounts=host_mounts, wsl=wsl)
+        if update:
+            manifest["package_update"] = update
+        (stage / "manifest").write_text(json.dumps(manifest))
         os.sync()
         stage.rename(store / name)
         os.sync()

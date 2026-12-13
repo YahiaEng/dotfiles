@@ -52,6 +52,7 @@ spawn-at-startup "sh" "-c" "exec systemd-cat --identifier=niri-dotfiles \"$HOME/
 window-rule {
     match app-id=r#"^org\.quickshell$"#
     match app-id=r#"^dev\.noctalia\.luciole-chooser$"#
+    match app-id="^atlas-package-update$"
     match app-id=r#"^blueman-manager$"#
     match app-id=r#"^org\.pulseaudio\.pavucontrol$"#
     open-floating true

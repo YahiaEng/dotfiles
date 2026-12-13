@@ -737,7 +737,8 @@ Singleton {
     function upgradeAll(): bool {
         if (root.dbLocked)
             return false;
-        AppLaunch.execDetached([AppLaunch.terminalLauncher, "--", "paru", "-Syu"]);
+        AppLaunch.execDetached([AppLaunch.terminalLauncher, "--app-id", "atlas-package-update",
+            "--title", "Update all packages", "--", "paru", "-Syu"]);
         root.transactionLaunched("upgrade");
         return true;
     }
