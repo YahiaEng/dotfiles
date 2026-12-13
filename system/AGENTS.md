@@ -8,6 +8,7 @@ Own operating-system artifacts and privileged setup and recovery tools.
 
 - `install-checkpoints` and `usr/local/bin/arch-checkpoint` own recovery. `usr/share/` holds session and greeter artifacts. `atlas-cursor/` owns pinned compositor renderer builds.
 - `install-atlas-greeter` manages the Atlas and Qylock SDDM themes. `qylock-themes.json` pins the upstream revision and selectable Qt 6 themes.
+- `install-sddm-sessions` publishes the native SDDM session directories and their drop-in. The compositor installers register their UWSM launchers for this catalog.
 
 ## Local Contracts
 
@@ -15,6 +16,7 @@ Own operating-system artifacts and privileged setup and recovery tools.
 - Resolve the effective SDDM selection from system configuration. Install complete local assets before changing the managed selection. Keep external Qylock assets out of Git and preserve the system's other SDDM settings.
 - Install the login theme publisher and its polkit action through `install-atlas-greeter --setup-graphical`. Fetch and stage artwork as the desktop user. The installed root-owned publisher accepts the staged files for one authorized selection.
 - Signal the authorization phase to Settings immediately before starting polkit, after staging any assets.
+- Expose only installed Atlas compositor sessions to SDDM. Use plain compositor names, retain their UWSM entry points, and keep the session catalog independent of theme selection.
 
 ## Work Guidance
 

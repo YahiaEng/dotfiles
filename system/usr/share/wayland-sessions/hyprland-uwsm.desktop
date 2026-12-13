@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=Hyprland
+Exec=uwsm start -e -D Hyprland -- /usr/bin/start-hyprland
+TryExec=/usr/bin/start-hyprland
+Type=Application
+DesktopNames=Hyprland

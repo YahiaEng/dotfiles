@@ -136,7 +136,7 @@ if "$NIRI_ONLY"; then
     niri_packages=(niri xwayland-satellite xdg-desktop-portal-gnome swayidle python-gobject)
     if "$PLAN_ONLY"; then
         printf 'Environment: Native Arch\nPacman: %s\n' "${niri_packages[*]}"
-        echo 'Link the Niri dotfiles and install the Atlas and stock recovery login sessions.'
+        echo 'Link the Niri dotfiles and register the customized Niri session with SDDM.'
         exit 0
     fi
     if (( EUID == 0 )) || ! grep -qx 'ID=arch' /etc/os-release || [[ "$(uname -m)" != x86_64 ]]; then
@@ -156,7 +156,7 @@ if "$NIRI_ONLY"; then
         /usr/share/wayland-sessions/niri-dotfiles.desktop
     systemctl --user daemon-reload
     "$REPO_DIR/system/atlas-cursor/install" niri
-    echo 'Select Niri (dotfiles, UWSM) at login.'
+    echo 'Select Niri at login.'
     exit 0
 fi
 
@@ -1445,6 +1445,9 @@ else
     section_security
     if [[ "$PLATFORM" == native ]]; then
         "$REPO_DIR/system/install-atlas-greeter" --setup-graphical
+        if "$CORE_ONLY"; then
+            "$REPO_DIR/system/install-sddm-sessions"
+        fi
     fi
     if ! "$CORE_ONLY"; then
         "$REPO_DIR/system/atlas-cursor/install" hyprland

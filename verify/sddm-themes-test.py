@@ -18,6 +18,8 @@ from unittest.mock import patch
 REPO = Path(__file__).resolve().parents[1]
 HELPER = runpy.run_path(str(REPO / "system/install-atlas-greeter"))
 STATE = HELPER["apply"].__globals__
+SESSIONS = runpy.run_path(str(REPO / "system/install-sddm-sessions"))
+SESSION_INSTALL = SESSIONS["install_sessions"]
 
 
 def local_admin(*args, capture=False):
@@ -30,6 +32,58 @@ def fixture_theme(value, stage):
     for name in ("metadata.desktop", "Main.qml", "theme.conf", "LICENSE", "bg.mp4", "font/display.ttf"):
         (theme / name).write_text(name)
     return theme
+
+
+class SessionCatalogTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(self.enterContext(TemporaryDirectory(prefix="atlas-sddm-sessions-")))
+        self.system = self.root / "system-sessions"
+        self.local = self.root / "local-sessions"
+        self.catalog = self.root / "catalog"
+        self.config = self.root / "config"
+        for directory in (self.system, self.local, self.config):
+            directory.mkdir()
+        self.enterContext(patch.dict(SESSION_INSTALL.__globals__, {
+            "SYSTEM_SESSIONS": self.system, "LOCAL_SESSIONS": self.local, "CATALOG": self.catalog,
+            "CONFIG": self.config, "MAIN_CONFIG": self.root / "sddm.conf",
+        }))
+        self.enterContext(patch("shutil.which", side_effect=lambda command: None if command == "missing" else command))
+
+    def session(self, directory, filename, label, command, executable="uwsm"):
+        (directory / filename).write_text(f"[Desktop Entry]\nName={label}\nName[en_US]={label}\n"
+            f"Exec={command}\nTryExec={executable}\nType=Application\n")
+
+    def test_session_catalog_lists_only_plain_managed_entries(self):
+        for filename, label in SESSIONS["SESSIONS"].items():
+            self.session(self.system, filename, f"{label} (managed)", f"uwsm start -- {label.lower()}")
+            self.session(self.system, f"{label.lower()}.desktop", label, label.lower())
+        self.session(self.local, "niri-dotfiles.desktop", "Niri (Atlas cursor)", "uwsm start -- /usr/lib/atlas-cursor/niri --session")
+        self.session(self.system, "atlas-hyprland-stock.desktop", "Hyprland (stock recovery)", "Hyprland")
+        theme = self.config / "95-atlas-shell.conf"
+        theme.write_text("[Theme]\nCurrent=atlas\n")
+
+        self.assertEqual(SESSION_INSTALL(), ["Hyprland", "Mango", "Niri", "Umbriel"])
+        wayland = self.catalog / "wayland-sessions"
+        for filename, label in SESSIONS["SESSIONS"].items():
+            entry = SESSIONS["read_config"](wayland / filename)["Desktop Entry"]
+            self.assertEqual(entry["Name"], label)
+            self.assertNotIn("Name[en_US]", entry)
+            self.assertTrue(entry["Exec"].startswith("uwsm start "))
+        self.assertEqual(set(path.name for path in wayland.glob("*.desktop")), set(SESSIONS["SESSIONS"]))
+        self.assertIn("/usr/lib/atlas-cursor/niri", (wayland / "niri-dotfiles.desktop").read_text())
+        self.assertEqual(list((self.catalog / "xsessions").iterdir()), [])
+        self.assertEqual(theme.read_text(), "[Theme]\nCurrent=atlas\n")
+        self.assertTrue((self.system / "atlas-hyprland-stock.desktop").is_file())
+
+        (self.system / "mango-atlas.desktop").unlink()
+        self.assertEqual(SESSION_INSTALL(), ["Hyprland", "Niri", "Umbriel"])
+        self.assertFalse((wayland / "mango-atlas.desktop").exists())
+
+    def test_installer_preserves_higher_precedence_session_configuration(self):
+        (self.config / "99-admin.conf").write_text("[Wayland]\nSessionDir=/custom\n")
+        with self.assertRaisesRegex(RuntimeError, "overrides the Atlas SDDM session directory"):
+            SESSION_INSTALL()
+        self.assertFalse(self.catalog.exists())
 
 
 class LoginThemeTest(unittest.TestCase):

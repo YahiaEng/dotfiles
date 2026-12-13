@@ -40,3 +40,6 @@ for recipe in "${recipes[@]}"; do
     archives+=("${built[@]}")
 done
 sudo pacman -U --needed "${archives[@]}"
+if [[ $(systemd-detect-virt || true) != wsl && $(uname -r) != *[Mm]icrosoft* ]] && command -v sddm >/dev/null; then
+    "$root/../install-sddm-sessions"
+fi

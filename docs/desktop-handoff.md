@@ -41,6 +41,8 @@ The Appearance follow-up verified the new picker and sidebar at 1600×1000 and 1
 
 The login-theme authorization follow-up verified **Super+,**, click-away, and cancellation using a separate GTK authorization fixture on isolated Mango at 1600×1000 and 100% scaling. Settings unmapped during the prompt and returned to the same Appearance page after cancellation. The SDDM regression verifies that the helper signals authorization after preparing the assets. Captures are under `~/.cache/atlas-live-review/login-theme-focus/`.
 
+Native SDDM now reads the session catalog installed by `system/install-sddm-sessions`. The customized UWSM entries appear once each as Hyprland, Mango, Niri, and Umbriel. Verified the installed configuration with Qt 6 SDDM test mode on isolated Mango at 1600×1000 and 100%. The Atlas dropdown listed all four names, and Pixel Cyberpunk cycled through the same four names. The physical SDDM service stayed active during publication. Captures are under `~/.cache/atlas-live-review/sddm-session-catalog/`.
+
 ## Shared theme, wallpaper, and output state
 
 The user approved this batch on 2026-12-07. The committed theme snapshot carries light or dark mode, Settings and the launcher share the wallpaper catalog and apply path, and the bar gradient pauses under lock. The popout controller resets an attachment when its output disappears. The primary bar remounts and the open detail mixer transfers to a surviving output. Niri uses the shared compositor backoff.

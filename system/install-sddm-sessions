@@ -1,0 +1,115 @@
+#!/usr/bin/python3 -I
+"""Publish Atlas compositor sessions independently of the active SDDM theme."""
+
+import configparser
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import NamedTemporaryFile
+
+
+SYSTEM = Path(__file__).resolve().parent
+SYSTEM_SESSIONS = Path("/usr/share/wayland-sessions")
+LOCAL_SESSIONS = Path("/usr/local/share/wayland-sessions")
+CATALOG = Path("/usr/local/share/atlas-sddm")
+CONFIG = Path("/etc/sddm.conf.d")
+MAIN_CONFIG = Path("/etc/sddm.conf")
+DROPIN = "94-atlas-sessions.conf"
+SESSIONS = {
+    "hyprland-uwsm.desktop": "Hyprland",
+    "mango-atlas.desktop": "Mango",
+    "niri-dotfiles.desktop": "Niri",
+    "umbriel-atlas.desktop": "Umbriel",
+}
+
+
+def read_config(path):
+    config = configparser.ConfigParser(interpolation=None, strict=False)
+    config.optionxform = str
+    config.read(path)
+    return config
+
+
+def available_sessions():
+    for filename, name in SESSIONS.items():
+        candidates = [LOCAL_SESSIONS / filename, SYSTEM_SESSIONS / filename]
+        if name == "Hyprland":
+            candidates.append(SYSTEM / "usr/share/wayland-sessions" / filename)
+        for path in candidates:
+            config = read_config(path)
+            if not config.has_section("Desktop Entry"):
+                continue
+            entry = config["Desktop Entry"]
+            if not entry.get("Exec") or not shutil.which(entry.get("TryExec") or name):
+                continue
+            # SDDM uses localized Name values when present, so emit just the plain label.
+            body = [f"Name={name}", f'Exec={entry["Exec"]}', "Type=Application"]
+            for key in ("TryExec", "DesktopNames", "X-SDDM-Env"):
+                if key in entry:
+                    body.append(f"{key}={entry[key]}")
+            yield filename, "[Desktop Entry]\n" + "\n".join(body) + "\n"
+            break
+
+
+def write_atomic(path, content):
+    if path.is_file() and path.read_text() == content:
+        return
+    with NamedTemporaryFile(mode="w", dir=path.parent, prefix=f".{path.name}.", delete=False) as file:
+        temp = Path(file.name)
+        try:
+            file.write(content)
+            file.close()
+            temp.chmod(0o644)
+            temp.replace(path)
+        finally:
+            temp.unlink(missing_ok=True)
+
+
+def install_sessions():
+    sessions = dict(available_sessions())
+    if not sessions or not shutil.which("uwsm"):
+        raise RuntimeError("No installed Atlas compositor launchers are available for SDDM.")
+    directories = {"Wayland": CATALOG / "wayland-sessions", "X11": CATALOG / "xsessions"}
+    overrides = [file for file in sorted(CONFIG.glob("*.conf")) if file.name > DROPIN]
+    for path in [*overrides, MAIN_CONFIG]:
+        config = read_config(path)
+        for section, directory in directories.items():
+            if config.get(section, "SessionDir", fallback=str(directory)) != str(directory):
+                raise RuntimeError(f"{path} overrides the Atlas SDDM session directory for {section}.")
+
+    for directory in directories.values():
+        directory.mkdir(parents=True, exist_ok=True)
+    for filename, content in sessions.items():
+        write_atomic(directories["Wayland"] / filename, content)
+    for filename in SESSIONS.keys() - sessions.keys():
+        (directories["Wayland"] / filename).unlink(missing_ok=True)
+
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    dropin = "\n".join(f"[{section}]\nSessionDir={directory}\n" for section, directory in directories.items())
+    write_atomic(CONFIG / DROPIN, dropin)
+    return list(SESSIONS[filename] for filename in sessions)
+
+
+def main():
+    if len(sys.argv) != 1:
+        print("Usage: install-sddm-sessions", file=sys.stderr)
+        return 2
+    if "microsoft" in os.uname().release.lower():
+        print("Atlas SDDM sessions require a native desktop.", file=sys.stderr)
+        return 1
+    if os.geteuid() != 0:
+        return subprocess.run(["sudo", "--", Path(__file__).resolve()]).returncode
+    os.umask(0o022)
+    try:
+        sessions = install_sessions()
+    except (OSError, RuntimeError, configparser.Error) as error:
+        print(f"SDDM: {error}", file=sys.stderr)
+        return 1
+    print("Configured SDDM sessions: " + ", ".join(sessions))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
