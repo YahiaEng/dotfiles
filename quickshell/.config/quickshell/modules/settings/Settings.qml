@@ -143,6 +143,7 @@ Scope {
         id: attachedWindow
         PanelWindow {
             screen: win.screen
+            visible: !LoginThemeBackend.authorizing
             anchors { top: true; left: true }
             margins.left: win.paperButton ? AppearanceStyle.paperPanelLeft(win.paperButton, implicitWidth, screen?.width ?? implicitWidth) : 8
             implicitWidth: win.preferredWidth
@@ -161,6 +162,7 @@ Scope {
         id: floatingWindow
         FloatingWindow {
             screen: win.screen
+            visible: !LoginThemeBackend.authorizing
             title: win.title
             color: "transparent"
             minimumSize.width: Math.min(340, win.availableWidth)

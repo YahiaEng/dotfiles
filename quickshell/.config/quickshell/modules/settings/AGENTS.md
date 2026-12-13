@@ -14,6 +14,7 @@ Own the **Super+,** settings window, page navigation, search, and integrated sys
 - Use a consistent, practical default window size across the desktop styles. Keep row descriptions brief and put extra detail behind the shared themed help tooltip.
 - Use the SDDM helper for the login theme catalog, live selection, and administrator-approved changes. Hide the login controls in Weaselway.
 - Place the login theme picker under Appearance. Selecting a theme starts one graphical authorization and application flow.
+- Keep the Settings page and its state intact while temporarily hiding its window and releasing its focus grab for login theme authorization.
 - Start with sidebar groups expanded and persist explicit group toggles through `settings.foldedGroups`. Search jumps can temporarily reveal a group.
 - Open at 1200×800 logical pixels when the display has room. Keep the saved sidebar width across windows and themes, clamp it to leave room for the page, and keep single-pane navigation on narrow windows.
 - Size the Sections button from its themed text and icon. Keep the label and icon centered and use the icon-only control on narrow pages.

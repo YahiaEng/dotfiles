@@ -113,14 +113,17 @@ class LoginThemeTest(unittest.TestCase):
     def test_graphical_switch_requests_single_authorization_after_staging(self):
         self.selection.write_text("[Theme]\nCurrent=atlas\n")
         calls = []
+        messages = io.StringIO()
 
         def authorize(command, *, stdin):
+            self.assertEqual(messages.getvalue().splitlines()[-1], "authorization-requested")
             calls.append(command)
             with tarfile.open(fileobj=stdin, mode="r|") as bundle:
                 self.assertIn("./font/display.ttf", bundle.getnames())
             return SimpleNamespace(returncode=126)
 
-        with patch.dict(STATE, {"graphical_available": lambda: True}), patch("subprocess.run", authorize):
+        with patch.dict(STATE, {"graphical_available": lambda: True}), patch("subprocess.run", authorize), \
+                contextlib.redirect_stdout(messages):
             self.assertEqual(HELPER["graphical"]("pixel-coffee"), 126)
         self.assertEqual(calls, [["pkexec", "--disable-internal-agent", HELPER["POLKIT_HELPER"],
                                  "--publish", "pixel-coffee", "--assets"]])

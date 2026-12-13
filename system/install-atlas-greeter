@@ -232,6 +232,11 @@ def apply(args):
         publish(value, stage, source)
 
 
+def authorize(command, stdin):
+    print("authorization-requested", flush=True)
+    return subprocess.run(command, stdin=stdin).returncode
+
+
 def graphical(value):
     if not graphical_available():
         raise RuntimeError("The graphical login theme helper is unavailable. Install it from the dotfiles setup.")
@@ -239,13 +244,13 @@ def graphical(value):
     with TemporaryDirectory(prefix="atlas-greeter-") as directory:
         source = prepare(value, Path(directory))
         if source is None:
-            return subprocess.run(command, stdin=subprocess.DEVNULL).returncode
+            return authorize(command, subprocess.DEVNULL)
         # Pass only data from the unprivileged process into the installed helper.
         with TemporaryFile() as archive:
             with tarfile.open(fileobj=archive, mode="w") as bundle:
                 bundle.add(source, arcname=".")
             archive.seek(0)
-            return subprocess.run([*command, "--assets"], stdin=archive).returncode
+            return authorize([*command, "--assets"], archive)
 
 
 def asset_filter(member, destination):

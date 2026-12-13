@@ -39,6 +39,8 @@ Qt 6 SDDM test mode rendered Atlas and all 44 Qylock themes on isolated Mango at
 
 The Appearance follow-up verified the new picker and sidebar at 1600×1000 and 100% scaling on isolated Mango. The authorization fixture exercised a successful Clockwork selection and a cancelled change through the same asset handoff, with no terminal window. The physical installation registered the root-owned publisher's polkit action. Captures are under `~/.cache/atlas-live-review/login-theme-refinement/`.
 
+The login-theme authorization follow-up verified **Super+,**, click-away, and cancellation using a separate GTK authorization fixture on isolated Mango at 1600×1000 and 100% scaling. Settings unmapped during the prompt and returned to the same Appearance page after cancellation. The SDDM regression verifies that the helper signals authorization after preparing the assets. Captures are under `~/.cache/atlas-live-review/login-theme-focus/`.
+
 ## Shared theme, wallpaper, and output state
 
 The user approved this batch on 2026-12-07. The committed theme snapshot carries light or dark mode, Settings and the launcher share the wallpaper catalog and apply path, and the bar gradient pauses under lock. The popout controller resets an attachment when its output disappears. The primary bar remounts and the open detail mixer transfers to a surviving output. Niri uses the shared compositor backoff.

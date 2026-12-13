@@ -12,6 +12,8 @@ Singleton {
     property bool available: false
     property string error: ""
     readonly property bool busy: applyTheme.running
+    property bool authorizationRequested: false
+    readonly property bool authorizing: busy && authorizationRequested
 
     function refresh() {
         if (!catalog.running)
@@ -22,6 +24,7 @@ Singleton {
         if (!available || busy || (activeTheme === value && value !== "atlas-appearance"))
             return;
         error = "";
+        authorizationRequested = false;
         applyTheme.command = [helper, "--graphical", value];
         applyTheme.running = true;
     }
@@ -54,6 +57,12 @@ Singleton {
     Process {
         id: applyTheme
         environment: ({ "SHELL": null })
+        stdout: SplitParser {
+            onRead: line => {
+                if (line === "authorization-requested")
+                    root.authorizationRequested = true;
+            }
+        }
         stderr: StdioCollector { id: applyError }
         onExited: code => {
             if (code === 126)

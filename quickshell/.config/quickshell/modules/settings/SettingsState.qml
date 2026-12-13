@@ -224,6 +224,6 @@ QtObject {
     // automatically if the page is destroyed mid-action.
     property bool externalDialogOpen: false
     property bool fileChooserOpen: false
-    readonly property bool suspendFocusGrab: externalDialogOpen || fileChooserOpen
+    readonly property bool suspendFocusGrab: externalDialogOpen || fileChooserOpen || LoginThemeBackend.authorizing
 
 }
