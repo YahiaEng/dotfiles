@@ -1,40 +1,203 @@
-#!/usr/bin/env bash
-set -euo pipefail
-repo=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")/.." && pwd)
-theme="$repo/system/usr/share/sddm/themes/atlas"
-destination=/usr/share/sddm/themes/atlas
-dropin=/etc/sddm.conf.d/95-atlas-shell.conf
-admin=()
-if (( EUID != 0 )); then admin=(sudo); fi
-case "${1:-}" in
-    --restore) "${admin[@]}" rm -f -- "$dropin"; exit ;;
-    --appearance|--install) ;;
-    *) echo 'Usage: install-atlas-greeter --install | --appearance | --restore' >&2; exit 2 ;;
-esac
-[[ "$(systemd-detect-virt 2>/dev/null || true)" != wsl ]] || { echo 'The SDDM greeter requires a native desktop.' >&2; exit 1; }
-command -v sddm-greeter-qt6 >/dev/null || { echo 'Install the Qt 6 SDDM greeter first.' >&2; exit 1; }
-# The main SDDM file takes precedence over every conf.d selection.
-if [[ -r /etc/sddm.conf ]] && awk -F= '
-    /^[[:space:]]*\[/ { section = $0; gsub(/[[:space:]]/, "", section) }
-    section == "[Theme]" && $1 ~ /^[[:space:]]*Current[[:space:]]*$/ {
-        value = $2; gsub(/[[:space:]]/, "", value); found = 1
-    }
-    END { exit !(found && value != "atlas") }
-' /etc/sddm.conf; then
-    echo "The Current setting in [Theme] in /etc/sddm.conf overrides Atlas. Move that setting to a lower-numbered conf.d file to use the Atlas selector." >&2
-    exit 1
-fi
-stage=$(mktemp -d)
-trap 'rm -r -- "$stage"' EXIT
-cp "$theme/theme.conf" "$stage/theme.conf"
-picture="$theme/wallpaper.webp"
-if [[ $1 == --appearance ]]; then
-    picture="$HOME/.local/state/theme/current.jpg"
-    accent=$(jq -er '.primary | select(test("^#[0-9a-fA-F]{6}$"))' "$HOME/.local/state/theme/palette.json")
-    printf '[General]\nBackground=wallpaper.webp\nAccent=%s\n' "$accent" > "$stage/theme.conf"
-fi
-magick "${picture}[0]" -auto-orient -resize '2560x1600>' -strip "$stage/wallpaper.webp"
-"${admin[@]}" install -d -m 755 "$destination"
-"${admin[@]}" install -m 644 "$theme"/*.qml "$theme/metadata.desktop" "$theme/avatar.png" "$stage/theme.conf" "$stage/wallpaper.webp" "$destination/"
-printf '[Theme]\nCurrent=atlas\n' > "$stage/selection.conf"
-"${admin[@]}" install -Dm644 "$stage/selection.conf" "$dropin"
+#!/usr/bin/env python3
+"""Install and select an SDDM login theme without restarting the display manager."""
+
+import argparse
+import configparser
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+
+SYSTEM = Path(__file__).resolve().parent
+VENDOR_CONFIG = Path("/usr/lib/sddm/sddm.conf.d")
+CONFIG = Path("/etc/sddm.conf.d")
+MAIN_CONFIG = Path("/etc/sddm.conf")
+SELECTION = "95-atlas-shell.conf"
+DEFAULT_THEME_DIR = Path("/usr/share/sddm/themes")
+CATALOG = json.loads((SYSTEM / "qylock-themes.json").read_text())
+QYLOCK = CATALOG["themes"]
+REVISION = CATALOG["revision"]
+
+
+def theme_settings():
+    for path in [*sorted(VENDOR_CONFIG.glob("*.conf")), *sorted(CONFIG.glob("*.conf")), MAIN_CONFIG]:
+        config = configparser.ConfigParser(interpolation=None, strict=False)
+        if config.read(path) and config.has_section("Theme"):
+            yield path, config["Theme"]
+
+
+def active_theme():
+    current = ""
+    for _, settings in theme_settings():
+        current = settings.get("Current", current)
+    match = re.fullmatch(r"qylock-([a-z0-9-]+)-[0-9a-f]{12}", current)
+    if match and match[1] in QYLOCK:
+        return match[1]
+    return current or "system"
+
+
+def print_catalog():
+    options = [{"value": "atlas", "display": "Atlas"},
+               {"value": "system", "display": "System default"}]
+    options.extend({"value": key, "display": f'Qylock · {theme["name"]}'}
+                   for key, theme in QYLOCK.items())
+    print(json.dumps({"active": active_theme(), "available": shutil.which("sddm-greeter-qt6") is not None,
+                      "options": options}))
+
+
+def admin(*args, capture=False):
+    command = [] if os.geteuid() == 0 else ["sudo"]
+    return subprocess.run([*command, *args], check=True, text=True, capture_output=capture).stdout
+
+
+def validate_destination(name):
+    destination = DEFAULT_THEME_DIR
+    managed = CONFIG / SELECTION
+    for path, settings in theme_settings():
+        destination = Path(settings.get("ThemeDir", str(destination)))
+        overrides_managed = path == MAIN_CONFIG or (path.parent == CONFIG and path.name > SELECTION)
+        if overrides_managed and settings.get("Current", name) != name:
+            raise RuntimeError(f"The login theme set in {path} overrides Atlas Settings.")
+    if not destination.is_absolute():
+        raise RuntimeError("SDDM's ThemeDir must be an absolute path.")
+    return destination, managed
+
+
+def stage_qylock(value, stage):
+    """Fetch the selected theme from the pinned revision with its bundled assets."""
+    checkout = stage / "qylock"
+    upstream = f'themes/{QYLOCK[value]["path"]}'
+
+    def git(*args):
+        subprocess.run(["git", "-C", checkout, *args], check=True)
+
+    checkout.mkdir()
+    git("init", "--quiet")
+    git("remote", "add", "origin", CATALOG["url"])
+    git("config", "remote.origin.promisor", "true")
+    git("config", "remote.origin.partialclonefilter", "blob:none")
+    git("sparse-checkout", "set", "--no-cone", f"/{upstream}/", "/LICENSE", "/README.md")
+    print(f'Fetching Qylock · {QYLOCK[value]["name"]} and its artwork…', flush=True)
+    git("fetch", "--quiet", "--depth=1", "--filter=blob:none", "origin", REVISION)
+    if subprocess.check_output(["git", "-C", checkout, "rev-parse", "FETCH_HEAD"],
+                               text=True).strip() != REVISION:
+        raise RuntimeError("Qylock checkout differs from the pinned revision.")
+    git("checkout", "--quiet", "--detach", "FETCH_HEAD")
+    theme = checkout / upstream
+    if not all((theme / file).is_file() for file in ("metadata.desktop", "Main.qml", "theme.conf")):
+        raise RuntimeError("The selected Qylock theme is incomplete.")
+    if any(path.is_symlink() or not (path.is_file() or path.is_dir()) for path in theme.rglob("*")):
+        raise RuntimeError("The selected Qylock theme contains an unsupported file type.")
+    for file in ("LICENSE", "README.md"):
+        shutil.copyfile(checkout / file, theme / file)
+    if value in {"osu", "osumania"}:
+        (theme / "theme.conf.user").write_text("[General]\ngameMode=menu\n")
+    return theme
+
+
+def install_qylock(source, destination):
+    admin("install", "-d", "-m", "755", destination.parent)
+    stage = Path(admin("mktemp", "-d", destination.parent / ".atlas-qylock.XXXXXXXX", capture=True).strip())
+    try:
+        admin("cp", "-R", "--no-preserve=mode,ownership", "--", f"{source}/.", stage)
+        admin("chmod", "-R", "u=rwX,go=rX", stage)
+        admin("mv", "-nT", "--", stage, destination)
+    finally:
+        if stage.exists():
+            admin("rm", "-r", "--", stage)
+    if not qylock_installed(destination):
+        raise RuntimeError(f"Could not publish the Qylock theme to {destination}.")
+
+
+def qylock_installed(destination):
+    return (destination.is_dir() and not destination.is_symlink()
+            and destination.stat().st_uid == 0
+            and all((destination / name).is_file()
+                    for name in ("metadata.desktop", "Main.qml", "theme.conf", "LICENSE")))
+
+
+def install_atlas(destination, stage, copy_appearance):
+    theme = SYSTEM / "usr/share/sddm/themes/atlas"
+    background = theme / "wallpaper.webp"
+    configuration = theme / "theme.conf"
+    if copy_appearance:
+        state = Path.home() / ".local/state/theme"
+        background = state / "current.jpg"
+        accent = json.loads((state / "palette.json").read_text())["primary"]
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+            raise RuntimeError("The current desktop has no usable accent color.")
+        configuration = stage / "theme.conf"
+        configuration.write_text(f"[General]\nBackground=wallpaper.webp\nAccent={accent}\n")
+    wallpaper = stage / "wallpaper.webp"
+    subprocess.run(["magick", f"{background}[0]", "-auto-orient", "-resize", "2560x1600>", "-strip", wallpaper],
+                   check=True)
+    admin("install", "-d", "-m", "755", destination)
+    admin("install", "-m", "644", *sorted(theme.glob("*.qml")), theme / "metadata.desktop",
+          theme / "avatar.png", configuration, wallpaper, destination)
+
+
+def select_theme(name, selection, stage):
+    config = stage / "selection.conf"
+    config.write_text(f"[Theme]\nCurrent={name}\n")
+    admin("install", "-d", "-m", "755", selection.parent)
+    temporary = Path(admin("mktemp", selection.parent / ".atlas-shell.XXXXXXXX", capture=True).strip())
+    try:
+        admin("install", "-m", "644", config, temporary)
+        admin("mv", "-fT", "--", temporary, selection)
+    finally:
+        if temporary.exists():
+            admin("rm", "--", temporary)
+
+
+def apply(args):
+    value = args.select
+    if args.restore or value == "system":
+        selection = CONFIG / SELECTION
+        if selection.exists() or selection.is_symlink():
+            admin("rm", "-f", "--", selection)
+        print("System login theme restored. It will appear the next time SDDM opens.")
+        return
+    if not shutil.which("sddm-greeter-qt6") or "microsoft" in os.uname().release.lower():
+        raise RuntimeError("A native Qt 6 SDDM greeter is required.")
+    name = f"qylock-{value}-{REVISION[:12]}" if value in QYLOCK else "atlas"
+    root, selection = validate_destination(name)
+    destination = root / name
+    with TemporaryDirectory(prefix="atlas-greeter-") as directory:
+        stage = Path(directory)
+        if value in QYLOCK:
+            if not qylock_installed(destination):
+                source = stage_qylock(value, stage)
+                install_qylock(source, destination)
+        elif args.install or args.appearance or not (destination / "Main.qml").is_file():
+            install_atlas(destination, stage, args.appearance)
+        select_theme(name, selection, stage)
+    print("Login theme saved. It will appear the next time SDDM opens.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    command = parser.add_mutually_exclusive_group(required=True)
+    command.add_argument("--catalog", action="store_true", help="print the live theme and available choices as JSON")
+    command.add_argument("--select", choices=["atlas", "system", *QYLOCK])
+    command.add_argument("--install", action="store_true", help="install and select Atlas with its bundled wallpaper")
+    command.add_argument("--appearance", action="store_true", help="copy the desktop wallpaper and accent to Atlas")
+    command.add_argument("--restore", action="store_true", help="remove the selection made by Atlas Settings")
+    args = parser.parse_args()
+    try:
+        if args.catalog:
+            print_catalog()
+        else:
+            apply(args)
+    except (OSError, ValueError, RuntimeError, configparser.Error, subprocess.CalledProcessError) as error:
+        print(f"SDDM: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

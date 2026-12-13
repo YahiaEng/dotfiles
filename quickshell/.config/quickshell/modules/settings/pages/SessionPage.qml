@@ -223,14 +223,70 @@ PageBase {
     }
 
     SettingsSection {
+        id: loginScreen
         title: "Login screen"
         icon: "desktop_windows"
         visible: !Compositor.isWeaselway
+
+        readonly property string helper: Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-greeter"
+        property var themeOptions: []
+        property string activeTheme: ""
+        property bool unavailable: false
+
+        function refresh() {
+            if (visible && !loginProbe.running)
+                loginProbe.running = true;
+        }
+
+        onVisibleChanged: refresh()
+        Component.onCompleted: refresh()
+
+        Timer {
+            interval: 3000
+            running: loginScreen.visible
+            repeat: true
+            onTriggered: loginScreen.refresh()
+        }
+
+        Process {
+            id: loginProbe
+            command: [loginScreen.helper, "--catalog"]
+            stdout: StdioCollector { id: loginOutput }
+            onExited: (exitCode) => {
+                if (exitCode !== 0) {
+                    loginScreen.unavailable = true;
+                    return;
+                }
+                const catalog = JSON.parse(loginOutput.text);
+                if (!loginScreen.themeOptions.length)
+                    loginScreen.themeOptions = catalog.options;
+                loginScreen.activeTheme = catalog.active;
+                loginScreen.unavailable = !catalog.available;
+            }
+        }
+
+        SelectRow {
+            label: "Login theme"
+            subtext: loginScreen.unavailable
+                ? "Qt 6 SDDM is unavailable" : "Applies when the login screen next opens"
+            helpText: "Selecting a theme opens a terminal for administrator approval. Qylock downloads its artwork on first use."
+            enabled: !loginScreen.unavailable && loginScreen.themeOptions.length > 0
+            model: loginScreen.themeOptions
+            currentValue: loginScreen.activeTheme
+            preferredChoiceWidth: 292
+            maximumMenuHeight: 360
+            onSelected: (value) => {
+                if (value !== loginScreen.activeTheme)
+                    AppLaunch.execDetached([AppLaunch.terminalLauncher, "--hold", "--title", "Login theme",
+                        "--", loginScreen.helper, "--select", value]);
+            }
+        }
+
         NavRow {
             label: "Use this appearance at login"
             subtext: "Apply Atlas to the login screen"
             helpText: "Installs the Atlas SDDM greeter and uses the current wallpaper and accent."
-            onActivated: AppLaunch.execDetached([AppLaunch.terminalLauncher, "--hold", "--", Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-greeter", "--appearance"])
+            onActivated: AppLaunch.execDetached([AppLaunch.terminalLauncher, "--hold", "--", loginScreen.helper, "--appearance"])
         }
     }
 

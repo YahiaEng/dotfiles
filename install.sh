@@ -597,6 +597,15 @@ NVIDIA_USERSPACE_PKGS=(
 )
 
 NATIVE_DESKTOP_PKGS=(
+    # Qylock's native Qt 6 SDDM themes use graphic effects and video backgrounds.
+    sddm
+    qt6-declarative
+    qt6-5compat
+    qt6-svg
+    gst-plugins-base
+    gst-plugins-good
+    gst-plugins-bad
+    gst-plugins-ugly
     networkmanager
     network-manager-applet
     bluez

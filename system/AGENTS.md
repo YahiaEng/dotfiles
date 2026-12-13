@@ -7,10 +7,12 @@ Own operating-system artifacts and privileged setup and recovery tools.
 ## Ownership
 
 - `install-checkpoints` and `usr/local/bin/arch-checkpoint` own recovery. `usr/share/` holds session and greeter artifacts. `atlas-cursor/` owns pinned compositor renderer builds.
+- `install-atlas-greeter` manages the Atlas and Qylock SDDM themes. `qylock-themes.json` pins the upstream revision and selectable Qt 6 themes.
 
 ## Local Contracts
 
 - Publish through the corresponding installer. The normal Stow package list excludes this system tree.
+- Resolve the effective SDDM selection from system configuration. Install complete local assets before changing the managed selection. Keep external Qylock assets out of Git and preserve the system's other SDDM settings.
 
 ## Work Guidance
 
@@ -19,6 +21,7 @@ Own operating-system artifacts and privileged setup and recovery tools.
 ## Verification
 
 - Use the installer plan and the verification scenarios in `VERIFICATION.md`.
+- Run `python verify/sddm-themes-test.py` and review changed greeters with `sddm-greeter-qt6 --test-mode`.
 
 ## Child DOX Index
 

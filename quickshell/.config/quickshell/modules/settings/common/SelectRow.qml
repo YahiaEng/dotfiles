@@ -36,6 +36,7 @@ Control {
     property var model: []
     property string currentValue: ""
     property int preferredChoiceWidth: 0
+    property int maximumMenuHeight: 0
     property string activationSound: "click"
     signal selected(value: string)
     onSelected: if (activationSound) InterfaceSounds.play(activationSound)
@@ -294,6 +295,7 @@ Control {
         margins: Design.spacingXs
 
         implicitWidth: Math.max(200, root.preferredChoiceWidth, dropdownPill.implicitWidth)
+        height: root.maximumMenuHeight > 0 ? Math.min(implicitHeight, root.maximumMenuHeight) : implicitHeight
 
         background: Rectangle {
             implicitWidth: optionsMenu.implicitWidth

@@ -31,6 +31,12 @@ The icon regression covered 16, 24, and 32 px in light and dark modes. Theme pub
 
 `theme-apply --current` installed all six packs on physical Hyprland with DP-1 at 2560×1440, 165 Hz, and 100% scaling. All 570 installed lookup files matched the dark-mode output. GSettings and the portal reported Pixel Quest as the active pack. The visual review used the isolated Mango session. [Icon regression](../verify/file-icon-packs-test.py)
 
+## December 13 SDDM login themes
+
+**Settings → Session & power → Login screen → Login theme** offers Atlas, System default, and 44 Qylock greeters from revision `4bf1400a03836`. The helper fetches each selected theme with its bundled fonts and media on demand and publishes its files before changing the SDDM selection. The bundled login menu is enabled for both osu! themes. [Pinned source and credits](https://github.com/Darkkal44/qylock/tree/4bf1400a0383695fb6d3e12b28c35f996a3db9a4)
+
+Qt 6 SDDM test mode rendered Atlas and all 44 Qylock themes on isolated Mango at 1600×1000 and 100% scaling. Six representative themes including Atlas also rendered at 125%. On the isolated desktop, Settings search reached the picker, installed Clockwork · Orbital, showed the saved selection, and restored System default in a disposable SDDM configuration. The settings index passed 253 checks. The publication regression covered configuration precedence, offline reselection, restoration, and failure cleanup. Captures are under `~/.cache/atlas-live-review/qylock-sddm/`. A physical login with a new greeter remains open. [SDDM regression](../verify/sddm-themes-test.py)
+
 ## Shared theme, wallpaper, and output state
 
 The user approved this batch on 2026-12-07. The committed theme snapshot carries light or dark mode, Settings and the launcher share the wallpaper catalog and apply path, and the bar gradient pauses under lock. The popout controller resets an attachment when its output disappears. The primary bar remounts and the open detail mixer transfers to a surviving output. Niri uses the shared compositor backoff.

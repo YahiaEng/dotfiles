@@ -251,6 +251,7 @@ Singleton {
         { pageIdx: 9, section: "Content sources", label: "News sources", keywords: "news source feed rss" },
 
         // ── pageIdx 10 — Session ───────────────────────────────────────────
+        { pageIdx: 10, section: "Login screen", label: "Login theme", keywords: "sddm qylock login greeter switch wallpaper" },
         { pageIdx: 10, section: "Login screen", label: "Use this appearance at login", keywords: "sddm greeter wallpaper login accent" },
         { pageIdx: 10, section: "Compositor", label: "Switch compositor", keywords: "niri hyprland window manager log out login session" },
         { pageIdx: 10, section: "Idle & lock", label: "Idle lock", keywords: "niri idle lock suspend timeout" },
