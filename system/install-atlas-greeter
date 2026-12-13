@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+#!/usr/bin/python3 -I
 """Install and select an SDDM login theme without restarting the display manager."""
 
 import argparse
@@ -10,7 +10,8 @@ import re
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+import tarfile
+from tempfile import TemporaryDirectory, TemporaryFile
 
 
 SYSTEM = Path(__file__).resolve().parent
@@ -19,9 +20,12 @@ CONFIG = Path("/etc/sddm.conf.d")
 MAIN_CONFIG = Path("/etc/sddm.conf")
 SELECTION = "95-atlas-shell.conf"
 DEFAULT_THEME_DIR = Path("/usr/share/sddm/themes")
+POLKIT_HELPER = Path("/usr/local/lib/atlas-greeter/install-atlas-greeter")
+POLKIT_ACTION = Path("/usr/share/polkit-1/actions/org.aorus.atlas-greeter.policy")
 CATALOG = json.loads((SYSTEM / "qylock-themes.json").read_text())
 QYLOCK = CATALOG["themes"]
 REVISION = CATALOG["revision"]
+CHOICES = ["atlas", "atlas-appearance", "system", *QYLOCK]
 
 
 def theme_settings():
@@ -43,16 +47,31 @@ def active_theme():
 
 def print_catalog():
     options = [{"value": "atlas", "display": "Atlas"},
+               {"value": "atlas-appearance", "display": "Atlas with desktop wallpaper"},
                {"value": "system", "display": "System default"}]
-    options.extend({"value": key, "display": f'Qylock · {theme["name"]}'}
+    options.extend({"value": key, "display": theme["name"]}
                    for key, theme in QYLOCK.items())
     print(json.dumps({"active": active_theme(), "available": shutil.which("sddm-greeter-qt6") is not None,
+                      "graphical": graphical_available(),
                       "options": options}))
 
 
 def admin(*args, capture=False):
     command = [] if os.geteuid() == 0 else ["sudo"]
     return subprocess.run([*command, *args], check=True, text=True, capture_output=capture).stdout
+
+
+def graphical_available():
+    return (shutil.which("pkexec") is not None and POLKIT_HELPER.is_file()
+            and POLKIT_HELPER.stat().st_uid == 0 and os.access(POLKIT_HELPER, os.X_OK))
+
+
+def setup_graphical():
+    admin("install", "-d", "-m", "755", "-o", "root", "-g", "root", POLKIT_HELPER.parent)
+    admin("install", "-m", "755", "-o", "root", "-g", "root", Path(__file__).resolve(), POLKIT_HELPER)
+    admin("install", "-m", "644", "-o", "root", "-g", "root", SYSTEM / "qylock-themes.json", POLKIT_HELPER.parent)
+    admin("install", "-Dm644", "-o", "root", "-g", "root", SYSTEM / "usr/share/polkit-1/actions" / POLKIT_ACTION.name,
+          POLKIT_ACTION)
 
 
 def validate_destination(name):
@@ -82,7 +101,7 @@ def stage_qylock(value, stage):
     git("config", "remote.origin.promisor", "true")
     git("config", "remote.origin.partialclonefilter", "blob:none")
     git("sparse-checkout", "set", "--no-cone", f"/{upstream}/", "/LICENSE", "/README.md")
-    print(f'Fetching Qylock · {QYLOCK[value]["name"]} and its artwork…', flush=True)
+    print(f'Fetching {QYLOCK[value]["name"]} and its artwork…', flush=True)
     git("fetch", "--quiet", "--depth=1", "--filter=blob:none", "origin", REVISION)
     if subprocess.check_output(["git", "-C", checkout, "rev-parse", "FETCH_HEAD"],
                                text=True).strip() != REVISION:
@@ -121,24 +140,24 @@ def qylock_installed(destination):
                     for name in ("metadata.desktop", "Main.qml", "theme.conf", "LICENSE")))
 
 
-def install_atlas(destination, stage, copy_appearance):
+def stage_atlas(stage, copy_appearance):
     theme = SYSTEM / "usr/share/sddm/themes/atlas"
     background = theme / "wallpaper.webp"
-    configuration = theme / "theme.conf"
+    source = stage / "atlas"
+    source.mkdir()
+    for file in [*theme.glob("*.qml"), theme / "metadata.desktop", theme / "avatar.png", theme / "theme.conf"]:
+        shutil.copyfile(file, source / file.name)
     if copy_appearance:
         state = Path.home() / ".local/state/theme"
         background = state / "current.jpg"
         accent = json.loads((state / "palette.json").read_text())["primary"]
         if not re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
             raise RuntimeError("The current desktop has no usable accent color.")
-        configuration = stage / "theme.conf"
-        configuration.write_text(f"[General]\nBackground=wallpaper.webp\nAccent={accent}\n")
-    wallpaper = stage / "wallpaper.webp"
+        (source / "theme.conf").write_text(f"[General]\nBackground=wallpaper.webp\nAccent={accent}\n")
+    wallpaper = source / "wallpaper.webp"
     subprocess.run(["magick", f"{background}[0]", "-auto-orient", "-resize", "2560x1600>", "-strip", wallpaper],
                    check=True)
-    admin("install", "-d", "-m", "755", destination)
-    admin("install", "-m", "644", *sorted(theme.glob("*.qml")), theme / "metadata.desktop",
-          theme / "avatar.png", configuration, wallpaper, destination)
+    return source
 
 
 def select_theme(name, selection, stage):
@@ -154,36 +173,110 @@ def select_theme(name, selection, stage):
             admin("rm", "--", temporary)
 
 
-def apply(args):
-    value = args.select
-    if args.restore or value == "system":
+def theme_name(value):
+    return f"qylock-{value}-{REVISION[:12]}" if value in QYLOCK else value
+
+
+def installed(value, destination):
+    if value in QYLOCK:
+        return qylock_installed(destination)
+    return all((destination / name).is_file() for name in ("metadata.desktop", "Main.qml", "theme.conf", "wallpaper.webp"))
+
+
+def prepare(value, stage, copy_appearance=False, force=False):
+    if value == "system":
+        return None
+    if not shutil.which("sddm-greeter-qt6") or "microsoft" in os.uname().release.lower():
+        raise RuntimeError("A native Qt 6 SDDM greeter is required.")
+    name = theme_name(value)
+    root, _ = validate_destination(name)
+    copy_appearance = copy_appearance or value == "atlas-appearance"
+    if not (force or copy_appearance) and installed(value, root / name):
+        return None
+    return stage_qylock(value, stage) if value in QYLOCK else stage_atlas(stage, copy_appearance)
+
+
+def publish(value, stage, source):
+    if value == "system":
         selection = CONFIG / SELECTION
         if selection.exists() or selection.is_symlink():
             admin("rm", "-f", "--", selection)
         print("System login theme restored. It will appear the next time SDDM opens.")
         return
-    if not shutil.which("sddm-greeter-qt6") or "microsoft" in os.uname().release.lower():
-        raise RuntimeError("A native Qt 6 SDDM greeter is required.")
-    name = f"qylock-{value}-{REVISION[:12]}" if value in QYLOCK else "atlas"
+    name = theme_name(value)
     root, selection = validate_destination(name)
     destination = root / name
+    if source is not None:
+        if not installed("atlas", source) and value not in QYLOCK:
+            raise RuntimeError("The staged Atlas theme is incomplete.")
+        if value in QYLOCK:
+            if not all((source / name).is_file() for name in ("metadata.desktop", "Main.qml", "theme.conf", "LICENSE")):
+                raise RuntimeError("The staged theme is incomplete.")
+            if not installed(value, destination):
+                install_qylock(source, destination)
+        else:
+            admin("install", "-d", "-m", "755", destination)
+            admin("install", "-m", "644", *sorted(source.glob("*.qml")), source / "metadata.desktop",
+                  source / "avatar.png", source / "theme.conf", source / "wallpaper.webp", destination)
+    if not installed(value, destination):
+        raise RuntimeError("The selected login theme is missing. Please reselect it.")
+    select_theme(name, selection, stage)
+    print("Login theme saved. It will appear the next time SDDM opens.")
+
+
+def apply(args):
+    value = "system" if args.restore else args.select or "atlas"
     with TemporaryDirectory(prefix="atlas-greeter-") as directory:
         stage = Path(directory)
-        if value in QYLOCK:
-            if not qylock_installed(destination):
-                source = stage_qylock(value, stage)
-                install_qylock(source, destination)
-        elif args.install or args.appearance or not (destination / "Main.qml").is_file():
-            install_atlas(destination, stage, args.appearance)
-        select_theme(name, selection, stage)
-    print("Login theme saved. It will appear the next time SDDM opens.")
+        source = prepare(value, stage, copy_appearance=args.appearance, force=args.install)
+        publish(value, stage, source)
+
+
+def graphical(value):
+    if not graphical_available():
+        raise RuntimeError("The graphical login theme helper is unavailable. Install it from the dotfiles setup.")
+    command = ["pkexec", "--disable-internal-agent", POLKIT_HELPER, "--publish", value]
+    with TemporaryDirectory(prefix="atlas-greeter-") as directory:
+        source = prepare(value, Path(directory))
+        if source is None:
+            return subprocess.run(command, stdin=subprocess.DEVNULL).returncode
+        # Pass only data from the unprivileged process into the installed helper.
+        with TemporaryFile() as archive:
+            with tarfile.open(fileobj=archive, mode="w") as bundle:
+                bundle.add(source, arcname=".")
+            archive.seek(0)
+            return subprocess.run([*command, "--assets"], stdin=archive).returncode
+
+
+def asset_filter(member, destination):
+    if not (member.isfile() or member.isdir()):
+        raise tarfile.FilterError("Theme assets must be regular files or directories.")
+    return tarfile.data_filter(member, destination)
+
+
+def publish_request(value, assets):
+    if os.geteuid() != 0:
+        raise RuntimeError("Publishing an SDDM theme requires administrator authorization.")
+    with TemporaryDirectory(prefix="atlas-greeter-") as directory:
+        stage = Path(directory)
+        source = None
+        if assets and value != "system":
+            source = stage / "assets"
+            source.mkdir()
+            with tarfile.open(fileobj=sys.stdin.buffer, mode="r|") as bundle:
+                bundle.extractall(source, filter=asset_filter)
+        publish(value, stage, source)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     command = parser.add_mutually_exclusive_group(required=True)
     command.add_argument("--catalog", action="store_true", help="print the live theme and available choices as JSON")
-    command.add_argument("--select", choices=["atlas", "system", *QYLOCK])
+    command.add_argument("--select", choices=CHOICES)
+    command.add_argument("--graphical", choices=CHOICES, help="select a login theme with graphical authorization")
+    command.add_argument("--setup-graphical", action="store_true", help="install the root-owned authorization helper")
+    command.add_argument("--publish", choices=CHOICES, help=argparse.SUPPRESS)
+    parser.add_argument("--assets", action="store_true", help=argparse.SUPPRESS)
     command.add_argument("--install", action="store_true", help="install and select Atlas with its bundled wallpaper")
     command.add_argument("--appearance", action="store_true", help="copy the desktop wallpaper and accent to Atlas")
     command.add_argument("--restore", action="store_true", help="remove the selection made by Atlas Settings")
@@ -191,9 +284,15 @@ def main():
     try:
         if args.catalog:
             print_catalog()
+        elif args.graphical:
+            return graphical(args.graphical)
+        elif args.setup_graphical:
+            setup_graphical()
+        elif args.publish:
+            publish_request(args.publish, args.assets)
         else:
             apply(args)
-    except (OSError, ValueError, RuntimeError, configparser.Error, subprocess.CalledProcessError) as error:
+    except (OSError, ValueError, RuntimeError, configparser.Error, subprocess.CalledProcessError, tarfile.TarError) as error:
         print(f"SDDM: {error}", file=sys.stderr)
         return 1
     return 0

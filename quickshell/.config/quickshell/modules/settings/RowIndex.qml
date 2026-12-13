@@ -53,6 +53,7 @@ Singleton {
         { pageIdx: 0, section: "Theme", label: "Display font", keywords: "home computer cozette bitmap typeface", desktop: "home-computer" },
         { pageIdx: 0, section: "Theme", label: "Color palettes", keywords: "theme palette colour color scheme dracula matugen" },
         { pageIdx: 0, section: "Theme", label: "Where palette colors appear", keywords: "theme scope border terminal gtk" },
+        { pageIdx: 0, section: "Login screen", label: "Login theme", keywords: "sddm login greeter switch wallpaper", native: true },
         { pageIdx: 0, section: "Personalization", label: "Icon theme", keywords: "icon theme symbols" },
         { pageIdx: 0, section: "Personalization", label: "Font", keywords: "font typeface text", pixel: false },
         { pageIdx: 0, section: "Theme", label: "Interface font", keywords: "font typeface pixeloid", pixel: true },
@@ -251,8 +252,6 @@ Singleton {
         { pageIdx: 9, section: "Content sources", label: "News sources", keywords: "news source feed rss" },
 
         // ── pageIdx 10 — Session ───────────────────────────────────────────
-        { pageIdx: 10, section: "Login screen", label: "Login theme", keywords: "sddm qylock login greeter switch wallpaper" },
-        { pageIdx: 10, section: "Login screen", label: "Use this appearance at login", keywords: "sddm greeter wallpaper login accent" },
         { pageIdx: 10, section: "Compositor", label: "Switch compositor", keywords: "niri hyprland window manager log out login session" },
         { pageIdx: 10, section: "Idle & lock", label: "Idle lock", keywords: "niri idle lock suspend timeout" },
         { pageIdx: 10, section: "Idle & lock", label: "Bar idle-hide", keywords: "idle bar hide auto-hide timeout" },
@@ -374,6 +373,8 @@ Singleton {
         var rows = root.rows;
         for (var i = 0; i < rows.length; i++) {
             var row = rows[i];
+            if (row.native && Compositor.isWeaselway)
+                continue;
             if (row.desktop !== undefined && row.desktop !== AppearanceStyle.desktop)
                 continue;
             if (row.desktops && !row.desktops.includes(AppearanceStyle.desktop))

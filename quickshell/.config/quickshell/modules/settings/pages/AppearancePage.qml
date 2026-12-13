@@ -143,6 +143,28 @@ PageBase {
         }
     }
 
+    SettingsSection {
+        title: "Login screen"
+        icon: "desktop_windows"
+        visible: !Compositor.isWeaselway
+        onVisibleChanged: if (visible) LoginThemeBackend.refresh()
+        Component.onCompleted: if (visible) LoginThemeBackend.refresh()
+
+        SelectRow {
+            label: "Login theme"
+            subtext: LoginThemeBackend.busy ? "Updating login theme…"
+                : LoginThemeBackend.error || "Applies when the login screen next opens"
+            helpText: "Selecting a theme opens the system authentication prompt. New themes download their artwork on first use."
+            model: LoginThemeBackend.options
+            currentValue: LoginThemeBackend.activeTheme
+            enabled: LoginThemeBackend.available && !LoginThemeBackend.busy
+            busy: LoginThemeBackend.busy
+            preferredChoiceWidth: 292
+            maximumMenuHeight: 360
+            onSelected: value => LoginThemeBackend.select(value)
+        }
+    }
+
     // ── Personalization — Icon theme, Font, Fastfetch logo. Icon theme
     //    and Font now read AppearanceBackend (quick task 260828-ah9,
     //    Task 1) — one backend, four readers: this page, the Atelier's

@@ -33,9 +33,11 @@ The icon regression covered 16, 24, and 32 px in light and dark modes. Theme pub
 
 ## December 13 SDDM login themes
 
-**Settings → Session & power → Login screen → Login theme** offers Atlas, System default, and 44 Qylock greeters from revision `4bf1400a03836`. The helper fetches each selected theme with its bundled fonts and media on demand and publishes its files before changing the SDDM selection. The bundled login menu is enabled for both osu! themes. [Pinned source and credits](https://github.com/Darkkal44/qylock/tree/4bf1400a0383695fb6d3e12b28c35f996a3db9a4)
+**Settings → Appearance → Login screen → Login theme** offers Atlas, Atlas with desktop wallpaper, System default, and 44 named Qylock greeters from revision `4bf1400a03836`. Selecting an entry starts one graphical administrator authorization and applies the theme. The helper fetches the selected theme with its bundled fonts and media on demand and publishes its files before changing the SDDM selection. Both osu! themes use the bundled login menu. Settings sidebar groups start open and save explicit toggles in `settings.foldedGroups`. [Pinned source and credits](https://github.com/Darkkal44/qylock/tree/4bf1400a0383695fb6d3e12b28c35f996a3db9a4)
 
 Qt 6 SDDM test mode rendered Atlas and all 44 Qylock themes on isolated Mango at 1600×1000 and 100% scaling. Six representative themes including Atlas also rendered at 125%. On the isolated desktop, Settings search reached the picker, installed Clockwork · Orbital, showed the saved selection, and restored System default in a disposable SDDM configuration. The settings index passed 253 checks. The publication regression covered configuration precedence, offline reselection, restoration, and failure cleanup. Captures are under `~/.cache/atlas-live-review/qylock-sddm/`. A physical login with a new greeter remains open. [SDDM regression](../verify/sddm-themes-test.py)
+
+The Appearance follow-up verified the new picker and sidebar at 1600×1000 and 100% scaling on isolated Mango. The authorization fixture exercised a successful Clockwork selection and a cancelled change through the same asset handoff, with no terminal window. The physical installation registered the root-owned publisher's polkit action. Captures are under `~/.cache/atlas-live-review/login-theme-refinement/`.
 
 ## Shared theme, wallpaper, and output state
 

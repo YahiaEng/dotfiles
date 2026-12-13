@@ -327,7 +327,8 @@ Singleton {
         "appearance.iconsRailWidth",
         "appearance.fontsRailWidth",
         "appearance.catalogueLeftWidth",
-        "settings.sidebarWidth"
+        "settings.sidebarWidth",
+        "settings.foldedGroups"
     ]
 
     // Hardcoded default per allowlisted key, keyed by the identical dotted
@@ -497,7 +498,8 @@ Singleton {
         "appearance.iconsRailWidth": 220,
         "appearance.fontsRailWidth": 220,
         "appearance.catalogueLeftWidth": 420,
-        "settings.sidebarWidth": 0
+        "settings.sidebarWidth": 0,
+        "settings.foldedGroups": []
     })
 
     // ── Helper functions — ALL declared here, above the FileView and
@@ -602,6 +604,8 @@ Singleton {
         if (path === "sound.profile") return (AppearanceStyle.manifest.sounds || ["atlas", "felt", "prism", "oxygen", "yaru"]).includes(value);
         if (path === "sound.volume") return Number.isFinite(value) && value >= 0 && value <= 1;
         if (path === "bar.layout") return ["rails", "taskbar", "dock"].includes(value);
+        if (path === "settings.foldedGroups")
+            return Array.isArray(value) && value.every(key => typeof key === "string");
         if (path === "wallpaper.favorites" || path === "bar.hiddenDockApps") return Array.isArray(value) && value.every(entry => typeof entry === "string");
         if (path === "weather.corners")
             return value !== null && typeof value === "object" && !Array.isArray(value)

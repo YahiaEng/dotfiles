@@ -29,18 +29,20 @@ Item {
     id: root
 
     signal destinationChosen()
-    property var folded: ({})
+    readonly property var folded: Prefs.getValue("settings.foldedGroups")
+    property string temporarilyOpenGroup: ""
     function isFolded(category) {
-        const collapsedByDefault = category === "system" || category === "shell";
-        return folded[category] ?? (collapsedByDefault && PageRegistry.groupFor(sState.currentPageIdx) !== category);
+        return category !== temporarilyOpenGroup && folded.includes(category);
     }
     function fold(category) {
-        const next = Object.assign({}, folded);
-        next[category] = !isFolded(category);
-        folded = next;
+        const next = folded.filter(key => key !== category);
+        if (!isFolded(category))
+            next.push(category);
+        temporarilyOpenGroup = "";
+        Prefs.setValue("settings.foldedGroups", next);
     }
     function movePage(delta) {
-        const pages = PageRegistry.navigationPages;
+        const pages = PageRegistry.navigationPages.filter(page => page.pageIdx === sState.currentPageIdx || !isFolded(page.group));
         const index = pages.findIndex(page => page.pageIdx === sState.currentPageIdx);
         const next = pages[index + delta];
         if (next)
@@ -61,10 +63,9 @@ Item {
         const result = sState.searchResults[index];
         if (!result) return;
         InterfaceSounds.play("click");
-        searchOrigin = {query: sState.searchText, index, page: sState.currentPageIdx, scroll: flick.contentY, folded: root.folded};
+        searchOrigin = {query: sState.searchText, index, page: sState.currentPageIdx, scroll: flick.contentY};
         sState.selectSearchResult(result);
-        const category = PageRegistry.groupFor(sState.currentPageIdx);
-        if (isFolded(category)) fold(category);
+        temporarilyOpenGroup = PageRegistry.groupFor(sState.currentPageIdx);
         destinationChosen();
     }
     function returnToResults() {
@@ -72,7 +73,7 @@ Item {
         if (!origin) return;
         searchOrigin = null;
         sState.goToPage(origin.page);
-        folded = origin.folded;
+        temporarilyOpenGroup = "";
         sState.searchText = origin.query;
         selectedResult = Math.min(origin.index, sState.searchResults.length - 1);
         focusSearch();
@@ -206,8 +207,8 @@ Item {
         Connections {
             target: root.sState
             function onCurrentPageIdxChanged() {
-                const category = PageRegistry.groupFor(root.sState.currentPageIdx);
-                if (root.folded[category]) root.fold(category);
+                if (PageRegistry.groupFor(root.sState.currentPageIdx) !== root.temporarilyOpenGroup)
+                    root.temporarilyOpenGroup = "";
                 Qt.callLater(root.revealCurrentPage);
             }
             function onSearchTextChanged() {

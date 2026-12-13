@@ -1443,6 +1443,9 @@ if "$GAMING_ONLY"; then
 else
     section_core_rice
     section_security
+    if [[ "$PLATFORM" == native ]]; then
+        "$REPO_DIR/system/install-atlas-greeter" --setup-graphical
+    fi
     if ! "$CORE_ONLY"; then
         "$REPO_DIR/system/atlas-cursor/install" hyprland
         if [[ "$PLATFORM" == wsl ]]; then

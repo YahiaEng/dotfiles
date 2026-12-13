@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import runpy
 import subprocess
+import tarfile
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -63,8 +64,9 @@ class LoginThemeTest(unittest.TestCase):
             HELPER["print_catalog"]()
         catalog = json.loads(buffer.getvalue())
         self.assertEqual(catalog["active"], "personal")
-        self.assertEqual(len(catalog["options"]), 46)
-        self.assertEqual(len({choice["value"] for choice in catalog["options"]}), 46)
+        self.assertEqual(len(catalog["options"]), 47)
+        self.assertEqual(len({choice["value"] for choice in catalog["options"]}), 47)
+        self.assertIn({"value": "pixel-coffee", "display": "Pixel · Coffee"}, catalog["options"])
         with self.assertRaisesRegex(RuntimeError, "overrides Atlas Settings"):
             self.select("pixel-coffee")
         self.assertEqual(self.selection.read_text(), "[Theme]\nCurrent=atlas\n")
@@ -107,6 +109,29 @@ class LoginThemeTest(unittest.TestCase):
                 self.select("pixel-coffee")
         self.assertEqual(HELPER["active_theme"](), "atlas")
         self.assertEqual(list(self.themes.iterdir()), [])
+
+    def test_graphical_switch_requests_single_authorization_after_staging(self):
+        self.selection.write_text("[Theme]\nCurrent=atlas\n")
+        calls = []
+
+        def authorize(command, *, stdin):
+            calls.append(command)
+            with tarfile.open(fileobj=stdin, mode="r|") as bundle:
+                self.assertIn("./font/display.ttf", bundle.getnames())
+            return SimpleNamespace(returncode=126)
+
+        with patch.dict(STATE, {"graphical_available": lambda: True}), patch("subprocess.run", authorize):
+            self.assertEqual(HELPER["graphical"]("pixel-coffee"), 126)
+        self.assertEqual(calls, [["pkexec", "--disable-internal-agent", HELPER["POLKIT_HELPER"],
+                                 "--publish", "pixel-coffee", "--assets"]])
+        self.assertEqual(HELPER["active_theme"](), "atlas")
+
+    def test_graphical_publisher_rejects_link_assets(self):
+        link = tarfile.TarInfo("avatar.png")
+        link.type = tarfile.SYMTYPE
+        link.linkname = "elsewhere.png"
+        with self.assertRaises(tarfile.FilterError):
+            HELPER["asset_filter"](link, self.root)
 
 
 if __name__ == "__main__":
