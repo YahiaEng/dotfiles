@@ -8,6 +8,7 @@ source_dir=$root/source
 models_dir=$root/models
 models_shortcut="$HOME/ComfyUI Models"
 python=$root/venv/bin/python
+manager_ready=$root/venv/.atlas-manager-ready
 revision=96489a738aa2b10cf8505d63348543d5d9e0595a # ComfyUI v0.48.0
 unit=atlas-comfyui.service
 url=http://127.0.0.1:8188
@@ -19,11 +20,15 @@ prepare_models_folder() {
     fi
 }
 
+runtime_ready() {
+    [[ -f "$root/ready" && -f "$manager_ready" ]]
+}
+
 install_runtime() (
     mkdir -p "$root" "$state"
     exec 9>"$state/install.lock"
     flock 9
-    [[ ! -f "$root/ready" ]] || exit 0
+    runtime_ready && exit 0
     command -v uv >/dev/null || { echo 'Install the Arch uv package to set up ComfyUI.' >&2; exit 1; }
 
     if [[ ! -d "$source_dir" ]]; then
@@ -34,31 +39,42 @@ install_runtime() (
         git -C "$stage" checkout -q --detach FETCH_HEAD
         mv -T -- "$stage" "$source_dir"
     fi
-    backend=${ATLAS_COMFY_TORCH_BACKEND:-}
-    if [[ -z "$backend" ]]; then
-        backend=cpu
-        if nvidia-smi -L >/dev/null 2>&1 || /usr/lib/wsl/lib/nvidia-smi -L >/dev/null 2>&1; then
-            backend=cu130
+    if [[ -f "$root/ready" ]]; then
+        backend=$(<"$root/ready")
+    else
+        backend=${ATLAS_COMFY_TORCH_BACKEND:-}
+        if [[ -z "$backend" ]]; then
+            backend=cpu
+            if nvidia-smi -L >/dev/null 2>&1 || /usr/lib/wsl/lib/nvidia-smi -L >/dev/null 2>&1; then
+                backend=cu130
+            fi
         fi
+        case "$backend" in
+            cpu|cu[0-9][0-9][0-9]|rocm[0-9]*.[0-9]*|xpu) ;;
+            *) echo "Unsupported PyTorch backend: $backend" >&2; exit 1 ;;
+        esac
+        uv venv --python 3.12 --clear "$root/venv"
+        uv pip install --python "$python" --index-url "https://download.pytorch.org/whl/$backend" torch torchvision torchaudio
     fi
-    case "$backend" in
-        cpu|cu[0-9][0-9][0-9]|rocm[0-9]*.[0-9]*|xpu) ;;
-        *) echo "Unsupported PyTorch backend: $backend" >&2; exit 1 ;;
-    esac
 
-    uv venv --python 3.12 --clear "$root/venv"
-    uv pip install --python "$python" --index-url "https://download.pytorch.org/whl/$backend" torch torchvision torchaudio
-    uv pip install --python "$python" --requirement "$source_dir/requirements.txt"
+    uv pip install --python "$python" \
+        --requirement "$source_dir/requirements.txt" \
+        --requirement "$source_dir/manager_requirements.txt"
     uv pip check --python "$python"
+    touch "$manager_ready"
     printf '%s\n' "$backend" >"$root/ready.tmp"
     mv -T -- "$root/ready.tmp" "$root/ready"
 )
 
 serve() {
     local args=()
+    runtime_ready || { echo 'Run atlas-comfyui install to set up ComfyUI and Manager.' >&2; return 1; }
+    # Manager scans this directory during startup, even with no custom nodes.
+    mkdir -p -- "$root/custom_nodes"
     [[ $(<"$root/ready") != cpu ]] || args+=(--cpu)
     cd "$source_dir"
-    exec "$python" main.py --base-directory "$root" --listen 127.0.0.1 --port 8188 --disable-auto-launch "${args[@]}"
+    exec "$python" main.py --base-directory "$root" --listen 127.0.0.1 --port 8188 \
+        --disable-auto-launch --enable-manager "${args[@]}"
 }
 
 message() {
@@ -66,14 +82,18 @@ message() {
 }
 
 open_comfy() {
-    if [[ ! -f "$root/ready" ]]; then
-        message question 'Set up ComfyUI for this user? The first setup downloads Python and PyTorch and can take several minutes.' || return 0
+    if ! systemctl --user is-active --quiet "$unit" && ! runtime_ready; then
+        local setup_message='Adding ComfyUI Manager…'
+        if [[ ! -f "$root/ready" ]]; then
+            message question 'Set up ComfyUI for this user? The first setup downloads Python and PyTorch and can take several minutes.' || return 0
+            setup_message='Installing ComfyUI, PyTorch, and Manager…'
+        fi
         mkdir -p "$state"
         {
             "$helper" install >"$state/install.log" 2>&1 || true
             echo 100
-        } | zenity --progress --title='ComfyUI local server' --text='Installing ComfyUI and PyTorch…' --pulsate --auto-close --no-cancel
-        if [[ ! -f "$root/ready" ]]; then
+        } | zenity --progress --title='ComfyUI local server' --text="$setup_message" --pulsate --auto-close --no-cancel
+        if ! runtime_ready; then
             message error "ComfyUI setup failed. See $state/install.log for details."
             return 1
         fi
