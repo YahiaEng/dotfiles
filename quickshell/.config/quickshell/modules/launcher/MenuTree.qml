@@ -299,6 +299,11 @@ Singleton {
                             command: `~/.config/hypr/scripts/atlas-comfyui models`
                         },
                         {
+                            text: "  Open models folder",
+                            icon: "folder_open",
+                            command: `~/.config/hypr/scripts/atlas-comfyui folder`
+                        },
+                        {
                             text: "  Stop ComfyUI",
                             icon: "stop",
                             command: `~/.config/hypr/scripts/atlas-comfyui stop`

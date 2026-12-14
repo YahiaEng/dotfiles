@@ -5,10 +5,19 @@ root=${XDG_DATA_HOME:-$HOME/.local/share}/atlas-comfyui
 state=${XDG_STATE_HOME:-$HOME/.local/state}/atlas-comfyui
 helper=$(realpath -- "${BASH_SOURCE[0]}")
 source_dir=$root/source
+models_dir=$root/models
+models_shortcut="$HOME/ComfyUI Models"
 python=$root/venv/bin/python
 revision=96489a738aa2b10cf8505d63348543d5d9e0595a # ComfyUI v0.48.0
 unit=atlas-comfyui.service
 url=http://127.0.0.1:8188
+
+prepare_models_folder() {
+    mkdir -p -- "$models_dir"/{checkpoints,loras,vae,controlnet,embeddings,upscale_models}
+    if [[ ! -e "$models_shortcut" && ! -L "$models_shortcut" ]]; then
+        ln -sT -- "$models_dir" "$models_shortcut" 2>/dev/null || true
+    fi
+}
 
 install_runtime() (
     mkdir -p "$root" "$state"
@@ -93,9 +102,16 @@ open_comfy() {
 }
 
 case ${1:-open} in
-    open) open_comfy ;;
-    install) install_runtime ;;
+    open) prepare_models_folder; open_comfy ;;
+    install) prepare_models_folder; install_runtime ;;
     serve) serve ;;
+    folder)
+        prepare_models_folder
+        if [[ "$models_shortcut" -ef "$models_dir" ]]; then
+            exec xdg-open "$models_shortcut"
+        fi
+        exec xdg-open "$models_dir"
+        ;;
     stop)
         if systemctl --user is-active --quiet "$unit" &&
             message question 'Stop ComfyUI? Running jobs will end and GPU memory will be released.'; then
@@ -103,8 +119,9 @@ case ${1:-open} in
         fi
         ;;
     models|pony)
+        prepare_models_folder
         "${helper%/*}/ai-workspace.sh" --focus-only
         exec python "${helper%/*}/atlas-comfy-models.py" "$@"
         ;;
-    *) echo 'Usage: atlas-comfyui [open|models|pony|stop|install]' >&2; exit 2 ;;
+    *) echo 'Usage: atlas-comfyui [open|folder|models|pony|stop|install]' >&2; exit 2 ;;
 esac
