@@ -2,7 +2,7 @@
 """Fetch verified Civitai weights into Atlas's ComfyUI model directory."""
 
 import argparse
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import fcntl
 import hashlib
 from html import escape
@@ -20,6 +20,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 ORIGIN = "https://civitai.com"
+CIVITAI_HOSTS = {"civitai.com", "civitai.red"}
 TITLE = "ComfyUI models"
 DESTINATIONS = {
     "Checkpoint": "checkpoints",
@@ -38,7 +39,7 @@ class Weight:
     title: str
     folder: str
     basename: str
-    endpoint: str
+    download_url: str
     size: int
     sha256: str
 
@@ -50,7 +51,7 @@ class Weight:
 
 PONY = Weight(
     "Pony Diffusion V6 XL", "checkpoints", "ponyDiffusionV6XL_v6StartWithThisOne.safetensors",
-    "/api/download/models/290640?fileId=228616", 6_938_041_050,
+    ORIGIN + "/api/download/models/290640?fileId=228616", 6_938_041_050,
     "67ab2fd8ec439a89b3fedb15cc65f54336af163c7eb5e4f2acc98f090a29b0b3",
 )
 
@@ -70,8 +71,17 @@ class HttpsRedirect(HTTPRedirectHandler):
 opener = build_opener(HttpsRedirect())
 
 
-def request(endpoint, token, offset=0):
-    req = Request(ORIGIN + endpoint, headers={"User-Agent": "Atlas-ComfyUI"})
+def civitai_origin(url):
+    host = url.netloc.lower().removeprefix("www.")
+    if url.scheme == "https" and host in CIVITAI_HOSTS:
+        return f"https://{host}"
+    return None
+
+
+def request(url, token, offset=0):
+    if not civitai_origin(urlsplit(url)):
+        raise ValueError("Civitai requests require an HTTPS civitai.com or civitai.red address.")
+    req = Request(url, headers={"User-Agent": "Atlas-ComfyUI"})
     if token:
         if not re.fullmatch(r"[!-~]+", token):
             raise ValueError("Enter a valid Civitai API key.")
@@ -84,17 +94,18 @@ def request(endpoint, token, offset=0):
 
 def civitai_weights(link, token):
     url = urlsplit(link.strip())
+    origin = civitai_origin(url)
     page = re.fullmatch(r"/models/([1-9]\d*)(?:/[^/]*)?/?", url.path)
     direct = re.fullmatch(r"/api/download/models/([1-9]\d*)/?", url.path)
-    if url.scheme != "https" or url.netloc not in ("civitai.com", "www.civitai.com") or not (page or direct):
-        raise ValueError("Paste an HTTPS Civitai model page or download link.")
+    if not origin or not (page or direct):
+        raise ValueError("Paste an HTTPS model page or download link from civitai.com or civitai.red.")
     query = parse_qs(url.query)
     model_id = int(page[1]) if page else None
     version = direct[1] if direct else query.get("modelVersionId", [""])[0]
     file_id = query.get("fileId", [""])[0]
     filters = {key: query[key][0] for key in ("type", "format", "size", "fp") if direct and key in query}
     if not version:
-        with request(f"/api/v1/models/{model_id}", token) as response:
+        with request(f"{origin}/api/v1/models/{model_id}", token) as response:
             versions = json.load(response).get("modelVersions", [])
         if not versions:
             raise ValueError("Civitai has no published versions for this model.")
@@ -102,7 +113,7 @@ def civitai_weights(link, token):
     if not re.fullmatch(r"[1-9]\d*", version) or (file_id and not re.fullmatch(r"[1-9]\d*", file_id)):
         raise ValueError("This link has an invalid model version or file ID.")
 
-    with request(f"/api/v1/model-versions/{version}", token) as response:
+    with request(f"{origin}/api/v1/model-versions/{version}", token) as response:
         details = json.load(response)
     if model_id and details.get("modelId") != model_id:
         raise ValueError("This version belongs to a different Civitai model.")
@@ -122,20 +133,20 @@ def civitai_weights(link, token):
             continue
         size = round(file["sizeKB"] * 1024)
         if sha == PONY.sha256 and category == "Checkpoint":
-            choices.append(PONY)
+            choices.append(replace(PONY, download_url=origin + PONY.download_url.removeprefix(ORIGIN)))
         elif size > 0:
             path = f"/api/download/models/{version}"
             published = urlsplit(file.get("downloadUrl") or "")
             params = parse_qs(published.query)
-            if published.scheme == "https" and published.netloc == "civitai.com" and published.path == path:
+            if civitai_origin(published) and published.path == path:
                 # Supplementary files can use a type selector in place of fileId.
                 params = {key: value for key, value in params.items()
                           if key in ("fileId", "type", "format", "size", "fp")}
             else:
                 params = {}
-            endpoint = path + "?" + urlencode(params or {"fileId": file["id"]}, doseq=True)
+            download_url = origin + path + "?" + urlencode(params or {"fileId": file["id"]}, doseq=True)
             choices.append(Weight(model["name"], folder, f"civitai-{version}-{file['id']}/{name}",
-                                  endpoint, size, sha))
+                                  download_url, size, sha))
     if not choices:
         raise ValueError("Civitai has no supported SafeTensors files with a published SHA-256 for this version.")
     return choices
@@ -157,8 +168,9 @@ def with_token(action):
     try:
         return action(token)
     except HTTPError as error:
-        if error.code not in (401, 403) or urlsplit(error.url).netloc != "civitai.com" or token:
+        if error.code not in (401, 403) or not civitai_origin(urlsplit(error.url)) or token:
             raise
+        error.close()
     token = get_input("--entry", "--hide-text",
                       "--text=Enter a Civitai API key to access this file. The key is used for this request only.")
     if not token:
@@ -219,7 +231,7 @@ def download(weight, destination, partial, progress, token):
     if shutil.disk_usage(destination.parent).free < weight.size - offset:
         raise ValueError(f"Free disk space for {weight.size_text} in {destination.parent}.")
     if offset < weight.size:
-        with request(weight.endpoint, token, offset) as response:
+        with request(weight.download_url, token, offset) as response:
             if response.status == 206:
                 span = response.headers.get("Content-Range")
                 if span != f"bytes {offset}-{weight.size - 1}/{weight.size}":
