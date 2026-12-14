@@ -20,7 +20,9 @@ The workspace check rendered and activated the AI destination in all six layouts
 
 ### ComfyUI Field Guide
 
-The private Sites project holds the guide source and owner access. It includes an importable Pony starter, an interactive comparison of text-to-image, LoRA, and image-to-image wiring, and a model reference mapped to ComfyUI loaders and Atlas folders. Verified the downloaded graph by importing it in ComfyUI 0.48.0 and running it on the RTX 3070. Browser QA covered the guide at five widths from 320 to 1440 pixels, including the diagram controls, model filters, prompts, and download. Review captures and the workflow execution record are under `~/.cache/atlas-live-review/ai-workspace/guide-site/`.
+The private Sites project holds the guide source and owner access. Start with plain-language explanations of the image pipeline and a model chooser organized by the result the reader wants. The guide compares bundled and separate model files, explains the Load CLIP and CLIP Text Encode connection, and shows when to use ControlNet, inpainting, upscaling, and a second sampler. Model reference cards connect the expected effects to ComfyUI loaders and Atlas folders.
+
+Verified the downloadable Pony starter and redraw workflows by importing them in ComfyUI 0.48.0 and running them on the RTX 3070. The redraw comparison holds the source, prompt, seed, and other settings fixed while changing denoise from 0.30 to 0.75. The separate-loader diagram follows the installed Z-Image-Turbo template. Browser QA covered five widths from 320 to 1440 pixels, including the model chooser, all four diagram presets, prompt copying, and downloads. Review captures and execution records are under `~/.cache/atlas-live-review/ai-workspace/guide-site/`.
 
 ## December 11 session checkpoint
 
