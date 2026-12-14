@@ -377,8 +377,14 @@ Item {
         ShellText {
             id: identityLabel
             anchors.centerIn: parent
-            text: BarStyle.bottomBar ? (root.isScratchpad ? "Scratchpad" : (BarStyle.mac ? "Space " : "Desktop ") + root.slotLabel) : (root.isScratchpad ? "inventory_2" : root.slotLabel)
-            font.family: root.isScratchpad && !BarStyle.bottomBar ? Design.symbolFontFamily : AppearanceStyle.bodyFamily
+            readonly property bool ai: !root.isScratchpad && Number(root.slotLabel) === Compositor.aiWorkspaceNumber
+            symbol: ai ? Compositor.aiWorkspaceGlyph : ""
+            text: ai ? pixelGlyph || symbol : BarStyle.bottomBar
+                ? (root.isScratchpad ? "Scratchpad" : (BarStyle.mac ? "Space " : "Desktop ") + root.slotLabel)
+                : (root.isScratchpad ? "inventory_2" : root.slotLabel)
+            Accessible.name: ai ? Compositor.aiWorkspaceLabel : text
+            font.family: ai ? (pixelGlyph ? AppearanceStyle.pixelIconFamily : Design.symbolFontFamily)
+                : root.isScratchpad && !BarStyle.bottomBar ? Design.symbolFontFamily : AppearanceStyle.bodyFamily
             font.pixelSize: AppearanceStyle.pixel || BarStyle.bottomBar ? Design.fontLabel : Design.fontHeading
             font.weight: Design.weightEmphasis
             color: Colours.onSurface

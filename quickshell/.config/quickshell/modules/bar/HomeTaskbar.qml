@@ -28,6 +28,7 @@ PanelWindow {
     readonly property bool compact: width < 880
     readonly property bool stacked: width < 510
     readonly property var destinations: HomeComputer.destinations(screen)
+        .filter(slot => slot.number !== Compositor.aiWorkspaceNumber)
     onWorkspaceChanged: Qt.callLater(keepActiveInView)
     onDestinationsChanged: Qt.callLater(keepActiveInView)
 
@@ -119,6 +120,12 @@ PanelWindow {
                 glyph: "apps"
                 Accessible.name: "Super menu"
                 onClicked: bar.menuRequested(anchorX())
+            }
+            AiWorkspaceButton {
+                output: bar.screen
+                bottomBar: true
+                Layout.preferredWidth: 34
+                Layout.preferredHeight: 32
             }
             Item {
                 id: workspaceSlot

@@ -176,7 +176,8 @@ PanelWindow {
                             width: ListView.view.width
                             height: 34
                             text: modelData.title
-                            Accessible.name: "Workspace " + modelData.number + ", " + modelData.description
+                            readonly property bool ai: modelData.number === Compositor.aiWorkspaceNumber
+                            Accessible.name: ai ? Compositor.aiWorkspaceLabel : "Workspace " + modelData.number + ", " + modelData.description
                             onClicked: {
                                 if (overview.chosen === modelData.number) overview.activate(modelData.number);
                                 else {
@@ -197,14 +198,26 @@ PanelWindow {
                                     inset: deskRow.checked
                                 }
                             }
-                            contentItem: ShellText {
-                                text: deskRow.text
-                                font: deskRow.font
-                                fontRole: deskRow.fontRole
-                                color: deskRow.checked ? Colours.onPrimaryContainer : Colours.onSurface
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                                elide: Text.ElideRight
+                            contentItem: RowLayout {
+                                spacing: 5
+                                ShellText {
+                                    visible: deskRow.ai
+                                    text: Compositor.aiWorkspaceGlyph
+                                    font.family: Design.symbolFontFamily
+                                    font.pixelSize: 17
+                                    color: caption.color
+                                }
+                                ShellText {
+                                    id: caption
+                                    Layout.fillWidth: true
+                                    text: deskRow.text
+                                    font: deskRow.font
+                                    fontRole: deskRow.fontRole
+                                    color: deskRow.checked ? Colours.onPrimaryContainer : Colours.onSurface
+                                    horizontalAlignment: deskRow.ai ? Text.AlignLeft : Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    elide: Text.ElideRight
+                                }
                             }
                         }
                     }

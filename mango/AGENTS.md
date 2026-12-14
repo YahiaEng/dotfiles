@@ -11,6 +11,7 @@ Own the optional Mango profile and its session-time settings.
 ## Local Contracts
 
 - Keep Atlas shortcut destinations and layout controls consistent with the shared shell routes.
+- Float the ComfyUI setup and model dialogs.
 
 ## Work Guidance
 

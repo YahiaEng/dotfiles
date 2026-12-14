@@ -12,6 +12,7 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 - An attached popout follows its owning button and output. Dismiss conflicting popouts when another opens and handle output removal through the shell’s shared routing.
 - Apply the selected layout and style consistently to keyboard and pointer openings. Pause work for hidden surfaces and the locked session.
+- Keep a directly clickable AI workspace star in each theme's visible bar, including when the workspace is empty.
 
 ## Work Guidance
 

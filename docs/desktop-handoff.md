@@ -8,6 +8,16 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 14 Atlas AI workspace and ComfyUI
+
+The AI workspace star stays visible in the six desktop themes, including Paper's Ink palette. It opens Hyprland workspace 10, Mango tag 10, or the named Niri and Umbriel workspace. The workspace overviews use the same glyph. Umbriel's shell actions send the workspace index together with the output.
+
+Open **AI → ComfyUI** in the main menu or search for **Open ComfyUI**. First launch installs ComfyUI v0.48.0 and its isolated Python runtime. Use **Pony Diffusion V6 XL** for the 6.46 GiB checkpoint, **Add a Civitai model** to paste a page or version URL, and **Stop ComfyUI** to release its GPU memory. The importer verifies SafeTensors with the published SHA-256 and resumes partial files. It accepts an API key in a masked prompt when Civitai requires one. Models, workflows, and outputs live under `${XDG_DATA_HOME:-$HOME/.local/share}/atlas-comfyui`. [ComfyUI source](https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.48.0) · [Pony Diffusion V6 XL](https://civitai.com/models/257749/pony-diffusion-v6-xl)
+
+Verified the real Pony download and a 512×512 generation on the physical RTX 3070. The service listened on loopback, and the checkpoint appeared in ComfyUI's model list. The model tests covered LoRA routing, supplementary VAE selectors, download resume, bad checksums, and removal of credentials on CDN redirects. An isolated Mango session at 1280×720 and 100% opened the Pony confirmation and imported the published SDXL VAE through the floating file picker. The Atlas launcher opened ComfyUI in Zen on physical Hyprland workspace 10, using DP-1 at 2560×1440 and 100%.
+
+The workspace check rendered and activated the AI destination in all six layouts plus Ink across Hyprland, Mango, Niri, and Umbriel. Pointer checks covered all themes in the isolated Mango, Niri, and Umbriel sessions and Pixel Quest on physical Hyprland. The existing two-output Umbriel shortcut suite also showed an extra numbered workspace in the unchanged baseline. Fresh Windows-hosted Weaselway and non-NVIDIA GPU setup remain open. Review captures are under `~/.cache/atlas-live-review/ai-workspace/`.
+
 ## December 11 session checkpoint
 
 The working tree contains the recent work on top of `19f2d0e1` and earlier local changes. Inspect it before editing. The root and nearest child [DOX contracts](../AGENTS.md) are the active instructions. The private checkpoint under `~/.local/state/atlas-handoff/` records the base revision, working-tree changes, deletions, and review captures.

@@ -280,10 +280,35 @@ Singleton {
                     command: `~/.config/hypr/scripts/ai-local-models.sh`
                 },
                 {
+                    text: "  ComfyUI",
+                    icon: "image",
+                    children: [
+                        {
+                            text: "  Open ComfyUI",
+                            icon: "open_in_new",
+                            command: `~/.config/hypr/scripts/atlas-comfyui open`
+                        },
+                        {
+                            text: "  Pony Diffusion V6 XL",
+                            icon: "download",
+                            command: `~/.config/hypr/scripts/atlas-comfyui pony`
+                        },
+                        {
+                            text: "  Add a Civitai model",
+                            icon: "add",
+                            command: `~/.config/hypr/scripts/atlas-comfyui models`
+                        },
+                        {
+                            text: "  Stop ComfyUI",
+                            icon: "stop",
+                            command: `~/.config/hypr/scripts/atlas-comfyui stop`
+                        }
+                    ]
+                },
+                {
                     text: "  AI Workspace",
-                    icon: "workspaces",
-                    command: `~/.config/hypr/scripts/ai-workspace.sh`,
-                    hyprlandOnly: true
+                    icon: "auto_awesome",
+                    command: `~/.config/hypr/scripts/ai-workspace.sh`
                 },
             ]
         },

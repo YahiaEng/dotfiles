@@ -191,6 +191,7 @@ PanelWindow {
         onPressed: dock.dismissRequested()
     }
     readonly property int navigationWidth: launcher.width + (workspaceButton.visible ? workspaceButton.width : 0)
+        + (aiButton.visible ? aiButton.width : 0)
     readonly property real groupWidth: Math.max(0, Math.min(groups.length * cell,
         width - navigationWidth - status.width - (taskbar ? 20 : 28)))
     AtlasButton {
@@ -225,6 +226,22 @@ PanelWindow {
                     Rectangle { required property int index; width: dock.taskbar ? 10 : 9; height: width; radius: dock.taskbar ? 1 : 3; color: dock.taskbar ? Colours.primary : [Colours.primary, Colours.tertiary, Colours.secondary, Colours.onPrimaryContainer][index] }
                 }
             }
+        }
+    }
+    AiWorkspaceButton {
+        id: aiButton
+        output: dock.screen
+        bottomBar: true
+        x: launcher.x + launcher.width + (workspaceButton.visible ? workspaceButton.width : 0)
+        anchors.verticalCenter: parent.verticalCenter
+        visible: dock.taskbar && !dock.collapsed
+        width: 38
+        height: 38
+        background: Rectangle {
+            radius: 8
+            color: aiButton.checked ? Colours.primaryContainer : aiButton.hovered ? Colours.surfaceContainerHighest : "transparent"
+            border.color: Colours.primary
+            border.width: aiButton.visualFocus ? 1 : 0
         }
     }
     Rectangle {

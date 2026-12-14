@@ -20,6 +20,9 @@ Singleton {
     readonly property bool isUmbriel: !isWeaselway && desktops.includes("umbriel")
     property bool nativeWindowLens: false
     readonly property bool externalWorkspaces: isNiri || isMango || isUmbriel
+    readonly property int aiWorkspaceNumber: 10
+    readonly property string aiWorkspaceLabel: "AI workspace"
+    readonly property string aiWorkspaceGlyph: "auto_awesome"
     readonly property string sessionName: isMango ? "Mango" : isUmbriel ? "Umbriel" : isNiri ? "Niri" : "Hyprland"
     readonly property bool niriInstalled: niriSessionFile.loaded
     readonly property bool niriFullscreen: isNiri
@@ -233,7 +236,7 @@ Singleton {
         const nextExtra = new Map();
         for (const ws of workspaces.slice().sort((a, b) => a.idx - b.idx)) {
             const match = /^atlas-([1-9])$/.exec(ws.name ?? "");
-            const pin = ws.name === "ai" ? 10 : (match ? Number(match[1]) : 0);
+            const pin = ws.name === "ai" ? aiWorkspaceNumber : (match ? Number(match[1]) : 0);
             const key = ws.output + "/" + pin;
             if (pin && !reserved.has(key)) {
                 numbers[ws.id] = pin;
@@ -253,7 +256,7 @@ Singleton {
 
     function workspaceLabel(ws) {
         const number = workspaceNumber(ws);
-        if (number === 10) return "AI workspace";
+        if (number === aiWorkspaceNumber) return aiWorkspaceLabel;
         if (number > 10 && ws.name === "ai") return "AI workspace · " + number;
         if (number > 10 && ws.name && !/^atlas-[1-9]$/.test(ws.name)) return ws.name;
         return "Workspace " + number;
@@ -267,7 +270,7 @@ Singleton {
             ws.output !== output && workspaceNumber(ws) <= 10)) : local;
         return candidates.filter(ws => {
             const number = workspaceNumber(ws);
-            if (number === 10 || (number > 0 && number <= 6)) return true;
+            if (number === aiWorkspaceNumber || (number > 0 && number <= 6)) return true;
             if (ws.output !== output) return false;
             return ws.is_active || ws.is_urgent || ws.occupied || (number > 10 && ws.name)
                 || (isNiri && windows.some(window => window.workspace_id === ws.id));
@@ -291,7 +294,7 @@ Singleton {
         if (isMango || isUmbriel) {
             const space = workspacesFor(output).find(ws => ws.id === id);
             if (space) Quickshell.execDetached(isMango ? ["mmsg", "dispatch", "viewcrossmon," + space.idx + "," + output]
-                : ["umbriel", "msg", "workspace-switch", String(space.idx), "--output", output]);
+                : ["umbriel", "msg", "workspace-switch", "--index", String(space.idx), "--output", output]);
             return;
         }
         if (!workspaces.some(workspace => workspace.id === id))

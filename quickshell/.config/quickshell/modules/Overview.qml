@@ -218,11 +218,11 @@ PanelWindow {
     readonly property int columns: AppearanceStyle.pixel ? 3 : 5
     readonly property real scratchpadRatio: 0.625
     readonly property var desktopSlots: Hyprland.workspaces.values
-        .filter(ws => ws.id >= 1 && ws.id <= 10 && ws.monitor?.name === outputMonitor?.name)
-        .map(ws => ws.id - 1).sort((a, b) => a - b)
+        .filter(ws => ws.id >= 1 && ws.id < Compositor.aiWorkspaceNumber && ws.monitor?.name === outputMonitor?.name)
+        .map(ws => ws.id - 1).sort((a, b) => a - b).concat(Compositor.aiWorkspaceNumber - 1)
     readonly property int nextDesktop: {
         const used = Hyprland.workspaces.values.map(ws => ws.id);
-        for (let id = 1; id <= 10; ++id)
+        for (let id = 1; id < Compositor.aiWorkspaceNumber; ++id)
             if (!used.includes(id)) return id;
         return 0;
     }
@@ -693,6 +693,15 @@ PanelWindow {
             title: "Workspaces"
             glyph: "workspaces"
             onCloseRequested: overviewWindow._beginDismiss()
+        }
+        AiWorkspaceButton {
+            visible: AppearanceStyle.pixel
+            output: overviewWindow.screen
+            showTooltip: false
+            anchors { right: parent.right; rightMargin: 13; top: parent.top; topMargin: 35 }
+            width: 35
+            height: 32
+            onClicked: overviewWindow._beginDismiss()
         }
         Grid {
             id: gridBlock

@@ -14,8 +14,13 @@ PanelWindow {
     WlrLayershell.namespace: BarStyle.bottomBar ? "quickshell-desktop-switcher" : "quickshell-overview"
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     color: Qt.alpha(Colours.surface, 0.83)
-    readonly property var spaces: Compositor.isUmbriel ? Compositor.barWorkspaces(screen?.name ?? "")
-        : Compositor.workspacesFor(screen?.name ?? "")
+    readonly property var spaces: {
+        const output = screen?.name ?? "";
+        if (Compositor.isUmbriel) return Compositor.barWorkspaces(output);
+        const local = Compositor.workspacesFor(output);
+        if (!Compositor.isNiri || local.some(ws => ws.name === "ai")) return local;
+        return local.concat(Compositor.workspaces.filter(ws => ws.name === "ai"));
+    }
     function renderedDestinations() {
         return Array.from({length: cards.count}, (_, i) => cards.itemAtIndex(i)?.destination ?? "").join(",");
     }
@@ -109,6 +114,7 @@ PanelWindow {
                     required property var modelData
                     required property int index
                     readonly property var apps: panel.apps(modelData)
+                    readonly property bool ai: Compositor.workspaceNumber(modelData) === Compositor.aiWorkspaceNumber
                     width: cards.cellWidth; height: cards.cellHeight
                     Rectangle {
                         anchors.fill: parent; anchors.margins: 5
@@ -135,12 +141,22 @@ PanelWindow {
                             x: 15; y: 13; spacing: 8
                             width: parent.width - 30
                             Rectangle {
+                                visible: !tile.ai
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 8; height: 8; radius: 4
                                 color: tile.modelData.is_active ? Colours.primary : Colours.outlineVariant
                             }
                             ShellText {
-                                width: parent.width - 16; elide: Text.ElideRight
+                                visible: tile.ai
+                                anchors.verticalCenter: parent.verticalCenter
+                                symbol: Compositor.aiWorkspaceGlyph
+                                text: pixelGlyph || symbol
+                                fontRole: "icon"
+                                font.pixelSize: 16
+                                color: tile.modelData.is_active ? Colours.primary : Colours.onSurface
+                            }
+                            ShellText {
+                                width: parent.width - (tile.ai ? 24 : 16); elide: Text.ElideRight
                                 id: workspaceName
                                 text: Compositor.workspaceLabel(tile.modelData)
                                 font.pixelSize: 16; font.weight: Font.DemiBold; color: Colours.onSurface

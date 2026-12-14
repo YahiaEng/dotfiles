@@ -12,6 +12,7 @@ PanelWindow {
     readonly property bool compact: width < 920
     readonly property bool tiny: width < 515
     readonly property var workspaces: HomeComputer.destinations(screen)
+        .filter(slot => slot.number !== Compositor.aiWorkspaceNumber)
     anchors { top: true; left: true; right: true }
     implicitHeight: 39
     exclusiveZone: 39
@@ -83,6 +84,11 @@ PanelWindow {
                     }
                 }
             }
+        }
+        AiWorkspaceButton {
+            output: bar.screen
+            Layout.preferredWidth: 32
+            Layout.preferredHeight: bar.height
         }
         Repeater {
             model: [

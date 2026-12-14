@@ -72,6 +72,17 @@ PanelWindow {
     Row {
         anchors.right: parent.right
         anchors.rightMargin: 8
+        AiWorkspaceButton {
+            output: bar.screen
+            width: 32
+            height: bar.implicitHeight
+            background: Rectangle {
+                radius: 5
+                color: parent.checked ? Colours.primaryContainer : parent.hovered ? Colours.surfaceContainerHighest : "transparent"
+                border.color: Colours.primary
+                border.width: parent.visualFocus ? 1 : 0
+            }
+        }
         MenuButton { text: bar.muted ? "volume_off" : "volume_up"; font.family: Design.symbolFontFamily; Accessible.name: "Sound controls"; onClicked: bar.controlsRequested() }
         MenuButton { text: "⌕"; Accessible.name: "Spotlight"; onClicked: bar.searchRequested() }
         MenuButton { text: "tune"; font.family: Design.symbolFontFamily; Accessible.name: "Control Center"; onClicked: bar.controlsRequested() }

@@ -299,8 +299,8 @@ BarCapsule {
     // trying a Nerd Font robot.
     //
     // The AI star uses Material Symbols. The numbered slots use the bar glyph font.
-    readonly property int aiSlotId: 10
-    readonly property string aiSlotGlyph: "auto_awesome"
+    readonly property int aiSlotId: Compositor.aiWorkspaceNumber
+    readonly property string aiSlotGlyph: Compositor.aiWorkspaceGlyph
 
     // Precedence matches slotTextColour's own: focused wins over urgent.
     // Anything else falls through to the caller's own numeral (String(
@@ -471,13 +471,16 @@ BarCapsule {
     // ascending by construction, so this is one comparison per dynamic
     // id, not a sorting algorithm over the whole set.
     readonly property var slotIds: {
-        if (Compositor.externalWorkspaces)
-            return AppearanceStyle.pixel ? workspaceCapsule.nativeSlotIds.slice(0, 6) : workspaceCapsule.nativeSlotIds;
+        if (Compositor.externalWorkspaces) {
+            if (!AppearanceStyle.pixel) return workspaceCapsule.nativeSlotIds;
+            return workspaceCapsule.outputWorkspaces.filter(workspace => {
+                const number = Compositor.workspaceNumber(workspace);
+                return number <= workspaceCapsule.persistentSlotCount || number === workspaceCapsule.aiSlotId;
+            }).map(workspace => workspace.id);
+        }
         var ids = [];
         for (var p = 1; p <= workspaceCapsule.persistentSlotCount; p++)
             ids.push(p);
-        if (AppearanceStyle.pixel)
-            return ids;
         // The reserved AI workspace is persistent, not dynamic: it renders
         // whether or not Hyprland currently has a workspace 10, so the slot the
         // operator reserves for AI work is always there to click. Pushed after
@@ -485,6 +488,8 @@ BarCapsule {
         // keeps ids ascending without a sort.
         if (ids.indexOf(workspaceCapsule.aiSlotId) === -1)
             ids.push(workspaceCapsule.aiSlotId);
+        if (AppearanceStyle.pixel)
+            return ids;
 
         var list = Hyprland.workspaces.values;
         for (var i = 0; i < list.length; i++) {
@@ -653,6 +658,9 @@ BarCapsule {
             implicitHeight: workspaceCapsule.vertical ? slotItem.slotMainAxisExtent : Design.barSlotHeight
             width: slotItem.implicitWidth
             height: slotItem.implicitHeight
+            Accessible.role: Accessible.Button
+            Accessible.name: slotItem.ai ? Compositor.aiWorkspaceLabel : "Workspace " + slotItem.number
+            Accessible.onPressAction: workspaceCapsule.activateWorkspace(slotItem.slotId)
 
             // D-07: the focused-slot fill — Overview.qml's/BarCapsule.qml's
             // own full-pill idiom (radius: height / 2), painted BEHIND the

@@ -33,7 +33,8 @@ Singleton {
 
     function label(number) {
         return groups.find(group => group.number === number)?.name
-            ?? (number === 10 ? "AI workspace" : number > 0 ? "Workspace " + number : "Current workspace");
+            ?? (number === Compositor.aiWorkspaceNumber ? Compositor.aiWorkspaceLabel
+                : number > 0 ? "Workspace " + number : "Current workspace");
     }
 
     function active(output) {
@@ -66,6 +67,7 @@ Singleton {
         const visible = [];
         for (const space of spaces) {
             const number = groupFor(space);
+            if (number === Compositor.aiWorkspaceNumber) continue;
             const selected = number === focused || (Compositor.externalWorkspaces && space.is_active);
             const windows = windowsIn(space);
             if (!selected && !windows.length) continue;
@@ -84,6 +86,10 @@ Singleton {
         for (const slot of visible) counts.set(slot.title, (counts.get(slot.title) ?? 0) + 1);
         for (const slot of visible)
             if (counts.get(slot.title) > 1) slot.title += " · " + slot.number;
+        visible.push({
+            number: Compositor.aiWorkspaceNumber, selected: focused === Compositor.aiWorkspaceNumber,
+            title: Compositor.aiWorkspaceLabel, description: Compositor.aiWorkspaceLabel
+        });
         return visible.sort((a, b) => a.number - b.number);
     }
 
@@ -105,7 +111,7 @@ Singleton {
     function workspaceTooltip(number, output) {
         const windows = windowsFor(number, output);
         return windows.length ? windows.map(win => win.title || win.entry?.name || win.appId).join("\n")
-            : "Workspace " + number;
+            : number === Compositor.aiWorkspaceNumber ? Compositor.aiWorkspaceLabel : "Workspace " + number;
     }
 
     function windowsIn(space) {

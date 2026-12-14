@@ -80,6 +80,7 @@ Default section order:
 - Inspect `git status --short` first and preserve existing edits. Scope commits to the requested changes.
 - `install.sh` and `stow.sh` own shared onboarding. Run `./install.sh --plan` to inspect platform selection without sudo. Edit configuration in its Stow package and keep generated and host-local state outside Git.
 - Stow initializes the first Zen profile when Zen is installed and configures the Atlas notification hook for Codex. Existing Zen profiles and explicit Codex notification commands take precedence.
+- Shared onboarding provides Python, uv, and Zenity for the AI tools. ComfyUI and its model weights install on demand under the user's data directory.
 - Keep preset and wallpaper-derived theming on the shared pipeline. The theme engine stages and commits its output under `~/.local/state/theme/`.
 - DOX owns active project instructions. The historical GSD records remain in `.planning/`. When a task is accepted, record the outcome, evidence, and open checks in the relevant verification record.
 - At each completed task or milestone, update the relevant DOX and verification records, then commit and push the verified project changes.

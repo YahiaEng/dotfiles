@@ -11,6 +11,7 @@ Item {
     required property bool urgent
     required property bool vertical
 
+    readonly property bool ai: number === Compositor.aiWorkspaceNumber
     readonly property string shape: BarStyle.shape
     readonly property bool numbered: shape === "bevel" || shape === "notch" || shape === "spine" || shape === "stepped"
     readonly property color ink: urgent ? BarRoles.danger : BarRoles.shapeAccent
@@ -65,7 +66,7 @@ Item {
 
     Rectangle {
         anchors.centerIn: parent
-        visible: root.number !== 10 && root.shape === "orbit"
+        visible: !root.ai && root.shape === "orbit"
         width: root.focused ? 18 : (root.occupied ? 9 : 12)
         height: width
         radius: width / 2
@@ -85,7 +86,7 @@ Item {
 
     Grid {
         anchors.centerIn: parent
-        visible: root.number !== 10 && root.shape === "split"
+        visible: !root.ai && root.shape === "split"
         columns: root.vertical ? 1 : 2
         spacing: 3
 
@@ -125,14 +126,14 @@ Item {
     }
 
     ShellText {
-        visible: root.numbered || root.number === 10
+        visible: root.numbered || root.ai
         anchors.centerIn: parent
         anchors.horizontalCenterOffset: root.vertical && (root.shape === "spine" || root.shape === "notch") ? 2 : 0
         anchors.verticalCenterOffset: !root.vertical && root.shape === "spine" ? -3
             : (!root.vertical && root.shape === "notch" ? -2 : 0)
-        symbol: root.number === 10 ? "auto_awesome" : ""
+        symbol: root.ai ? Compositor.aiWorkspaceGlyph : ""
         text: symbol ? (pixelGlyph || symbol) : root.shape === "bevel" ? String(root.number).padStart(2, "0") : String(root.number)
-        font.pixelSize: root.number === 10 ? Design.barGlyphSize : Design.barBodySize
+        font.pixelSize: root.ai ? Design.barGlyphSize : Design.barBodySize
         font.weight: Design.weightBody
         color: root.focused && (root.shape === "bevel" || root.shape === "notch" || root.shape === "stepped")
             ? (root.urgent ? Colours.onError : BarRoles.onShapeAccent)

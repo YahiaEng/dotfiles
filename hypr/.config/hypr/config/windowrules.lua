@@ -76,6 +76,13 @@ hl.window_rule({
     center = true,
 })
 
+hl.window_rule({
+    name = "float-comfyui-dialogs",
+    match = { title = [[^ComfyUI (models|local server)$]] },
+    float = true,
+    center = true,
+})
+
 hl.window_rule({ match = { class = [[^(nm-applet)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(nm-connection-editor)$]] }, float = true })
 hl.window_rule({ match = { class = [[^(xdg-desktop-portal-gtk)$]] }, float = true })

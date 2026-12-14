@@ -279,6 +279,9 @@ PACMAN_PKGS=(
     rsync
     stow
     git
+    python
+    uv
+    zenity
     base-devel
     desktop-file-utils
     # Phase 18/RETIRE-02 review WR-02: explicit, not transitive. The

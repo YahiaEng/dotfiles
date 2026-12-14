@@ -36,6 +36,7 @@ QuestRailWorld 1.0 QuestRailWorld.qml
 QuestRailCreature 1.0 QuestRailCreature.qml
 QuestMenuMask 1.0 QuestMenuMask.qml
 WorkspaceMark 1.0 WorkspaceMark.qml
+AiWorkspaceButton 1.0 AiWorkspaceButton.qml
 singleton BrightnessBackend 1.0 BrightnessBackend.qml
 BarCapsule 1.0 BarCapsule.qml
 LauncherCapsule 1.0 LauncherCapsule.qml
