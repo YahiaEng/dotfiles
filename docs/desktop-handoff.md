@@ -18,6 +18,10 @@ Verified the real Pony download and a 512×512 generation on the physical RTX 30
 
 The workspace check rendered and activated the AI destination in all six layouts plus Ink across Hyprland, Mango, Niri, and Umbriel. Pointer checks covered all themes in the isolated Mango, Niri, and Umbriel sessions and Pixel Quest on physical Hyprland. The existing two-output Umbriel shortcut suite also showed an extra numbered workspace in the unchanged baseline. Fresh Windows-hosted Weaselway and non-NVIDIA GPU setup remain open. Review captures are under `~/.cache/atlas-live-review/ai-workspace/`.
 
+### ComfyUI Field Guide
+
+The private Sites project holds the guide source and owner access. It includes an importable Pony starter, an interactive comparison of text-to-image, LoRA, and image-to-image wiring, and a model reference mapped to ComfyUI loaders and Atlas folders. Verified the downloaded graph by importing it in ComfyUI 0.48.0 and running it on the RTX 3070. Browser QA covered the guide at five widths from 320 to 1440 pixels, including the diagram controls, model filters, prompts, and download. Review captures and the workflow execution record are under `~/.cache/atlas-live-review/ai-workspace/guide-site/`.
+
 ## December 11 session checkpoint
 
 The working tree contains the recent work on top of `19f2d0e1` and earlier local changes. Inspect it before editing. The root and nearest child [DOX contracts](../AGENTS.md) are the active instructions. The private checkpoint under `~/.local/state/atlas-handoff/` records the base revision, working-tree changes, deletions, and review captures.
