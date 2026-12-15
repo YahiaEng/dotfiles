@@ -231,7 +231,8 @@ Item {
                 height: 24
                 MenuMark {
                     id: leafMark
-                    anchors.fill: parent
+                    anchors.centerIn: parent
+                    ink: Colours.onSurfaceVariant
                     node: commandDelegate.modelData.node
                 }
                 ShellText {

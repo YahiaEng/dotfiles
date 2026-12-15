@@ -7,7 +7,7 @@ Own Atlas app search, the main menu, and its picker modes.
 ## Ownership
 
 - `MenuTree.qml` declares menu items. `Launcher.qml` mounts modes and handles keyboard navigation. `LauncherState.qml` owns shared query and route state.
-- `MenuMark.qml` chooses the current icon pack for AI entries in the menu and command search.
+- `MenuMark.qml` uses the active theme’s symbol renderer for branded AI entries in the menu and command search.
 
 ## Local Contracts
 

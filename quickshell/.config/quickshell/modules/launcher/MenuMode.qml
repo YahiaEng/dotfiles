@@ -229,7 +229,7 @@ Item {
             }
 
             ShellTile {
-                visible: !brandMark.ready && AppearanceStyle.pixel
+                visible: AppearanceStyle.pixel
                 anchors.left: parent.left
                 anchors.leftMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
@@ -239,6 +239,7 @@ Item {
                 accent: menuDelegate.selected ? AppearanceStyle.questBronze : AppearanceStyle.questSeam
                 ShellText {
                     id: menuGlyph
+                    visible: !brandMark.ready
                     readonly property rect ink: glyphMetrics.tightBoundingRect
                     // Center the outline and compensate for the rasterized baseline.
                     x: Math.round((parent.width - ink.width) / 2 - ink.x)
@@ -257,8 +258,10 @@ Item {
 
             MenuMark {
                 id: brandMark
-                anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; leftMargin: AppearanceStyle.pixel ? 11 : 12; verticalCenter: parent.verticalCenter }
                 node: menuDelegate.modelData
+                ink: AppearanceStyle.pixel ? (menuDelegate.selected ? Colours.primary : Colours.secondary)
+                    : menuDelegate.selected ? Colours.onPrimaryContainer : Colours.onSurface
             }
 
             ShellText {

@@ -247,8 +247,7 @@ Singleton {
         },
         {
             text: "AI",
-            icon: "auto_awesome",
-            mark: "ai-menu",
+            icon: "smart_toy",
             children: [
                 {
                     text: "Claude",
@@ -294,7 +293,6 @@ Singleton {
                         {
                             text: "Open ComfyUI",
                             icon: "open_in_new",
-                            mark: "open-comfyui",
                             command: `~/.config/hypr/scripts/atlas-comfyui open`
                         },
                         {
@@ -306,13 +304,11 @@ Singleton {
                         {
                             text: "Open models folder",
                             icon: "folder",
-                            mark: "models-folder",
                             command: `~/.config/hypr/scripts/atlas-comfyui folder`
                         },
                         {
                             text: "Stop ComfyUI",
                             icon: "stop",
-                            mark: "stop-comfyui",
                             command: `~/.config/hypr/scripts/atlas-comfyui stop`
                         }
                     ]
@@ -320,7 +316,6 @@ Singleton {
                 {
                     text: "AI Workspace",
                     icon: Compositor.aiWorkspaceGlyph,
-                    mark: "ai-workspace",
                     command: `~/.config/hypr/scripts/ai-workspace.sh`
                 },
             ]

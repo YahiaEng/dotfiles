@@ -9,6 +9,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 - `Colours.qml`, `AppearanceStyle.qml`, and `Motion.qml` own the common palette, style, and motion interface. `Prefs.qml` owns persistent shell preferences.
 - `Compositor.qml` exposes per-session state. `AppLaunch.qml` and the shared launch helpers own process handoff.
 - `appearance/AtRailGrip.qml` handles sidebar drag geometry for Atelier and Settings.
+- `HomeIcon.qml` draws the shared Home Computer artwork from `home-icons.js`, including the AI brands.
 - `SelectionListView.qml` keeps the selected row visible in the launcher and Home Computer and Paper workspace switchers.
 
 ## Local Contracts
