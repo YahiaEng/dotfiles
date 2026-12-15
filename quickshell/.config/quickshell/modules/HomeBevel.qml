@@ -5,7 +5,7 @@ Rectangle {
     property bool inset: false
     property bool focused: false
     property color face: Colours.surface
-    readonly property color light: Qt.tint(face, Qt.rgba(1, 1, 1, 0.35))
+    readonly property color light: Qt.tint(face, Qt.alpha(Colours.highlightWhite, 0.35))
     readonly property color shadow: Colours.outline
     color: face
 

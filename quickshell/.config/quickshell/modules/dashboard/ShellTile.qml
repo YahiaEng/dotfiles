@@ -21,7 +21,7 @@ Item {
         visible: AppearanceStyle.pixel && tile.color.a > 0
         surface: tile.color
         light: tile.accent
-        shade: Qt.tint(tile.color, Qt.rgba(0, 0, 0, 0.28))
+        shade: Qt.tint(tile.color, Qt.alpha(Colours.shadeBlack, 0.28))
         deepRim: tile.width >= 70 && tile.height >= 36
         stepSize: 2
     }

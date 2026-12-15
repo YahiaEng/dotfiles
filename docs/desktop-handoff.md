@@ -8,6 +8,14 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 15 Arch WSL2 installation
+
+Verified the existing Weaselway installation on Virtual-1 at 1920×1200 and 100%. The installer created a baseline and package checkpoints, verified all 150 package entries, and refreshed Windows shortcuts. The initial package transaction downgraded Quickshell. Restored the compatible 0.3.2-1.1 build from the checkpoint and verified all 123 files and Qt compatibility. The updated installer leaves installed Quickshell to the full upgrade. Fresh and repeat Stow checks covered the terminal and D-Bus links. The live shell opened Foot, the gallery, Settings and Overview.
+
+The interrupted renderer build resumed with makepkg using the prepared sources. The installed WSL launcher selected Atlas Hyprland 0.57.2-3 in a nested session. The full configuration parsed successfully. A cold start on the Windows viewer remains open. The active session was retained for a running terminal job.
+
+The Hyprland comparison passed on the live profile and rejected altered options, a different mouse binding and the wrong profile. Color, motion and Settings index checks passed. The obsolete animation cache moved to `~/.local/state/atlas-shell/fastfetch-legacy-20261215`. [Installer](../install.sh) · [Stow](../stow.sh) · [Checkpoint helper](../system/usr/local/bin/arch-checkpoint) · [Hyprland comparison](../hypr/.config/hypr/scripts/hypr-equivalence-check) · [Shared colors](../quickshell/.config/quickshell/modules/Colours.qml)
+
 ## December 15 ComfyUI window and menu navigation
 
 **Open ComfyUI** launches one WebKitGTK window on the AI workspace with its own browser data. The same launcher action presents the existing window on a second launch. Civitai imports and the models folder remain available from the AI menu and search. The menu omits the dedicated Pony entry. Verified the workflow canvas and repeat launch on physical Hyprland workspace 10 on DP-1 at 2560×1440 and 100%. A workflow fixture exported through the window's native file chooser on isolated Mango. Native and WSL installation plans include WebKitGTK. The WSL window still needs a live check. [ComfyUI launcher](../hypr/.config/hypr/scripts/atlas-comfyui)

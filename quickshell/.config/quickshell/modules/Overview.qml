@@ -203,7 +203,7 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         visible: BarStyle.bottomBar
-        color: Qt.rgba(0.055, 0.063, 0.075, BarStyle.windows ? 0.64 : 0.52)
+        color: Qt.alpha(Colours.overviewBackdrop, BarStyle.windows ? 0.64 : 0.52)
     }
     MouseArea {
         anchors.fill: parent
@@ -857,7 +857,7 @@ PanelWindow {
         anchors.centerIn: parent
         visible: BarStyle.bottomBar && !previews.count
         text: overviewWindow.selectedTile === 10 ? "Scratchpad is empty" : "No windows on desktop " + (overviewWindow.selectedTile + 1)
-        color: "white"
+        color: Colours.highlightWhite
         font.pixelSize: 18
     }
 

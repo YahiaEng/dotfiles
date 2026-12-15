@@ -63,15 +63,15 @@ Item {
         width: Math.round(Math.min(icon.width, icon.height) * .86)
         height: width
         color: icon.swatch
-        border.color: "#283641"
-        Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right; margins: 1 } height: 1; color: "#e9e1cb" }
+        border.color: Colours.homeIconOutline
+        Rectangle { anchors { top: parent.top; left: parent.left; right: parent.right; margins: 1 } height: 1; color: Colours.homeIconHighlight }
     }
     ShellText {
         anchors.fill: parent
         visible: !icon.artwork && icon.glyph !== ""
         symbol: icon.glyph
         font.pixelSize: Math.round(Math.min(parent.height, parent.width) * .65)
-        color: "#202b32"
+        color: Colours.homeIconInk
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }

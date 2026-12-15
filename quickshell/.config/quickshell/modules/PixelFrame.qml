@@ -40,7 +40,7 @@ Shape {
         y: frame.height - frame.u - height
         width: Math.max(0, frame.width - 2 * x)
         height: 2
-        color: Qt.tint(frame.surface, Qt.rgba(0, 0, 0, 0.32))
+        color: Qt.tint(frame.surface, Qt.alpha(Colours.shadeBlack, 0.32))
     }
 
     Rectangle {

@@ -20,7 +20,7 @@ Shape {
         surface: root.hudPart ? Colours.surface : Qt.rgba(root.fill.r, root.fill.g, root.fill.b, 1)
         light: root.hudPart === "start" ? Colours.secondary
             : root.hudPart === "end" ? Colours.tertiary : root.rim === BarRoles.shapeRim ? Colours.primary : root.rim
-        shade: Qt.tint(Colours.surface, Qt.rgba(0, 0, 0, 0.35))
+        shade: Qt.tint(Colours.surface, Qt.alpha(Colours.shadeBlack, 0.35))
         deepRim: true
         stepSize: root.hudPart ? 3 : Math.min(3, Math.max(1, root.lineWidth + 1))
     }

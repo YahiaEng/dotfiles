@@ -16,7 +16,8 @@ ID = re.compile(r"\d{8}T\d{12}Z-(?:baseline|manual|packages)")
 TREES = ("boot", "efi", "etc", "opt", "usr", "var/lib/pacman", "var/lib/dkms",
          "bin", "sbin", "lib", "lib64")
 # WSL supplies these at launch. Do not traverse Windows or generated bind mounts.
-WSL_PATHS = ("usr/lib/wsl", "usr/lib/modules", "etc/hosts", "etc/hostname",
+WSL_PATHS = ("usr/lib/wsl", "usr/lib/modules", f"usr/src/linux-headers-{os.uname().release}",
+             "etc/hosts", "etc/hostname",
              "etc/resolv.conf", "etc/localtime", "usr/share/zoneinfo/UTC")
 DEFAULT_DAYS = 30
 MIB = 1024 * 1024

@@ -18,6 +18,7 @@ Own operating-system artifacts and privileged setup and recovery tools.
 - Signal the authorization phase to Settings immediately before starting polkit, after staging any assets.
 - Expose only installed Atlas compositor sessions to SDDM. Use plain compositor names, retain their UWSM entry points, and keep the session catalog independent of theme selection.
 - Reuse a valid pre-transaction checkpoint across the pacman transactions of the same live Paru full update. Keep independent and manual checkpoints outside that grouping.
+- Exclude WSL-provided mounts, including the running kernel's headers under `/usr/src`, from checkpoint capture and restore. Reject unexpected mounts in managed trees.
 
 ## Work Guidance
 

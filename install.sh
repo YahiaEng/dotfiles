@@ -853,7 +853,17 @@ section_core_rice() {
 
     # Resolve the hardware-specific Vulkan providers in the same full
     # upgrade that installs Steam and the rest of the desktop packages.
-    sudo pacman -Syu --needed --noconfirm "${PACMAN_PKGS[@]}"
+    # An explicit target can downgrade a local Qt-compatible rebuild even
+    # with --needed. Let the full upgrade handle an installed Quickshell.
+    local -a targets=()
+    local package
+    for package in "${PACMAN_PKGS[@]}"; do
+        if [[ $package == quickshell ]] && pacman -Qq quickshell &>/dev/null; then
+            continue
+        fi
+        targets+=("$package")
+    done
+    sudo pacman -Syu --needed --noconfirm "${targets[@]}"
 
     if [[ "$PLATFORM" == wsl ]] && ! "$CORE_ONLY"; then
         "$REPO_DIR/wsl/install-stack"

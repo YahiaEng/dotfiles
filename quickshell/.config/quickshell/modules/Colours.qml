@@ -6,6 +6,18 @@ import Quickshell.Io
 Singleton {
     id: root
 
+    // Fixed pigments for artwork, contrast previews and compositing over images.
+    readonly property color highlightWhite: "#ffffff"
+    readonly property color shadeBlack: "#000000"
+    readonly property color homeIconOutline: "#283641"
+    readonly property color homeIconHighlight: "#e9e1cb"
+    readonly property color homeIconInk: "#202b32"
+    readonly property color overviewBackdrop: Qt.rgba(0.055, 0.063, 0.075, 1)
+    readonly property color wallpaperScrim: "#181920"
+    readonly property color cursorSampleLight: "#efece6"
+    readonly property color cursorSampleDark: "#232932"
+    readonly property color creatureShadow: "#233038"
+
     // Set false only on a FILE-level load failure (see loadFailed below) —
     // an explicit, inspectable flag rather than relying purely on
     // JsonAdapter's implicit per-key fallback. Not currently surfaced in

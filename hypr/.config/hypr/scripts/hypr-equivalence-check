@@ -253,7 +253,7 @@ PYEOF
 # ── besides option/set) are a hard FAIL, never a silent skip.
 _compare_options_normalized() {
     local baseline="$1" live="$2"
-    python3 - "$baseline" "$live" <<'PYEOF'
+    python3 - "$baseline" "$live" "$weaselway" <<'PYEOF'
 import json
 import sys
 
@@ -308,6 +308,12 @@ def load_jsonl(path):
 baseline_path, live_path = sys.argv[1], sys.argv[2]
 baseline = load_jsonl(baseline_path)
 live = load_jsonl(live_path)
+
+# Compare the archived profile against today's explicit terminal and display
+# policy. Missing options, other values and changes to the set flag still fail.
+expected = {'misc:swallow_regex': '^(kitty|foot)$'}
+if sys.argv[3] == 'yes':
+    expected.update({'cursor:no_hardware_cursors': 0, 'xwayland:force_zero_scaling': 0})
 
 all_keys = sorted(set(baseline) | set(live))
 
@@ -491,6 +497,15 @@ _accepted_fired = set()
 for key in all_keys:
     b = baseline.get(key)
     l = live.get(key)
+    if key in expected and b and l:
+        if b['set'] != l['set'] or l['norm_value'] != expected[key]:
+            diffs.append(f"! {key}: expected {expected[key]!r} set={b['set']}, got {l['raw_value']!r} set={l['set']}")
+        else:
+            notes.append(f". {key}: matches current profile ({expected[key]!r})")
+        continue
+    if key == 'general:hover_icon_on_border' and b is None and l and l['set'] and l['norm_value'] in (0, 1):
+        notes.append(f". {key}: border hint follows compositor and floating focus ({l['raw_value']})")
+        continue
     if key in VOLATILE_KEYS:
         notes.append(
             f". {key}: volatile (operator-adjustable via the settings window) — "
@@ -590,7 +605,7 @@ PYEOF
 # ── submap still FAILs and still names the offending bind by index+key.    ─
 _compare_binds_structural() {
     local baseline="$1" live="$2"
-    python3 - "$baseline" "$live" <<'PYEOF'
+    python3 - "$baseline" "$live" "$weaselway" <<'PYEOF'
 import json
 import sys
 
@@ -836,6 +851,9 @@ ACCEPTED_REMOVALS = {
         "Quick task 260828-ah9 font switcher script surface retired; "
         "deliberately released, replacement is Super+Shift+F -> Atelier Fonts",
 }
+
+if sys.argv[3] == 'yes':
+    ACCEPTED_ADDITIONS[("", 0, "mouse:272", False)] = "Weaselway game click forwarding (wsl-game-input.lua)"
 
 for ident in live_by_id.keys() - base_by_id.keys():
     if ident in ACCEPTED_ADDITIONS:
@@ -1542,6 +1560,13 @@ if ! _capture_snapshot "$TMPDIR_LIVE" 0; then
     echo ""
     echo "PASS: $PASS  FAIL: $FAIL"
     exit 1
+fi
+
+# A diagnostic launched from a WSL terminal may lack the compositor's environment.
+weaselway=no
+compositor_pid=$(hyprctl instances -j | jq -r --arg sig "${HYPRLAND_INSTANCE_SIGNATURE:-}" '.[] | select(.instance == $sig) | .pid')
+if [[ $compositor_pid =~ ^[0-9]+$ ]] && grep -zFxq 'AQ_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card' "/proc/$compositor_pid/environ"; then
+    weaselway=yes
 fi
 
 for rf in binds.json animations.json options.jsonl; do

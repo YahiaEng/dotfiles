@@ -205,6 +205,22 @@ mkdir -p "$HOME/.config/hypr"
 # protect. Keep desktop-entry caches in the user profile as well.
 mkdir -p "$HOME/.local"
 mkdir -p "$HOME/.local/share/applications"
+# Keep Luciole's generated FileManager1 service beside the stowed notification
+# service without folding the shared D-Bus directory into the checkout.
+dbus_dir="$HOME/.local/share/dbus-1"
+dbus_source="$DOTFILES_DIR/quickshell/.local/share/dbus-1"
+for suffix in '' /services; do
+    directory="$dbus_dir$suffix"
+    if [[ -L "$directory" && "$directory" -ef "$dbus_source$suffix" ]]; then
+        unlink "$directory"
+    fi
+    mkdir -p "$directory"
+done
+file_manager_service=services/org.freedesktop.FileManager1.service
+if [[ -f "$dbus_source/$file_manager_service" && ! -e "$dbus_dir/$file_manager_service" ]] &&
+    grep -qxF '# Managed by Atlas Luciole setup' "$dbus_source/$file_manager_service"; then
+    mv -nT -- "$dbus_source/$file_manager_service" "$dbus_dir/$file_manager_service"
+fi
 
 # CR-01/13.1-REVIEW.md: pre-create ~/Pictures/{Wallpapers,Screenshots} as
 # REAL directories — the SAME fold-bug class just fixed for ~/.config/hypr

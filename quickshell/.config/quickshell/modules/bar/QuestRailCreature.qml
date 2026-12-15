@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import ".."
 import "questTerrain.js" as Terrain
 import "questCreatures.js" as Sprites
 
@@ -64,7 +65,7 @@ AbstractButton {
             y: art.foot - 1
             width: creature.flying ? 14 : 24
             height: 2
-            color: "#233038"
+            color: Colours.creatureShadow
         }
 
         Repeater {
@@ -90,7 +91,7 @@ AbstractButton {
             y: 2
             width: 2
             height: 7
-            color: "#ff766e"
+            color: creature.species.colours.e
             Rectangle { y: 9; width: 2; height: 2; color: parent.color }
         }
 

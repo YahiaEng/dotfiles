@@ -107,8 +107,8 @@ SettingsSection {
         width: parent.width
         height: 100
         clip: true
-        Rectangle { width: parent.width / 2; height: parent.height; color: "#efece6" }
-        Rectangle { x: parent.width / 2; width: parent.width / 2; height: parent.height; color: "#232932" }
+        Rectangle { width: parent.width / 2; height: parent.height; color: Colours.cursorSampleLight }
+        Rectangle { x: parent.width / 2; width: parent.width / 2; height: parent.height; color: Colours.cursorSampleDark }
         Repeater {
             model: area.containsMouse ? 1 : 2
             Image {

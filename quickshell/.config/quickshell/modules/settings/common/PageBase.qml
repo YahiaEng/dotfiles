@@ -105,9 +105,9 @@ Item {
             visible: root.showWallpaper
             gradient: Gradient {
                 orientation: Gradient.Horizontal
-                GradientStop { position: 0; color: "#e5181920" }
-                GradientStop { position: 0.68; color: "#bd181920" }
-                GradientStop { position: 1; color: "#25181920" }
+                GradientStop { position: 0; color: Qt.alpha(Colours.wallpaperScrim, 229 / 255) }
+                GradientStop { position: 0.68; color: Qt.alpha(Colours.wallpaperScrim, 189 / 255) }
+                GradientStop { position: 1; color: Qt.alpha(Colours.wallpaperScrim, 37 / 255) }
             }
         }
         ShellText {
