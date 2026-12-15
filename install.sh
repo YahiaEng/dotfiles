@@ -1333,13 +1333,21 @@ section_security() {
         sudo systemctl start smart-snapshot.service    || echo "  ⚠ first SMART snapshot failed" >&2
     fi
 
+    if [[ "$PLATFORM" == wsl ]]; then
+        local dropin=etc/systemd/system/clamav-freshclam.service.d/20-wsl-runtime.conf
+        sudo install -Dm644 "$SRC/$dropin" "/$dropin"
+        sudo systemctl daemon-reload
+    fi
+
     # clamav signatures. Without this the scanner loads an empty database
     # and reports every scan clean — a false all-clear, worse than no
     # scanner at all.
     echo ""
     echo "Fetching ClamAV signatures (first run downloads ~300 MB)..."
-    sudo freshclam || echo "  ⚠ freshclam failed — run 'sudo freshclam' before trusting a scan" >&2
-    sudo systemctl enable --now clamav-freshclam.service || echo "  ⚠ freshclam timer enable failed" >&2
+    if ! systemctl is-active --quiet clamav-freshclam.service; then
+        sudo freshclam || echo "  ⚠ freshclam failed — run 'sudo freshclam' before trusting a scan" >&2
+    fi
+    sudo systemctl enable --now clamav-freshclam.service || echo "  ⚠ freshclam service enable failed" >&2
 
     # rkhunter's baseline. Without --propupd its first run reports every
     # system binary as "changed" against an empty baseline.

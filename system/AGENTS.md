@@ -13,6 +13,7 @@ Own operating-system artifacts and privileged setup and recovery tools.
 ## Local Contracts
 
 - Publish through the corresponding installer. The normal Stow package list excludes this system tree.
+- On WSL, install the FreshClam drop-in that applies the packaged `/run/clamav` tmpfiles rule before startup. WSL can mask the global tmpfiles setup unit.
 - Resolve the effective SDDM selection from system configuration. Install complete local assets before changing the managed selection. Keep external Qylock assets out of Git and preserve the system's other SDDM settings.
 - Install the login theme publisher and its polkit action through `install-atlas-greeter --setup-graphical`. Fetch and stage artwork as the desktop user. The installed root-owned publisher accepts the staged files for one authorized selection.
 - Signal the authorization phase to Settings immediately before starting polkit, after staging any assets.
