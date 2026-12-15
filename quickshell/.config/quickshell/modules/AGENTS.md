@@ -9,6 +9,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 - `Colours.qml`, `AppearanceStyle.qml`, and `Motion.qml` own the common palette, style, and motion interface. `Prefs.qml` owns persistent shell preferences.
 - `Compositor.qml` exposes per-session state. `AppLaunch.qml` and the shared launch helpers own process handoff.
 - `appearance/AtRailGrip.qml` handles sidebar drag geometry for Atelier and Settings.
+- `SelectionListView.qml` keeps the selected row visible in the launcher and Home Computer and Paper workspace switchers.
 
 ## Local Contracts
 
@@ -16,6 +17,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 - Preserve launch lifetime independently of the dismissible UI. Use `AppLaunch` or `Quickshell.execDetached` as appropriate for commands that must survive dismissal.
 - Give the Package Workbench's full update the `atlas-package-update` application ID so the compositor opens it in a floating terminal over the existing workspace.
 - Keep the AI destination mapped to Hyprland workspace 10, Mango tag 10, and the named `ai` workspace on Niri and Umbriel. Use the shared workspace label and sparkle in each theme.
+- Keep wrapped selections visible after the view lays out the latest rows and viewport size.
 
 ## Work Guidance
 

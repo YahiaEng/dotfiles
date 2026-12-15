@@ -282,6 +282,7 @@ PACMAN_PKGS=(
     python
     uv
     zenity
+    webkit2gtk-4.1
     base-devel
     desktop-file-utils
     # Phase 18/RETIRE-02 review WR-02: explicit, not transitive. The

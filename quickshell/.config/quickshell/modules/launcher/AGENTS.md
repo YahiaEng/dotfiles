@@ -7,12 +7,13 @@ Own Atlas app search, the main menu, and its picker modes.
 ## Ownership
 
 - `MenuTree.qml` declares menu items. `Launcher.qml` mounts modes and handles keyboard navigation. `LauncherState.qml` owns shared query and route state.
+- `MenuMark.qml` chooses the current icon pack for AI entries in the menu and command search.
 
 ## Local Contracts
 
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
 - Commands that outlive the launcher use the shared detached launch path. Theme and wallpaper selections use the shared theme application paths.
-- The AI menu exposes the AI workspace and ComfyUI. Preserve search access to opening and stopping ComfyUI, the Pony preset, Civitai imports, and opening the models folder across all launcher layouts.
+- The AI menu exposes the AI workspace and ComfyUI. Keep opening and stopping ComfyUI, Civitai imports, and the models folder searchable across launcher layouts. Use the active theme's artwork for branded AI tools and AI actions. Keep the workspace sparkle for the AI destination.
 
 ## Work Guidance
 
@@ -23,3 +24,5 @@ Own Atlas app search, the main menu, and its picker modes.
 - Run `hypr/.config/hypr/scripts/tests/atlas-shortcuts.py --captures <directory>` when changing configured entry points.
 
 ## Child DOX Index
+
+- [AI menu artwork](icons/AGENTS.md) covers `icons/`.

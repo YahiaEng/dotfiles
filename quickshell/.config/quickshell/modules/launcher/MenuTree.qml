@@ -26,7 +26,7 @@
 // reproduces every retired command's exact bytes unmodified.
 //
 // ── Node schema ───────────────────────────────────────────────────────────
-// Each node carries its Pixel Quest icon role alongside its label.
+// Nodes carry a themed icon role and can provide a bundled brand mark.
 // A node is either a SUBMENU (`children: [...]`, no `command`) or a LEAF
 // (`command`, no `children`). A leaf's `command` is `null` when the entry
 // carries a `mode` instead: `MenuMode.qml`'s `activate()` switches
@@ -246,73 +246,81 @@ Singleton {
             ]
         },
         {
-            text: "  AI",
+            text: "AI",
             icon: "auto_awesome",
+            mark: "ai-menu",
             children: [
                 {
-                    text: "  Claude",
+                    text: "Claude",
                     icon: "chat",
+                    mark: "claude-color",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://claude.ai`
                 },
                 {
-                    text: "  ChatGPT",
+                    text: "ChatGPT",
                     icon: "smart_toy",
+                    mark: "openai",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://chatgpt.com`
                 },
                 {
-                    text: "  Gemini",
+                    text: "Gemini",
                     icon: "flare",
+                    mark: "gemini-color",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://gemini.google.com`
                 },
                 {
-                    text: "  Perplexity",
+                    text: "Perplexity",
                     icon: "search",
+                    mark: "perplexity-color",
                     command: `~/.config/hypr/scripts/ai-webapp-launch.sh https://perplexity.ai`
                 },
                 {
-                    text: "  Claude Code",
+                    text: "Claude Code",
                     icon: "terminal",
+                    mark: "claudecode-color",
                     command: `atlas-terminal --app-id ai-claude-code --title "Claude Code" -- claude`
                 },
                 {
-                    text: "  Local models",
+                    text: "Local models",
                     icon: "memory",
+                    mark: "ollama",
                     command: `~/.config/hypr/scripts/ai-local-models.sh`
                 },
                 {
-                    text: "  ComfyUI",
+                    text: "ComfyUI",
                     icon: "image",
+                    mark: "comfyui-color",
                     children: [
                         {
-                            text: "  Open ComfyUI",
+                            text: "Open ComfyUI",
                             icon: "open_in_new",
+                            mark: "open-comfyui",
                             command: `~/.config/hypr/scripts/atlas-comfyui open`
                         },
                         {
-                            text: "  Pony Diffusion V6 XL",
-                            icon: "download",
-                            command: `~/.config/hypr/scripts/atlas-comfyui pony`
-                        },
-                        {
-                            text: "  Add a Civitai model",
+                            text: "Add a Civitai model",
                             icon: "add",
+                            mark: "civitai-color",
                             command: `~/.config/hypr/scripts/atlas-comfyui models`
                         },
                         {
-                            text: "  Open models folder",
-                            icon: "folder_open",
+                            text: "Open models folder",
+                            icon: "folder",
+                            mark: "models-folder",
                             command: `~/.config/hypr/scripts/atlas-comfyui folder`
                         },
                         {
-                            text: "  Stop ComfyUI",
+                            text: "Stop ComfyUI",
                             icon: "stop",
+                            mark: "stop-comfyui",
                             command: `~/.config/hypr/scripts/atlas-comfyui stop`
                         }
                     ]
                 },
                 {
-                    text: "  AI Workspace",
-                    icon: "auto_awesome",
+                    text: "AI Workspace",
+                    icon: Compositor.aiWorkspaceGlyph,
+                    mark: "ai-workspace",
                     command: `~/.config/hypr/scripts/ai-workspace.sh`
                 },
             ]

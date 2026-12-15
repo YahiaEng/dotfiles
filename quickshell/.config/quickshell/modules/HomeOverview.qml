@@ -21,6 +21,7 @@ PanelWindow {
 
     readonly property var spaces: HomeComputer.destinations(screen)
     property int chosen: 0
+    readonly property int workspaceIndex: spaces.findIndex(space => space.number === chosen)
     property int windowIndex: -1
     readonly property var windows: HomeComputer.windowsFor(chosen, screen)
     readonly property int tileCount: spaces.length
@@ -32,7 +33,7 @@ PanelWindow {
     }
 
     function seed() {
-        if (spaces.some(space => space.number === chosen)) return;
+        if (workspaceIndex >= 0) return;
         chosen = (spaces.find(space => space.selected) ?? spaces[0])?.number ?? 0;
         windowIndex = -1;
     }
@@ -41,18 +42,15 @@ PanelWindow {
 
     function moveWorkspace(delta) {
         if (!spaces.length) return;
-        const index = spaces.findIndex(space => space.number === chosen);
-        const next = (index + spaces.length + delta) % spaces.length;
+        const next = (workspaceIndex + spaces.length + delta) % spaces.length;
         chosen = spaces[next].number;
         windowIndex = -1;
-        workspaceList.positionViewAtIndex(next, ListView.Contain);
     }
 
     function moveWindow(delta) {
         if (!windows.length) return;
         windowIndex = windowIndex < 0 ? (delta < 0 ? windows.length - 1 : 0)
             : (windowIndex + windows.length + delta) % windows.length;
-        windowList.positionViewAtIndex(windowIndex, ListView.Contain);
     }
 
     function activate(number, window) {
@@ -161,12 +159,12 @@ PanelWindow {
                         font.pixelSize: 15
                         font.weight: Font.Bold
                     }
-                    ListView {
-                        id: workspaceList
+                    SelectionListView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.preferredHeight: card.width < 510 ? 94 : -1
                         model: overview.spaces
+                        currentIndex: overview.workspaceIndex
                         spacing: 3
                         clip: true
 
@@ -239,11 +237,11 @@ PanelWindow {
                         font.pixelSize: 14
                         color: Colours.onSurfaceVariant
                     }
-                    ListView {
-                        id: windowList
+                    SelectionListView {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         model: overview.windows
+                        currentIndex: overview.windowIndex
                         clip: true
                         spacing: 3
 

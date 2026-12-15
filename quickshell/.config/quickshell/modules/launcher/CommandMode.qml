@@ -199,7 +199,7 @@ Item {
         }
     }
 
-    ListView {
+    SelectionListView {
         id: commandListView
         anchors.fill: parent
         clip: true
@@ -224,12 +224,23 @@ Item {
                 return label.replace(/^[\uE000-\uF8FF]\s*/u, "");
             }
 
-            ShellText {
+            Item {
                 id: leafIcon
                 anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                symbol: commandDelegate.modelData.node.icon ?? ""
-                font.pixelSize: 19
-                color: Colours.onSurfaceVariant
+                width: 24
+                height: 24
+                MenuMark {
+                    id: leafMark
+                    anchors.fill: parent
+                    node: commandDelegate.modelData.node
+                }
+                ShellText {
+                    anchors.centerIn: parent
+                    visible: !leafMark.ready
+                    symbol: commandDelegate.modelData.node.icon ?? ""
+                    font.pixelSize: 19
+                    color: Colours.onSurfaceVariant
+                }
             }
 
             ShellText {

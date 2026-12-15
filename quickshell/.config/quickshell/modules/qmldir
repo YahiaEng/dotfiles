@@ -107,6 +107,7 @@ HomeTitle 1.0 HomeTitle.qml
 HomeIcon 1.0 HomeIcon.qml
 singleton HomeComputer 1.0 HomeComputer.qml
 HomeOverview 1.0 HomeOverview.qml
+SelectionListView 1.0 SelectionListView.qml
 PaperFrame 1.0 PaperFrame.qml
 PaperCoil 1.0 PaperCoil.qml
 PaperScroll 1.0 PaperScroll.qml

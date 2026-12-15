@@ -99,7 +99,7 @@ Item {
 
     property int currentIndex: 0
     readonly property int count: root._rows.length
-    onCountChanged: root.currentIndex = 0
+    on_RowsChanged: root.currentIndex = 0
 
     function _goBack() {
         const stack = LauncherState.navStack.slice();
@@ -167,7 +167,7 @@ Item {
         }
     }
 
-    ListView {
+    SelectionListView {
         id: menuListView
         anchors.fill: parent
         clip: true
@@ -183,6 +183,7 @@ Item {
             width: menuListView.width
             height: root.rowHeight
             readonly property bool selected: root.currentIndex === index
+            readonly property bool sparkle: modelData.icon === Compositor.aiWorkspaceGlyph
             readonly property string label: modelData._kind === "back" ? "Back" : (modelData.text || "").replace(/^[\uE000-\uF8FF]\s*/, "")
             readonly property string detail: ({
                 Apps: "Find an installed application", Capture: "Take a screenshot or record",
@@ -204,13 +205,6 @@ Item {
                 width: 2
                 color: menuDelegate.selected ? Colours.primary : Colours.outline
             }
-            ShellText {
-                visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
-                anchors { left: parent.left; leftMargin: 13; verticalCenter: parent.verticalCenter }
-                symbol: menuDelegate.modelData.icon ?? "arrow_back"
-                font.pixelSize: 18
-                color: menuDelegate.selected ? Colours.onPrimaryContainer : Colours.onSurface
-            }
             HomeBevel {
                 anchors.fill: parent
                 anchors.margins: 1
@@ -219,8 +213,15 @@ Item {
                 inset: menuDelegate.selected
                 focused: menuDelegate.selected
             }
+            ShellText {
+                visible: !brandMark.ready && !AppearanceStyle.pixel && (!AppearanceStyle.homeComputer || menuDelegate.sparkle)
+                anchors { left: parent.left; leftMargin: 13; verticalCenter: parent.verticalCenter }
+                symbol: menuDelegate.modelData.icon ?? "arrow_back"
+                font.pixelSize: 18
+                color: menuDelegate.selected ? Colours.onPrimaryContainer : Colours.onSurface
+            }
             HomeIcon {
-                visible: AppearanceStyle.homeComputer
+                visible: !brandMark.ready && AppearanceStyle.homeComputer && !menuDelegate.sparkle
                 anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
                 width: 21
                 height: 21
@@ -228,7 +229,7 @@ Item {
             }
 
             ShellTile {
-                visible: AppearanceStyle.pixel
+                visible: !brandMark.ready && AppearanceStyle.pixel
                 anchors.left: parent.left
                 anchors.leftMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
@@ -252,6 +253,12 @@ Item {
                         font: menuGlyph.font
                     }
                 }
+            }
+
+            MenuMark {
+                id: brandMark
+                anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                node: menuDelegate.modelData
             }
 
             ShellText {

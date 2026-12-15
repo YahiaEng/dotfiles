@@ -82,6 +82,10 @@ message() {
 }
 
 open_comfy() {
+    if ! python -c 'import gi; gi.require_version("WebKit2", "4.1")' 2>/dev/null; then
+        message error 'Install the Arch webkit2gtk-4.1 and python-gobject packages to open the ComfyUI window.'
+        return 1
+    fi
     if ! systemctl --user is-active --quiet "$unit" && ! runtime_ready; then
         local setup_message='Adding ComfyUI Manager…'
         if [[ ! -f "$root/ready" ]]; then
@@ -113,7 +117,8 @@ open_comfy() {
     fi
     for ((attempt = 0; attempt < 90; attempt++)); do
         if curl --noproxy 127.0.0.1 --fail --silent --max-time 1 "$url/system_stats" >/dev/null; then
-            exec "${helper%/*}/ai-webapp-launch.sh" "$url"
+            "${helper%/*}/ai-workspace.sh" --focus-only
+            exec "${helper%/*}/app-launch" python "${helper%/*}/atlas-comfyui-window.py"
         fi
         systemctl --user is-active --quiet "$unit" || break
         sleep 1
