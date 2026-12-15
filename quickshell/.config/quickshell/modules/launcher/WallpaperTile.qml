@@ -22,6 +22,7 @@ Item {
     readonly property bool largePoster: galleryTile && liveEntry
     readonly property string cacheKey: largePoster ? "1920/" + modelData : modelData
     property url thumb: ""
+    property bool thumbnailFailed: false
     function loadThumbnail() {
         if (!pickerView || !modelData) return;
         thumb = pickerView.cachedThumbs[cacheKey] || "";
@@ -32,6 +33,7 @@ Item {
     }
     Component.onCompleted: loadThumbnail()
     onModelDataChanged: {
+        thumbnailFailed = false;
         thumb = "";
         Qt.callLater(loadThumbnail);
     }
@@ -44,32 +46,38 @@ Item {
             if (code === 0 && uri && tile.pickerView) {
                 tile.pickerView.cachedThumbs[entry] = uri;
                 if (entry === tile.cacheKey) tile.thumb = uri;
+            } else if (entry === tile.cacheKey) {
+                tile.thumbnailFailed = true;
             }
             if (entry !== tile.cacheKey) Qt.callLater(tile.loadThumbnail);
         }
     }
-    PaperFrame {
+    Loader {
+        id: printFrame
         anchors.fill: parent
         anchors.margins: 2
-        visible: tile.paperPrint
-        edge: tile.chosen ? Colours.primary : Colours.outline
-        stroke: tile.chosen ? 2 : 1
-        ShellText {
-            id: printCaption
-            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 4; bottomMargin: 5 }
-            visible: tile.chosen
-            horizontalAlignment: Text.AlignHCenter
-            fontRole: "readout"
-            text: tile.filename.replace(/\.[^.]+$/, "")
-            elide: Text.ElideMiddle
-            color: Colours.onSurface
+        active: tile.paperPrint
+        sourceComponent: PaperFrame {
+            readonly property real captionHeight: printCaption.implicitHeight
+            edge: tile.chosen ? Colours.primary : Colours.outline
+            stroke: tile.chosen ? 2 : 1
+            ShellText {
+                id: printCaption
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 4; bottomMargin: 5 }
+                visible: tile.chosen
+                horizontalAlignment: Text.AlignHCenter
+                fontRole: "readout"
+                text: tile.filename.replace(/\.[^.]+$/, "")
+                elide: Text.ElideMiddle
+                color: Colours.onSurface
+            }
         }
     }
     Rectangle {
         id: frame
         anchors.fill: parent
         anchors.margins: tile.paperPrint ? 9 : tile.galleryTile ? 1 : 6
-        anchors.bottomMargin: tile.paperPrint ? printCaption.implicitHeight + 12
+        anchors.bottomMargin: tile.paperPrint ? (printFrame.item?.captionHeight ?? 0) + 12
             : tile.galleryTile ? 1 : caption.height + 6
         clip: true
         color: tile.galleryTile && still.status !== Image.Ready ? "transparent" : Colours.surfaceVariant
@@ -82,7 +90,9 @@ Item {
             anchors.fill: parent
             anchors.leftMargin: tile.skew ? -frame.height * 0.17 : 0
             anchors.rightMargin: anchors.leftMargin
-            source: tile.thumb.toString() || (tile.liveEntry ? "" : tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)))
+            // Do not race the thumbnail helper with a second decode of an 8K original.
+            source: tile.thumb.toString() || (tile.thumbnailFailed && !tile.liveEntry
+                ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : "")
             sourceSize.width: tile.largePoster ? 1920 : tile.galleryTile ? 640 : 360
             asynchronous: true
             fillMode: Image.PreserveAspectCrop
@@ -95,9 +105,10 @@ Item {
         Image {
             anchors.fill: still
             transform: Matrix4x4 { matrix: unskew.matrix }
-            source: tile.galleryTile && !tile.liveEntry
+            source: tile.galleryTile && tile.chosen && !tile.liveEntry
+                && tile.modelData === tile.pickerView.settledSelection
                 ? tile.pickerView.fileUrl(tile.pickerView.pathFor(tile.modelData)) : ""
-            // Decode for the largest settled card. Moving between slots only changes the crop.
+            // Only the expanded card needs more detail than the cached thumbnail.
             sourceSize.width: Math.ceil((tile.pickerView.posterWidth
                 + tile.pickerView.posterHeight * (tile.skew ? 0.34 : 0)) * Screen.devicePixelRatio)
             sourceSize.height: Math.ceil(tile.pickerView.posterHeight * Screen.devicePixelRatio)

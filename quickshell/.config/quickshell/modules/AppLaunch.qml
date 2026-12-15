@@ -19,7 +19,7 @@ Singleton {
 
         result.QUICKSHELL_SOFTWARE_RENDERING = null;
         for (const name of [
-            "GALLIUM_DRIVER", "LIBGL_ALWAYS_SOFTWARE", "QSG_RHI_BACKEND",
+            "GALLIUM_DRIVER", "LIBGL_ALWAYS_SOFTWARE", "QSG_RHI_BACKEND", "LP_NUM_THREADS",
             "QT_FFMPEG_DECODING_HW_DEVICE_TYPES", "QT_FFMPEG_ENCODING_HW_DEVICE_TYPES"
         ]) {
             const original = "QUICKSHELL_APP_" + name;

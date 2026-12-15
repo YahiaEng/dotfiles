@@ -13,6 +13,7 @@ Provide isolated gates for installing, stowing, and exercising the desktop.
 - `sddm-themes-test.py` checks the login theme and session catalogs, SDDM configuration precedence, graphical authorization handoff, publication, and failure recovery with a disposable filesystem.
 - `checkpoint-updates-test.py` uses a disposable system tree to check checkpoint reuse within a full Paru update, independent transactions, and replacement of an unusable checkpoint.
 - `zen-first-run-test.sh` uses a disposable home and the installed Zen binary to verify a normal launch after fresh profile setup.
+- `atlas-wsl-profile.py --live` measures the running Weaselway Hyprland session. It needs Python evdev and writable uinput. Leave the unlocked desktop idle while it opens Overview and the wallpaper gallery using shortcuts and dismisses them through IPC.
 
 ## Local Contracts
 
@@ -25,5 +26,6 @@ Provide isolated gates for installing, stowing, and exercising the desktop.
 ## Verification
 
 - Run the matching shell or Python checks from the checkout and verify the documented entry point.
+- Compare Atlas profiles on the same display and workload. Map latency ends at Hyprland's layer event. PSS is sampled at the end of each phase.
 
 ## Child DOX Index

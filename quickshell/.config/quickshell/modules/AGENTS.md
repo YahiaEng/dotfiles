@@ -17,6 +17,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 - Use shared theme tokens and native themed controls for overlays, tooltips, fonts, and motion. Scope output state to the monitor that owns the surface.
 - Keep fixed artwork, compositing and cursor preview colors in `Colours.qml` or the owning sprite palette. Check references and literal colors with `colour-lint`.
 - Preserve launch lifetime independently of the dismissible UI. Use `AppLaunch` or `Quickshell.execDetached` as appropriate for commands that must survive dismissal.
+- Restore inherited graphics, worker and codec settings in `AppLaunch` when the WSL shell launcher supplies private overrides.
 - Give the Package Workbench's full update the `atlas-package-update` application ID so the compositor opens it in a floating terminal over the existing workspace.
 - Keep the AI destination mapped to Hyprland workspace 10, Mango tag 10, and the named `ai` workspace on Niri and Umbriel. Use the shared workspace label and sparkle in each theme.
 - Keep wrapped selections visible after the view lays out the latest rows and viewport size.

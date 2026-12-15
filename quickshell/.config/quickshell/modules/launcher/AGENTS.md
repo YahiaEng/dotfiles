@@ -13,6 +13,7 @@ Own Atlas app search, the main menu, and its picker modes.
 
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
 - Commands that outlive the launcher use the shared detached launch path. Theme and wallpaper selections use the shared theme application paths.
+- Use cached thumbnails for gallery side cards. Load the detailed still only for the settled selection and fall back to the original if thumbnail generation fails.
 - The AI menu exposes the AI workspace and ComfyUI. Keep opening and stopping ComfyUI, Civitai imports, and the models folder searchable across launcher layouts. Use the active theme's artwork for branded AI tools and AI actions. Keep the workspace sparkle for the AI destination.
 
 ## Work Guidance

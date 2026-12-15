@@ -94,7 +94,7 @@ if [[ ( "${GALLIUM_DRIVER:-}" == d3d12 || "${AQ_DRM_DEVICES:-}" == /dev/dri/by-p
     # with Gallium threading disabled. Use llvmpipe for Qt Quick's OpenGL
     # renderer so the shell retains its shader effects.
     # AppLaunch restores the inherited values for programs the shell opens.
-    for variable in GALLIUM_DRIVER LIBGL_ALWAYS_SOFTWARE QSG_RHI_BACKEND \
+    for variable in GALLIUM_DRIVER LIBGL_ALWAYS_SOFTWARE QSG_RHI_BACKEND LP_NUM_THREADS \
         QT_FFMPEG_DECODING_HW_DEVICE_TYPES QT_FFMPEG_ENCODING_HW_DEVICE_TYPES; do
         if [[ -v "$variable" ]]; then
             export "QUICKSHELL_APP_${variable}=${!variable}"
@@ -104,6 +104,11 @@ if [[ ( "${GALLIUM_DRIVER:-}" == d3d12 || "${AQ_DRM_DEVICES:-}" == /dev/dri/by-p
     export QSG_RHI_BACKEND=opengl
     export LIBGL_ALWAYS_SOFTWARE=1
     export GALLIUM_DRIVER=llvmpipe
+    # Small edge surfaces dominate steady-state rendering. Avoid waking a
+    # worker per vCPU for each strip, while respecting explicit Mesa tuning.
+    if [[ ! -v LP_NUM_THREADS ]]; then
+        export LP_NUM_THREADS=2
+    fi
     # Qt Multimedia probes both codec lists at startup. Empty lists keep
     # wallpaper previews on software decoding and avoid WSL's Vulkan driver.
     export QT_FFMPEG_DECODING_HW_DEVICE_TYPES=,

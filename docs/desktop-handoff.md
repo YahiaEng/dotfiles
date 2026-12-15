@@ -8,6 +8,23 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 15 Atlas performance on WSL2
+
+Measured on Atlas Hyprland, Weaselway Virtual-1 at 1920×1200, scale 1, 60 Hz, eight vCPUs and llvmpipe. Foot and its terminal activity stayed visible. Each comparison started a fresh shell, sampled eight seconds without input, then opened each surface once before six measured shortcut cycles. CPU percentages cover Quickshell alone with one core equal to 100%. Latency runs from key press to the Hyprland layer event. Windows display latency was outside this measurement.
+
+| Measure | Original | Tuned |
+| --- | ---: | ---: |
+| No-input CPU | 7.37% | 6.00% |
+| Overview cycle CPU | 20.58% | 18.27% |
+| Overview warm median | 66.2 ms | 64.9 ms |
+| Gallery cycle CPU | 132.52% | 56.91% |
+| Gallery warm median | 194.5 ms | 139.6 ms |
+| Gallery end PSS | 1,077 MiB | 576 MiB |
+
+The [gallery tile](../quickshell/.config/quickshell/modules/launcher/WallpaperTile.qml) loads the original still for the settled selection and uses thumbnails on the sides. The [WSL shell launcher](../hypr/.config/hypr/scripts/quickshell-launch.sh) defaults to two software renderer workers. In separate Qt timing runs over Dashboard, Apps, Overview and the gallery, 34 of 410 panel renders exceeded 16 ms with two workers versus 60 of 406 with eight. The trace measures render duration. It cannot count dropped frames. First opens varied and did not consistently improve. End PSS includes temporary allocations and falls after dismissal.
+
+Repeat with `python verify/atlas-wsl-profile.py --live` on the unlocked desktop. The [profiler](../verify/atlas-wsl-profile.py) confirmed a 140.3 ms warm gallery median and 55.28% CPU across another six cycles. Super+W, Right, Left and Escape showed both selected cards and dismissed the gallery without applying a wallpaper. Recheck worker tuning on high-DPI and multi-monitor systems.
+
 ## December 15 Arch WSL2 installation
 
 Verified the existing Weaselway installation on Virtual-1 at 1920×1200 and 100%. The installer created a baseline and package checkpoints, verified all 150 package entries, and refreshed Windows shortcuts. The initial package transaction downgraded Quickshell. Restored the compatible 0.3.2-1.1 build from the checkpoint and verified all 123 files and Qt compatibility. The updated installer leaves installed Quickshell to the full upgrade. Fresh and repeat Stow checks covered the terminal and D-Bus links. The live shell opened Foot, the gallery, Settings and Overview.
