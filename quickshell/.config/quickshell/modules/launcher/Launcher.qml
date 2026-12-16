@@ -1801,6 +1801,7 @@ PanelWindow {
     // own content Item ships the identical mechanism one level up; here
     // the field itself is the equivalent target (see header note).
     Component.onCompleted: {
+        MenuTree.refreshApps();
         LauncherState.reset();
         if (!launcherWindow.hoverSummoned) InterfaceSounds.play("launch");
         searchField.forceActiveFocus();

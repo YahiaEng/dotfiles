@@ -27,26 +27,12 @@
 //
 // ── Node schema ───────────────────────────────────────────────────────────
 // Nodes carry a themed icon role and can provide a bundled brand mark.
-// A node is either a SUBMENU (`children: [...]`, no `command`) or a LEAF
-// (`command`, no `children`). A leaf's `command` is `null` when the entry
-// carries a `mode` instead: `MenuMode.qml`'s `activate()` switches
-// `LauncherState.mode` to that string and does NOT dismiss the launcher,
-// the same mechanism a typed route prefix uses (Task 2's router). Three
-// leaves use this today — Apps' own child (`mode: "apps"`, R-3, Task 4),
-// System's System info (`mode: "systeminfo"`, R-2,
-// Task 4) — plus Tools ▸ Clipboard, whose retired TOML action IS still
-// recorded here verbatim for reversibility even though `mode: "clipboard"`
-// means it is NEVER executed — the ONE entry Task 3's own plan text named
-// as the deliberate exception to "byte-identical AND executed". Task 8
-// (quick task 260822-sht) has now wired `mode: "clipboard"` to a real
-// component (ClipboardMode.qml). No leaf carries `placeholder: true`
-// any more — Tools ▸ Emoji (`mode: "symbols"`, Task 7, EmojiMode.qml)
-// and Learn ▸ Keybinds (`mode: "keybinds"`, Task 9, KeybindsMode.qml)
-// were the last two, both now wired to real components.
-// Style ▸ Theme and Style ▸ Bar orientation route to their own launcher modes.
+// Submenus carry children. Mode leaves keep the launcher open. Use argv
+// for direct launches and command only for trusted shell expressions.
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 // Prefs (quick task 260825-wj2 Task 2) — resolves the modules/-root
 // `qs.modules` manifest, the same relative import `Launcher.qml` (this
 // directory's own sibling) already uses to reach the same singleton.
@@ -58,18 +44,45 @@ Singleton {
     readonly property bool weaselway: Quickshell.env("DONT_PROMPT_WSL_INSTALL") === "1"
     readonly property string desktopLauncher: Quickshell.env("HOME") + "/dotfiles/wsl/launch-desktop"
 
+    readonly property string webApp: Quickshell.env("HOME") + "/.config/hypr/scripts/atlas-web-app"
+    property var websites: []
+
+    function refreshApps() {
+        registry.reload();
+    }
+
+    FileView {
+        id: registry
+        path: (Quickshell.env("XDG_DATA_HOME") || Quickshell.env("HOME") + "/.local/share")
+            + "/atlas-web-apps/apps.json"
+        printErrors: false
+        onLoadFailed: root.websites = []
+        onLoaded: {
+            try {
+                const sites = JSON.parse(text());
+                root.websites = Object.keys(sites).filter(key => /^[a-f0-9]{32}$/.test(key)
+                    && typeof sites[key]?.name === "string").map(key => ({
+                        text: sites[key].name, icon: "language", argv: [root.webApp, key]
+                    }));
+            } catch (error) {
+                console.warn("Cannot read web apps:", error);
+                root.websites = [];
+            }
+        }
+    }
+
+    readonly property var siteRows: [
+        { text: "YouTube", icon: "smart_display", argv: [root.webApp, "youtube"] }
+    ].concat(root.websites).sort((a, b) => a.text.toLowerCase().localeCompare(b.text.toLowerCase()))
+
     readonly property var roots: [
         {
             text: "  Apps",
             icon: "apps",
             children: [
-                {
-                    text: "  Application list",
-                    icon: "list_alt",
-                    command: null,
-                    mode: "apps"
-                },
-            ]
+                { text: "All Apps", icon: "list_alt", mode: "apps" },
+                { text: "Custom app", icon: "add_box", argv: [root.webApp, "add"] }
+            ].concat(root.siteRows)
         },
         {
             text: "  Capture",

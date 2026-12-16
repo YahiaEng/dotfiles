@@ -160,8 +160,8 @@ Item {
             return;
         }
 
-        if (row.command) {
-            AppLaunch.execDetached(["sh", "-c", row.command]);
+        if (row.argv || row.command) {
+            AppLaunch.execDetached(row.argv || ["sh", "-c", row.command]);
             if (typeof root.dismissCallback === "function")
                 root.dismissCallback();
         }
@@ -186,7 +186,7 @@ Item {
             readonly property bool sparkle: modelData.icon === Compositor.aiWorkspaceGlyph
             readonly property string label: modelData._kind === "back" ? "Back" : (modelData.text || "").replace(/^[\uE000-\uF8FF]\s*/, "")
             readonly property string detail: ({
-                Apps: "Find an installed application", Capture: "Take a screenshot or record",
+                Apps: "Open installed and web apps", Capture: "Take a screenshot or record",
                 Tools: "Clipboard, color picker and utilities", Style: "Adjust the theme and type",
                 Setup: "Network and system settings", Play: "Games and launchers",
                 AI: "Open AI tools", Learn: "Find keyboard shortcuts",
@@ -272,6 +272,7 @@ Item {
                 anchors.leftMargin: 42
                 anchors.rightMargin: AppearanceStyle.pixel ? 32 : 12
                 anchors.verticalCenterOffset: AppearanceStyle.pixel && root._atRoot ? -9 : 0
+                textFormat: Text.PlainText
                 text: menuDelegate.label
                 color: AppearanceStyle.paper && menuDelegate.selected ? Colours.onPrimaryContainer : menuDelegate.modelData._kind === "back" ? Colours.onSurfaceVariant : Colours.onSurface
                 fontRole: AppearanceStyle.homeComputer ? "heading" : "body"

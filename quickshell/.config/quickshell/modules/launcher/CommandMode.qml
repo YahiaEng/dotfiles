@@ -192,8 +192,8 @@ Item {
             return;
         }
 
-        if (node.command) {
-            AppLaunch.execDetached(["sh", "-c", node.command]);
+        if (node.argv || node.command) {
+            AppLaunch.execDetached(node.argv || ["sh", "-c", node.command]);
             if (typeof root.dismissCallback === "function")
                 root.dismissCallback();
         }
@@ -251,6 +251,7 @@ Item {
                 anchors.leftMargin: 8
                 anchors.right: trailLabel.left
                 anchors.rightMargin: Design.spacingSm
+                textFormat: Text.PlainText
                 text: commandDelegate.displayLabel(commandDelegate.modelData.node.text || "")
                 color: Colours.onSurface
                 fontRole: "body"

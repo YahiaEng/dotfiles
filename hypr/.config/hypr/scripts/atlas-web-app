@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""Add and open Atlas website apps."""
+
+import fcntl
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import tempfile
+from urllib.parse import urlsplit
+import uuid
+
+DATA = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "atlas-web-apps"
+CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "atlas-web-apps"
+REGISTRY = DATA / "apps.json"
+YOUTUBE = {"name": "YouTube", "url": "https://www.youtube.com/"}
+
+
+def website(url):
+    url = url.strip()
+    if url and not re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", url):
+        url = "https://" + url
+    try:
+        parsed = urlsplit(url)
+        host = parsed.hostname
+        # urlsplit checks bracketed IPv6 literals and validates the port on access.
+        if host and ":" not in host:
+            labels = host.removesuffix(".").encode("idna").decode().split(".")
+            if any(not re.fullmatch(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]*[a-zA-Z0-9])?", label) for label in labels):
+                raise ValueError
+        if (parsed.scheme in ("https", "http") and host and parsed.username is None
+                and parsed.port != 0 and "\\" not in url
+                and not any(c.isspace() or not c.isprintable() for c in url)):
+            return url
+    except ValueError:
+        pass
+    raise ValueError("Enter a website address such as https://example.com.")
+
+
+def read_apps():
+    try:
+        apps = json.loads(REGISTRY.read_text())
+    except FileNotFoundError:
+        return {}
+    if not isinstance(apps, dict) or not all(
+        isinstance(site, dict) and isinstance(site.get("name"), str)
+        and isinstance(site.get("url"), str) for site in apps.values()
+    ):
+        raise ValueError(f"Check the saved apps in {REGISTRY}.")
+    return apps
+
+
+def add(name, url):
+    name = name.strip()
+    if not name or not name.isprintable() or len(name) > 64:
+        raise ValueError("Enter an app name of up to 64 characters.")
+    url = website(url)
+    DATA.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (DATA / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        apps = read_apps()
+        names = ["All Apps", "Custom app", "Back", YOUTUBE["name"]]
+        names.extend(site["name"] for site in apps.values())
+        if name.casefold() in {item.casefold() for item in names}:
+            raise ValueError("That name is already in Apps. Choose another name.")
+        key = uuid.uuid4().hex
+        apps[key] = {"name": name, "url": url}
+        with tempfile.NamedTemporaryFile("w", dir=DATA, delete=False) as tmp:
+            json.dump(apps, tmp, ensure_ascii=False, indent=2)
+        try:
+            os.replace(tmp.name, REGISTRY)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+        return key
+
+
+def dialog(Gtk):
+    form = Gtk.Dialog(title="Custom app")
+    form.set_resizable(False)
+    form.add_buttons("_Cancel", Gtk.ResponseType.CANCEL, "_Add app", Gtk.ResponseType.OK)
+    form.set_default_response(Gtk.ResponseType.OK)
+    grid = Gtk.Grid(column_spacing=14, row_spacing=12, margin=18)
+    form.get_content_area().add(grid)
+    name = Gtk.Entry(placeholder_text="App name", max_length=64, width_chars=36)
+    url = Gtk.Entry(placeholder_text="https://example.com", input_purpose=Gtk.InputPurpose.URL)
+    for row, (label, entry) in enumerate((("_Name", name), ("_URL", url))):
+        grid.attach(Gtk.Label(label=label, use_underline=True, mnemonic_widget=entry, xalign=0), 0, row, 1, 1)
+        grid.attach(entry, 1, row, 1, 1)
+    name.connect("activate", lambda _: url.grab_focus())
+    url.set_activates_default(True)
+    error = Gtk.Label(xalign=0, wrap=True, max_width_chars=44, no_show_all=True)
+    error.get_style_context().add_class("error")
+    grid.attach(error, 0, 2, 2, 1)
+    form.show_all()
+    name.grab_focus()
+    while form.run() == Gtk.ResponseType.OK:
+        try:
+            add(name.get_text(), url.get_text())
+            break
+        except (ValueError, OSError) as exc:
+            error.set_text(str(exc))
+            error.show()
+    form.destroy()
+
+
+def open_site(Gtk, GLib, key):
+    import gi
+    gi.require_version("WebKit2", "4.1")
+    from gi.repository import WebKit2
+
+    if key == "youtube":
+        site = YOUTUBE
+    else:
+        key = uuid.UUID(hex=key).hex
+        site = read_apps()[key]
+    url = website(site["url"])
+    app_id = "io.github.yahiaeng.AtlasWebApp.w" + key
+    GLib.set_prgname(app_id)
+    app = Gtk.Application(application_id=app_id)
+
+    def activate(application):
+        if window := application.get_active_window():
+            window.present()
+            return
+        storage = WebKit2.WebsiteDataManager(
+            base_data_directory=str(DATA / key), base_cache_directory=str(CACHE / key)
+        )
+        cookies = storage.get_cookie_manager()
+        cookies.set_persistent_storage(str(DATA / key / "cookies.sqlite"), WebKit2.CookiePersistentStorage.SQLITE)
+        context = WebKit2.WebContext.new_with_website_data_manager(storage)
+        view = WebKit2.WebView.new_with_context(context)
+        window = Gtk.ApplicationWindow(application=application, title=site["name"])
+        window.set_default_size(1200, 800)
+        window.add(view)
+        window.show_all()
+        view.load_uri(url)
+
+    app.connect("activate", activate)
+    return app.run([])
+
+
+if __name__ == "__main__":
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GLib, Gtk
+
+    if len(sys.argv) != 2:
+        raise SystemExit("Usage: atlas-web-app add|youtube|APP_ID")
+    if sys.argv[1] == "add":
+        dialog(Gtk)
+    else:
+        raise SystemExit(open_site(Gtk, GLib, sys.argv[1]))

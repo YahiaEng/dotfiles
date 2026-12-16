@@ -8,6 +8,10 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 16 website apps
+
+Tapping Super and choosing Apps opens the shared `MenuTree.qml` list. In isolated Hyprland with Pixel Quest at 1280×720 and 100%, All Apps opened the installed launcher. Custom app opened a centered floating form, rejected a file URL, and saved a corrected local HTTP address. After a Quickshell restart, Atlas Test, YouTube and zebra appeared in order. `hypr/.config/hypr/scripts/atlas-web-app` opened the local page and YouTube in separate WebKitGTK windows. Captures are in `~/.cache/atlas-live-review/web-apps/hyprland/`. The four registry tests, Hyprland shortcut suite and 62 Quickshell doctor checks passed. WSL, sign-in and video playback remain untested.
+
 ## December 15 Atlas performance on WSL2
 
 Measured on Atlas Hyprland, Weaselway Virtual-1 at 1920×1200, scale 1, 60 Hz, eight vCPUs and llvmpipe. Foot and its terminal activity stayed visible. Each comparison started a fresh shell, sampled eight seconds without input, then opened each surface once before six measured shortcut cycles. CPU percentages cover Quickshell alone with one core equal to 100%. Latency runs from key press to the Hyprland layer event. Windows display latency was outside this measurement.

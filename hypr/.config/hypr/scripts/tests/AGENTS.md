@@ -7,6 +7,7 @@ Check desktop shortcuts, geometry, configuration, and service behavior.
 ## Ownership
 
 - `atlas-shortcuts.py` drives shortcut checks and `atlas-session-layout.py` checks companion compositor profiles. The geometry tests exercise both bar paths.
+- `atlas-web-app-test.py` checks saved website names, URLs, persistence and protection of malformed registries.
 - `atlas-comfy-models-test.py` checks model publication and credential handling with offline fixtures.
 
 ## Local Contracts
