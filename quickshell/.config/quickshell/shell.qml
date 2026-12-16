@@ -379,6 +379,11 @@ ShellRoot {
     }
     Binding {
         target: NotifServer
+        property: "desktopIdle"
+        value: root.barVisibilityState === "hidden-idle" || screensaverInstance.active
+    }
+    Binding {
+        target: NotifServer
         property: "historyVisible"
         value: notifCentreInstance.historyVisible
     }

@@ -43,7 +43,10 @@ Item {
         accent: card._critical ? Colours.error : AppearanceStyle.questAccent("notifications")
     }
     HoverHandler { id: hover }
+    // A completion can arrive minutes before the next input. Keep the
+    // same card alive so resume never replays history or the sound.
     readonly property bool holding: hover.hovered || gestureArea.pressed
+        || (NotifServer.desktopIdle && card.notifData?.notification?.hints["x-atlas-codex-completion"] === true)
     onHoldingChanged: holding ? _pauseDismissTimer() : _startDismissTimer()
     // ── The one card-level gesture hit area (Pattern 3) ──────────────────
     MouseArea {

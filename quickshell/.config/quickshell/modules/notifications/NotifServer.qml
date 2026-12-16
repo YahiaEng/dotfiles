@@ -102,27 +102,16 @@ Singleton {
     readonly property string _gamingRaw: (gamingFile.text() || "").trim()
     readonly property bool gaming: (root._gamingRaw.length > 0 ? root._gamingRaw : "off") === "on"
 
-    // `centreOpen` — Plan 19-06's own centre surface binds this off its
-    // window's lifecycle once it exists; an honest, reachable, currently-
-    // unbound input until then (no summon path calls openCentre() yet).
     property bool centreOpen: false
-
-    // `fullscreenBlocking` — set ONLY by shell.qml's `Binding` onto this
-    // property, mirroring its own single fullscreen-focus-owner value
-    // (RESEARCH.md Pattern 6). This file deliberately reads no compositor
-    // state of its own — there is already exactly one owner of that fact
-    // in shell.qml, and a second reader recomputing it independently would
-    // drift the first time the compositor's own event names change.
     property bool fullscreenBlocking: false
     property bool desktopUnavailable: false
 
-    // ── The suppression predicate (D-19-33, QNOTIF-10) — a single derived
-    //    read-only property OR-ing the four independent inputs above.
-    //    Suppression means never shown as a popup, but always recorded in
-    //    history (enforced in onNotification below, never here). ─────────
-    readonly property bool suppressed: root.dnd || FocusSession.quiet || root.gaming || root.centreOpen
-        || root.fullscreenBlocking || root.desktopUnavailable
-    onSuppressedChanged: if (suppressed) dismissAllPopups()
+    property bool desktopIdle: false
+    readonly property string suppressionReason: root.desktopUnavailable ? "desktop unavailable"
+        : root.dnd ? "do not disturb" : FocusSession.quiet ? "focus session"
+        : root.gaming ? "gaming mode" : root.centreOpen ? "inbox open"
+        : root.fullscreenBlocking ? "fullscreen" : ""
+    onSuppressionReasonChanged: if (suppressionReason) dismissAllPopups()
 
     // ── Do-not-disturb toast copy (D-19-36, 19-UI-SPEC.md's Copywriting
     //    Contract, verbatim) — declared here rather than inside the toast
@@ -318,7 +307,7 @@ Singleton {
         id: historyWatcher
         Connections {
             required property string key
-            function refresh() { root._refreshHistory(key); }
+            function refresh() { root._refreshHistory(key, true); }
             function onSummaryChanged() { Qt.callLater(refresh); }
             function onBodyChanged() { Qt.callLater(refresh); }
             function onAppNameChanged() { Qt.callLater(refresh); }
@@ -360,14 +349,36 @@ Singleton {
         };
     }
 
-    function _refreshHistory(key) {
+    function _refreshHistory(key, senderUpdate = false) {
         const live = root._trackedByKey[key]?.notif;
         const index = root.history.findIndex(item => item.key === key);
         if (!live || index < 0) return;
+        // Quickshell updates the tracked object for replaces_id without
+        // emitting another onNotification. Coalesce the field changes and
+        // distinguish new content from icon refreshes and reload adoption.
+        const previous = root.history[index];
+        const changed = senderUpdate && (live.summary !== previous.summary
+            || live.body !== previous.body || live.urgency > previous.urgency);
+        const entry = root._snapshot(live, key, changed ? Date.now() : previous.timestamp,
+            changed ? !root.historyVisible : previous.unread);
         const next = root.history.slice();
-        next[index] = root._snapshot(live, key, next[index].timestamp, next[index].unread);
+        next.splice(index, 1);
+        next.splice(changed ? 0 : index, 0, entry);
         root.history = next;
         root._writeState();
+        if (changed) root._present(live);
+    }
+
+    function _present(notif) {
+        if (root.suppressionReason) {
+            console.info("NotifServer: id", notif.id, "inbox only:", root.suppressionReason);
+            return;
+        }
+        // A visible card already watches this object and resets its timer.
+        if (root.popups.some(wrapper => wrapper.notification === notif)) return;
+        const wrapper = notifDataComponent.createObject(root, { notification: notif });
+        root.fitPopups([wrapper].concat(root.popups));
+        if (!notif.hints["suppress-sound"]) InterfaceSounds.play("notification");
     }
 
     function _recordHistory(notif) {
@@ -464,13 +475,7 @@ Singleton {
             // the record has to happen first.
             root._recordHistory(notif);
 
-            // Reloaded notifications restore their inbox actions.
-            if (notif.lastGeneration || root.suppressed)
-                return;
-
-            if (!notif.hints["suppress-sound"]) InterfaceSounds.play("notification");
-            var wrapper = notifDataComponent.createObject(root, { notification: notif });
-            root.fitPopups([wrapper].concat(root.popups));
+            if (!notif.lastGeneration) root._present(notif);
         }
     }
 

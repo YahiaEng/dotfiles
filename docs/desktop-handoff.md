@@ -8,6 +8,12 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 16 notification delivery
+
+Five of the last ten Codex completions arrived during idle bar hiding, with more than the configured 10 seconds before activity resumed. This explains a way to miss a popup without losing its inbox record. The prior log did not record individual popup decisions. The Codex hook now marks completions so `NotifCard.qml` pauses expiry while idle or in the screensaver. `NotifServer.qml` logs suppression reasons without message content. Changed replacement messages also get a new popup after expiry, retaining one history entry.
+
+In isolated Hyprland with Pixel Quest, two tiled terminals, 1280×720 and 100% scale, the real hook's card remained after 12 seconds idle and 8.7 seconds after resume. It expired by 10.7 seconds after resume and appeared once in Super+N. Checked replacement after expiry on native Hyprland at 2560×1440 and 100%. The Mango pipeline passed all six themes including separate idle, replacement and suppression checks. All 62 Quickshell doctor self-tests passed. Captures are under `~/.cache/atlas-live-review/notif-consistency/{actual/hyprland,resume}/`. A missed fresh completion while continuously active was not reproduced.
+
 ## December 16 Spotify and Spicetify
 
 The shared install plan includes Spotify and `spicetify-cli`. The [Spotify launcher](../spotify/AGENTS.md) applies Atlas Glass on first launch and rebuilds from new package archives. On native Hyprland at 2560×1440 and 100%, launching `spotify.desktop` through Atlas opened Spotify 1.3.12.2781 on Wayland with Spicetify 2.46.7. Inspected translucent panels, library, recommendation cards and playback controls. The final launch preserved the separate Marketplace backup. Capture at `~/.cache/atlas-live-review/spotify/live.png`.

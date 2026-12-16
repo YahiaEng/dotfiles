@@ -14,7 +14,7 @@ Own the Atlas Shell surfaces and shared session-facing UI.
 
 - `quickshell.service` is the normal runtime. Check the current reload in `~/.cache/quickshell.log` for `Configuration Loaded` before reviewing behavior.
 - The desktop notification name activates the same Quickshell unit when a Wayland session is available.
-- Keep the Codex completion alert free of prompts and reply text. Preserve an existing explicit Codex `notify` command.
+- Mark Codex completions with the boolean `x-atlas-codex-completion` hint and keep prompts and replies out of alerts. Preserve an existing explicit Codex `notify` command.
 - Give every action in a sound pack a distinct rhythm, pitch contour, or texture that fits the theme. Keep the Pixel Quest notification brief and subdued. Stowed system themes point to the shell's recordings.
 
 ## Work Guidance

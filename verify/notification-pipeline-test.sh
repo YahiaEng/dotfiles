@@ -91,6 +91,16 @@ temp_id=$(send -t 850 "Temporary")
 await_value "Temporary|" ipc notifs textOf "$temp_id"
 await_value -1 ipc notifs indexOf "$temp_id"
 await_value true jq -r --argjson id "$temp_id" '.history[] | select(.id==$id) | .unread' "$state"
+# A sender may reuse its ID long after the card expired. One change to
+# both title and body should produce one fresh card and one inbox row.
+before=$(ipc notifs historyCount)
+[[ $(send -t 1300 -r "$temp_id" "New message" "After expiry") == "$temp_id" ]]
+await_value "New message|After expiry" ipc notifs textOf "$temp_id"
+await_value "New message" summary "$temp_id"
+[[ $(ipc notifs historyCount) == "$before" ]]
+sleep .4
+grim "$capture/after-expiry.png"
+await_value -1 ipc notifs indexOf "$temp_id"
 id=$(send -t 0 "Before replacement")
 await_value "Before replacement" summary "$id"
 [[ $(send -t 0 --replace-id="$id" "After replacement") == "$id" ]]
@@ -121,7 +131,16 @@ grim "$capture/inbox.png"
 blocked=$(send "Arrived with inbox open")
 await_value "Arrived with inbox open" summary "$blocked"
 [[ $(ipc notifs count) == 0 ]]
+[[ $(send -r "$blocked" "Updated with inbox open") == "$blocked" ]]
+await_value "Updated with inbox open" summary "$blocked"
 [[ $(ipc notifs toggleCentre) == closed ]]
+sleep .35
+[[ $(ipc notifs count) == 0 ]]
+[[ $(send -r "$blocked" "Updated after reading") == "$blocked" ]]
+await_value "Updated after reading|" ipc notifs textOf "$blocked"
+await_value true jq -r --argjson id "$blocked" '.history[0] | .id==$id and .unread' "$state"
+close "$blocked"
+await_value 0 ipc notifs count
 
 before=$(ipc notifs historyCount)
 # Exercise the normal filesystem-driven reload with a disposable copy.
@@ -133,6 +152,7 @@ await_value 0 ipc notifs count
 after=$(send "Arrived after reload")
 await_value "Arrived after reload|" ipc notifs textOf "$after"
 await_value "$((before + 1))" ipc notifs historyCount
+sleep .4
 grim "$capture/after-reload.png"
 close "$after"
 
@@ -156,6 +176,25 @@ for style in atlas pixel-quest windows macos home-computer paper; do
     grim "$capture/$style.png"
     await_value -1 ipc notifs indexOf "$id"
 done
+
+# Reproduce a long Codex turn finishing while the user is away.
+[[ $(ipc prefs set notifs.popupTimeoutMs 2000) == true ]]
+"$XDG_CONFIG_HOME/hypr/scripts/bar-visibility.sh" idle hide
+await_value hidden-idle ipc bar status
+"$hook" '{"type":"agent-turn-complete"}'
+await_value 1 ipc notifs count
+await_value 2 jq '[.history[] | select(.appName=="Codex")] | length' "$state"
+completion=$(jq '.history[0].id' "$state")
+ordinary=$(send -t 650 "Regular idle notification")
+await_value -1 ipc notifs indexOf "$ordinary"
+sleep 2.2
+await_value 0 ipc notifs indexOf "$completion"
+"$XDG_CONFIG_HOME/hypr/scripts/bar-visibility.sh" idle show
+await_value visible ipc bar status
+sleep .55
+await_value 0 ipc notifs indexOf "$completion"
+grim "$capture/codex-resumed.png"
+await_value -1 ipc notifs indexOf "$completion"
 kill "$shell"
 wait "$shell" || true
 pids=("${pids[0]}")
@@ -164,8 +203,8 @@ mv "$tmp/notifications.json" "$state"
 quickshell --no-color >"$capture/restarted.log" 2>&1 & pids+=($!)
 await_value 0 ipc notifs count
 "$hook" '{"type":"agent-turn-complete"}'
-await_value 2 jq '[.history[] | select(.appName=="Codex")] | length' "$state"
+await_value 3 jq '[.history[] | select(.appName=="Codex")] | length' "$state"
 [[ $(ipc notifs count) == 0 ]]
 await_value true jq -r '.history[0].unread' "$state"
-jq -e '[.history[] | select(.appName=="Codex") | .key] | unique | length == 2' "$state" >/dev/null
-printf 'Delivery, actions, replacement, expiry, bursts, unread badges, six themes, reload and DND passed.\n'
+jq -e '[.history[] | select(.appName=="Codex") | .key] | unique | length == 3' "$state" >/dev/null
+printf 'Delivery, actions, replacement, expiry, bursts, unread badges, six themes, reload, idle resume and DND passed.\n'

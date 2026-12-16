@@ -56,6 +56,7 @@ def send(message):
     # Emit only a completion status. Replies and prompts can contain private
     # text and may be recorded in the desktop's notification history.
     command = ["notify-send", "--app-name=Codex", "--icon=utilities-terminal",
+               "--hint=boolean:x-atlas-codex-completion:true",
                "--", "Codex finished", "The response is ready."]
     env = os.environ.copy()
     local_bus = Path(env.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}") / "bus"
