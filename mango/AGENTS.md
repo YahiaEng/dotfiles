@@ -10,6 +10,7 @@ Own the optional Mango profile and its session-time settings.
 
 ## Local Contracts
 
+- Apply the Atlas Glass opacity rule to Spotify windows. The [Spotify package](../spotify/AGENTS.md) owns client styling.
 - Keep Atlas shortcut destinations and layout controls consistent with the shared shell routes.
 - Float the ComfyUI setup and model dialogs.
 

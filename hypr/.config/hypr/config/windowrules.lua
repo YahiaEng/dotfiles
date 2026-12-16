@@ -196,6 +196,7 @@ hl.window_rule({
 -- Foot applies themed background opacity itself and keeps its text opaque.
 hl.window_rule({ match = { class = [[^(kitty)$]] }, opacity = opaqueTerminal and "1 override" or "0.88 0.85" })
 hl.window_rule({ match = { class = [[^(yazi-fm)$]] }, opacity = opaqueTerminal and "1 override" or "0.92 0.90" })
+hl.window_rule({ match = { class = [[^([Ss]potify)$]] }, opacity = "0.90 0.88" })
 hl.window_rule({ match = { class = [[^(thunar)$]] }, opacity = "0.90 0.88" })
 hl.window_rule({ match = { class = [[^(code-url-handler)$]] }, opacity = "0.90 0.88" })
 hl.window_rule({ match = { class = [[^(Code)$]] }, opacity = "0.90 0.88" })

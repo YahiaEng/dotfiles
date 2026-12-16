@@ -10,6 +10,7 @@ Own the optional Niri profile and session integration.
 
 ## Local Contracts
 
+- Apply the Atlas Glass opacity rule to Spotify windows. The [Spotify package](../spotify/AGENTS.md) owns client styling.
 - Keep the numbered and AI workspaces globally named. The theme engine owns the generated Niri colors.
 - Float the ComfyUI setup and model dialogs.
 

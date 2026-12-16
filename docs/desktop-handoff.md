@@ -8,6 +8,12 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 16 Spotify and Spicetify
+
+The shared install plan includes Spotify and `spicetify-cli`. The [Spotify launcher](../spotify/AGENTS.md) applies Atlas Glass on first launch and rebuilds from new package archives. On native Hyprland at 2560×1440 and 100%, launching `spotify.desktop` through Atlas opened Spotify 1.3.12.2781 on Wayland with Spicetify 2.46.7. Inspected translucent panels, library, recommendation cards and playback controls. The final launch preserved the separate Marketplace backup. Capture at `~/.cache/atlas-live-review/spotify/live.png`.
+
+The disposable Spotify test exercised the installed CLI, first launch preparation without preferences, cache reuse, simulated archive replacement and an injected failure. Hyprland reported no configuration errors. Mango, Niri and Umbriel passed configuration and session layout checks. Live WSL and optional compositor appearance, a full fresh OS install and future upstream compatibility remain unverified.
+
 ## December 16 website apps
 
 Tapping Super and choosing Apps opens the shared `MenuTree.qml` list. In isolated Hyprland with Pixel Quest at 1280×720 and 100%, All Apps opened the installed launcher. Custom app opened a centered floating form, rejected a file URL, and saved a corrected local HTTP address. After a Quickshell restart, Atlas Test, YouTube and zebra appeared in order. `hypr/.config/hypr/scripts/atlas-web-app` opened the local page and YouTube in separate WebKitGTK windows. Captures are in `~/.cache/atlas-live-review/web-apps/hyprland/`. The four registry tests, Hyprland shortcut suite and 62 Quickshell doctor checks passed. WSL, sign-in and video playback remain untested.

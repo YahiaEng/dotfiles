@@ -633,6 +633,7 @@ AUR_PKGS=(
 
     # Other
     spotify
+    spicetify-cli
     1password
     # octopi-git, NOT octopi (fixed 2026-08-27, quick task 260827-np1).
     # `octopi` depends on `alpm_octopi_utils`, which CONFLICTS with the

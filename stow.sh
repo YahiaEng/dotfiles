@@ -205,6 +205,7 @@ mkdir -p "$HOME/.config/hypr"
 # protect. Keep desktop-entry caches in the user profile as well.
 mkdir -p "$HOME/.local"
 mkdir -p "$HOME/.local/share/applications"
+mkdir -p "$HOME/.local/bin"
 # Keep Luciole's generated FileManager1 service beside the stowed notification
 # service without folding the shared D-Bus directory into the checkout.
 dbus_dir="$HOME/.local/share/dbus-1"

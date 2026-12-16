@@ -110,6 +110,7 @@ The root owns installation and workflow decisions that span several packages. Ea
 - [`matugen/`](matugen/AGENTS.md) — Templates for generated theme files.
 - [`niri/`](niri/AGENTS.md) — Native Niri configuration and session wiring.
 - [`quickshell/`](quickshell/AGENTS.md) — Atlas Shell surfaces, shared UI, and live verification.
+- [`spotify/`](spotify/AGENTS.md) — Spotify launches, automatic Spicetify application and Atlas Glass.
 - [`system/`](system/AGENTS.md) — Privileged installation, recovery, and pinned compositor packages.
 - [`theme-engine/`](theme-engine/AGENTS.md) — Theme state, generation, publication, and cursor artwork.
 - [`umbriel/`](umbriel/AGENTS.md) — Native Umbriel configuration and session wiring.

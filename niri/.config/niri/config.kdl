@@ -40,6 +40,11 @@ workspace "atlas-9"
 workspace "ai"
 
 window-rule {
+    match app-id="^[Ss]potify$"
+    opacity 0.90
+}
+
+window-rule {
     match app-id="^(ai-claude-code|ai-local-models)$"
     open-on-workspace "ai"
 }

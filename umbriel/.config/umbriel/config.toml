@@ -12,6 +12,10 @@ show_cheatsheet = false
 mode = "scrolling"
 
 [[window_rule]]
+match.app_id = "^[Ss]potify$"
+opacity = 0.90
+
+[[window_rule]]
 match.app_id = "^(org[.]quickshell|dev[.]noctalia[.]luciole-chooser|atlas-package-update)$"
 default_floating = true
 

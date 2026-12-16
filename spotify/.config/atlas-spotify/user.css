@@ -1,0 +1,21 @@
+/* Atlas Glass. The compositor supplies desktop transparency. Keep art,
+   controls and the contrast behind lyrics independent of panel tint. */
+body, .Root__top-container {
+    background: radial-gradient(ellipse at top left, #254250, transparent 58%),
+                linear-gradient(135deg, var(--spice-sidebar), #211c33) !important;
+}
+
+.Root__globalNav, .Root__now-playing-bar, .main-nowPlayingBar-container {
+    background: transparent !important;
+}
+
+.Root__main-view, .Root__nav-bar .main-yourLibraryX-libraryContainer,
+.Root__right-sidebar > div:first-child {
+    background-color: rgba(var(--spice-rgb-main), 0.78) !important;
+    border-radius: 12px;
+    box-shadow: inset 0 0 0 1px #ffffff14;
+}
+
+.main-trackList-trackListRow:hover {
+    background-color: #ffffff18 !important;
+}

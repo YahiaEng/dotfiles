@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Launch Spotify with Atlas Glass, rebuilding a private client after upgrades."""
+
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+SOURCE = Path("/opt/spotify")
+CLI = Path("/usr/bin/spicetify")
+CONFIG = Path(os.getenv("XDG_CONFIG_HOME") or Path.home() / ".config")
+THEME = CONFIG / "atlas-spotify"
+CACHE = Path(os.getenv("XDG_CACHE_HOME") or Path.home() / ".cache") / "atlas-spotify"
+
+
+def fingerprint():
+    digest = hashlib.sha256()
+    for path in (SOURCE / "spotify", *sorted((SOURCE / "Apps").glob("*.spa")), CLI):
+        info = path.stat()
+        digest.update(f"{path}:{info.st_ino}:{info.st_size}:{info.st_ctime_ns}".encode())
+    for path in (Path(__file__), THEME / "color.ini", THEME / "user.css"):
+        digest.update(path.read_bytes())
+    return digest.hexdigest()
+
+
+def prepare():
+    CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (CACHE / "lock").open("w") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        key = fingerprint()
+        build = CACHE / key
+        client = build / "client"
+        binary = client / "spotify"
+        xpui = client / "Apps/xpui"
+        ready = build / "ready"
+        if ready.exists() and binary.is_file() and all(
+            (xpui / name).is_file() for name in ("index.html", "colors.css", "user.css")
+        ):
+            return binary
+
+        # Reclaim incomplete attempts too, including interrupted upgrades.
+        for old in CACHE.iterdir():
+            if re.fullmatch("[0-9a-f]{64}", old.name) and not (old / "ready").exists():
+                shutil.rmtree(old)
+        if build.exists():
+            shutil.rmtree(build)
+        (client / "Apps").mkdir(parents=True)
+        # Spotify locates Apps relative to /proc/self/exe. Only the binary and
+        # packaged archives need copying. Ignore any old unpacked customizations.
+        shutil.copy2(SOURCE / "spotify", binary)
+        for item in SOURCE.iterdir():
+            if item.name not in ("Apps", "spotify"):
+                (client / item.name).symlink_to(item)
+        for archive in (SOURCE / "Apps").glob("*.spa"):
+            shutil.copy2(archive, client / "Apps" / archive.name)
+
+        # Spicetify expects a version in prefs even before the first sign-in.
+        # Keep these build inputs separate from both real user profiles.
+        package = subprocess.check_output(["pacman", "-Q", "spotify"], text=True)
+        version = package.split()[1].split(":")[-1].rsplit("-", 1)[0]
+        (build / "prefs").write_text(f'app.last-launched-version="{version}"\n')
+        (build / "Themes").mkdir()
+        (build / "Themes/Atlas").symlink_to(THEME)
+        (build / "config-xpui.ini").write_text(f"""[Setting]
+spotify_path = {client}
+prefs_path = {build}/prefs
+current_theme = Atlas
+color_scheme = Glass
+inject_css = 1
+inject_theme_js = 0
+replace_colors = 1
+check_spicetify_update = 0
+[Preprocesses]
+expose_apis = 0
+disable_ui_logging = 0
+disable_sentry = 0
+remove_rtl_rule = 0
+[AdditionalOptions]
+home_config = 0
+experimental_features = 0
+""")
+        with (CACHE / "apply.log").open("w") as log:
+            subprocess.run([CLI, "--no-restart", "backup", "apply"],
+                           env=dict(os.environ, SPICETIFY_CONFIG=str(build),
+                                    XDG_STATE_HOME=str(build / "state"), SPICETIFY_STATE=""),
+                           stdout=log, stderr=subprocess.STDOUT, timeout=20, check=True)
+        if ("user.css" not in (xpui / "index.html").read_text()
+                or (xpui / "user.css").read_bytes() != (THEME / "user.css").read_bytes()
+                or key != fingerprint()):
+            raise RuntimeError("Spotify theme verification failed")
+        # Only the patched client is needed at runtime.
+        shutil.rmtree(build / "state", ignore_errors=True)
+        ready.touch()
+        for old in CACHE.glob("*/ready"):
+            if old != ready and re.fullmatch("[0-9a-f]{64}", old.parent.name):
+                shutil.rmtree(old.parent, ignore_errors=True)
+        return binary
+
+
+def main():
+    try:
+        binary = prepare()
+        flags = CONFIG / "spotify-flags.conf"
+        lines = flags.read_text().splitlines() if flags.exists() else []
+        args = [line for line in lines if line and not line.startswith("#")]
+        os.execv(binary, [str(binary), *args, *sys.argv[1:]])
+    except (OSError, RuntimeError, subprocess.SubprocessError) as error:
+        print(f"Atlas Glass unavailable: {error}. See {CACHE}/apply.log", file=sys.stderr)
+        os.execv("/usr/bin/spotify", ["/usr/bin/spotify", *sys.argv[1:]])
+
+
+if __name__ == "__main__":
+    main()

@@ -10,6 +10,7 @@ Own the optional Umbriel profile and session integration.
 
 ## Local Contracts
 
+- Apply the Atlas Glass opacity rule to Spotify windows. The [Spotify package](../spotify/AGENTS.md) owns client styling.
 - Keep the native destination order **1, 2, 3, 4, 5, AI** in sync with the bar and overview.
 - Float the ComfyUI setup and model dialogs. Switch to bar and overview destinations through the indexed, output-aware workspace command.
 
