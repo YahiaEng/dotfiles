@@ -61,6 +61,12 @@ while (( $# )); do
     shift
 done
 
+# Existing Weaselway sessions may still launch shortcuts from /.
+if [[ ${AQ_DRM_DEVICES:-} == /dev/dri/by-path/platform-dxgdrm-card &&
+      $PWD == / && -z $directory && $# == 0 ]]; then
+    cd -- "$HOME"
+fi
+
 options=()
 case "$terminal" in
     foot|kitty)

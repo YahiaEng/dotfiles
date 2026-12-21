@@ -8,6 +8,12 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 21 WSL2 terminal startup
+
+On Weaselway with Hyprland 0.57.2 at 1920×1200, 60 Hz, Super+Return opened Fish as `yahia` in `/`. The system service started Hyprland there. `wsl/custom-weaselway-session` now enters `$HOME` before starting the compositor. `hypr/.config/hypr/scripts/atlas-terminal` handles existing Weaselway sessions launched from `/`.
+
+Two live Super+Return checks opened Fish in `/home/yahia`. Direct Foot launches preserved explicit directories including `/` and the inherited directory for commands. All 13 keybind checks passed and Hyprland reported no configuration errors. The installed session wrapper passed a stand-in compositor check from `/`. Confirm the real compositor's working directory after the next session start.
+
 ## December 21 WSL2 cursor checks
 
 On Atlas Hyprland, Virtual-1 at 1920×1200, Linux scale 1 and Windows scale 150%, the user confirmed that disabling Facet tilt removed stutter. With tilt restored, [viewer caching](../wsl/weaselway-viewer-cursor.patch) improved travel over a single surface. The user still observed jumps across interactive controls. A test window alternated text, default and link cursors. DRM reported zero for both hotspot properties even when the compositor offset the image.

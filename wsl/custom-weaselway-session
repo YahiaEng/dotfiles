@@ -5,6 +5,9 @@ export XDG_SESSION_DESKTOP=Hyprland
 export AQ_DRM_DEVICES=/dev/dri/by-path/platform-dxgdrm-card
 export DONT_PROMPT_WSL_INSTALL=1
 
+# The system service starts in /, which desktop shortcuts inherit.
+cd "${HOME:?}" || exit 1
+
 # The seat's PAM session can give Hyprland CAP_WAKE_ALARM. Bubblewrap
 # rejects inherited capabilities, which breaks GTK image loaders.
 compositor=Hyprland

@@ -15,6 +15,7 @@ Own Windows viewer integration, display layout, input forwarding, and software-r
 - Keep viewer windows borderless at the selected monitor’s native size. Display and scale overrides follow Windows monitor identity.
 - Use the live Hyprland Wayland socket for the daemon. Keep the Weaselway Qt multimedia compatibility path in the shared Quickshell launcher.
 - `ARCH_WSL_TERMINAL=1` keeps an interactive local WSL shell terminal-only.
+- Start Hyprland in the session user's home directory so desktop shortcuts inherit it even when the system service starts in `/`.
 
 ## Work Guidance
 
