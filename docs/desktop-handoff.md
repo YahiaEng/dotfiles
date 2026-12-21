@@ -12,7 +12,9 @@ After the user marks a task done, update this file with the outcome, relevant pa
 
 On Atlas Hyprland, Virtual-1 at 1920×1200, Linux scale 1 and Windows scale 150%, the user confirmed that disabling Facet tilt removed stutter. With tilt restored, [viewer caching](../wsl/weaselway-viewer-cursor.patch) improved travel over a single surface. The user still observed jumps across interactive controls. A test window alternated text, default and link cursors. DRM reported zero for both hotspot properties even when the compositor offset the image.
 
-The [private Aquamarine backend](../system/atlas-cursor/aquamarine/PKGBUILD) sets both hotspot properties. Its standalone build loaded in nested Hyprland. The existing nested exit signal 11 recurred. Both cursor format checks passed at six sizes. The patched viewer built and ran on Windows. Verify the new DRM values and shape transitions after a full desktop restart. Mixed-DPI travel remains open.
+The [private Aquamarine backend](../system/atlas-cursor/aquamarine/PKGBUILD) sets both hotspot properties. Its standalone build loaded in nested Hyprland. The existing nested exit signal 11 recurred. Both cursor format checks passed at six sizes. The patched viewer built and ran on Windows.
+
+After restart, the live compositor loaded the private backend. With the Windows viewer focused, a synthetic sweep crossed a GTK window with arrow, link and text regions. DRM reported (4, 3) for the arrow, (12, 4) for the link, (16, 16) for text and (32, 16) during tilt. All 320 Windows samples showed a visible 64×64 cursor with a stable (32, 32) hotspot. The text cursor appeared on all nine entries. Physical mouse feel and mixed-DPI travel remain unverified.
 
 ## December 21 WSL2 verification
 
