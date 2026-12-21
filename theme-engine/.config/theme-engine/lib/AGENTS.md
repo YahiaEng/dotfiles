@@ -11,7 +11,7 @@ Own the render pipeline, publication transaction, and application-specific adapt
 
 ## Local Contracts
 
-- Render `macos-light.json` only for the macOS desktop with its default `catppuccin-latte` selection. Use the same render path for previews and publication. Stage left-side GTK controls for macOS only. Reapply with `theme-apply --desktop macos` to refresh all surfaces.
+- Render `macos-light.json` only for the macOS desktop with its default `catppuccin-latte` selection. Use the same render path for previews and publication. Stage left-side GTK controls and Zen window button styling for macOS only. Preserve the user’s original GSettings `button-layout` across reapplications and reset an originally unset key when leaving macOS. Reapply with `theme-apply --desktop macos` to refresh all surfaces.
 - Stage and inspect isolated template changes before deploying a generated file. Preserve saved mode, user-owned files, and rollback behavior across interrupted or concurrent applications.
 - Use the resolved terminal palette and selected typography for Kitty, Foot, and Starship. Keep the Paper and Ink color and opacity rules in the shared pipeline.
 - Give each file, place, device, and state in an icon pack a distinct mark or silhouette at 16 px without relying on accent colors. MIME aliases for the same meaning resolve to the same drawing.

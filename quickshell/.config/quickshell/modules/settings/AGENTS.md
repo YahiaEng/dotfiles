@@ -10,7 +10,7 @@ Own the **Super+,** settings window, page navigation, search, and integrated sys
 
 ## Local Contracts
 
-- Keep the macOS page background opaque for legibility, with a quiet header and a blue selected row. Target the Settings toplevel for its left-side controls.
+- Keep the macOS page background opaque for legibility, with a quiet header and a blue selected row. Target the Settings toplevel with the shared macOS controls. Restore the current page on **Super+,** after minimization and honor explicit page links. Keep login authorization visibility independent of minimization.
 - Keep system controls such as audio, networking, and Bluetooth integrated with their existing providers. Preserve available controls when reorganizing pages.
 - Use a consistent, practical default window size across the desktop styles. Keep row descriptions brief and put extra detail behind the shared themed help tooltip.
 - Use the SDDM helper for the login theme catalog, live selection, and administrator-approved changes. Hide the login controls in Weaselway.

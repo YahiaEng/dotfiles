@@ -50,6 +50,7 @@ LazyLoader {
     signal rejected
 
     function open(): void {
+        if (loader.item) MacWindows.restore(loader.item);
         loader.activeAsync = true;
     }
 
@@ -62,6 +63,7 @@ LazyLoader {
 
     FloatingWindow {
         id: win
+        visible: !macHeader.minimized
 
         // The picker's own navigation state and the API the three child
         // components read. Declared before any construction-time use.
@@ -146,15 +148,22 @@ LazyLoader {
         // A window dismissed by its own titlebar must resolve the promise
         // too, or a caller awaiting `accepted`/`rejected` hangs forever.
         onVisibleChanged: {
-            if (!visible)
+            if (!visible && !macHeader.minimized)
                 loader.rejected();
         }
 
         PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: "transparent"; z: 2 }
+        MacTitleBar {
+            id: macHeader
+            artwork: "files"
+            targetWindow: win
+            onCloseRequested: loader.close()
+        }
         Row {
             focus: true
             Keys.onEscapePressed: loader.close()
             anchors.fill: parent
+            anchors.topMargin: macHeader.height
             spacing: 0
 
             FpSidebar {

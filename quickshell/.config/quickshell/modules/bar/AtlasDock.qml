@@ -61,6 +61,8 @@ PanelWindow {
                 add(w.appId || w.title, w);
         const ordered = Array.from(apps.values());
         if (!dock.taskbar) {
+            for (const bar of MacWindows.minimized)
+                ordered.push({ key: bar.title, name: bar.title, minimizedBar: bar, windows: [] });
             const files = ordered.findIndex(group => group.key === "dev.noctalia.luciole");
             if (files >= 0 && files < DockApps.pins.length)
                 ordered.unshift(ordered.splice(files, 1)[0]);
@@ -72,7 +74,20 @@ PanelWindow {
     readonly property bool glass: Prefs.getValue("appearance.windowMaterial") === "liquid-glass"
     readonly property bool autoHide: Prefs.getValue("bar.autohideDock")
     property bool revealed: false
-    property int hoveredIndex: -2
+    // Animate only entry and exit. Pointer motion samples the same continuous
+    // curve for all icons, with no layout changes or per-cell animation restart.
+    readonly property real pointerX: dockHover.point.position.x
+    property real magnification: !taskbar && !collapsed && dockHover.hovered ? 1 : 0
+    Behavior on magnification {
+        enabled: Motion.motionEnabled
+        NumberAnimation { duration: Motion.staggerOffsetDuration; easing.type: Easing.OutQuad }
+    }
+    function zoomAt(center) {
+        if (!magnification) return 1;
+        const delta = (pointerX - center) / (cell * 1.65);
+        const falloff = Math.max(0, 1 - delta * delta);
+        return 1 + 0.16 * magnification * falloff * falloff;
+    }
     readonly property bool shouldHide: idleHidden || (autoHide && Compositor.overlapsBottom(screen, width, 52))
     readonly property bool collapsed: shouldHide && !revealed && !popoutOpen
     // Mango can send leave when the dock resizes under a stationary pointer.
@@ -258,6 +273,7 @@ PanelWindow {
         width: 1; height: 45; color: Qt.alpha(Colours.onSurface, 0.22)
     }
     ListView {
+        id: appList
         x: launcher.x + dock.navigationWidth + (dock.taskbar ? 2 : 0)
         width: dock.groupWidth
         anchors.verticalCenter: parent.verticalCenter
@@ -274,13 +290,8 @@ PanelWindow {
         delegate: AtlasButton {
             id: app
             required property int index
-            onHoveredChanged: {
-                dock.updateHint(app);
-                if (hovered)
-                    dock.hoveredIndex = index;
-                else if (dock.hoveredIndex === index)
-                    dock.hoveredIndex = -2;
-            }
+            onHoveredChanged: dock.updateHint(app)
+            readonly property real zoom: dock.zoomAt(appList.x + x - appList.contentX + width / 2)
             required property var modelData
             width: dock.cell
             height: dock.taskbar ? 50 : 78
@@ -293,6 +304,10 @@ PanelWindow {
             Accessible.name: modelData.name
             function launch() {
                 dock.hintTarget = null;
+                if (modelData.minimizedBar) {
+                    modelData.minimizedBar.minimized = false;
+                    return;
+                }
                 if (modelData.launcher) {
                     dock.launcherRequested();
                     return;
@@ -336,6 +351,8 @@ PanelWindow {
                 Rectangle {
                     visible: !dock.taskbar && !appIcon.art
                     anchors.centerIn: appIcon
+                    transformOrigin: Item.Bottom
+                    scale: app.zoom
                     width: appIcon.width * 1.09
                     height: width
                     radius: width * 0.27
@@ -349,14 +366,12 @@ PanelWindow {
                     id: appIcon
                     anchors.verticalCenter: parent.verticalCenter
                     x: (parent.width - width) / 2
-                    readonly property bool near: Math.abs(dock.hoveredIndex - app.index) === 1
-                    property real lift: dock.taskbar ? -2 : app.hovered ? -6 : near ? -4 : -2
-                    anchors.verticalCenterOffset: lift
-                    Behavior on lift { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.emphasizedOutDuration; easing.type: Easing.OutCubic } }
-                    width: dock.taskbar ? 27 : (app.hovered ? 64 : near ? 59 : 55) * (art ? 1 : 0.87)
+                    anchors.verticalCenterOffset: -2
+                    width: dock.taskbar ? 27 : art ? 55 : 48
                     height: width
-                    Behavior on width { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.emphasizedOutDuration; easing.type: Easing.OutCubic } }
-                    readonly property string art: dock.taskbar ? "" : app.modelData.launcher ? "apps" : DockApps.artwork(app.modelData.key)
+                    scale: app.zoom
+                    transformOrigin: Item.Bottom
+                    readonly property string art: dock.taskbar ? "" : app.modelData.launcher ? "apps" : app.modelData.minimizedBar?.artwork || DockApps.artwork(app.modelData.key)
                     transform: Scale {
                         id: bounceScale
                         origin.x: appIcon.width / 2
@@ -372,9 +387,24 @@ PanelWindow {
                 }
                 ShellText {
                     anchors.centerIn: appIcon
+                    transformOrigin: Item.Bottom
+                    scale: app.zoom
                     visible: appIcon.status !== Image.Ready
                     text: app.modelData.name.slice(0, 1).toUpperCase(); color: Colours.primary
                     font.weight: Font.Bold; font.pixelSize: 21
+                }
+                Rectangle {
+                    visible: !!app.modelData.minimizedBar
+                    anchors { right: appIcon.right; bottom: appIcon.bottom }
+                    width: 19; height: 19; radius: 9.5
+                    color: Colours.primary
+                    border.color: Colours.surface
+                    ShellText {
+                        anchors.centerIn: parent
+                        symbol: "open_in_new"
+                        font.pixelSize: 13
+                        color: Colours.onPrimary
+                    }
                 }
                 Rectangle {
                     anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
@@ -400,11 +430,18 @@ PanelWindow {
                     onObjectRemoved: (index, object) => actions.removeItem(object)
                 }
                 MenuItem {
+                    visible: !!app.modelData.minimizedBar
+                    text: "Restore"
+                    onTriggered: app.launch()
+                }
+                MenuItem {
+                    visible: !app.modelData.minimizedBar
                     text: "New window"
                     enabled: !!app.modelData.entry
                     onTriggered: app.launch()
                 }
                 MenuItem {
+                    visible: !app.modelData.minimizedBar
                     enabled: !!app.modelData.entry
                     text: DockApps.pins.includes(app.modelData.key) ? "Unpin" : "Pin to bar"
                     onTriggered: DockApps.pin(app.modelData.key)
@@ -555,7 +592,7 @@ PanelWindow {
                 contentItem: Item {
                     DockImage {
                         artwork: utility.modelData[0]
-                        raised: utility.hovered
+                        scale: dock.zoomAt(utility.parent.x + utility.x + utility.width / 2)
                         ShellText {
                             visible: parent.artwork === "calendar"
                             anchors.horizontalCenter: parent.horizontalCenter

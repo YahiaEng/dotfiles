@@ -2352,6 +2352,7 @@ ShellRoot {
     // closes it"), mirroring `dashboardShortcut`'s own onPressed shape
     // above verbatim.
     function openSettings(button) {
+        if (settingsLoader.item?.restoreMinimized()) return;
         if (settingsLoader.active && button && button !== root.paperSettingsButton) {
             root.paperSettingsButton = button;
             root.settingsOutputName = button.paperBar.screen.name;
@@ -2400,6 +2401,7 @@ ShellRoot {
             settingsLoader.active = true;
         } else if (settingsLoader.item) {
             root.dismissPopouts("settings");
+            settingsLoader.item.restoreMinimized();
             settingsLoader.item.sState.currentPageIdx = idx;
         }
         if (output) root.settingsOutputName = output.name;

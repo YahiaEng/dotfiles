@@ -33,11 +33,13 @@ LazyLoader {
     property string pendingTab: ""
 
     function open(): void {
+        if (loader.item) MacWindows.restore(loader.item);
         loader.activeAsync = true;
     }
 
     function openTab(tab: string): void {
         loader.pendingTab = tab || "";
+        if (loader.item) MacWindows.restore(loader.item);
         loader.activeAsync = true;
         if (loader.item && tab)
             loader.item.setTab(tab);
@@ -49,6 +51,7 @@ LazyLoader {
 
     FloatingWindow {
         id: win
+        visible: !macHeader.minimized
 
         // ── View state. Declared before anything that reads it at
         //    construction time (this tree's declare-before-use rule). ────
@@ -181,7 +184,7 @@ LazyLoader {
         readonly property string _headerSub: win._iconThemeCount + " themes · " + win._fontFamilyCount + " families"
 
         onVisibleChanged: {
-            if (!visible)
+            if (!visible && !macHeader.minimized)
                 loader.activeAsync = false;
         }
 
@@ -234,8 +237,8 @@ LazyLoader {
         HyprlandFocusGrab {
             id: grab
             windows: [win]
-            active: true
-            onCleared: loader.activeAsync = false
+            active: !AppearanceStyle.mac
+            onCleared: if (!AppearanceStyle.mac) loader.activeAsync = false
         }
 
         // A grab is EXCLUSIVE (Workbench.qml's own recorded finding): a
@@ -269,6 +272,13 @@ LazyLoader {
                 anchors.right: parent.right
                 height: 44
 
+                MacTitleBar {
+                    id: macHeader
+                    artwork: "settings"
+                    targetWindow: win
+                    z: 1
+                    onCloseRequested: loader.close()
+                }
                 Rectangle {
                     anchors.left: parent.left
                     anchors.right: parent.right
@@ -279,6 +289,7 @@ LazyLoader {
 
                 ShellText {
                     id: headerTitle
+                    visible: !AppearanceStyle.mac
                     anchors.left: parent.left
                     anchors.leftMargin: Design.spacingMd
                     anchors.verticalCenter: parent.verticalCenter
@@ -292,6 +303,9 @@ LazyLoader {
 
                 ShellText {
                     id: headerSub
+                    z: 2
+                    width: Math.min(implicitWidth, Math.max(0, parent.width / 2 - 96))
+                    elide: Text.ElideRight
                     anchors.right: parent.right
                     anchors.rightMargin: Design.spacingMd
                     anchors.verticalCenter: parent.verticalCenter

@@ -22,8 +22,8 @@ PanelWindow {
     signal settingsRequested()
     signal inboxRequested()
     anchors { left: true; right: true; top: true }
-    implicitHeight: 30
-    exclusiveZone: 30
+    implicitHeight: 36
+    exclusiveZone: implicitHeight
     color: Qt.alpha(Colours.surfaceContainerHigh, AppearanceStyle.mode === "light" ? 0.49 : 0.6)
     WlrLayershell.namespace: "atlas-menubar"
     readonly property string activeId: ToplevelManager.activeToplevel?.appId || ""
@@ -69,7 +69,7 @@ PanelWindow {
             elide: Text.ElideRight
         }
         height: bar.implicitHeight
-        font.pixelSize: 13
+        font.pixelSize: 15
         palette.buttonText: Colours.onSurface
         palette.windowText: Colours.onSurface
     }
@@ -79,7 +79,7 @@ PanelWindow {
         MenuButton {
             text: "\uf179"
             font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: 18
+            font.pixelSize: 21
             Accessible.name: "System menu"
             onClicked: systemMenu.open()
             MacMenu {
@@ -106,7 +106,7 @@ PanelWindow {
             }
         }
         Row {
-            visible: bar.width >= 910
+            visible: bar.width >= 980
             MenuButton {
                 text: "File"
                 onClicked: fileMenu.open()
@@ -183,7 +183,26 @@ PanelWindow {
                         onObjectAdded: (index, item) => windows.insertItem(index, item)
                         onObjectRemoved: (index, item) => windows.removeItem(item)
                     }
-                    MacMenuItem { text: "Minimize"; enabled: !!bar.activeWindow; onTriggered: if (bar.activeWindow) bar.activeWindow.minimized = true }
+                    Instantiator {
+                        model: MacWindows.minimized
+                        MacMenuItem {
+                            required property var modelData
+                            text: "Restore " + modelData.title
+                            onTriggered: modelData.minimized = false
+                        }
+                        onObjectAdded: (index, item) => windows.insertItem(index, item)
+                        onObjectRemoved: (index, item) => windows.removeItem(item)
+                    }
+                    MacMenuItem {
+                        text: "Minimize"
+                        enabled: !!bar.activeWindow
+                        onTriggered: {
+                            const item = bar.activeId === "org.quickshell" && MacWindows.bars.find(
+                                b => b.targetWindow?.title === bar.activeWindow?.title);
+                            if (item) item.minimized = true;
+                            else if (bar.activeWindow) bar.activeWindow.minimized = true;
+                        }
+                    }
                 }
             }
             MenuButton {
@@ -224,7 +243,7 @@ PanelWindow {
             visible: bar.width > 540
             text: bar.network.wifiDevice?.connected ? "wifi" : bar.network.wifiEnabled ? "wifi_find" : "lan"
             font.family: Design.symbolFontFamily
-            font.pixelSize: 19
+            font.pixelSize: 21
             Accessible.name: "Network"
             onClicked: bar.panelRequested("wifi")
         }
@@ -232,14 +251,14 @@ PanelWindow {
             visible: bar.width > 540
             text: bar.muted ? "volume_off" : "volume_up"
             font.family: Design.symbolFontFamily
-            font.pixelSize: 19
+            font.pixelSize: 21
             Accessible.name: "Sound controls"
             onClicked: bar.panelRequested("audio")
         }
         MenuButton {
             text: "search"
             font.family: Design.symbolFontFamily
-            font.pixelSize: 19
+            font.pixelSize: 21
             Accessible.name: "Spotlight"
             onClicked: bar.searchRequested()
         }
@@ -249,7 +268,7 @@ PanelWindow {
             onClicked: bar.controlsRequested()
             contentItem: Column {
                 spacing: 2
-                topPadding: 4
+                topPadding: Math.round((height - 14) / 2)
                 Repeater {
                     model: 2
                     Rectangle {

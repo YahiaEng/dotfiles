@@ -189,6 +189,19 @@ def stage_selection(out):
         app["restoreSystemSound"] = app.pop("systemSoundBefore")
     else:
         app.pop("restoreSystemSound", None)
+    # Wayland GTK reads the WM preference ahead of settings.ini. Keep the
+    # user's override distinct from an unset key so reset restores defaults.
+    app.pop("restoreButtonLayout", None)
+    if desktop == "macos":
+        if "buttonLayoutBefore" not in app and os.environ.get("DBUS_SESSION_BUS_ADDRESS"):
+            from gi.repository import Gio
+            schema = "org.gnome.desktop.wm.preferences"
+            source = Gio.SettingsSchemaSource.get_default()
+            if source and source.lookup(schema, True):
+                value = Gio.Settings.new(schema).get_user_value("button-layout")
+                app["buttonLayoutBefore"] = value.get_string() if value else None
+    elif "buttonLayoutBefore" in app:
+        app["restoreButtonLayout"] = app.pop("buttonLayoutBefore")
     if pixel and "qtBefore" not in app:
         app["qtBefore"] = quest_widgets.choose()
         app["qtEnvBefore"] = os.environ.get("QT_STYLE_OVERRIDE", "")
@@ -266,6 +279,25 @@ scale trough highlight, progressbar progress {
 }
 """ % colors
     if app.get("desktop") == "macos":
+        append("zen-userchrome.css", """
+.titlebar-buttonbox {
+    --titlebar-button-size: 14px !important;
+    --titlebar-button-spacing: 4px !important;
+}
+.titlebar-close { --atlas-light: #ff605c; }
+.titlebar-min { --atlas-light: #ffbd44; }
+.titlebar-max, .titlebar-restore { --atlas-light: #28c840; }
+.titlebar-buttonbox :is(.titlebar-close, .titlebar-min, .titlebar-max, .titlebar-restore) > .toolbarbutton-icon {
+    background-color: var(--atlas-light) !important;
+    background-size: 10px !important;
+    border-radius: 50% !important;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%) !important;
+    color: #202124 !important;
+}
+.titlebar-buttonbox:not(:hover, :focus-within) :is(.titlebar-close, .titlebar-min, .titlebar-max, .titlebar-restore) > .toolbarbutton-icon {
+    background-image: none !important;
+}
+""")
         controls += """
 headerbar {
     background-image: none;
@@ -285,20 +317,28 @@ headerbar button.titlebutton, windowcontrols button {
     min-height: 14px;
     border: none;
     border-radius: 100%%;
-    background-image: none;
-    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.10);
+    background-color: transparent;
+    box-shadow: none;
 }
-headerbar button.titlebutton.close, windowcontrols button.close { background-color: #ff605c; }
-headerbar button.titlebutton.minimize, windowcontrols button.minimize { background-color: #ffbd44; }
-headerbar button.titlebutton.maximize, windowcontrols button.maximize { background-color: #28c840; }
+headerbar button.titlebutton.close, windowcontrols button.close {
+    background-image: radial-gradient(circle, #ff605c 6px, shade(#ff605c, 0.92) 6.5px, transparent 7px);
+}
+headerbar button.titlebutton.minimize, windowcontrols button.minimize {
+    background-image: radial-gradient(circle, #ffbd44 6px, shade(#ffbd44, 0.92) 6.5px, transparent 7px);
+}
+headerbar button.titlebutton.maximize, windowcontrols button.maximize {
+    background-image: radial-gradient(circle, #28c840 6px, shade(#28c840, 0.92) 6.5px, transparent 7px);
+}
 headerbar button.titlebutton image, windowcontrols button image {
+    background: none;
+    box-shadow: none;
     opacity: 0;
     padding: 0;
     margin: 0;
     min-width: 14px;
     min-height: 14px;
 }
-headerbar button.titlebutton:hover image, windowcontrols button:hover image {
+headerbar button.titlebutton:hover image, windowcontrols:hover button image {
     opacity: 0.8;
     color: #202124;
 }

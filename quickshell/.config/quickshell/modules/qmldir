@@ -115,3 +115,5 @@ PaperTitle 1.0 PaperTitle.qml
 singleton PaperNotes 1.0 PaperNotes.qml
 PaperDesktop 1.0 PaperDesktop.qml
 PaperNoteEditor 1.0 PaperNoteEditor.qml
+MacTitleBar 1.0 MacTitleBar.qml
+singleton MacWindows 1.0 MacWindows.qml

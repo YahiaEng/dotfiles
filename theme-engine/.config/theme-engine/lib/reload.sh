@@ -32,6 +32,20 @@ theme_engine_reload_widgets() {
     fi
 }
 
+theme_engine_reload_buttons() {
+    local app="$STATE_DIR/appearance.json" schema=org.gnome.desktop.wm.preferences layout
+    if jq -e 'has("buttonLayoutBefore")' "$app" >/dev/null; then
+        gsettings set "$schema" button-layout 'close,minimize,maximize:' || true
+    elif jq -e 'has("restoreButtonLayout")' "$app" >/dev/null; then
+        if jq -e '.restoreButtonLayout == null' "$app" >/dev/null; then
+            gsettings reset "$schema" button-layout || true
+        else
+            layout=$(jq -r '.restoreButtonLayout' "$app")
+            gsettings set "$schema" button-layout "$layout" || true
+        fi
+    fi
+}
+
 theme_engine_reload_sound() {
     local sound_theme
     sound_theme=$(jq -r '.sound' "$STATE_DIR/appearance.json")
@@ -86,6 +100,7 @@ theme_engine_reload() {
         theme_engine_reload_sound
     fi
 
+    if theme_engine_changed appearance.json; then theme_engine_reload_buttons; fi
     if theme_engine_changed kitty.conf kitty-font.conf; then
         python3 "$LIB_DIR/reload-kitty.py" || true
     fi

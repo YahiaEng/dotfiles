@@ -45,11 +45,13 @@ LazyLoader {
     property string pendingFilter: ""
 
     function open(): void {
+        if (loader.item) MacWindows.restore(loader.item);
         loader.activeAsync = true;
     }
 
     function openOn(name: string): void {
         loader.pendingFocus = name || "";
+        if (loader.item) MacWindows.restore(loader.item);
         loader.activeAsync = true;
     }
 
@@ -58,6 +60,7 @@ LazyLoader {
     // request re-aims it rather than doing nothing.
     function openFilter(filterName: string): void {
         loader.pendingFilter = filterName || "";
+        if (loader.item) MacWindows.restore(loader.item);
         loader.activeAsync = true;
         if (loader.item && filterName)
             loader.item.setFilter(filterName);
@@ -69,6 +72,7 @@ LazyLoader {
 
     FloatingWindow {
         id: win
+        visible: !macHeader.minimized
 
         // ── View state. Declared before anything that reads it at
         //    construction time (this tree's declare-before-use rule —
@@ -148,7 +152,7 @@ LazyLoader {
         minimumSize.height: Math.min(560, win._screenHeight - 80)
 
         onVisibleChanged: {
-            if (!visible)
+            if (!visible && !macHeader.minimized)
                 loader.activeAsync = false;
         }
 
@@ -370,8 +374,8 @@ LazyLoader {
         HyprlandFocusGrab {
             id: grab
             windows: [win]
-            active: true
-            onCleared: loader.activeAsync = false
+            active: !AppearanceStyle.mac
+            onCleared: if (!AppearanceStyle.mac) loader.activeAsync = false
         }
 
         // A grab is EXCLUSIVE: while held, a window belonging to another
@@ -390,8 +394,14 @@ LazyLoader {
         }
 
 
+        MacTitleBar {
+            id: macHeader
+            targetWindow: win
+            onCloseRequested: loader.close()
+        }
         Row {
             id: paneButtons
+            anchors.top: macHeader.bottom
             visible: win.compact
             anchors.horizontalCenter: parent.horizontalCenter
             spacing: Design.spacingSm
@@ -407,7 +417,7 @@ LazyLoader {
         }
         Row {
             anchors.fill: parent
-            anchors.topMargin: win.compact ? paneButtons.height + Design.spacingSm : 0
+            anchors.topMargin: macHeader.height + (win.compact ? paneButtons.height + Design.spacingSm : 0)
             spacing: 0
 
             WbSidebar {

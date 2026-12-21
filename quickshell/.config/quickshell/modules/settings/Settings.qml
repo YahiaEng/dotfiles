@@ -70,6 +70,7 @@ Scope {
     readonly property real width: content.width
 
     signal closeRequested()
+    function restoreMinimized() { return MacWindows.restore(host.item); }
     function _beginDismiss() { content.dismiss(); }
 
     // Task 2 (ConnectivityPage) — re-emitted from SettingsState's own
@@ -162,7 +163,7 @@ Scope {
         id: floatingWindow
         FloatingWindow {
             screen: win.screen
-            visible: !LoginThemeBackend.authorizing
+            visible: !LoginThemeBackend.authorizing && !macHeader.minimized
             title: win.title
             color: "transparent"
             minimumSize.width: Math.min(340, win.availableWidth)
@@ -259,8 +260,6 @@ Scope {
 
         Rectangle {
             id: desktopHeader
-            readonly property var settingsWindow: AppearanceStyle.mac ? ToplevelManager.toplevels.values.find(
-                window => window.appId === "org.quickshell" && window.title === win.title) : null
             visible: AppearanceStyle.windows || AppearanceStyle.mac
             anchors { top: parent.top; left: parent.left; right: parent.right }
             height: 46
@@ -272,60 +271,27 @@ Scope {
             }
             ShellText {
                 anchors {
-                    left: parent.left; leftMargin: AppearanceStyle.mac ? 84 : 16
-                    right: AppearanceStyle.mac ? parent.right : close.left
-                    rightMargin: AppearanceStyle.mac ? 84 : 8
+                    left: parent.left; leftMargin: 16
+                    right: close.left
+                    rightMargin: 8
                     verticalCenter: parent.verticalCenter
                 }
-                horizontalAlignment: AppearanceStyle.mac ? Text.AlignHCenter : Text.AlignLeft
-                text: AppearanceStyle.mac ? "System Settings" : "Settings"
+                horizontalAlignment: Text.AlignLeft
+                visible: !AppearanceStyle.mac
+                text: "Settings"
                 fontRole: "heading"
                 font.weight: Font.DemiBold
                 font.pixelSize: AppearanceStyle.windows ? 18 : 16
                 elide: Text.ElideRight
                 color: Colours.onSurface
             }
-            Row {
-                visible: AppearanceStyle.mac
-                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
-                Repeater {
-                    model: AppearanceStyle.mac ? [
-                        ["Close", "close", Colours.macClose],
-                        ["Minimize", "remove", Colours.macMinimize],
-                        ["Zoom", "open_in_full", Colours.macZoom]
-                    ] : []
-                    AtlasButton {
-                        id: light
-                        required property var modelData
-                        required property int index
-                        width: 22; height: 28
-                        padding: 0
-                        enabled: index === 0 || !!desktopHeader.settingsWindow
-                        Accessible.name: modelData[0] + " Settings"
-                        background: Item {
-                            Rectangle {
-                                anchors.centerIn: parent
-                                width: 13; height: 13; radius: 7
-                                color: light.enabled ? light.modelData[2] : Colours.outline
-                                border.color: Qt.alpha(Colours.shadeBlack, 0.12)
-                            }
-                        }
-                        contentItem: ShellText {
-                            visible: light.hovered || light.visualFocus
-                            symbol: light.modelData[1]
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            font.pixelSize: 11
-                            color: Colours.shadeBlack
-                        }
-                        onClicked: {
-                            const window = desktopHeader.settingsWindow;
-                            if (index === 0) win._beginDismiss();
-                            else if (window && index === 1) window.minimized = true;
-                            else if (window) window.maximized = !window.maximized;
-                        }
-                    }
-                }
+            MacTitleBar {
+                id: macHeader
+                artwork: "settings"
+                height: parent.height
+                targetWindow: host.item
+                title: "System Settings"
+                onCloseRequested: win._beginDismiss()
             }
             AtlasButton {
                 id: close
@@ -529,12 +495,12 @@ Scope {
         // windows belong to another process and cannot join `windows`
         // above, so the exclusive grab has to step aside or their clicks
         // land here instead.
-        active: !!host.item && !Compositor.externalWorkspaces && !win.sState.suspendFocusGrab
+        active: !!host.item && !AppearanceStyle.mac && !Compositor.externalWorkspaces && !win.sState.suspendFocusGrab
         // Guarded for the same reason: with the grab released, the
         // ordinary click-outside dismiss must not fire and close Settings
         // out from under the dialog the operator is typing into.
         onCleared: {
-            if (!win.sState.suspendFocusGrab)
+            if (!AppearanceStyle.mac && !win.sState.suspendFocusGrab)
                 win._beginDismiss();
         }
     }

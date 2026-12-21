@@ -8,12 +8,20 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 21 macOS controls and Dock response
+
+- On Arch WSL2 with Weaselway, Hyprland 0.57.2 and Virtual-1 at 1920×1200, 60 Hz and scale 1, verified the menu bar reserves 36 px with 15 px labels. The visible Dock reserves 88 px including its margin. Settings → Bar → Auto-hide bottom bar remains optional.
+- `modules/bar/AtlasDock.qml` now scales fixed artwork from the pointer position. In three repeated hover captures, the Applications icon first reached full height at 99–167 ms (median 101 ms), previously 233–267 ms (median 266 ms). The roughly 33 ms capture interval limits precision. This measures visible zoom completion within Linux, excluding Windows viewer latency. Inspected a pointer sweep and the utility icons.
+- Tested **Super+,** for Settings, **Super+I** for Appearance and **Super+P** for Packages. Verified three successive Settings minimize, Dock restore and single-click close cycles, Window menu restoration, full screen and return, title double-click maximization and Packages shortcut restoration. Exercised fallback picker cancellation in an isolated Quickshell instance. The normal portal uses Luciole.
+- Checked GTK 3 and 4 header bars, both main and Little Zen windows in an isolated profile, and restoration of unset and customized GTK layouts on a private D-Bus session. Reapplied macOS. Existing Zen profiles pick up generated chrome after restart. External app button behavior depends on the client and compositor. Luciole and undecorated terminals retain their own chrome.
+- Both bar suites, color and motion lint, Settings index, keybind and Quickshell checks, 2,241 theme parity checks and isolated publication passed. Native displays, additional scales, the fallback through a real portal failure and end-to-end Windows pointer latency remain unverified.
+
 ## December 21 macOS desktop
 
 - The [macOS 27 Golden Gate reference](https://www.apple.com/os/macos/) informed the Atlas desktop. `modules/bar/` provides the Dock, menu bar and Control Center. Spotlight, Settings, the eleven original cues, cursor artwork, motion and Luciole file colors and gradients share the macOS selection. The default light surface is `#e1e5eb` with `#1b2028` text.
 - Applied with `theme-apply --desktop macos` on Arch WSL2, Weaselway, Hyprland 0.57.2, Virtual-1 at 1920×1200, 60 Hz, scale 1. Inspected live menu and Dock captures, a hover frame sequence, Spotlight, Control Center, Calendar, Luciole Home, Downloads and Trash, and Super+comma → Input → Cursor. Tested Settings dismissal with its red control.
 - Passed theme parity (2,241), isolated publication, GTK stylesheet parsing, sound comparisons (550), file icon and cursor format tests, both bar geometry suites, Settings index, color and motion lint, keybind and Quickshell checks.
-- Linux clients own their window chrome and exported actions. Luciole retains its own toolbar and tabs. Apple sound recordings and the macOS compositor are outside this implementation. Native hardware, other display scales, minimize and zoom, and application-specific exported menus still need live review.
+- Linux clients own their window chrome and exported actions. Luciole retains its own toolbar and tabs. Apple sound recordings and the macOS compositor are outside this implementation. Native hardware, other display scales and application-specific exported menus still need live review.
 
 ## December 21 WSL2 playback
 
