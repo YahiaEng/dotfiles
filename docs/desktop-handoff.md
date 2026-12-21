@@ -8,6 +8,10 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 21 WSL2 playback
+
+The Windows viewer played through Realtek speakers while the Sony WF-1000XM5 was the default. Native Windows playback also failed with AUDCLNT_E_ENDPOINT_CREATE_FAILED. The user confirmed recovery. The viewer built by `wsl/install-touch` now selects the current WinMM endpoint and bounds retries. A Windows silent playback harness passed simulated device failures, switching and resume. A fresh physical Bluetooth cycle with the final build remains unverified.
+
 ## December 21 WSL2 terminal startup
 
 On Weaselway with Hyprland 0.57.2 at 1920×1200, 60 Hz, Super+Return opened Fish as `yahia` in `/`. The system service started Hyprland there. `wsl/custom-weaselway-session` now enters `$HOME` before starting the compositor. `hypr/.config/hypr/scripts/atlas-terminal` handles existing Weaselway sessions launched from `/`.

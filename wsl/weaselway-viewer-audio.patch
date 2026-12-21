@@ -1,0 +1,137 @@
+--- a/channels/rdpsnd/client/winmm/rdpsnd_winmm.c
++++ b/channels/rdpsnd/client/winmm/rdpsnd_winmm.c
+@@ -30,4 +30,5 @@
+ #include <windows.h>
+ #include <mmsystem.h>
++#include <mmddk.h>
+
+ #include <winpr/crt.h>
+@@ -55,4 +56,9 @@
+ 	wLog* log;
+ 	UINT32 latency;
++	WCHAR endpoint[256];
++	ULONGLONG nextCheck;
++	ULONGLONG lastPacket;
++	UINT failures;
++	HANDLE ready;
+ 	HANDLE hThread;
+ 	DWORD threadId;
+@@ -102,4 +108,7 @@
+ 	MSG msg;
+ 	rdpsndWinmmPlugin* winmm = (rdpsndWinmmPlugin*)lpParameter;
++	/* Create the callback queue before opening the device or posting WM_QUIT. */
++	PeekMessage(&msg, nullptr, 0, 0, PM_NOREMOVE);
++	SetEvent(winmm->ready);
+ 	while (GetMessage(&msg, nullptr, 0, 0))
+ 	{
+@@ -126,30 +135,45 @@
+ }
+
+-static BOOL rdpsnd_winmm_open(rdpsndDevicePlugin* device, const AUDIO_FORMAT* format,
+-                              UINT32 latency)
++/* WinMM device indices can be reused after Bluetooth reconnects. */
++static BOOL default_endpoint(WCHAR* id, DWORD bytes, DWORD* output)
+ {
+-	MMRESULT mmResult;
+-	rdpsndWinmmPlugin* winmm = (rdpsndWinmmPlugin*)device;
+-
+-	if (winmm->hWaveOut)
+-		return TRUE;
+-
+-	if (!rdpsnd_winmm_set_format(device, format, latency))
++	DWORD index = 0, flags = 0;
++	if (waveOutMessage((HWAVEOUT)(UINT_PTR)WAVE_MAPPER, DRVM_MAPPER_PREFERRED_GET,
++	                   (DWORD_PTR)&index, (DWORD_PTR)&flags) != MMSYSERR_NOERROR)
+ 		return FALSE;
++	*output = index;
++	return waveOutMessage((HWAVEOUT)(UINT_PTR)index, DRV_QUERYFUNCTIONINSTANCEID,
++	                      (DWORD_PTR)id, bytes) == MMSYSERR_NOERROR;
++}
+
++static BOOL open_output(rdpsndWinmmPlugin* winmm, DWORD output)
++{
++	MMRESULT mmResult;
++	winmm->ready = CreateEvent(nullptr, FALSE, FALSE, nullptr);
++	if (!winmm->ready)
++		return FALSE;
+ 	winmm->pending = 0;
+ 	winmm->hThread = CreateThread(nullptr, 0, waveOutProc, winmm, 0, &winmm->threadId);
+ 	if (!winmm->hThread)
+ 	{
++		CloseHandle(winmm->ready);
+ 		WLog_Print(winmm->log, WLOG_ERROR, "CreateThread failed: %" PRIu32 "", GetLastError());
+ 		return FALSE;
+ 	}
+
+-	mmResult = waveOutOpen(&winmm->hWaveOut, WAVE_MAPPER, &winmm->format,
++	WaitForSingleObject(winmm->ready, INFINITE);
++	CloseHandle(winmm->ready);
++	WLog_Print(winmm->log, WLOG_DEBUG, "Selecting Windows audio output %lu", output);
++	mmResult = waveOutOpen(&winmm->hWaveOut, output, &winmm->format,
+ 	                       (DWORD_PTR)winmm->threadId, 0, CALLBACK_THREAD);
+
+ 	if (mmResult != MMSYSERR_NOERROR)
+ 	{
+-		WLog_Print(winmm->log, WLOG_ERROR, "waveOutOpen failed: %" PRIu32 "", mmResult);
++		PostThreadMessage(winmm->threadId, WM_QUIT, 0, 0);
++		WaitForSingleObject(winmm->hThread, INFINITE);
++		CloseHandle(winmm->hThread);
++		winmm->hThread = nullptr;
++		winmm->hWaveOut = nullptr;
++		WLog_Print(winmm->log, WLOG_DEBUG, "waveOutOpen failed: %" PRIu32 "", mmResult);
+ 		return FALSE;
+ 	}
+@@ -166,4 +190,22 @@
+ }
+
++static BOOL rdpsnd_winmm_open(rdpsndDevicePlugin* device, const AUDIO_FORMAT* format,
++                              UINT32 latency)
++{
++	rdpsndWinmmPlugin* winmm = (rdpsndWinmmPlugin*)device;
++
++	if (winmm->hWaveOut)
++		return TRUE;
++
++	if (!rdpsnd_winmm_set_format(device, format, latency))
++		return FALSE;
++
++	/* Keep the channel alive if Bluetooth is still connecting. The first
++	 * packet opens the output, and later packets can retry a failed open. */
++	winmm->failures = 0;
++	winmm->nextCheck = 0;
++	return TRUE;
++}
++
+ static void rdpsnd_winmm_close(rdpsndDevicePlugin* device)
+ {
+@@ -305,4 +347,30 @@
+ 	rdpsndWinmmPlugin* winmm = (rdpsndWinmmPlugin*)device;
+
++	const ULONGLONG now = GetTickCount64();
++	if (now >= winmm->nextCheck)
++	{
++		WCHAR id[256] = { 0 };
++		DWORD output = WAVE_MAPPER;
++		winmm->nextCheck = now + 500;
++		/* Weaselway suppresses silence. The default may have switched away
++		 * and back between packets, leaving the mapper on the speakers. */
++		const BOOL found = default_endpoint(id, sizeof(id), &output);
++		const BOOL changed = found && wcscmp(id, winmm->endpoint) != 0;
++		const BOOL resumed = now - winmm->lastPacket > 3000;
++		if (changed || resumed)
++			winmm->failures = 0;
++		/* Failed WinMM opens can retain a handle. Bound retries until a switch or resume. */
++		if (changed || resumed || (!winmm->hWaveOut && winmm->failures < 5))
++		{
++			rdpsnd_winmm_close(device);
++			memcpy(winmm->endpoint, id, sizeof(id));
++			if (!open_output(winmm, output))
++			{
++				winmm->failures++;
++				winmm->nextCheck = now + 1500;
++			}
++		}
++	}
++	winmm->lastPacket = now;
+ 	if (!winmm->hWaveOut)
+ 		return 0;
