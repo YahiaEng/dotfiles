@@ -1,0 +1,2 @@
+# Unified diffs prefix unchanged lines with a space, including tabs and empty lines.
+*.patch whitespace=-space-before-tab,-trailing-space

@@ -6,6 +6,7 @@ Own compositor-specific builds and compatibility checks for Atlas cursor renderi
 
 ## Ownership
 
+- `aquamarine/` supplies the private WSL Hyprland backend. Keep Weaselway mode refresh and submit both DRM hotspot coordinates alongside each visible cursor shape. The stock compositor uses system libraries.
 - `hyprland/`, `mango/`, `niri/`, `umbriel/`, and `wlroots/` hold the pinned sources and build recipes; `tests/` checks the protocol-facing artifacts.
 
 ## Local Contracts

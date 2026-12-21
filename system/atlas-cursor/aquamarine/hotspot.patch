@@ -1,0 +1,14 @@
+--- a/src/backend/drm/impl/Atomic.cpp
++++ b/src/backend/drm/impl/Atomic.cpp
+@@ -330,2 +330,10 @@
+-                else
++                else {
++                    // dxgdrm forwards the cursor image independently of scanout.
++                    // Its plane position alone cannot identify the pointer tip.
++                    const auto& plane = connector->crtc->cursor;
++                    if (plane->props.values.hotspot_x && plane->props.values.hotspot_y) {
++                        add(plane->id, plane->props.values.hotspot_x, static_cast<int64_t>(data.cursorHotspot.x));
++                        add(plane->id, plane->props.values.hotspot_y, static_cast<int64_t>(data.cursorHotspot.y));
++                    }
+                     planeProps(connector->crtc->cursor, data.cursorFB, connector->crtc->id, data.cursorPos - data.cursorHotspot);
++                }

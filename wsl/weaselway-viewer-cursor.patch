@@ -1,0 +1,279 @@
+--- a/client/SDL/SDL3/sdl_context.cpp
++++ b/client/SDL/SDL3/sdl_context.cpp
+@@ -2803,9 +2803,37 @@
+ 	 * system cursor, so releasing it first makes that arrow flicker through
+ 	 * between the frames of an animated cursor -- and its (0,0) hotspot
+ 	 * makes the pointer appear to jump while it shows. */
++	if (sdl_Pointer_Matches(_cursor.get(), cursor))
++		return setCursor(CURSOR_IMAGE);
++
++	// Weaselway reuses wire slot zero. Retain our own bounded copies so
++	// reversing a tilt can reuse the Windows cursor and its scaled bitmap.
+ 	auto previous = std::move(_cursor);
+-	_cursor = { sdl_Pointer_Copy(cursor), sdl_PointerFreeCopyAll };
+-	return setCursor(CURSOR_IMAGE);
++	auto hit = std::find_if(_cursorCache.begin(), _cursorCache.end(),
++	                        [cursor](const auto& item) {
++		                        return sdl_Pointer_Matches(item.get(), cursor);
++	                        });
++	if (hit != _cursorCache.end())
++	{
++		_cursor = std::move(*hit);
++		_cursorCache.erase(hit);
++	}
++	else
++		_cursor = { sdl_Pointer_Copy(cursor), sdl_PointerFreeCopyAll };
++
++	if (!_cursor)
++	{
++		_cursor = std::move(previous);
++		return false;
++	}
++	const bool ok = setCursor(CURSOR_IMAGE);
++	if (previous && previous->width <= 128 && previous->height <= 128)
++	{
++		if (_cursorCache.size() >= 128)
++			_cursorCache.erase(_cursorCache.begin());
++		_cursorCache.push_back(std::move(previous));
++	}
++	return ok;
+ }
+ 
+ rdpPointer* SdlContext::cursor() const
+--- a/client/SDL/SDL3/sdl_context.hpp
++++ b/client/SDL/SDL3/sdl_context.hpp
+@@ -297,6 +297,7 @@
+ 	std::atomic<bool> _connected = false;
+ 	bool _cursor_visible = true;
+ 	std::unique_ptr<rdpPointer, void (*)(rdpPointer*)> _cursor;
++	std::vector<decltype(_cursor)> _cursorCache;
+ 	CursorType _cursorType = CURSOR_NULL;
+ 	std::vector<SDL_DisplayID> _monitorIds;
+ 	std::mutex _queue_mux;
+--- a/client/SDL/SDL3/sdl_freerdp.cpp
++++ b/client/SDL/SDL3/sdl_freerdp.cpp
+@@ -718,7 +718,7 @@
+ 	if (!SDL_SetHint(SDL_HINT_WINDOWS_CLOSE_ON_ALT_F4, "0"))
+ 		return -1;
+ #if SDL_VERSION_ATLEAST(3, 4, 0)
+-	if (!SDL_SetHint(SDL_HINT_MOUSE_DPI_SCALE_CURSORS, "1"))
++	if (!SDL_SetHint(SDL_HINT_MOUSE_DPI_SCALE_CURSORS, "0"))
+ 		return -1;
+ #endif
+ 	/* /f enters fullscreen with SDL_SetWindowFullscreen, and SDL's "auto" then hides the macOS menu
+--- a/client/SDL/SDL3/sdl_pointer.cpp
++++ b/client/SDL/SDL3/sdl_pointer.cpp
+@@ -35,7 +35,6 @@
+ {
+ 	rdpPointer pointer{};
+ 	SDL_Cursor* cursor = nullptr;
+-	SDL_Surface* image = nullptr;
+ 	size_t size = 0;
+ 	BYTE* data = nullptr;
+ 
+@@ -82,9 +81,7 @@
+ {
+ 	WINPR_ASSERT(ptr);
+ 	SDL_DestroyCursor(ptr->cursor);
+-	SDL_DestroySurface(ptr->image);
+ 	ptr->cursor = nullptr;
+-	ptr->image = nullptr;
+ }
+ 
+ static void sdl_Pointer_Free(WINPR_ATTR_UNUSED rdpContext* context, rdpPointer* pointer)
+@@ -124,143 +121,58 @@
+ 	return sdl_push_user_event(SDL_EVENT_USER_POINTER_SET, pointer);
+ }
+ 
++bool sdl_Pointer_Matches(const rdpPointer* a, const rdpPointer* b)
++{
++	if (!a || !b || a->width != b->width || a->height != b->height ||
++	    a->xPos != b->xPos || a->yPos != b->yPos || a->xorBpp != b->xorBpp)
++		return false;
++	const auto left = reinterpret_cast<const sdlPointer*>(a);
++	const auto right = reinterpret_cast<const sdlPointer*>(b);
++	return left->size == right->size && left->data && right->data &&
++	       memcmp(left->data, right->data, left->size) == 0;
++}
++
+ bool sdl_Pointer_Set_Process(SdlContext* sdl)
+ {
+ 	WINPR_ASSERT(sdl);
+-
+ 	std::unique_lock lock(sdl->lock());
+-	auto context = sdl->context();
+-	auto pointer = sdl->cursor();
+-	auto ptr = reinterpret_cast<sdlPointer*>(pointer);
+-	if (!ptr)
++	auto ptr = reinterpret_cast<sdlPointer*>(sdl->cursor());
++	if (!ptr || !SDL_GetMouseFocus())
+ 		return true;
+ 
+-	rdpGdi* gdi = context->gdi;
+-	WINPR_ASSERT(gdi);
+-
+-	auto ix = static_cast<float>(pointer->xPos);
+-	auto iy = static_cast<float>(pointer->yPos);
+-	auto isw = static_cast<float>(pointer->width);
+-	auto ish = static_cast<float>(pointer->height);
+-
+-	/* The mouse is somewhere else, so there is nothing to show the image on.
+-	 * Not a reason to switch to the default cursor: that would become the
+-	 * cursor type, and it, rather than this image, is what the mouse entering
+-	 * the window would bring back. A server that only sends the shape when it
+-	 * changes would be left with the system arrow until the next change. */
+-	auto window = SDL_GetMouseFocus();
+-	if (!window)
+-		return true;
+-
+-	const SDL_FRect orig{ ix, iy, isw, ish };
+-
+-	/* Deliberately not pixelToScreen(): that folds in the local display scale,
+-	 * so at 150% Windows scaling the cursor came out 1.5x larger than the
+-	 * remote desktop content it is drawn over.
+-	 *
+-	 * SDL sizes a cursor in logical units and multiplies by the display scale
+-	 * when drawing, so dividing the remote bitmap size by that same scale here
+-	 * cancels it out: the cursor lands on screen at exactly the pixel size the
+-	 * server sent, whatever the client is configured to. */
+-	auto dscale = SDL_GetWindowDisplayScale(window);
+-	if (dscale <= 0.0f)
+-		dscale = 1.0f;
+-
+-	const SDL_FRect pos{ std::floor(orig.x / dscale), std::floor(orig.y / dscale),
+-		                 std::max(1.0f, std::ceil(orig.w / dscale)),
+-		                 std::max(1.0f, std::ceil(orig.h / dscale)) };
+-	WLog_Print(sdl->getWLog(), WLOG_DEBUG, "cursor scale: pixel:%s, display:%s, displayScale:%f",
+-	           sdl::utils::toString(orig).c_str(), sdl::utils::toString(pos).c_str(),
+-	           static_cast<double>(dscale));
+-
+-	sdl_Pointer_Clear(ptr);
+-
+-	ptr->image =
+-	    SDL_CreateSurface(static_cast<int>(orig.w), static_cast<int>(orig.h), sdl->pixelFormat());
+-	if (!ptr->image)
+-	{
+-		WLog_Print(sdl->getWLog(), WLOG_ERROR, "SDL_CreateSurface failed");
+-		return false;
+-	}
+-
+-	auto data = static_cast<const BYTE*>(ptr->data);
+-	if (data)
+-	{
+-		if (!SDL_LockSurface(ptr->image))
+-		{
+-			WLog_Print(sdl->getWLog(), WLOG_ERROR, "SDL_LockSurface failed");
+-			return false;
+-		}
+-
+-		auto pixels = static_cast<BYTE*>(ptr->image->pixels);
+-		const BOOL rc = freerdp_image_scale(
+-		    pixels, gdi->dstFormat, static_cast<UINT32>(ptr->image->pitch), 0, 0,
+-		    static_cast<UINT32>(ptr->image->w), static_cast<UINT32>(ptr->image->h), data,
+-		    gdi->dstFormat, 0, 0, 0, static_cast<UINT32>(isw), static_cast<UINT32>(ish));
+-		SDL_UnlockSurface(ptr->image);
+-		if (!rc)
+-		{
+-			WLog_Print(sdl->getWLog(), WLOG_ERROR, "freerdp_image_scale failed");
+-			return false;
+-		}
+-	}
+-
+-	// create a cursor image in 100% display scale to trick SDL into creating the cursor with the
+-	// correct size
+-	auto fw = sdl->getFirstWindow();
+-	if (!fw)
+-	{
+-		WLog_Print(sdl->getWLog(), WLOG_ERROR, "sdl->getFirstWindow() nullptr");
+-		return false;
+-	}
+-
+-	const auto w = static_cast<int>(pos.w);
+-	const auto h = static_cast<int>(pos.h);
+-	if ((w <= 0) || (h <= 0))
+-		return true;
+-
+-	std::unique_ptr<SDL_Surface, void (*)(SDL_Surface*)> normal{
+-		SDL_CreateSurface(w, h, ptr->image->format), SDL_DestroySurface
+-	};
+-	if (!normal)
+-		return true;
+-	if (!SDL_BlitSurfaceScaled(ptr->image, nullptr, normal.get(), nullptr,
+-	                           SDL_ScaleMode::SDL_SCALEMODE_LINEAR))
+-	{
+-		WLog_Print(sdl->getWLog(), WLOG_ERROR, "SDL_BlitSurfaceScaled failed");
+-		return false;
+-	}
+-	if (!SDL_AddSurfaceAlternateImage(normal.get(), ptr->image))
+-	{
+-		WLog_Print(sdl->getWLog(), WLOG_ERROR, "SDL_AddSurfaceAlternateImage failed");
+-		return false;
+-	}
+-
+-	auto x = static_cast<int>(pos.x);
+-	auto y = static_cast<int>(pos.y);
+-	if (x >= w)
+-		x = w - 1;
+-	if (y >= h)
+-		y = h - 1;
+-
+-	ptr->cursor = SDL_CreateColorCursor(normal.get(), x, y);
+ 	if (!ptr->cursor)
+ 	{
+-		WLog_Print(sdl->getWLog(), WLOG_ERROR, "SDL_CreateColorCursor(display:%s, pixel:%s} failed",
+-		           sdl::utils::toString(pos).c_str(), sdl::utils::toString(orig).c_str());
++		// Weaselway crops transparent borders on each frame. Place the
++		// cropped pixels around one stable hotspot, without rescaling the
++		// guest's physical pixels a second time at the Windows DPI.
++		const int w = static_cast<int>(ptr->pointer.width);
++		const int h = static_cast<int>(ptr->pointer.height);
++		if (w <= 0 || h <= 0 || !ptr->data)
++			return false;
++		const int x = std::min(static_cast<int>(ptr->pointer.xPos), w - 1);
++		const int y = std::min(static_cast<int>(ptr->pointer.yPos), h - 1);
++		const bool pad = x <= 32 && y <= 32 && w - x <= 32 && h - y <= 32;
++		const int hotX = pad ? 32 : x;
++		const int hotY = pad ? 32 : y;
++		std::unique_ptr<SDL_Surface, decltype(&SDL_DestroySurface)> image{
++			SDL_CreateSurface(pad ? 64 : w, pad ? 64 : h, sdl->pixelFormat()), SDL_DestroySurface
++		};
++		if (!image || !SDL_LockSurface(image.get()))
++			return false;
++		auto pixels = static_cast<BYTE*>(image->pixels);
++		const auto pitch = static_cast<size_t>(image->pitch);
++		const auto row = static_cast<size_t>(w) * 4;
++		for (int j = 0; j < h; ++j)
++			memcpy(pixels + (j + hotY - y) * pitch + (hotX - x) * 4, ptr->data + j * row, row);
++		SDL_UnlockSurface(image.get());
++		ptr->cursor = SDL_CreateColorCursor(image.get(), hotX, hotY);
++		if (!ptr->cursor)
++			return false;
++	}
++	if (SDL_GetCursor() != ptr->cursor && !SDL_SetCursor(ptr->cursor))
+ 		return false;
+-	}
+-
+-	if (!SDL_SetCursor(ptr->cursor))
+-	{
+-		WLog_Print(sdl->getWLog(), WLOG_ERROR, "SDL_SetCursor failed");
++	if (!SDL_CursorVisible() && !SDL_ShowCursor())
+ 		return false;
+-	}
+-	if (!SDL_ShowCursor())
+-	{
+-		WLog_Print(sdl->getWLog(), WLOG_ERROR, "SDL_ShowCursor failed");
+-		return false;
+-	}
+ 	sdl->setHasCursor(true);
+ 	return true;
+ }
+--- a/client/SDL/SDL3/sdl_pointer.hpp
++++ b/client/SDL/SDL3/sdl_pointer.hpp
+@@ -29,6 +29,7 @@
+ 
+ [[nodiscard]] bool sdl_Pointer_Set_Process(SdlContext* sdl);
+ 
++bool sdl_Pointer_Matches(const rdpPointer* a, const rdpPointer* b);
+ void sdl_Pointer_FreeCopy(rdpPointer* pointer);
+ void sdl_PointerFreeCopyAll(rdpPointer* pointer);
+ 

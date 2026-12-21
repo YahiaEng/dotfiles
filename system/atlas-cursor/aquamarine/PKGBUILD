@@ -1,0 +1,27 @@
+pkgname=atlas-cursor-aquamarine-wsl
+pkgver=0.16.0
+pkgrel=1
+pkgdesc="Private Aquamarine backend for Atlas Hyprland on Weaselway"
+arch=(x86_64)
+license=(BSD-3-Clause)
+depends=("aquamarine=$pkgver")
+makedepends=(cmake ninja hyprwayland-scanner wayland-protocols)
+source=("aquamarine-$pkgver.tar.gz::https://github.com/hyprwm/aquamarine/archive/v$pkgver.tar.gz"
+        https://raw.githubusercontent.com/weaselway/weaselway/v1.9.1/nix/aquamarine-0.11-mode-changes.patch
+        hotspot.patch)
+sha256sums=(42339c3096c9de6582c0d71bc86b7e63334a3faf6a2b917d385ad093caf66c3c
+            0bee06dde12fab18a29c549b83bc456e7ad1cd9fb78b6f49a4244e04455770dd
+            e2b75ab3c8e511705b9014d4cc8175ae461af03414b0d9cedd86c6195a87b656)
+prepare() {
+    cd "aquamarine-$pkgver"
+    patch -p1 < ../aquamarine-0.11-mode-changes.patch
+    patch -p1 < ../hotspot.patch
+}
+build() {
+    cmake -S "aquamarine-$pkgver" -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+    cmake --build build --target aquamarine
+}
+package() {
+    install -Dm755 build/libaquamarine.so.15 "$pkgdir/usr/lib/atlas-cursor-wsl/libaquamarine.so.15"
+    install -Dm644 "aquamarine-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
