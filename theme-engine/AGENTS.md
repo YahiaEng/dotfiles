@@ -13,6 +13,7 @@ Render and publish one desktop appearance across Atlas Shell and its apps.
 
 ## Local Contracts
 
+- The macOS desktop uses a muted light scheme, blue accents and distinct glide and window timing. Preserve explicit alternative palette choices and the existing Golden Coast wallpaper selection.
 - Keep static palettes and wallpaper-derived Material You on the same generation pipeline. Runtime output lives under `~/.local/state/theme/`.
 - Update the stowed template or generator for durable fixes. Update the output contract when adding or relocating a generated artifact.
 - Run Zen's setup against an empty profile root. Preserve existing profiles and use the regular signed addon and browser storage API.

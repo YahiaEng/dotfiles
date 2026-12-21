@@ -20,7 +20,7 @@ Singleton {
     readonly property bool windows: layout === "taskbar"
     readonly property bool mac: layout === "dock"
     readonly property bool bottomBar: windows || mac
-    readonly property int barHeight: windows ? 50 : 64
+    readonly property int barHeight: windows ? 50 : mac ? 80 : 64
     // Normal layer surfaces already exclude the bar except in auto-hide mode.
     readonly property int bottomGap: 8 + (Prefs.getValue("bar.autohideDock") ? barHeight : 0)
 

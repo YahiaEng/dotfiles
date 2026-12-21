@@ -8,6 +8,10 @@ Singleton {
 
     // Fixed pigments for artwork, contrast previews and compositing over images.
     readonly property color highlightWhite: "#ffffff"
+    readonly property color macClose: "#ff605c"
+    readonly property color macMinimize: "#ffbd44"
+    readonly property color macZoom: "#28c840"
+    readonly property var macSidebar: ["#65748b", "#8755ce", "#137fca", "#426eed", "#cd3858", "#137ad5", "#1877ce", "#4856c5", "#596675", "#6f8091", "#d83a4b", "#198759", "#1986ad"]
     readonly property color shadeBlack: "#000000"
     readonly property color homeIconOutline: "#283641"
     readonly property color homeIconHighlight: "#e9e1cb"

@@ -349,7 +349,7 @@ Item {
                         // invisible since it was written: a radius needs a fill
                         // to be seen. The tonal ladder that makes a real filled
                         // pill possible only arrived in quick task 260828-u0r.
-                        color: isCurrentPage ? (AppearanceStyle.paper ? "transparent"
+                        color: isCurrentPage ? (AppearanceStyle.mac ? Colours.primary : AppearanceStyle.paper ? "transparent"
                             : Qt.alpha(Colours.secondaryContainer, root.glass ? 0.78 : 1))
                              : navMouseArea.containsMouse ? Colours.surfaceContainerHighest
                              : "transparent"
@@ -376,7 +376,7 @@ Item {
                             face: navItem.isCurrentPage ? Colours.secondaryContainer : Colours.surfaceContainerHighest
                             inset: navItem.isCurrentPage
                         }
-                        readonly property color selectedInk: AppearanceStyle.paper ? Colours.onPrimary : Colours.onSecondaryContainer
+                        readonly property color selectedInk: AppearanceStyle.paper || AppearanceStyle.mac ? Colours.onPrimary : Colours.onSecondaryContainer
                         topLeftRadius: AppearanceStyle.controlRadius(AppearanceStyle.mac ? 8 : root.glass ? height / 2 : 7)
                         topRightRadius: navItem.topLeftRadius
                         bottomLeftRadius: navItem.topLeftRadius
@@ -437,8 +437,8 @@ Item {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: 20
                                 height: width
-                                radius: AppearanceStyle.controlRadius(width / 2)
-                                color: "transparent"
+                                radius: AppearanceStyle.mac ? 5 : AppearanceStyle.controlRadius(width / 2)
+                                color: AppearanceStyle.mac ? Colours.macSidebar[navItem.modelData.pageIdx % Colours.macSidebar.length] : "transparent"
 
                                 Behavior on color {
                                     enabled: Motion.motionEnabled
@@ -458,9 +458,9 @@ Item {
                                     id: navIcon
                                     visible: !AppearanceStyle.homeComputer
                                     anchors.centerIn: parent
-                                    font.pixelSize: 22
+                                    font.pixelSize: AppearanceStyle.mac ? 16 : 22
                                     symbol: navItem.modelData.icon
-                                    color: navItem.isCurrentPage ? navItem.selectedInk : Colours.onSurfaceVariant
+                                    color: AppearanceStyle.mac ? Colours.highlightWhite : navItem.isCurrentPage ? navItem.selectedInk : Colours.onSurfaceVariant
                                 }
                             }
                             ShellText {

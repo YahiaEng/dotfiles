@@ -10,6 +10,7 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Local Contracts
 
+- The macOS menu bar combines desktop actions with menus exported by the active application. Keep the AI destination and clock accessible. The Dock shares app artwork with Spotlight through `DockApps`, respects hidden pins and exposes Calendar, Settings, Downloads and Trash. Keep magnification inside the reserved area.
 - An attached popout follows its owning button and output. Dismiss conflicting popouts when another opens and handle output removal through the shell’s shared routing.
 - Apply the selected layout and style consistently to keyboard and pointer openings. Pause work for hidden surfaces and the locked session.
 - Keep a directly clickable AI workspace star in each theme's visible bar, including when the workspace is empty.

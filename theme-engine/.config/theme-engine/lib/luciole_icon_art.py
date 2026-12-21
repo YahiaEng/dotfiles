@@ -117,8 +117,8 @@ def gradients(style, accent):
     platform_gradient = {
         "windows": ('<linearGradient id="winBlue" x2=".25" y2="1"><stop stop-color="#5bc1ee"/>'
                     '<stop offset="1" stop-color="#125484"/></linearGradient>'),
-        "macos": ('<linearGradient id="macBlue" x2="0" y2="1"><stop stop-color="#60ccf0"/>'
-                  '<stop offset="1" stop-color="#2d9bd5"/></linearGradient>'),
+        "macos": ('<linearGradient id="macBlue" x2="0" y2="1"><stop stop-color="#91e0ff"/>'
+                  '<stop offset=".38" stop-color="#56c1ff"/><stop offset="1" stop-color="#238bf2"/></linearGradient>'),
     }.get(style, "")
     return (
         f'<defs><linearGradient id="case" x2=".28" y2="1"><stop stop-color="{light}"/>'

@@ -1100,10 +1100,16 @@ ShellRoot {
         MacMenuBar {
             required property var modelData
             muted: audioBackendInstance.masterMuted
+            network: wifiBackendInstance
+            onPanelRequested: name => root.openPanel(name, modelData)
+            onLauncherRequested: mode => {
+                root.dismissPopouts("launcher");
+                root.launcherScreen = modelData;
+                launcherMenuShortcut._toggleMenu(mode);
+            }
             screen: modelData
             visible: !Compositor.fullscreenOn(modelData) && root.barVisibilityState !== "hidden-hard"
             onControlsRequested: { root.dismissPopouts("controls"); root.controlScreen = modelData; }
-            onSearchRequested: { root.launcherScreen = modelData; launcherMenuShortcut._toggleMenu(LauncherState.modeApps); }
             onSettingsRequested: root.openSettings()
             onInboxRequested: { notifCentreInstance.screen = modelData; notifCentreInstance.open(); }
         }
@@ -1408,7 +1414,7 @@ ShellRoot {
             taskbar: BarStyle.windows
             idleHidden: root.barVisibilityState === "hidden-idle"
             popoutOpen: taskbar && root.taskbarPopoutOpen
-            calendarOpen: taskbar && root.calendarScreen === modelData
+            calendarOpen: root.calendarScreen === modelData
             onDismissRequested: root.dismissPopouts()
             onCalendarRequested: {
                 root.dismissPopouts("calendar");

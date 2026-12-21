@@ -154,3 +154,6 @@ ProgramCabinet 1.0 ProgramCabinet.qml
 CabinetSurface 1.0 CabinetSurface.qml
 TaskbarDismissArea 1.0 TaskbarDismissArea.qml
 PaperBar 1.0 PaperBar.qml
+DockImage 1.0 DockImage.qml
+MacMenu 1.0 MacMenu.qml
+MacMenuItem 1.0 MacMenuItem.qml

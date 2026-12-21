@@ -14,6 +14,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 
 ## Local Contracts
 
+- Keep the macOS title bar colors and sidebar icon colors in `Colours.qml`. Other desktop styles keep their own palettes and navigation.
 - Use shared theme tokens and native themed controls for overlays, tooltips, fonts, and motion. Scope output state to the monitor that owns the surface.
 - Keep fixed artwork, compositing and cursor preview colors in `Colours.qml` or the owning sprite palette. Check references and literal colors with `colour-lint`.
 - Preserve launch lifetime independently of the dismissible UI. Use `AppLaunch` or `Quickshell.execDetached` as appropriate for commands that must survive dismissal.

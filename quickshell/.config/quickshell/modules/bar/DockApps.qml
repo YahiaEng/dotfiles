@@ -12,6 +12,13 @@ Singleton {
                 ["codium", "code"], ["spotify", "vlc"]].map(options => options.find(id => entries.some(e => e.id === id))).filter(Boolean);
     }
     readonly property var pins: Array.from(new Set(favorites.concat(suggestions.filter(id => !hiddenApps.includes(id)))))
+    function artwork(key) {
+        switch (key) {
+        case "dev.noctalia.luciole": return "files";
+        case "foot": case "kitty": return "terminal";
+        default: return "";
+        }
+    }
     function pin(key) {
         if (pins.includes(key)) {
             if (suggestions.includes(key)) Prefs.setValue("bar.hiddenDockApps", hiddenApps.concat(key));

@@ -166,6 +166,11 @@ theme_engine_render_palette() {
         fi
     else
         local palette="$PALETTES_DIR/$name.json"
+        # Keep the existing wallpaper collection and saved palette selection.
+        local plan="${ATLAS_APPEARANCE_PLAN:-$HOME/.local/state/theme/appearance.json}"
+        if [[ "$name" == catppuccin-latte && -r "$plan" ]] && jq -e '.desktop == "macos"' "$plan" >/dev/null; then
+            palette="$LIB_DIR/macos-light.json"
+        fi
 
         # ROLE-01: static presets carry 24 hand-authored colour keys and have
         # no M3 tonal-surface ladder. matugen does NOT synthesize the missing
@@ -335,6 +340,11 @@ theme_engine_render_gtk_settings() {
     # matching the current stowed gtk-4.0/settings.ini).
     printf '[Settings]\ngtk-application-prefer-dark-theme=%s\ngtk-icon-theme-name=%s\ngtk-cursor-theme-name=%s\ngtk-cursor-theme-size=%s\ngtk-font-name=%s %s\n' \
         "$dark_theme_flag" "$icon_theme" "$cursor_theme" "$cursor_size" "$font_name" "$font_size" > "$out_dir/gtk-4.0-settings.ini"
+    if jq -e '.desktop == "macos"' "$out_dir/appearance.json" >/dev/null; then
+        for ini in "$out_dir"/gtk-{3,4}.0-settings.ini; do
+            printf 'gtk-decoration-layout=close,minimize,maximize:\n' >> "$ini"
+        done
+    fi
     local sound_profile
     if [[ -n "${ATLAS_APPEARANCE_PLAN:-}" ]]; then
         sound_profile=$(jq -r .sound "$ATLAS_APPEARANCE_PLAN") || return 1

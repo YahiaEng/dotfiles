@@ -28,7 +28,7 @@ PageBase {
                     required property string modelData
                     readonly property int pageIdx: PageRegistry.indexOfSlug(modelData)
                     readonly property var destination: PageRegistry.pages[pageIdx]
-                    width: (parent.width - (parent.columns - 1) * parent.spacing) / parent.columns
+                    width: (links.width - (links.columns - 1) * links.spacing) / links.columns
                     implicitHeight: links.compact ? 40 : 53
                     text: destination.label
                     Accessible.description: destination.description

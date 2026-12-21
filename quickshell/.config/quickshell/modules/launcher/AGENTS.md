@@ -11,6 +11,7 @@ Own Atlas app search, the main menu, and its picker modes.
 
 ## Local Contracts
 
+- The macOS application search uses centered Spotlight geometry and the Dock artwork. Preserve keyboard navigation and the shared query and result model.
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
 - Commands that outlive the launcher use the shared detached launch path. Theme and wallpaper selections use the shared theme application paths.
 - Use cached thumbnails for gallery side cards. Load the detailed still only for the settled selection and fall back to the original if thumbnail generation fails.

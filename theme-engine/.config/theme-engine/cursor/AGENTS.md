@@ -10,6 +10,7 @@ Own shared cursor artwork and its renderer inputs.
 
 ## Local Contracts
 
+- Use a black arrow with a light edge, white hand and multicolor busy wheel for macOS. Keep directional tilt and the shared pointer hotspots.
 - Keep named cursor states, hotspots, scales, and appearance preferences consistent between the artwork and compositor renderers.
 
 ## Work Guidance

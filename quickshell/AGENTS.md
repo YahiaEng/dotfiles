@@ -12,6 +12,7 @@ Own the Atlas Shell surfaces and shared session-facing UI.
 
 ## Local Contracts
 
+- Use original vector artwork in `.config/quickshell/assets/macos/` for the macOS desktop. Keep its theme picker previews in sync with the live Dock, Spotlight and Control Center. The macOS system cues use original synthesis.
 - `quickshell.service` is the normal runtime. Check the current reload in `~/.cache/quickshell.log` for `Configuration Loaded` before reviewing behavior.
 - The desktop notification name activates the same Quickshell unit when a Wayland session is available.
 - Mark Codex completions with the boolean `x-atlas-codex-completion` hint and keep prompts and replies out of alerts. Preserve an existing explicit Codex `notify` command.

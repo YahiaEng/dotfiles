@@ -265,6 +265,44 @@ scale trough highlight, progressbar progress {
     background-color: %(primary)s;
 }
 """ % colors
+    if app.get("desktop") == "macos":
+        controls += """
+headerbar {
+    background-image: none;
+    background-color: %(surfaceContainerLow)s;
+    box-shadow: inset 0 -1px alpha(%(onSurface)s, 0.10);
+}
+.navigation-sidebar, placessidebar, .sidebar {
+    background-color: %(surfaceContainerHigh)s;
+}
+.navigation-sidebar row, placessidebar row, entry, headerbar button {
+    border-radius: 9px;
+}
+headerbar button.titlebutton, windowcontrols button {
+    padding: 0;
+    margin: 0 4px;
+    min-width: 14px;
+    min-height: 14px;
+    border: none;
+    border-radius: 100%%;
+    background-image: none;
+    box-shadow: inset 0 0 0 1px rgba(0,0,0,0.10);
+}
+headerbar button.titlebutton.close, windowcontrols button.close { background-color: #ff605c; }
+headerbar button.titlebutton.minimize, windowcontrols button.minimize { background-color: #ffbd44; }
+headerbar button.titlebutton.maximize, windowcontrols button.maximize { background-color: #28c840; }
+headerbar button.titlebutton image, windowcontrols button image {
+    opacity: 0;
+    padding: 0;
+    margin: 0;
+    min-width: 14px;
+    min-height: 14px;
+}
+headerbar button.titlebutton:hover image, windowcontrols button:hover image {
+    opacity: 0.8;
+    color: #202124;
+}
+""" % colors
     if app.get("desktop") in ("home-computer", "paper"):
         controls += """
 button, entry, popover > contents, headerbar, menu, tooltip, notebook > header tab, scale slider {

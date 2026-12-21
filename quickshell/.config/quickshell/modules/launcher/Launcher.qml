@@ -558,7 +558,7 @@ PanelWindow {
             ? Math.min(LauncherState.mode === LauncherState.modeMenu || LauncherState.mode === LauncherState.modeApps
                 ? 640 : 500, launcherWindow.width - 24)
             : Math.min(launcherWindow.width - 24, BarStyle.bottomBar && LauncherState.mode === LauncherState.modeApps
-            ? (BarStyle.mac ? 760 : 620) : Design.launcherPanelWidth)
+            ? (BarStyle.mac ? 690 : 620) : Design.launcherPanelWidth)
         height: launcherWindow.questAttached && launcherWindow.height > 0
             ? Math.min(launcherWindow.height, contentColumn.implicitHeight + 32) : contentColumn.implicitHeight + 32
         anchors.horizontalCenter: parent.horizontalCenter
@@ -704,7 +704,7 @@ PanelWindow {
             },
             Scale {
                 origin.x: panel.width / 2
-                origin.y: launcherWindow.fromBottom ? panel.height : 0
+                origin.y: panel.spotlight ? panel.height / 2 : launcherWindow.fromBottom ? panel.height : 0
                 xScale: panel.scrollEnabled || launcherWindow.wallpaperGallery ? 1 : Motion.panelScale(panel.displayedProgress)
                 yScale: xScale
             }
@@ -747,13 +747,14 @@ PanelWindow {
             anchors.fill: parent
             visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper
                 && !launcherWindow.wallpaperGallery && (launcherWindow.themeBrowser || !BarStyle.styled)
-            topLeftRadius: launcherWindow.themeBrowser ? Design.popoutCornerRadius : launcherWindow.pacmanTopRadius
+            topLeftRadius: panel.spotlight ? 26 : launcherWindow.themeBrowser ? Design.popoutCornerRadius : launcherWindow.pacmanTopRadius
             topRightRadius: topLeftRadius
-            bottomLeftRadius: launcherWindow.themeBrowser ? Design.popoutCornerRadius : launcherWindow.pacmanBottomRadius
+            bottomLeftRadius: panel.spotlight ? 26 : launcherWindow.themeBrowser ? Design.popoutCornerRadius : launcherWindow.pacmanBottomRadius
             bottomRightRadius: bottomLeftRadius
             border.width: BarStyle.bottomBar || launcherWindow.themeBrowser ? 1 : 0
             border.color: Qt.alpha(Colours.onSurface, 0.22)
-            color: launcherWindow.themeBrowser ? Colours.surface : BarRoles.popoutFill
+            color: panel.spotlight ? Qt.alpha(Colours.surface, 0.92) : launcherWindow.themeBrowser ? Colours.surface : BarRoles.popoutFill
+            GlassRim { anchors.fill: parent; visible: panel.spotlight; cornerRadius: 26 }
         }
 
         // Keep the gradient rim clear of the Pacman flares.
@@ -919,6 +920,14 @@ PanelWindow {
                 clip: true
                 height: launcherWindow.wallpaperGallery && !launcherWindow.wallpaperSearch && !searchField.text ? 0 : Math.max(searchField.implicitHeight, sortToggle.height)
 
+                ShellText {
+                    visible: panel.spotlight
+                    symbol: "search"
+                    color: Colours.onSurfaceVariant
+                    font.pixelSize: 30
+                    anchors.verticalCenter: parent.verticalCenter
+                    x: 3
+                }
                 AtlasTextField {
                     id: searchField
                     anchors.left: parent.left
@@ -933,12 +942,13 @@ PanelWindow {
                         : LauncherState.mode === "wallpaper" ? "Search wallpapers…"
                         : LauncherState.mode === "theme" ? "Search desktop themes…" : LauncherState.mode === "palette" ? "Search color palettes…" : BarStyle.mac ? "Spotlight Search" : AppearanceStyle.pixel && LauncherState.mode === LauncherState.modeMenu ? "Search applications…" : "Search..."
                     color: Colours.onSurface
-                    font.pixelSize: 18
+                    font.pixelSize: panel.spotlight ? 23 : 18
+                    leftPadding: panel.spotlight ? 41 : 8
                     selectByMouse: true
                     background: Rectangle {
                         radius: AppearanceStyle.controlRadius(10)
-                        color: AppearanceStyle.pixel ? AppearanceStyle.questWell : Colours.surfaceVariant
-                        border.width: 1
+                        color: panel.spotlight ? "transparent" : AppearanceStyle.pixel ? AppearanceStyle.questWell : Colours.surfaceVariant
+                        border.width: panel.spotlight ? 0 : 1
                         border.color: AppearanceStyle.pixel
                             ? (searchField.activeFocus ? AppearanceStyle.questBronze : AppearanceStyle.questSeam) : Colours.outline
                     }
@@ -1344,7 +1354,7 @@ PanelWindow {
                         height: 48
                         radius: AppearanceStyle.controlRadius(8)
                         readonly property bool paperSelected: AppearanceStyle.paper && resultsList.currentIndex === resultDelegate.index
-                        color: paperSelected ? Colours.primaryContainer
+                        color: paperSelected || (panel.spotlight && resultsList.currentIndex === resultDelegate.index) ? Colours.primaryContainer
                             : resultsList.currentIndex === resultDelegate.index ? Colours.surfaceVariant : "transparent"
                         Rectangle {
                             visible: AppearanceStyle.paper
@@ -1376,10 +1386,11 @@ PanelWindow {
                             anchors.left: parent.left
                             anchors.leftMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
-                            width: Design.iconSizeMd
-                            height: Design.iconSizeMd
+                            width: panel.spotlight ? 32 : Design.iconSizeMd
+                            height: width
 
-                            readonly property string _iconSrc: launcherWindow.resolveAppIconSource(resultDelegate.modelData.icon || "")
+                            readonly property string artwork: panel.spotlight ? DockApps.artwork(resultDelegate.modelData.id) : ""
+                            readonly property string _iconSrc: artwork ? Qt.resolvedUrl("../../assets/macos/" + artwork + ".svg") : launcherWindow.resolveAppIconSource(resultDelegate.modelData.icon || "")
 
                             HomeIcon {
                                 anchors.fill: parent

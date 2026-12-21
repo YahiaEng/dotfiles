@@ -51,7 +51,8 @@ def arrow(accent, style):
     if style == "windows":
         return outline("M4 3 L24 18 H15 L20 27 L16 29 L11 20 L5 25 Z", LIGHT) + f'<path d="M7 9 L17 17 H8 Z" fill="{accent}"/>'
     if style == "macos":
-        return outline("M4 3 Q13 10 23 20 L15 20 L18 27 L15 29 L11 21 L5 25 Z", INK) + f'<path d="M8 10 L17 17" stroke="{accent}" stroke-width="1.6"/>'
+        return ('<path d="M4 3V26L10 20L14 29L18 27L14 18H23Z" '
+                'fill="#101012" stroke="#ffffff" stroke-width="1.65" stroke-linejoin="round"/>')
     if style == "home-computer":
         return outline("M4 3 H9 L26 20 H17 L21 26 L17 30 L11 22 L5 27 Z", accent) + (
             f'<path d="M5 5 H9 L24 20 H16 M6 6 V24 L11 19" fill="none" stroke="{LIGHT}" stroke-width="1.5"/>'
@@ -85,7 +86,12 @@ def rotor(accent, frame, style):
     elif style == "windows":
         segment = "M14 4 H18 V10 H14 Z"
     elif style == "macos":
-        segment = "M16 4 Q19 4 19 7 T16 10 Q13 10 13 7 T16 4 Z"
+        colors = ("#ff4357", "#ff9327", "#ffdc38", "#38cf75", "#1cbced", "#4877fa", "#9852ee", "#f349b0")
+        blades = "".join(f'<path transform="rotate({i * 45} 16 16)" fill="{color}" '
+                         'd="M16 16Q10 10 16 4A12 12 0 0 1 24.5 7.5Q16 9 16 16"/>'
+                         for i, color in enumerate(colors))
+        return (f'<g transform="rotate({frame * 120} 16 16)">{blades}</g>'
+                '<circle cx="16" cy="16" r="12" fill="none" stroke="#ffffff" stroke-width="1"/>')
     else:
         segment = "M15 4 L21 8 L16 12 L11 9 Z"
     return "".join(f'<g transform="rotate({i*120} 16 16)">' + outline(segment, accent if i == frame else INK) + "</g>" for i in range(3))
@@ -121,7 +127,7 @@ def hand(name, accent, frame, style):
     if style == "windows":
         return outline(body, LIGHT) + f'<path d="M12 20 H23 V23 H12 Z" fill="{highlight}"/>'
     if style == "macos":
-        return outline(body, INK) + f'<path d="M12 21 Q17 16 24 19" fill="none" stroke="{highlight}" stroke-width="1.5"/>'
+        return f'<path d="{body}" fill="#ffffff" stroke="#161619" stroke-linejoin="round" stroke-width="1.65"/>'
     return outline(body, INK) + f'<path d="M11 18 L24 16 L20 25 L15 25 Z" fill="{highlight}"/>'
 
 def svg(name, frame, accent, style="facet"):

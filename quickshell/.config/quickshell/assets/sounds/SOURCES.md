@@ -14,7 +14,7 @@ Pixel Quest, Windows, macOS, Home Computer, and Paper are original Atlas packs. 
 | --- | --- |
 | Pixel Quest | Handheld chiptune pulses, pitch bends, and a soft two-note triangle-wave notification |
 | Windows | Layered synth bells, chord accents, and smooth rising or falling transitions |
-| macOS | Rounded mallets, small glass resonances, and airy transitions |
+| macOS | Original stereo synthesis with damped mallet tones, detuned glass overtones and a two-note notification |
 | Home Computer | PC speaker-style tones, electric sweeps, and key clacks |
 | Paper | Page brushes, pencil ticks, soft thuds, and felt mallets |
 

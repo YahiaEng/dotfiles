@@ -72,7 +72,7 @@ Item {
     // sits beside the title without a second anchored block (which would
     // need its own contentInset math to stay aligned with the rows below).
     readonly property var page: PageRegistry.pages[sState.currentPageIdx]
-    readonly property bool showWallpaper: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper && wallpaper.status === Image.Ready
+    readonly property bool showWallpaper: !AppearanceStyle.mac && !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper && wallpaper.status === Image.Ready
     Rectangle {
         id: banner
         anchors { top: parent.top; left: parent.left; right: parent.right }

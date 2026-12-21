@@ -26,9 +26,10 @@ PanelWindow {
         anchors.top: BarStyle.mac ? parent.top : undefined
         anchors.bottom: BarStyle.windows ? parent.bottom : undefined
         anchors.margins: 8
-        radius: BarStyle.mac ? 20 : 10
-        color: Qt.alpha(Colours.surfaceContainerHigh, BarStyle.mac ? 0.94 : 0.99)
-        border.color: Colours.outlineVariant
+        radius: BarStyle.mac ? 26 : 10
+        color: Qt.alpha(Colours.surfaceContainerHigh, BarStyle.mac ? 0.88 : 0.99)
+        border.color: BarStyle.mac ? Qt.alpha(Colours.onSurface, 0.19) : Colours.outlineVariant
+        GlassRim { anchors.fill: parent; visible: BarStyle.mac; cornerRadius: parent.radius }
         MouseArea { anchors.fill: parent }
         ColumnLayout {
             id: contents
@@ -53,12 +54,12 @@ PanelWindow {
                     AtlasButton {
                         required property var modelData
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 46
+                        Layout.preferredHeight: BarStyle.mac ? 58 : 46
                         id: control
                         text: modelData.title
                         background: Rectangle {
-                            radius: BarStyle.mac ? 13 : 7
-                            color: control.hovered || control.down ? Colours.primaryContainer : Colours.surfaceContainerHighest
+                            radius: BarStyle.mac ? 19 : 7
+                            color: control.hovered || control.down ? Colours.primaryContainer : BarStyle.mac ? Qt.alpha(Colours.surface, 0.82) : Colours.surfaceContainerHighest
                             border.width: control.visualFocus ? 2 : 1
                             border.color: control.visualFocus ? Colours.primary : Qt.alpha(Colours.onSurface, 0.15)
                         }
@@ -101,9 +102,9 @@ PanelWindow {
                         x: volume.leftPadding
                         y: (volume.height - height) / 2
                         width: volume.availableWidth
-                        height: 4
-                        radius: 2
-                        color: Colours.outlineVariant
+                        height: BarStyle.mac ? 24 : 4
+                        radius: BarStyle.mac ? 12 : 2
+                        color: BarStyle.mac ? Qt.alpha(Colours.onSurface, 0.19) : Colours.outlineVariant
                         Rectangle {
                             width: parent.width * volume.visualPosition
                             height: parent.height
@@ -114,10 +115,10 @@ PanelWindow {
                     handle: Rectangle {
                         x: volume.leftPadding + volume.visualPosition * (volume.availableWidth - width)
                         y: (volume.height - height) / 2
-                        width: BarStyle.mac ? 16 : 12
-                        height: 16
-                        radius: BarStyle.mac ? 8 : 3
-                        color: Colours.primary
+                        width: BarStyle.mac ? 20 : 12
+                        height: BarStyle.mac ? 20 : 16
+                        radius: BarStyle.mac ? 10 : 3
+                        color: BarStyle.mac ? Colours.highlightWhite : Colours.primary
                         border.width: volume.visualFocus ? 2 : 0
                         border.color: Colours.onPrimary
                     }

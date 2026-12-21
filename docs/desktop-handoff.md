@@ -8,6 +8,13 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 21 macOS desktop
+
+- The [macOS 27 Golden Gate reference](https://www.apple.com/os/macos/) informed the Atlas desktop. `modules/bar/` provides the Dock, menu bar and Control Center. Spotlight, Settings, the eleven original cues, cursor artwork, motion and Luciole file colors and gradients share the macOS selection. The default light surface is `#e1e5eb` with `#1b2028` text.
+- Applied with `theme-apply --desktop macos` on Arch WSL2, Weaselway, Hyprland 0.57.2, Virtual-1 at 1920×1200, 60 Hz, scale 1. Inspected live menu and Dock captures, a hover frame sequence, Spotlight, Control Center, Calendar, Luciole Home, Downloads and Trash, and Super+comma → Input → Cursor. Tested Settings dismissal with its red control.
+- Passed theme parity (2,241), isolated publication, GTK stylesheet parsing, sound comparisons (550), file icon and cursor format tests, both bar geometry suites, Settings index, color and motion lint, keybind and Quickshell checks.
+- Linux clients own their window chrome and exported actions. Luciole retains its own toolbar and tabs. Apple sound recordings and the macOS compositor are outside this implementation. Native hardware, other display scales, minimize and zoom, and application-specific exported menus still need live review.
+
 ## December 21 WSL2 playback
 
 The Windows viewer played through Realtek speakers while the Sony WF-1000XM5 was the default. Native Windows playback also failed with AUDCLNT_E_ENDPOINT_CREATE_FAILED. The user confirmed recovery. The viewer built by `wsl/install-touch` now selects the current WinMM endpoint and bounds retries. A Windows silent playback harness passed simulated device failures, switching and resume. A fresh physical Bluetooth cycle with the final build remains unverified.

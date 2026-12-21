@@ -206,7 +206,7 @@ Scope {
             // The colour ROLE stays Colours.surface (the operator asked
             // for frost, not a different colour) — only the alpha channel
             // changes, via win.panelSurfaceOpacity above.
-            color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
+            color: Qt.rgba(win.surfaceBase.r, win.surfaceBase.g, win.surfaceBase.b, AppearanceStyle.mac ? 1 : glass.active ? (Compositor.nativeWindowLens ? 0.60 : 0.32) : win.panelSurfaceOpacity)
 
             AtlasWindowGlass { id: glass; anchors.fill: parent; visible: !AppearanceStyle.pixel }
 
@@ -259,6 +259,8 @@ Scope {
 
         Rectangle {
             id: desktopHeader
+            readonly property var settingsWindow: AppearanceStyle.mac ? ToplevelManager.toplevels.values.find(
+                window => window.appId === "org.quickshell" && window.title === win.title) : null
             visible: AppearanceStyle.windows || AppearanceStyle.mac
             anchors { top: parent.top; left: parent.left; right: parent.right }
             height: 46
@@ -269,7 +271,13 @@ Scope {
                 color: Colours.outlineVariant
             }
             ShellText {
-                anchors { left: parent.left; leftMargin: 16; right: close.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                anchors {
+                    left: parent.left; leftMargin: AppearanceStyle.mac ? 84 : 16
+                    right: AppearanceStyle.mac ? parent.right : close.left
+                    rightMargin: AppearanceStyle.mac ? 84 : 8
+                    verticalCenter: parent.verticalCenter
+                }
+                horizontalAlignment: AppearanceStyle.mac ? Text.AlignHCenter : Text.AlignLeft
                 text: AppearanceStyle.mac ? "System Settings" : "Settings"
                 fontRole: "heading"
                 font.weight: Font.DemiBold
@@ -277,8 +285,51 @@ Scope {
                 elide: Text.ElideRight
                 color: Colours.onSurface
             }
+            Row {
+                visible: AppearanceStyle.mac
+                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                Repeater {
+                    model: AppearanceStyle.mac ? [
+                        ["Close", "close", Colours.macClose],
+                        ["Minimize", "remove", Colours.macMinimize],
+                        ["Zoom", "open_in_full", Colours.macZoom]
+                    ] : []
+                    AtlasButton {
+                        id: light
+                        required property var modelData
+                        required property int index
+                        width: 22; height: 28
+                        padding: 0
+                        enabled: index === 0 || !!desktopHeader.settingsWindow
+                        Accessible.name: modelData[0] + " Settings"
+                        background: Item {
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: 13; height: 13; radius: 7
+                                color: light.enabled ? light.modelData[2] : Colours.outline
+                                border.color: Qt.alpha(Colours.shadeBlack, 0.12)
+                            }
+                        }
+                        contentItem: ShellText {
+                            visible: light.hovered || light.visualFocus
+                            symbol: light.modelData[1]
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            font.pixelSize: 11
+                            color: Colours.shadeBlack
+                        }
+                        onClicked: {
+                            const window = desktopHeader.settingsWindow;
+                            if (index === 0) win._beginDismiss();
+                            else if (window && index === 1) window.minimized = true;
+                            else if (window) window.maximized = !window.maximized;
+                        }
+                    }
+                }
+            }
             AtlasButton {
                 id: close
+                visible: !AppearanceStyle.mac
                 anchors { verticalCenter: parent.verticalCenter; right: parent.right; rightMargin: 10 }
                 width: 32
                 height: 28
