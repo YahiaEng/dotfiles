@@ -8,6 +8,14 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 21 WSL2 verification
+
+Checked the December 16 changes through `4f7bac86` on Atlas Hyprland and Weaselway, Virtual-1 at 1920×1200 and scale 1. All 151 install plan entries were present after installing Spicetify 2.46.7 and restowing Spotify. The [Spotify test](../verify/spotify-test.py) passed. The desktop entry launched the private Wayland client with matching Atlas Glass CSS. Inspected the rendered library and home panels.
+
+Super → Apps displayed All Apps, Custom app and YouTube. The [website app helper](../hypr/.config/hypr/scripts/atlas-web-app) opened a floating form and rendered a local HTTP page from a disposable registry. All four registry tests passed.
+
+Mango was absent. A temporary copy of the [notification pipeline](../verify/notification-pipeline-test.sh) used nested Hyprland and a private bus. Both runs passed all six themes, idle resume, replacement after expiry, inbox and suppression checks. The nested compositor reported signal 11 on exit, also reproduced with an empty Lua session without Quickshell. The live desktop continued with zero Quickshell or Weaselway restarts.
+
 ## December 16 notification delivery
 
 Five of the last ten Codex completions arrived during idle bar hiding, with more than the configured 10 seconds before activity resumed. This explains a way to miss a popup without losing its inbox record. The prior log did not record individual popup decisions. The Codex hook now marks completions so `NotifCard.qml` pauses expiry while idle or in the screensaver. `NotifServer.qml` logs suppression reasons without message content. Changed replacement messages also get a new popup after expiry, retaining one history entry.
@@ -18,11 +26,11 @@ In isolated Hyprland with Pixel Quest, two tiled terminals, 1280×720 and 100% s
 
 The shared install plan includes Spotify and `spicetify-cli`. The [Spotify launcher](../spotify/AGENTS.md) applies Atlas Glass on first launch and rebuilds from new package archives. On native Hyprland at 2560×1440 and 100%, launching `spotify.desktop` through Atlas opened Spotify 1.3.12.2781 on Wayland with Spicetify 2.46.7. Inspected translucent panels, library, recommendation cards and playback controls. The final launch preserved the separate Marketplace backup. Capture at `~/.cache/atlas-live-review/spotify/live.png`.
 
-The disposable Spotify test exercised the installed CLI, first launch preparation without preferences, cache reuse, simulated archive replacement and an injected failure. Hyprland reported no configuration errors. Mango, Niri and Umbriel passed configuration and session layout checks. Live WSL and optional compositor appearance, a full fresh OS install and future upstream compatibility remain unverified.
+The disposable Spotify test exercised the installed CLI, first launch preparation without preferences, cache reuse, simulated archive replacement and an injected failure. Hyprland reported no configuration errors. Mango, Niri and Umbriel passed configuration and session layout checks. Optional compositor appearance, a full fresh OS install and future upstream compatibility remain unverified.
 
 ## December 16 website apps
 
-Tapping Super and choosing Apps opens the shared `MenuTree.qml` list. In isolated Hyprland with Pixel Quest at 1280×720 and 100%, All Apps opened the installed launcher. Custom app opened a centered floating form, rejected a file URL, and saved a corrected local HTTP address. After a Quickshell restart, Atlas Test, YouTube and zebra appeared in order. `hypr/.config/hypr/scripts/atlas-web-app` opened the local page and YouTube in separate WebKitGTK windows. Captures are in `~/.cache/atlas-live-review/web-apps/hyprland/`. The four registry tests, Hyprland shortcut suite and 62 Quickshell doctor checks passed. WSL, sign-in and video playback remain untested.
+Tapping Super and choosing Apps opens the shared `MenuTree.qml` list. In isolated Hyprland with Pixel Quest at 1280×720 and 100%, All Apps opened the installed launcher. Custom app opened a centered floating form, rejected a file URL, and saved a corrected local HTTP address. After a Quickshell restart, Atlas Test, YouTube and zebra appeared in order. `hypr/.config/hypr/scripts/atlas-web-app` opened the local page and YouTube in separate WebKitGTK windows. Captures are in `~/.cache/atlas-live-review/web-apps/hyprland/`. The four registry tests, Hyprland shortcut suite and 62 Quickshell doctor checks passed. Sign-in and video playback remain untested.
 
 ## December 15 Atlas performance on WSL2
 
