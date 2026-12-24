@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $(systemd-detect-virt) != wsl ]]; then
+    echo 'The Codex clipboard adapter is for WSL only.' >&2
+    exit 1
+fi
+
+# Codex resolves the helper in trusted system directories, ignoring user PATH.
+adapter=/usr/local/libexec/atlas-codex-clipboard
+entry=/usr/local/bin/powershell.exe
+if [[ -e $entry || -L $entry ]]; then
+    if [[ $(readlink "$entry" || true) != "$adapter" ]]; then
+        echo "Keeping existing $entry. Skipping the Codex clipboard adapter." >&2
+        exit 0
+    fi
+elif [[ -x /usr/bin/powershell.exe ]]; then
+    echo 'Keeping existing /usr/bin/powershell.exe. Skipping the Codex clipboard adapter.' >&2
+    exit 0
+fi
+
+sudo install -Dm755 "$(dirname -- "$0")/codex-clipboard" "$adapter"
+if [[ ! -L $entry ]]; then
+    sudo ln -sT "$adapter" "$entry"
+fi

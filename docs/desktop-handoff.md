@@ -8,6 +8,12 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 24 Codex clipboard on WSL
+
+- Codex CLI 0.180.0 uses Windows writers first on WSL. Full WSL setup runs `wsl/install-codex-clipboard`. Its Linux PowerShell adapter sends the exact Codex text-copy request to `wl-copy` so Weaselway can share the regular Linux clipboard.
+- On the live Arch WSL2 Hyprland session, sent terminal mouse events to select a marker in a fresh Codex PTY. Confirmed the marker in `wl-paste`, cliphist and Windows `Get-Clipboard`. Restored the previous clipboard text on both sides and removed the marker from history.
+- Repeated the drag on isolated headless Sway. Verified **Ctrl+V** in a fresh Foot window, cliphist capture and unchanged primary selection. Tested Unicode and multiline input with isolated helper fixtures, including WSLg, missing displays and unrelated caller and command fallback. Checked real PowerShell passthrough, repeat installation, shell syntax and the WSL plan. Physical input and Windows image paste remain unverified.
+
 ## December 21 macOS controls and Dock response
 
 - On Arch WSL2 with Weaselway, Hyprland 0.57.2 and Virtual-1 at 1920×1200, 60 Hz and scale 1, verified the menu bar reserves 36 px with 15 px labels. The visible Dock reserves 88 px including its margin. Settings → Bar → Auto-hide bottom bar remains optional.

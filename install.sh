@@ -1391,6 +1391,7 @@ verify_packages() {
 
 section_wsl() {
     sudo install -Dm755 "$REPO_DIR/wsl/custom-weaselway-session" /usr/local/bin/custom-weaselway-session
+    "$REPO_DIR/wsl/install-codex-clipboard"
     "$REPO_DIR/wsl/install-steam-launcher"
     "$REPO_DIR/wsl/launch-desktop" --install-shortcuts
 }
@@ -1422,7 +1423,7 @@ if "$PLAN_ONLY"; then
                 echo "Weaselway: provision the stack for the running WSL2 kernel."
             fi
             if ! "$GAMING_ONLY"; then
-                echo "WSL setup: install the Hyprland session command and Windows shortcuts."
+                echo "WSL setup: install the Hyprland session command, Codex clipboard adapter and Windows shortcuts."
             fi
             echo "WSL gaming: install the Steam launcher for Weaselway."
         fi

@@ -1,0 +1,18 @@
+#!/bin/bash
+# Codex looks for an installed Linux powershell.exe before trying clip.exe.
+# Match only its UTF-8 text writer. Image paste and other PowerShell commands
+# must still reach Windows with their original arguments and standard input.
+writer='[Console]::InputEncoding = [System.Text.Encoding]::UTF8; $ErrorActionPreference = '\''Stop'\''; $text = [Console]::In.ReadToEnd(); Set-Clipboard -Value $text'
+if [[ $# == 3 && $1 == -NoProfile && $2 == -Command && $3 == "$writer" &&
+      -n $WAYLAND_DISPLAY && -x /usr/bin/wl-copy && $(<"/proc/$PPID/comm") == codex ]]; then
+    socket=$WAYLAND_DISPLAY
+    if [[ $socket != /* ]]; then
+        socket=$XDG_RUNTIME_DIR/$socket
+    fi
+    # A terminal-only WSL shell can inherit the Windows WSLg display.
+    if [[ -S $socket && ! $socket -ef /mnt/wslg/runtime-dir/wayland-0 ]]; then
+        exec /usr/bin/wl-copy --type 'text/plain;charset=utf-8'
+    fi
+fi
+
+exec /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe "$@"
