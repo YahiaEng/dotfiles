@@ -1,0 +1,52 @@
+"""Check scheduling and sample Weaselway playback timing without recording audio."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+
+def check_realtime(service):
+    pid = subprocess.check_output(
+        ["systemctl", "--user", "show", service, "-p", "MainPID", "--value"],
+        text=True, timeout=5,
+    ).strip()
+    threads = [int(path.parent.name) for path in Path(f"/proc/{pid}/task").glob("*/comm")
+               if path.read_text().startswith("data-loop.")]
+    if not threads:
+        raise SystemExit(f"{service} has no audio data loop")
+    for tid in threads:
+        # RTKit sets RESET_ON_FORK alongside the scheduling policy.
+        policy = os.sched_getscheduler(tid) & ~os.SCHED_RESET_ON_FORK
+        if policy not in (os.SCHED_FIFO, os.SCHED_RR):
+            raise SystemExit(f"{service} thread {tid} lacks real-time scheduling. Check RTKit.")
+        print(f"{service} thread {tid} real-time priority {os.sched_getparam(tid).sched_priority}")
+
+
+def check_stream(profile, name):
+    rows = [row for row in profile if row.get("name") == name]
+    if len(rows) < 2 or len({row["id"] for row in rows}) != 1:
+        raise SystemExit(f"Missing or reconnected {name}. Check the Windows viewer.")
+    xruns = rows[-1]["xrun_count"] - rows[0]["xrun_count"]
+    unfinished = sum(row["status"] != "finished" for row in rows)
+    elapsed = sorted((row["finish"] - row["signal"]) / 1e6 for row in rows
+                     if row["status"] == "finished")
+    if not elapsed:
+        raise SystemExit(f"No completed cycles on {name}")
+    p99 = elapsed[int(0.99 * (len(elapsed) - 1))]
+    print(f"{name} {len(rows)} cycles, p99 {p99:.3f} ms, {xruns} new xruns, {unfinished} unfinished")
+    return not (xruns or unfinished)
+
+
+if __name__ == "__main__":
+    for service in ("pipewire.service", "pipewire-pulse.service"):
+        check_realtime(service)
+    try:
+        profile = json.loads(subprocess.check_output(
+            ["pw-profiler", "-J", "-n", "1000"], timeout=35,
+        ))
+    except subprocess.TimeoutExpired:
+        raise SystemExit("No active audio clock. Connect the viewer and start playback.")
+    results = [check_stream(profile, stream)
+               for stream in ("weaselway_rdp_sink", "weaselway-rdp-audio-out")]
+    if not all(results):
+        raise SystemExit("Playback timing errors detected")

@@ -8,6 +8,15 @@ Inspect `git status --short` first and preserve existing edits. Treat the verifi
 
 After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
 
+## December 29 WSL responsiveness and audio
+
+- Arch WSL2, eight vCPUs, Hyprland 0.57.2, Weaselway Virtual-1, 1920×1200 at 60 Hz and scale 1. During lag the CPUs were 98% busy. Gradle used nearly six cores and GVFS metadata used one core and 969 MiB RSS. RTKit was missing. The sink and forwarding stream had accumulated 2 and 62 errors respectively.
+- Installed RTKit and reconnected Zen after restarting the user audio services. Both PipeWire data loops ran at real-time priority 20. The user confirmed clear playback. Sink and microphone levels remained at 45% and 100%. The current Gradle and Kotlin daemons were reniced to 7 without stopping the other Codex session or editing its project.
+- The WSL service drop-ins give Weaselway CPU weight 300, Quickshell weight 100 and GVFS metadata weight 10, a quarter-core quota and 128 MiB soft memory threshold. Verified live cgroup values after removing temporary overrides. Restarted only the metadata service within GVFS, confirmed a metadata write and read, and saw RSS settle near 7 MiB.
+- With eight CPU workers and Zen active, 750 measured cycles had no new xruns on the sink, forwarding stream or Zen. Forwarding p99 completion was 0.53 ms. A separate 5,600-cycle sample and `python verify/wsl-audio.py` also passed. Weaselway logged 293–297 frames per five seconds during the playback load test. Checked the full, core-only and gaming-only installer plans and user unit validity.
+- A subsequent Gradle burst produced two more forwarding errors and five Zen errors. Setting an explicit Quickshell weight enabled CPU scheduling between the browser, shell and terminal scopes. With 12 busy workers and a silent playback stream, the next 1,100 cycles had zero new errors and Weaselway sent 299–300 frames per five seconds.
+- Measurements end at the Linux audio bridge and frame sender. Repeating the same Gradle burst, long-session recurrence, a cold boot and Windows Bluetooth transport timing remain unverified.
+
 ## December 24 Codex clipboard on WSL
 
 - Codex CLI 0.180.0 uses Windows writers first on WSL. Full WSL setup runs `wsl/install-codex-clipboard`. Its Linux PowerShell adapter sends the exact Codex text-copy request to `wl-copy` so Weaselway can share the regular Linux clipboard.

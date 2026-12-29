@@ -822,6 +822,9 @@ fi
 if [[ "$PLATFORM" == native ]]; then
     GAMING_PKGS+=("${VIRTUALIZATION_PKGS[@]}")
     PACMAN_PKGS+=("${NATIVE_DESKTOP_PKGS[@]}")
+elif ! "$CORE_ONLY" && ! "$GAMING_ONLY"; then
+    # PipeWire requests real-time scheduling through the system D-Bus service.
+    PACMAN_PKGS+=(rtkit)
 fi
 PACMAN_PKGS+=("${GRAPHICS_PKGS[@]}" "${GAMING_PKGS[@]}" "${NATIVE_KERNEL_PKGS[@]}")
 if ! "$CORE_ONLY"; then
@@ -1391,6 +1394,12 @@ verify_packages() {
 
 section_wsl() {
     sudo install -Dm755 "$REPO_DIR/wsl/custom-weaselway-session" /usr/local/bin/custom-weaselway-session
+    local service
+    for service in gvfs-metadata quickshell weaselwayd; do
+        install -Dm644 "$REPO_DIR/wsl/$service-scheduling.conf" \
+            "${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/$service.service.d/40-atlas-scheduling.conf"
+    done
+    systemctl --user daemon-reload
     "$REPO_DIR/wsl/install-codex-clipboard"
     "$REPO_DIR/wsl/install-steam-launcher"
     "$REPO_DIR/wsl/launch-desktop" --install-shortcuts
@@ -1423,7 +1432,7 @@ if "$PLAN_ONLY"; then
                 echo "Weaselway: provision the stack for the running WSL2 kernel."
             fi
             if ! "$GAMING_ONLY"; then
-                echo "WSL setup: install the Hyprland session command, Codex clipboard adapter and Windows shortcuts."
+                echo "WSL setup: install RTKit, service scheduling, the Hyprland session command, Codex clipboard adapter and Windows shortcuts."
             fi
             echo "WSL gaming: install the Steam launcher for Weaselway."
         fi
