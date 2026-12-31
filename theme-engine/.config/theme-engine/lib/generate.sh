@@ -291,7 +291,7 @@ theme_engine_generate_preferences() {
     fi
     theme_engine_render_gtk_settings "$(cat "$output/mode")" "$tmp" || return 1
     theme_engine_render_font_files "$tmp" || return 1
-    python3 "$LIB_DIR/appearance.py" stage-editor-fonts "$output" || return 1
+    python3 "$LIB_DIR/appearance.py" stage-editor "$output" || return 1
     python3 "$LIB_DIR/foot-appearance.py" "$output" "$STATE_DIR" || return 1
     if [[ "$request" == --current ]]; then
         python3 "$LIB_DIR/luciole_theme.py" "$output" || return 1

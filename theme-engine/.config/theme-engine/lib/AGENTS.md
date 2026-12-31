@@ -7,6 +7,7 @@ Own the render pipeline, publication transaction, and application-specific adapt
 ## Ownership
 
 - `generate.sh` stages templates and appearance inputs. `publication.py` owns journal recovery and atomic publication. Terminal, font, motion, and application adapters own their rendered files.
+- `codium_theme.py` stages VSCodium from the rendered mode, shell palette, typography and final Kitty colors. Full and partial renders rebuild the same settings. `codium_settings.py` merges managed keys into the user's JSONC.
 - `luciole_theme.py` stages Luciole colors and the six file icon packs. `luciole_icon_art.py` contains the approved artwork and semantic marks. `luciole_platform_icons.py` draws the distinct Windows and macOS packs.
 
 ## Local Contracts

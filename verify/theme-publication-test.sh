@@ -20,11 +20,57 @@ folder="$XDG_DATA_HOME/icons/Atlas-Files-atlas/scalable/places/folder.svg"
 editor="$XDG_CONFIG_HOME/VSCodium/User/settings.json"
 chooser="$XDG_CONFIG_HOME/Kvantum/kvantum.kvconfig"
 mkdir -p "${editor%/*}" "${chooser%/*}" "$XDG_CONFIG_HOME/satty"
-printf '{\n  // Keep this comment\n  "editor.tabSize": 3,\n}\n' > "$editor"
+cat > "$editor" <<'JSON'
+{
+  // Keep this comment
+  "workbench.iconTheme": "local-icons",
+  "editor.tabSize": 3,
+  "editor.tokenColorCustomizations": {"textMateRules": [{"scope": "custom", "settings": {"fontStyle": "italic"}}]},
+  "editor.semanticTokenColorCustomizations": {"rules": {"function": {"bold": true}}},
+  "workbench.colorCustomizations": {"terminal.background": "#192326", "terminal.ansiBrightBlue": "#b1d2fc"},
+}
+JSON
+
+check_editor() {
+    PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$XDG_CONFIG_HOME/theme-engine/lib" python3 - "$state" "$editor" <<'PY'
+from pathlib import Path
+import sys
+
+from codium_settings import settings
+from starship_prompt import luminance
+from terminal_palette import ANSI_NAMES, resolved
+
+root, user = map(Path, sys.argv[1:])
+editor = settings(user)
+assert editor["workbench.iconTheme"] == "local-icons"
+assert editor["workbench.colorTheme"] == (root / "mode").read_text().strip().title() + " Modern"
+colors = editor["workbench.colorCustomizations"]
+assert colors == settings(root / "vscodium.json")["workbench.colorCustomizations"]
+assert colors["editor.background"] == settings(root / "palette.json")["background"]
+terminal = resolved(root)
+assert colors["terminal.background"] == terminal["background"]
+assert colors["terminalCursor.foreground"] == terminal["cursor"]
+for slot in range(16):
+    name = ("Bright" if slot >= 8 else "") + ANSI_NAMES[slot % 8]
+    assert colors["terminal.ansi" + name] == terminal[f"color{slot}"]
+tokens = editor["editor.tokenColorCustomizations"]
+assert tokens.pop("textMateRules")[0]["settings"] == {"fontStyle": "italic"}
+rules = editor["editor.semanticTokenColorCustomizations"]["rules"]
+assert rules["function"] == {"foreground": tokens["functions"], "bold": True}
+assert rules["method"]["foreground"] == tokens["functions"]
+for fg in tokens.values():
+    for bg in ("editor.background", "editor.lineHighlightBackground", "editor.selectionBackground"):
+        low, high = sorted((luminance(fg), luminance(colors[bg])))
+        assert (high + .05) / (low + .05) >= 4.5, (fg, bg)
+PY
+}
 printf '[General]\ntheme=LocalTheme\n' > "$chooser"
 printf 'user customization\n' > "$XDG_CONFIG_HOME/satty/config.toml"
 
 "$apply" catppuccin
+check_editor
+# Reapply must repair an older editor output without a palette switch.
+printf '{}\n' > "$state/vscodium.json"
 rg -qx '"use_git_executable" = true' "$state/starship-prompt.toml"
 # Refreshing the active appearance repairs missing file-icon artwork.
 original_icon=$(sha256sum "$folder")
@@ -32,6 +78,7 @@ rm "$folder"
 old_workgroup="${folder%/*}/network-workgroup.svg"
 printf '<svg><path d="M4 9l6-4m-6 5 6 4M4 9a2 2"/></svg>\n' > "$old_workgroup"
 "$apply" --current
+check_editor
 [[ $(sha256sum "$folder") == "$original_icon" ]]
 test ! -e "$old_workgroup"
 # Luciole reads the live icon-theme setting even when palette and fonts are shared.
@@ -195,6 +242,7 @@ grep -Fq '"editor.tabSize": 3,' "$editor"
 test "$(jq -er .mode "$state/appearance.json")" = light
 test "$(cat "$state/mode")" = light
 "$apply" --font "$resolved"
+check_editor
 jq -e '.mode == "light" and .paletteName == "catppuccin-latte"' "$state/appearance.json" >/dev/null
 echo "Theme publication, interruption, concurrent edit, and font fallback checks passed."
 
@@ -227,7 +275,9 @@ for slot in range(16):
     color = f"color{slot}"
     assert contrast(color, "background") >= 4.5, color
 PY
+check_editor
 "$apply" --palette ink
+check_editor
 test "$(basename "$(realpath "$state/current.jpg")")" = Path.jpg
 ! rg -q '^    opaque_terminal = true,$' "$state/hyprland-tokens.lua"
 "$apply" --desktop atlas
@@ -239,3 +289,8 @@ mv "$fixture/legacy-ink.json" "$state/appearance.json"
 test "$(cat "$state/current-theme")" = ink
 test "$(basename "$(realpath "$state/current.jpg")")" = Path.jpg
 echo "Paper wallpaper migration, Ink switching and terminal contrast passed."
+for palette in materialyou materialyou-light; do
+    "$apply" --palette "$palette"
+    check_editor
+done
+echo "VSCodium mode, syntax contrast, terminal colors and local settings passed."

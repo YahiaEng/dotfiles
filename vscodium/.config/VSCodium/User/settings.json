@@ -1,6 +1,4 @@
 {
-    "workbench.colorTheme": "Catppuccin Mocha",
-    "workbench.iconTheme": "catppuccin-mocha",
     "workbench.colorCustomizations": {},
     "git.enableSmartCommit": true,
     "git.confirmSync": false,

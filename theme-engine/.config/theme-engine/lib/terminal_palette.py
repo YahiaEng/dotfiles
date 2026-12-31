@@ -23,6 +23,16 @@ PALETTES = {
 }
 
 
+def resolved(palette_dir):
+    """Read the final terminal colors, including any desktop overrides."""
+    settings = {}
+    for line in (palette_dir / "kitty.conf").read_text().splitlines():
+        words = line.split(maxsplit=1)
+        if len(words) == 2 and not words[0].startswith("#"):
+            settings[words[0]] = words[1].split()[0]
+    return settings
+
+
 def render(out, palette):
     stock = PALETTES[palette]
     background, foreground, selection, ansi = (
@@ -76,21 +86,6 @@ def render(out, palette):
                            lambda line: f'{line[1]}{line[2]} "{zellij_colors[line[2]]}"'
                            if line[2] in zellij_colors else line[0], lines)
             zellij.write_text(head + block + start + rice + lines + close + rest)
-
-    codium = out / "vscodium.json"
-    settings = json.loads(codium.read_text())
-    workbench = settings["workbench.colorCustomizations"]
-    workbench.update({
-        "terminal.background": background,
-        "terminal.foreground": foreground,
-        "terminal.selectionBackground": selection,
-        "terminalCursor.foreground": ansi[4],
-        "terminalCursor.background": background,
-    })
-    for index, color in enumerate(ansi):
-        key = ("Bright" if index >= 8 else "") + ANSI_NAMES[index % 8]
-        workbench["terminal.ansi" + key] = color
-    codium.write_text(json.dumps(settings, indent=2) + "\n")
 
     fastfetch = out / "fastfetch.jsonc"
     info = json.loads(fastfetch.read_text())

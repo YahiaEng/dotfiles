@@ -4,16 +4,15 @@ import re
 from pathlib import Path
 import sys
 
+sys.dont_write_bytecode = True
+import terminal_palette
+
 output = Path(sys.argv[1])
 palette_dir = Path(sys.argv[2]) if len(sys.argv) > 2 else output
 with (output / "appearance.json").open() as snapshot:
     fonts = json.load(snapshot)["profile"]["fonts"]
 
-settings = {}
-for line in (palette_dir / "kitty.conf").read_text().splitlines():
-    words = line.split(maxsplit=1)
-    if len(words) == 2 and not words[0].startswith("#"):
-        settings[words[0]] = words[1].split()[0]
+settings = terminal_palette.resolved(palette_dir)
 
 
 def rgb(key):

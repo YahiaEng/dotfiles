@@ -40,11 +40,6 @@ output_path = "~/.local/state/theme/kitty.conf"
 input_path = "~/.config/matugen/templates/yazi-theme.toml"
 output_path = "~/.local/state/theme/yazi.toml"
 
-# ── VSCodium colors ─────────────────────────────────
-[templates.vscodium]
-input_path = "~/.config/matugen/templates/vscodium-colors.json"
-output_path = "~/.local/state/theme/vscodium.json"
-
 # ── GTK 3.0 colors ─────────────────────────────────
 [templates.gtk3]
 input_path = "~/.config/matugen/templates/gtk-colors.css"
@@ -200,7 +195,7 @@ output_path = "~/.local/state/theme/fastfetch.jsonc"
 # theme-apply, which is what lets the token inspector's swatches crossfade
 # on a theme switch instead of hard-cutting. No new format handler needed
 # on the theme-parity/contract.sh side: this reuses the existing generic
-# `json` extractor (see vscodium.json/motion.json above).
+# `json` extractor (see motion.json above).
 [templates.qml]
 input_path = "~/.config/matugen/templates/qml-palette.json"
 output_path = "~/.local/state/theme/palette.json"

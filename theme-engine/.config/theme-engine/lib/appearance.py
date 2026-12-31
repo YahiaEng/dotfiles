@@ -8,6 +8,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 import quest_widgets
 import codium_settings
+import codium_theme
 import terminal_palette
 import starship_prompt
 import typography
@@ -216,14 +217,6 @@ def stage_selection(out):
     return app
 
 
-def editor_fonts(source, app):
-    codium = read(source, {})
-    mono = app["profile"]["fonts"]["mono"]
-    codium["editor.fontFamily"] = f"'{mono}', 'Fira Code', monospace"
-    codium["terminal.integrated.fontFamily"] = mono
-    return codium
-
-
 def stage(out):
     app = read(out / "appearance.json", {})
     colors = read(out / "palette.json", {})
@@ -245,7 +238,7 @@ def stage(out):
     if palette in terminal_palette.PALETTES:
         terminal_palette.render(out, palette)
     starship_prompt.render(out, HOME / ".config/starship_base.toml", spec["prompt"])
-    codium = editor_fonts(out / "vscodium.json", app)
+    codium_theme.render(out, out)
     # Plain GTK applications also need explicit CSS on their standard surfaces.
     controls = """
 window.background, dialog {
@@ -372,7 +365,6 @@ button:not(.flat):active, button:not(.flat):checked {
     for target in ("gtk-3.0-colors.css", "gtk-4.0-colors.css"):
         append(target, controls)
     if app.get("style") != "pixel":
-        (out / "vscodium.json").write_text(json.dumps(codium, indent=2) + "\n")
         return
     quest_widgets.render(out, colors)
     controls = """
@@ -388,10 +380,6 @@ button { border: 1px solid %(outline)s; box-shadow: inset 1px 1px %(surfaceBrigh
 """ % colors)
     append("kitty.conf", "tab_bar_style separator\ntab_separator  ┃ \nactive_tab_font_style bold")
     append("zellij.kdl", "ui {\n    pane_frames {\n        rounded_corners false\n        hide_session_name false\n    }\n}")
-    codium["workbench.productIconTheme"] = "atlas-pixel"
-    codium["workbench.colorCustomizations"].update({"tab.activeBorderTop": colors["tertiary"],
-        "sideBar.border": colors["primary"], "panel.border": colors["primary"]})
-    (out / "vscodium.json").write_text(json.dumps(codium, indent=2) + "\n")
 
 
 if __name__ == "__main__":
@@ -399,10 +387,8 @@ if __name__ == "__main__":
         stage(Path(sys.argv[2]))
     elif sys.argv[1] == "stage-selection":
         stage_selection(Path(sys.argv[2]))
-    elif sys.argv[1] == "stage-editor-fonts":
-        out = Path(sys.argv[2])
-        codium = editor_fonts(STATE / "vscodium.json", read(out / "appearance.json", {}))
-        (out / "vscodium.json").write_text(json.dumps(codium, indent=2) + "\n")
+    elif sys.argv[1] == "stage-editor":
+        codium_theme.render(Path(sys.argv[2]), STATE)
     elif sys.argv[1] == "shell-catalog":
         app = read(STATE / "appearance.json", {})
         prefs = read(HOME / ".local/state/quickshell/prefs.json", {})

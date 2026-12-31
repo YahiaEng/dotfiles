@@ -2,6 +2,12 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## December 31, 2026 VSCodium and Atlas
+
+- The old workbench template requested a fixed dark base and left terminal colors behind after Home Computer or Paper. [The editor renderer](../theme-engine/.config/theme-engine/lib/codium_theme.py) now uses the staged mode, shell palette, typography and all 16 resolved terminal slots. It regenerates on `theme-apply --current` as well as palette switches.
+- On Arch WSL2, reapplied Atlas Dracula on Hyprland via Weaselway. The user settings matched the isolated render, including 158 workbench colors, TextMate groups and semantic tokens. The wallpaper, Material Icon Theme and unrelated settings stayed unchanged.
+- In a disposable VSCodium profile on headless Sway at 1280×800, switched Dracula → Catppuccin Latte → Dracula in one window. Inspected TypeScript, Explorer, the integrated terminal, selections and Restricted Mode text. Checked syntax against the editor background, selected text background and current line across 26 palettes at 4.5:1 or better. All 2,241 parity checks and [isolated publication checks](../verify/theme-publication-test.sh) passed, including Paper → Ink and both Material You modes.
+
 ## December 31, 2026 WSL viewer and audio
 
 - On Arch WSL2 with eight vCPUs, Hyprland 0.57.2 and Weaselway stayed up across viewer exits. The journal showed both apparent user logoffs and abrupt transport losses, including one at 12:53. The old launcher truncated the previous client log on every start, so the precise cause of each past exit is unknown.

@@ -152,7 +152,7 @@ partial=false
 case "$request" in
     --sound|--current|--cursor|--font)
         if [[ -s "$STATE_DIR/palette.json" && -s "$STATE_DIR/motion.json" &&
-              -s "$STATE_DIR/mode" && -s "$STATE_DIR/cursor.json" && -s "$STATE_DIR/vscodium.json" ]] &&
+              -s "$STATE_DIR/mode" && -s "$STATE_DIR/cursor.json" && -s "$STATE_DIR/kitty.conf" ]] &&
            jq -e --slurpfile target "$ATLAS_APPEARANCE_PLAN" '
             .profile.fonts and .colors and .motion and .cursor and
             .motion.desktop == $target[0].desktop and
