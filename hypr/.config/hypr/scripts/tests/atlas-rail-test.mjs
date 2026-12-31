@@ -18,6 +18,12 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
                         assert.equal(items.filter(item => item.id === "ai").length, 1, context);
                         if (shape !== "cove" && ids.includes(active))
                             assert.ok(items.some(item => item.number === active), context);
+                        const title = items.find(item => item.id === "focus");
+                        if (shape === "spine" && length >= 1200) assert.ok(title, context);
+                        if (title) {
+                            assert.equal(title.at + title.size / 2, length / 2, context);
+                            assert.ok(title.size >= 72 && title.size <= 152, context);
+                        }
                         let end = 0;
                         for (const cell of items.sort((a,b) => a.at-b.at)) {
                             assert.ok(cell.at >= end && cell.size >= 24, context);
@@ -60,6 +66,20 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
                 }
             }
             assert.ok(depths.size >= 3, shape + " must have intermediate thicknesses");
+        }
+    }
+}
+// Asymmetric frame reservations, odd output dimensions and unequal control
+// groups must leave the title at the same physical position on screen.
+for (const vertical of [false,true]) {
+    for (const [length,start,end] of [[1080,7,0],[1201,0,8],[1920,8,8],[1920,0,0]]) {
+        for (const available of [enabled, ["launcher","ai","controls"]]) {
+            const midpoint = length / 2 - start;
+            const plan = layout("spine",vertical,length-start-end,workspaces,2,available,true,midpoint);
+            const title = plan.items.find(item => item.id === "focus");
+            assert.ok(title);
+            assert.equal(start + title.at + title.size / 2, length / 2);
+            assert.ok(title.at - plan.end >= 12 && plan.right - title.at - title.size >= 12);
         }
     }
 }

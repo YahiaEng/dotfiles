@@ -11,6 +11,8 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Local Contracts
 
+- Center the Spine workspace title and its hover target on the output midpoint in either orientation. Allow for uneven frame insets and unequal groups. Elide or hide the title when it cannot fit safely.
+- Keep the pointer region aligned with the resting bar after idle reveal. Verify that a hover drawer opens and remains reachable after an idle hide and show cycle.
 - Preserve the original Pacman capsules. On the other Atlas bars, size the controls for each output independently. Keep the active workspace and AI destination accessible, distinguish workspaces on other monitors and provide access to compacted controls.
 - Keep hover opening, pointer travel into drawers and click-to-pin behavior. Spine wraps all four edges with one reservation per edge. Caelestia fixes the bar and rim at 60 and 10 px. Slim fixes them at 44 and 4 px. Adaptive aims to leave at least 94% of the screen usable, subject to the Slim minimum.
 - Scale all five adaptive layouts from each output’s logical dimensions and orientation. Keep reservations stable when workspaces, drawers and window contents change.

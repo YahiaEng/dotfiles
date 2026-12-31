@@ -400,11 +400,26 @@ PanelWindow {
     // contract on a different surface, not a second mechanism.
     signal dashboardDwellTriggered()
 
+    // The band's parent is still translated off screen when barRendered
+    // turns true after idle. Use the resting coordinates so the compositor
+    // never caches that off-screen position as the new pointer region.
     mask: Region {
         item: barInputArea
         Region { item: dashDwellArea }
-        Region { item: barWindow.barRendered ? adaptiveRail.item?.firstBand ?? null : null }
-        Region { item: barWindow.barRendered ? adaptiveRail.item?.lastBand ?? null : null }
+        Region {
+            readonly property Item band: adaptiveRail.item?.firstBand ?? null
+            x: band?.x ?? 0
+            y: band?.y ?? 0
+            width: barWindow.barRendered ? band?.width ?? 0 : 0
+            height: barWindow.barRendered ? band?.height ?? 0 : 0
+        }
+        Region {
+            readonly property Item band: adaptiveRail.item?.lastBand ?? null
+            x: band?.x ?? 0
+            y: band?.y ?? 0
+            width: barWindow.barRendered ? band?.width ?? 0 : 0
+            height: barWindow.barRendered ? band?.height ?? 0 : 0
+        }
         BarPlateRegion {
             plate: barWindow.shapePlates[0] ?? null
             vertical: barWindow.vertical

@@ -91,7 +91,11 @@ Item {
         }
         return items;
     }
-    readonly property var plan: Rail.layout(BarStyle.shape, vertical, length, numbers, active, available, !!current)
+    // A frame strip can shorten just one end of the layer. Convert the
+    // display midpoint to local coordinates before laying out the title.
+    readonly property real midpoint: spine && host.screen
+        ? (vertical ? host.screen.height : host.screen.width) / 2 - host.alongOrigin : length / 2
+    readonly property var plan: Rail.layout(BarStyle.shape, vertical, length, numbers, active, available, !!current, midpoint)
     function cell(id) { return plan.items.find(item => item.id === id); }
     // A compact rail can lose its workspace readout during a resize. Keep
     // exactly one loader alive and anchor it to System when that happens.

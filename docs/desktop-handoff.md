@@ -2,6 +2,12 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## December 31, 2026 Spine title and hover
+
+- Centered the [workspace title](../quickshell/.config/quickshell/modules/bar/AtlasRail.qml) on its display. On Arch WSL2, Hyprland 0.57.2 through Weaselway at scale 1, horizontal title text moved from x=1043.5 to 960 on Virtual-1 (1920×1200) and from x=1042.5 to 960 on Virtual-2 (1920×1080). The layout suite covers both orientations, asymmetric reservations and odd dimensions.
+- Reproduced a visible bar with an unreachable title after idle. The [input regions](../quickshell/.config/quickshell/modules/Bar.qml) now use resting coordinates. Verified hover, entry into the drawer and dismissal on each output before and after idle hide and show. Bar geometry, shell diagnostics, color and motion checks passed.
+- Active workspace highlight alternatives remain isolated previews pending user selection.
+
 ## December 31, 2026 Adaptive sizing and Super+B
 
 - Reproduced three Horizontal labels and a missing `BarEntryModel` reference. [Super+B](../quickshell/.config/quickshell/modules/launcher/PickerMode.qml) now reads the Settings choices. On Hyprland 0.57.2 through Weaselway, opened the picker on both outputs, selected Horizontal → Vertical left → Vertical right → Horizontal with the keyboard and checked each saved highlight and actual bar edge.

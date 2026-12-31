@@ -31,7 +31,7 @@ function metrics(shape, vertical, width, height, frame) {
 
 // Reserve the star, clock and overflow before distributing space to workspaces.
 // Compact layouts drop labels and secondary controls before reducing hit areas.
-function layout(shape, vertical, length, ids, active, available, current) {
+function layout(shape, vertical, length, ids, active, available, current, midpoint = length / 2) {
     const folio = shape === "folio", mosaic = shape === "mosaic", consoleBar = shape === "console";
     const cove = shape === "cove", spine = shape === "spine";
     const gap = folio ? 0 : length < 520 ? 2 : 5;
@@ -71,8 +71,15 @@ function layout(shape, vertical, length, ids, active, available, current) {
     const ideal = vertical ? (mosaic ? 65 : folio ? 53 : consoleBar ? 39 : 51)
         : (mosaic ? 98 : folio ? 112 : consoleBar ? 48 : 54);
     const bonus = spine && !short && slots.includes(active) ? (vertical ? 33 : 68) : 0;
-    const more = Math.min(bonus, Math.max(0, free() - minRun()));
-    const unit = Math.min(ideal, Math.floor((free() - more) / Math.max(1, slots.length)) - gap);
+    // Keep a 72 px title target and 12 px of clearance on both sides
+    // when the workspaces still fit at their minimum hit size.
+    const titleMargin = 12, minTitle = 72;
+    const beforeTitle = midpoint - minTitle / 2 - titleMargin - pad - total(lead) - total(tail.slice(0, split)) + gap;
+    const afterTitle = length - pad - total(tail.slice(split)) + gap - midpoint;
+    const keepTitle = spine && current && beforeTitle >= minRun() && afterTitle >= minTitle / 2 + titleMargin;
+    const run = keepTitle ? Math.min(free(), beforeTitle) : free();
+    const more = Math.min(bonus, Math.max(0, run - minRun()));
+    const unit = Math.min(ideal, Math.floor((run - more) / Math.max(1, slots.length)) - gap);
     const keys = slots.map(n => ({id:"ws", number:n, size:unit + (n === active ? more : 0)}));
     const first = lead.concat(keys, tail.slice(0, split)), last = tail.slice(split);
     const span = total(first) + total(last) - gap;
@@ -89,7 +96,9 @@ function layout(shape, vertical, length, ids, active, available, current) {
     const right = pos;
     last.forEach(place);
     const items = first.concat(last);
-    if (spine && current && right - end >= 210)
-        items.push({id:"focus", at:Math.round((right + end - 152) / 2), size:152});
+    if (keepTitle) {
+        const half = Math.min(76, midpoint - end - titleMargin, right - midpoint - titleMargin);
+        items.push({id:"focus", at:midpoint - half, size:2 * half});
+    }
     return {items, start, end, right, last:pos-gap};
 }
