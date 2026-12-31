@@ -8,6 +8,7 @@ Provide isolated gates for installing, stowing, and exercising the desktop.
 
 - `container-run.sh` scaffolds verification. `theme-publication-test.sh`, `appearance-live-test.sh`, and `bar-visibility-test.sh` cover shared theme and shell behavior.
 - `theme-publication-test.sh` also checks VSCodium mode, syntax contrast, terminal palette transitions and preservation of user settings across full and partial publications.
+- `theme-preview-test.sh` uses Matugen in a disposable home to check palette reuse, input changes, missing wallpaper and recovery from damaged cache entries.
 - `notification-pipeline-test.sh` checks Codex idle resume, replacement after expiry, suppression, popup delivery and history on a separate Wayland session and user bus.
 - `sound-packs-test.py` uses FFmpeg and NumPy to decode the sound packs, compare cues within each pack, and verify system theme event links.
 - `file-icon-packs-test.py` uses librsvg and Pillow to check published names, symbol containment, contrast, compact sizes, and the distinction between corresponding Windows and macOS icons.

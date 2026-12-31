@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import ".."
 import "../dashboard"
 
@@ -12,7 +11,10 @@ Item {
     property bool previewEnabled: true
     property bool returnToDesktopThemes: false
 
-    property var entries: []
+    required property var entries
+    required property bool loading
+    property bool ready: false
+    property bool filtering: false
     property var results: []
     property bool submitted: false
     readonly property string appliedTheme: AppearanceStyle.paletteName
@@ -24,12 +26,17 @@ Item {
     implicitHeight: view.height + controls.implicitHeight + Design.spacingXs
 
     function filter(preferred) {
+        filtering = true;
         const search = query.trim().toLowerCase();
         results = entries.filter(entry => entry.label.toLowerCase().includes(search)
             || entry.name.includes(search));
         const index = results.findIndex(entry => entry.name === preferred);
         const appliedIndex = results.findIndex(entry => entry.name === appliedTheme);
-        view.currentIndex = Math.max(0, index >= 0 ? index : appliedIndex);
+        const target = Math.max(0, index >= 0 ? index : appliedIndex);
+        view.currentIndex = target;
+        if (results.length) view.positionViewAtIndex(target, PathView.Center);
+        filtering = false;
+        updatePreview();
     }
 
     function activate() {
@@ -45,42 +52,29 @@ Item {
     }
 
     function updatePreview() {
+        // Setting the model can temporarily select the first row. Avoid
+        // recoloring the entire shell until the saved selection is restored.
+        if (filtering) return;
         const entry = selected;
         Colours.previewPalette = previewEnabled && entry && entry.name !== appliedTheme ? entry.palette : null;
     }
 
-    onQueryChanged: filter(selected?.name ?? appliedTheme)
+    function refreshResults() { filter(selected?.name ?? appliedTheme); }
+    Component.onCompleted: {
+        ready = true;
+        refreshResults();
+    }
+    onEntriesChanged: if (ready) refreshResults()
+    onQueryChanged: if (ready) refreshResults()
     onSelectedChanged: updatePreview()
     onAppliedThemeChanged: updatePreview()
     onPreviewEnabledChanged: updatePreview()
     Component.onDestruction: Colours.previewPalette = null
 
-    Process {
-        id: catalog
-        running: true
-        command: [Quickshell.env("HOME") + "/.config/theme-engine/theme-preview"]
-
-        stdout: StdioCollector {
-            id: output
-        }
-
-        onExited: code => {
-            if (code !== 0)
-                return;
-
-            root.entries = JSON.parse(output.text).map(entry => {
-                const label = entry.name === "materialyou" ? "Material You"
-                    : entry.name === "materialyou-light" ? "Material You Light"
-                    : entry.name.split("-").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
-                return { name: entry.name, palette: entry.palette, label: label };
-            });
-            root.filter(root.appliedTheme);
-        }
-    }
-
     PickerCarousel {
         id: view
         model: root.results
+        highlightMoveDuration: root.filtering || !Motion.motionEnabled ? 0 : Motion.leafShort2Duration
 
         WheelHandler {
             orientation: Qt.Vertical
@@ -106,7 +100,7 @@ Item {
             visible: onCarousel
 
             Behavior on scale {
-                enabled: Motion.motionEnabled
+                enabled: !root.filtering && Motion.motionEnabled
                 NumberAnimation {
                     duration: Motion.standardDuration
                     easing.type: Easing.BezierSpline
@@ -188,7 +182,7 @@ Item {
     ShellText {
         anchors.centerIn: view
         visible: root.count === 0
-        text: catalog.running ? "Loading palettes…" : root.entries.length === 0
+        text: root.loading ? "Loading palettes…" : root.entries.length === 0
             ? "Couldn’t load palettes" : "No matching palettes"
         color: Colours.onSurfaceVariant
         font.pixelSize: Design.settingsFontRow

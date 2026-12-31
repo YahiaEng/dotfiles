@@ -42,6 +42,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import ".."
@@ -83,6 +84,29 @@ PanelWindow {
     readonly property bool wallpaperGallery: LauncherState.mode === "wallpaper"
     readonly property bool themeBrowser: LauncherState.mode === "theme" || LauncherState.mode === "palette"
     property var desktopPickerReturn: null
+
+    // Prepare the palette list while browsing desktops and keep it through
+    // Back. Other launcher modes never start a renderer.
+    Process {
+        id: paletteCatalog
+        property var entries: []
+        running: launcherWindow.themeBrowser && entries.length === 0
+        command: [Quickshell.env("HOME") + "/.config/theme-engine/theme-preview"]
+        stdout: StdioCollector { id: paletteOutput }
+        onExited: code => {
+            if (code !== 0) return;
+            try {
+                entries = JSON.parse(paletteOutput.text).map(entry => ({
+                    name: entry.name, palette: entry.palette,
+                    label: entry.name === "materialyou" ? "Material You"
+                        : entry.name === "materialyou-light" ? "Material You Light"
+                        : entry.name.split("-").map(word => word.charAt(0).toUpperCase()+word.slice(1)).join(" ")
+                }));
+            } catch (error) {
+                console.warn("Could not read the theme preview catalog",error);
+            }
+        }
+    }
 
     function openPaletteCustomization() {
         desktopPickerReturn = {
@@ -1605,6 +1629,8 @@ PanelWindow {
                 id: themePickerComponent
 
                 ThemeMode {
+                    entries: paletteCatalog.entries
+                    loading: paletteCatalog.running
                     query: LauncherState.query
                     previewEnabled: !launcherWindow._dismissing
                     returnToDesktopThemes: launcherWindow.desktopPickerReturn !== null

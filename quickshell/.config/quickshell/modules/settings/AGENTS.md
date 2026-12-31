@@ -10,6 +10,7 @@ Own the **Super+,** settings window, page navigation, search, and integrated sys
 
 ## Local Contracts
 
+- Mount the latest sidebar selection on the next event turn. Keep a single active page and let its content appear without waiting for an exit animation. Preserve search jumps and keyboard focus across page and subpage changes.
 - On the Atlas Bar page, publish the default orientation through the theme engine. Store explicit display overrides by output name in `bar.outputOrientations`. **Use default** removes only that override. Show the frame selector only for Spine.
 - Keep the macOS page background opaque for legibility, with a quiet header and a blue selected row. Target the Settings toplevel with the shared macOS controls. Restore the current page on **Super+,** after minimization and honor explicit page links. Keep login authorization visibility independent of minimization.
 - Keep system controls such as audio, networking, and Bluetooth integrated with their existing providers. Preserve available controls when reorganizing pages.

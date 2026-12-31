@@ -1,12 +1,5 @@
-// modules/settings/Pages.qml — the content host: lazily incubates the
-// current page and destroys the previous one, so only one page's bindings
-// are ever live (RESEARCH.md pattern #2, Caelestia's Pages.qml).
-//
-// The swap is sequenced through a SequentialAnimation with a ScriptAction,
-// NOT a bare onCurrentPageIdxChanged handler (MEMORY
-// child-binding-lags-parent-signal + this plan's own Pitfall 7): inside
-// onXChanged a child binding still sees the OLD value, and deferring the
-// destroy/incubate past the fade-out sidesteps that entirely.
+// Only the selected Settings page has live bindings. Let child bindings
+// settle for one event turn and coalesce repeated navigation before mounting.
 import QtQuick
 import "../"
 // Design (the shared spacing/type constants) is registered in
@@ -460,144 +453,35 @@ Item {
             root._recollectRows();
     }
 
-    // Operator live-pass item 3 (PARTIAL — "moving between them feels
-    // laggy"): MEASURED, not assumed — a temporary timestamp diagnostic
-    // showed destroy+incubate cost is trivial (0-13ms across several
-    // switches) while the full swap consistently took 552-568ms
-    // end-to-end, matching emphasizedOut(187ms)+emphasizedIn(375ms)
-    // almost exactly. The lag IS the animation, not re-incubation.
-    // `emphasizedIn`/`emphasizedOut` are this codebase's own convention
-    // for a SURFACE's own open/close (e.g. NotifCentre.qml:116-120, the
-    // whole centre appearing/disappearing) — `Motion.standardDuration`
-    // is the established token for moving BETWEEN tabs/pages within an
-    // already-open surface (NotifCentre.qml:924's own pager
-    // `highlightMoveDuration`). This swap borrowed the wrong pair;
-    // switched to the correctly-scoped one for both stages (250ms each,
-    // 500ms total, down from 562ms, and semantically the right speed
-    // class for a frequent in-window interaction rather than a rare
-    // whole-surface transition).
-    //
-    // ── Re-check (operator, second live-pass) — "snappier now, could
-    //    still be improved" ────────────────────────────────────────────
-    // Re-measured fresh (temporary diagnostic, removed after use): stable
-    // 493-502ms across 4 samples, unchanged from the prior fix. Checked
-    // Motion.qml's ACTUAL vocabulary (not assumed) for anything faster
-    // and still correctly scoped to a within-surface transition: the
-    // only one-shot durations faster than `standardDuration` (250ms) are
-    // `emphasizedOutDuration` (187ms, this codebase's own convention for
-    // a SURFACE's own close — already ruled out above, the exact
-    // wrong-scope mistake this fix corrected) and `staggerOffsetDuration`
-    // (62ms, the DELAY GAP between staggered list items animating in
-    // sequence, e.g. notification cards — not a transition duration for
-    // a single swap; using it here would misapply a token the same way
-    // this fix's own root cause did). The animation is already
-    // opacity-only (no slide/transform to trim). Per the coordinator's
-    // own explicit instruction, nothing in the vocabulary is faster
-    // without hand-rolling a raw value or misusing a wrongly-scoped
-    // token — left as-is rather than hardcode a duration motion-lint
-    // would (correctly) reject anyway.
-    // ── Directional slide alongside the fade (quick task 260825-v3u) ─────
-    //    Caelestia's Pages.qml does exactly this: the incoming page enters
-    //    offset by one padding step in the direction of travel and settles
-    //    to 0 while it fades in. Forward (a higher page index) enters from
-    //    below, backward from above, so the rail's own up/down geometry and
-    //    the content's motion agree instead of the content appearing in
-    //    place regardless of which way you moved.
-    //
-    //    THE TOTAL DURATION IS DELIBERATELY UNCHANGED, and that is the whole
-    //    reason this is safe to add here. The comment block above records
-    //    two rounds of operator pushback on this swap FEELING LAGGY, both
-    //    resolved by shortening it (562ms -> ~500ms) and ending with "the
-    //    animation is already opacity-only (no slide/transform to trim)".
-    //    The slide runs INSIDE the existing fade-in stage, in parallel, on
-    //    the same token — it adds a dimension to the motion, never a
-    //    millisecond to it. If the swap is ever judged laggy again, the
-    //    duration is still the thing to cut, and this transform is not it.
-    //
-    //    `Translate` rather than Caelestia's anchors.topMargin: pages here
-    //    are incubated with `anchors.fill = root` (:177), so a margin
-    //    animation would fight the fill anchor. A transform moves the
-    //    rendered result without touching layout at all.
-    readonly property int _swapShiftDistance: Design.panelPadding
-    property int _lastIdx: 0
-
-    transform: Translate {
-        id: swapShift
+    property int _lastIdx: -1
+    transform: Translate { id: swapShift }
+    NumberAnimation {
+        id: settle
+        target: swapShift
+        property: "y"
+        to: 0
+        duration: Motion.leafShort2Duration
+        easing.type: Easing.BezierSpline
+        easing.bezierCurve: Motion.standardEasing
     }
 
-    SequentialAnimation {
-        id: swapAnim
-
-        property int targetIdx: 0
-        // Set at `goTo()` time, before the sequence runs: +1 when moving
-        // down the rail, -1 when moving up.
-        property int direction: 1
-
-        PropertyAnimation {
-            target: root
-            property: "opacity"
-            to: 0
-            duration: Motion.motionEnabled ? Motion.standardDuration : 0
-            easing.type: Easing.BezierSpline
-            easing.bezierCurve: Motion.standardEasing
-        }
-        ScriptAction {
-            script: root._swapTo(swapAnim.targetIdx)
-        }
-        // Placed the new page at its start offset in the same frame it was
-        // incubated, so the first frame of the fade-in is already displaced
-        // rather than jumping on the second.
-        PropertyAction {
-            target: swapShift
-            property: "y"
-            value: Motion.motionEnabled ? root._swapShiftDistance * swapAnim.direction : 0
-        }
-        ParallelAnimation {
-            PropertyAnimation {
-                target: root
-                property: "opacity"
-                to: 1
-                duration: Motion.motionEnabled ? Motion.standardDuration : 0
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.standardEasing
-            }
-            PropertyAnimation {
-                target: swapShift
-                property: "y"
-                to: 0
-                duration: Motion.motionEnabled ? Motion.standardDuration : 0
-                easing.type: Easing.BezierSpline
-                easing.bezierCurve: Motion.standardEasing
-            }
-        }
-    }
-
-    // This is the ONE path (via `Connections.onCurrentPageIdxChanged`
-    // below) both a nav-rail click (`SettingsState.goToPage` ->
-    // `currentPageIdx = idx`) AND an already-open-window IPC `openPage`
-    // deep-link (`settingsLoader.item.sState.currentPageIdx = idx` in
-    // shell.qml) funnel through — both take the SAME animated swapAnim
-    // route (confirmed live via SQDDIAG instrumentation, ninth live-pass:
-    // no asymmetry between the two entry mechanisms). The ONLY genuinely
-    // different path is `Component.onCompleted` below's direct `_swapTo`
-    // — the first page shown whenever the window transitions
-    // closed->open, regardless of entry mechanism.
-    function goTo(idx) {
-        swapAnim.targetIdx = idx;
-        // Direction is read BEFORE `_lastIdx` is updated, and `_lastIdx`
-        // tracks what was asked for rather than what is currently mounted:
-        // `restart()` on an in-flight swap replaces its target, so keying
-        // off the mounted page would give the wrong direction for a second
-        // click that lands mid-animation.
-        swapAnim.direction = (idx >= root._lastIdx) ? 1 : -1;
-        root._lastIdx = idx;
-        swapAnim.restart();
+    function showSelection() {
+        const idx = sState.currentPageIdx;
+        if (idx === _lastIdx && currentItem) return;
+        const direction = idx > _lastIdx ? 1 : -1;
+        const animate = _lastIdx >= 0 && Motion.motionEnabled;
+        settle.stop();
+        _lastIdx = idx;
+        _rowIdxStack = [];
+        _swapTo(idx);
+        swapShift.y = animate ? direction * Design.panelPadding / 4 : 0;
+        if (animate) settle.start();
     }
 
     Connections {
         target: root.sState
         function onCurrentPageIdxChanged() {
-            root.goTo(root.sState.currentPageIdx);
+            Qt.callLater(root.showSelection);
         }
 
         // Defect 1 fix (quick-260826-1n9, Task 3) — the same-page half of
@@ -617,9 +501,7 @@ Item {
         // re-collect for the newly-visible sub-page/root. `Qt.callLater`,
         // not a bare call: inside `onXChanged` a child binding still sees
         // the OLD value and the StackView's push has not settled yet
-        // (MEMORY child-binding-lags-parent-signal — the same reason
-        // `_swapTo` is already sequenced through a `ScriptAction` rather
-        // than a bare handler).
+        // when this signal fires.
         //
         // Defect 1 fix (operator live pass, quick task 260826-oyu) — carry
         // pane focus THROUGH a push/pop instead of dropping it to the rail.
@@ -642,12 +524,5 @@ Item {
         }
     }
 
-    Component.onCompleted: {
-        // The first page of a closed->open transition is shown directly,
-        // unanimated, exactly as before — `_lastIdx` is seeded here so the
-        // FIRST swap after that has a real reference to compare against
-        // instead of always reading as "forward from 0".
-        root._lastIdx = root.sState.currentPageIdx;
-        root._swapTo(root.sState.currentPageIdx);
-    }
+    Component.onCompleted: showSelection()
 }

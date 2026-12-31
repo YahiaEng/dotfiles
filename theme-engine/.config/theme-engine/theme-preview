@@ -8,6 +8,38 @@ LIB_DIR="$ENGINE_DIR/lib"
 PALETTES_DIR="$ENGINE_DIR/palettes"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/atlas-shell"
 mkdir -p "$cache"
+catalog="$cache/palette-catalog.json"
+
+names=()
+for preset in "$PALETTES_DIR"/*.json; do
+    name="${preset##*/}"
+    names+=("${name%.json}")
+done
+names+=(materialyou materialyou-light)
+
+# Only the macOS override affects the renderer. Changing the active
+# palette or the bar in appearance.json does not change this catalog.
+catalog_key() {
+    local plan="${ATLAS_APPEARANCE_PLAN:-$HOME/.local/state/theme/appearance.json}"
+    local inputs=("$ENGINE_DIR/theme-preview" "$LIB_DIR"/{generate.sh,mode.sh}
+        "$HOME/.config/matugen/templates/qml-palette.json" "$PALETTES_DIR"/*.json
+        "$HOME/.local/state/theme/current.jpg" "$(command -v matugen)")
+    if [[ -r "$plan" ]] && jq -e '.desktop == "macos"' "$plan" >/dev/null; then
+        inputs+=("$LIB_DIR/macos-light.json")
+    fi
+    stat -Lc '%n %d %i %s %y %z' -- "${inputs[@]}" 2>/dev/null | sha256sum
+}
+
+key=$(catalog_key) || key=""
+if [[ -n "$key" && -r "$catalog" ]] &&
+    jq -se --arg key "$key" --args '
+        select(length == 1) | .[0] | select(.key == $key) | .entries
+        | select(type == "array" and map(.name) == $ARGS.positional
+            and all(.[]; .palette.primary | type == "string"))
+    ' "${names[@]}" < "$catalog" 2>/dev/null; then
+    exit 0
+fi
+
 tmp="$(mktemp -d "$cache/theme-preview.XXXXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 
@@ -26,20 +58,39 @@ TOML
 
 render_entry() {
     local name="$1"
-    local palette="$tmp$HOME/palette.json"
-    rm -f -- "$palette"
-    if theme_engine_render_palette "$name" "$tmp" "$tmp/preview.toml" >/dev/null && [[ -s "$palette" ]]; then
+    local work="$tmp/$2"
+    local palette="$work$HOME/palette.json"
+    local GENERATE_LOG="$work/matugen.log"
+    if theme_engine_render_palette "$name" "$work" "$tmp/preview.toml" >/dev/null && [[ -s "$palette" ]]; then
         jq -c --arg name "$name" '{name: $name, palette: .}' "$palette"
     else
         jq -cn --arg name "$name" '{name: $name, palette: null}'
     fi
 }
 
-{
-    for preset in "$PALETTES_DIR"/*.json; do
-        name="${preset##*/}"
-        render_entry "${name%.json}"
-    done
-    render_entry materialyou
-    render_entry materialyou-light
-} | jq -s .
+# Bound cold renders and keep every Matugen output separate. Assemble
+# by catalog position so completion order never affects navigation.
+workers=$(nproc)
+if (( workers > 3 )); then workers=3; fi
+pids=()
+for ((worker=0; worker<workers; worker++)); do
+    (
+        for ((i=worker; i<${#names[@]}; i+=workers)); do
+            render_entry "${names[i]}" "$i" > "$tmp/$i.json"
+        done
+    ) &
+    pids+=("$!")
+done
+for pid in "${pids[@]}"; do wait "$pid"; done
+files=()
+for i in "${!names[@]}"; do files+=("$tmp/$i.json"); done
+jq -s . "${files[@]}" > "$tmp/entries.json"
+cat "$tmp/entries.json"
+
+# Concurrent readers see a whole catalog. Retry unavailable previews on
+# the next invocation and discard results if any input changed mid-render.
+if [[ -n "$key" && "$key" == "$(catalog_key || true)" ]] &&
+    jq -e 'all(.[]; .palette != null)' "$tmp/entries.json" >/dev/null; then
+    jq --arg key "$key" '{key: $key, entries: .}' "$tmp/entries.json" > "$tmp/catalog.json"
+    mv -fT -- "$tmp/catalog.json" "$catalog"
+fi
