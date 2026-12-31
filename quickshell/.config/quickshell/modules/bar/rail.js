@@ -29,6 +29,13 @@ function metrics(shape, vertical, width, height, frame) {
     return {depth:depth ?? 0, rim:0, radius:0, tight:room < 0.5};
 }
 
+// Only a strip placed before the bar spans the full cross axis (less
+// at most the opposite rim). A missing rim may be at either end.
+function leadingInset(length, run, across, leadingSpan, rim) {
+    if (run >= length || !run) return 0;
+    return length - run > rim || leadingSpan >= across - rim ? rim : 0;
+}
+
 // Reserve the star, clock and overflow before distributing space to workspaces.
 // Compact layouts drop labels and secondary controls before reducing hit areas.
 function layout(shape, vertical, length, ids, active, available, current, midpoint = length / 2) {
@@ -62,6 +69,14 @@ function layout(shape, vertical, length, ids, active, available, current, midpoi
         slots.splice(slots[slots.length - 1] === active ? slots.length - 2 : slots.length - 1, 1);
     }
     if (cove && free() < 0) lead.find(item => item.id === "handle").size += free();
+    // Give the level indicator priority over optional status entries. Never
+    // change its reservation when the charge or the number of digits changes.
+    if (available.includes("battery")) {
+        const full = vertical ? 43 : 74;
+        const size = length >= (vertical ? 1000 : 1100) && free() >= minRun() + full + gap + 70 ? full : 32;
+        if (free() >= minRun() + size + gap)
+            tail.splice(split, 0, {id:"battery", size});
+    }
     const icons = cove ? [] : consoleBar ? ["resources"] : ["audio", "wifi", "notifications", "bluetooth", "tray", "media"];
     for (const id of icons) {
         const size = consoleBar ? (vertical ? 63 : 108) : 32;

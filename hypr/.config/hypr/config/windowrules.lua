@@ -271,7 +271,7 @@ hl.layer_rule({ match = { namespace = "quickshell-dashboard" }, animation = "fad
 -- `panel` instead (see Launcher.qml), same shape as Dashboard.qml's own.
 hl.layer_rule({ match = { namespace = "quickshell-launcher" }, animation = "fade" })
 -- The bar popouts slide in QML from the trigger's edge.
-hl.layer_rule({ match = { namespace = "^quickshell-bar-(audio|wifi|bluetooth|clock|resources|media|ethernet|tray|updates)$" }, no_anim = true })
+hl.layer_rule({ match = { namespace = "^quickshell-bar-(audio|wifi|bluetooth|clock|resources|media|ethernet|tray|updates|battery)$" }, no_anim = true })
 -- Phase 15's standalone panels (D-15-02's accepted cost: destroy-then-
 -- summon is two animations rather than one morph, tuned here). Exact-match
 -- only, same reasoning as the drawer's own rule above — each panel picks
@@ -409,6 +409,9 @@ hl.layer_rule({ match = { namespace = "quickshell-dashboard" }, ignore_alpha = 0
 -- rationale and verdict; this pair mirrors it exactly for ignore_alpha,
 -- at the same 0.5 threshold this family has used since D-42.
 hl.layer_rule({ match = { namespace = "^quickshell-.*" }, ignore_alpha = 0.5 })
+-- Spine animates its own opaque drawer. Keep the compositor from
+-- animating its layer again or blurring the transparent area around it.
+hl.layer_rule({ match = { namespace = "quickshell-barspine" }, no_anim = true, blur = false })
 
 -- quickshell-dashboard's own ignore_alpha — REVISED (D-21-26, frost
 -- unification, measured 2026-08-15/16). Until this revision this row was

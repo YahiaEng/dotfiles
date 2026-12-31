@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const source = new URL("../../../../../quickshell/.config/quickshell/modules/bar/rail.js", import.meta.url);
-const { layout, metrics } = runInNewContext(readFileSync(source, "utf8") + "\n;({ layout, metrics })");
-const enabled = ["launcher", "readout", "handle", "ai", "controls", "clock", "audio", "wifi", "notifications", "bluetooth", "tray", "media", "resources"];
+const { layout, metrics, leadingInset } = runInNewContext(readFileSync(source, "utf8") + "\n;({ layout, metrics, leadingInset })");
+const enabled = ["launcher", "readout", "handle", "ai", "controls", "clock", "audio", "wifi", "notifications", "bluetooth", "tray", "media", "resources", "battery"];
 // All targets keep their positions when selection changes. On a short
 // bar, a visible slot can represent a different workspace to keep focus in view.
 const positions = cells => cells.map(({id,at,size}) => [id,at,size]);
@@ -15,7 +15,7 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
         for (const length of [300,320,365,414,415,480,519,520,600,640,709,710,720,810,811,900,1080,1200,1440,1920,2160]) {
             for (const ids of [workspaces.slice(0,6), workspaces, []]) {
                 for (const active of [1,6,9,10]) {
-                    for (const features of [enabled, enabled.filter(id => id !== "launcher" && id !== "clock")]) {
+                    for (const features of [enabled, enabled.filter(id => id !== "battery"), enabled.filter(id => id !== "launcher" && id !== "clock")]) {
                         const { items } = layout(shape,vertical,length,ids,active,features,true);
                         const context = JSON.stringify({shape,vertical,length,active,items});
                         assert.equal(items.filter(item => item.id === "ai").length, 1, context);
@@ -25,6 +25,10 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
                             const reference = layout(shape,vertical,length,ids,10,features,true);
                             assert.deepEqual(positions(items),positions(reference.items),context);
                         }
+                        const battery = items.find(item => item.id === "battery");
+                        if (!features.includes("battery")) assert.equal(battery, undefined, context);
+                        else if (length >= 710) assert.ok(battery, context);
+                        if (battery) assert.ok([32, vertical ? 43 : 74].includes(battery.size), context);
                         const title = items.find(item => item.id === "focus");
                         if (shape === "spine" && length >= 1200) assert.ok(title, context);
                         if (title) {
@@ -76,6 +80,18 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
         }
     }
 }
+// Rotating the bar can leave just the trailing strip ahead of the bar
+// in the compositor's placement order. Its size alone is ambiguous.
+for (const [length,across] of [[1200,1920],[1920,1200]]) {
+    for (const leading of [0,8]) {
+        for (const trailing of [0,8]) {
+            for (const opposite of [0,8]) {
+                const span = across - opposite - (leading ? 0 : 55);
+                assert.equal(leadingInset(length,length-leading-trailing,across,span,8),leading);
+            }
+        }
+    }
+}
 // Asymmetric frame reservations, odd output dimensions and unequal control
 // groups must leave the title at the same physical position on screen.
 for (const vertical of [false,true]) {
@@ -90,4 +106,57 @@ for (const vertical of [false,true]) {
         }
     }
 }
-console.log("Atlas bar layouts checked", checks, "and continuous sizing sweeps on both axes");
+const flow = runInNewContext(readFileSync(new URL("spine.js",source),"utf8") +
+    "\n;({hit, sameGroup, axis, target, advance, spatial, origin, flex, spring, blend})");
+for (const vertical of [false,true]) {
+    const length = vertical ? 1184 : 1904;
+    const {items,right} = layout("spine",vertical,length,workspaces.slice(0,6),2,enabled,true);
+    const cell = id => items.find(i=>i.id === id);
+    const center = item => item.at + item.size/2;
+    const hit = point => flow.hit(items,point);
+    const title = cell("focus"), first = cell("media"), last = cell("clock");
+    assert.equal(hit(center(title)), title);
+    assert.equal(hit(center(cell("ws"))), null);
+    assert.equal(hit(center(cell("ai"))), null);
+    assert.equal(hit((title.at + title.size + right)/2), null);
+    assert.equal(hit(-1),null);
+    assert.equal(hit(length),null);
+    // Gutters never turn the mark off during a sweep. A fresh entry and
+    // switching groups must never animate from a fallback or stale cell.
+    for (let p = right; p < last.at + last.size; p++) assert.ok(hit(p));
+    assert.equal(flow.sameGroup(null,first,right),false);
+    assert.equal(flow.sameGroup(first,null,right),false);
+    assert.equal(flow.sameGroup(title,first,right),false);
+    assert.equal(flow.sameGroup(last,title,right),false);
+    assert.equal(flow.sameGroup(first,last,right),true);
+    assert.equal(flow.sameGroup(last,first,right),true);
+    assert.equal(flow.origin(center(last),328,length,8,22),length-8-328);
+    assert.equal(flow.origin(21,328,length,8,22),8);
+    assert.equal(flow.origin(length/2,328,length,8,22),length/2-164);
+}
+for (const fps of [30,60,144]) {
+    const axis = flow.axis(180), spring = flow.spring();
+    flow.target(axis,720,false);
+    for (let i=0; i<fps/12; i++) flow.advance(axis,2/fps,flow.spatial);
+    assert.ok(axis.value > 180 && axis.value < 720);
+    const before = axis.value;
+    flow.target(axis,110,false);
+    assert.equal(axis.value,before);
+    let mix = 0;
+    for (let i=0; i<=fps*2; ++i) {
+        flow.advance(axis,2/fps,flow.spatial);
+        flow.flex(spring,1/fps,axis.speed,i < fps/5 ? 1500 : 0,true);
+        assert.ok(spring.delta.every(v=>Number.isFinite(v) && Math.abs(v)<0.5));
+        if (i===0) assert.ok(spring.delta[2] !== 0);
+        const next = flow.blend(i/fps);
+        assert.ok(next >= mix && next <= 1);
+        mix = next;
+    }
+    assert.equal(mix,1);
+    assert.equal(axis.value,110);
+    assert.ok(spring.delta.every(v=>v===0));
+    flow.target(axis,400,true);
+    assert.equal(axis.value,400);
+    assert.equal(axis.speed,0);
+}
+console.log("Atlas bar layouts checked", checks, "plus sizing, hover and interrupted drawer motion");

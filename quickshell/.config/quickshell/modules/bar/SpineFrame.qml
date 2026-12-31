@@ -15,7 +15,12 @@ Scope {
     readonly property int radius: host.dimensions.radius
     readonly property string edge: host.vertical ? (host.onLeft ? "left" : "right") : "top"
 
+    readonly property var leadingStrip: strips.instances.find(strip =>
+        strip.modelData === (host.vertical ? "top" : "left"))
+    readonly property int leadingSpan: host.vertical ? leadingStrip?.width ?? 0 : leadingStrip?.height ?? 0
+
     Variants {
+        id: strips
         model: frame.mounted ? ["left", "right", "top", "bottom"].filter(side => side !== frame.edge) : []
         PanelWindow {
             id: strip

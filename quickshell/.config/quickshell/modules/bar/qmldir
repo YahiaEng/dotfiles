@@ -163,3 +163,8 @@ AtlasRail 1.0 AtlasRail.qml
 RailWorkspace 1.0 RailWorkspace.qml
 RailMenu 1.0 RailMenu.qml
 SegmentClock 1.0 SegmentClock.qml
+singleton BarBattery 1.0 BarBattery.qml
+BatteryGauge 1.0 BatteryGauge.qml
+BatteryDetails 1.0 BatteryDetails.qml
+SpineDrawer 1.0 SpineDrawer.qml
+SpinePage 1.0 SpinePage.qml

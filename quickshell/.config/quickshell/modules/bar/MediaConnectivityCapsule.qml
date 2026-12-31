@@ -4,9 +4,8 @@
 // QBAR-06's connectivity and now-playing readout surface. Four of its five
 // entries read handles `BarCapsule` already carries (`mediaBackend`,
 // `audioBackend`, `wifiBackend`, `bluetoothBackend`); the fifth (battery)
-// reads the native `Quickshell.Services.UPower` singleton directly — no new
-// service connection, since `SystemResources.qml` already imports the same
-// module elsewhere in this process. This file contains the only unbounded
+// uses BarBattery, shared with the adaptive Atlas rails.
+// This file contains the only unbounded
 // string on the entire bar surface (the media track title).
 //
 // The network and bluetooth entries deliberately read ONLY properties that
@@ -65,7 +64,6 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
-import Quickshell.Services.UPower
 import Quickshell.Networking
 import "../"
 import "../dashboard"
@@ -111,6 +109,7 @@ BarCapsule {
     component Readout: Item {
         id: readoutItem
 
+        property bool battery: false
         property string glyph: ""
         property string questSymbol: ""
         // Phase 18.1 GATE-02 item (d) addition: the volume/network/
@@ -220,7 +219,13 @@ BarCapsule {
             horizontalItemAlignment: Grid.AlignHCenter
             verticalItemAlignment: Grid.AlignVCenter
 
+            Loader {
+                active: readoutItem.battery
+                visible: active
+                sourceComponent: BatteryGauge {}
+            }
             ShellText {
+                visible: !readoutItem.battery
                 symbol: AppearanceStyle.pixel ? (readoutItem.questSymbol ||
                     (readoutItem.glyphFontFamily === Design.symbolFontFamily ? readoutItem.glyph : "")) : ""
                 font.family: symbol ? (pixelGlyph ? AppearanceStyle.pixelIconFamily : Design.symbolFontFamily) : readoutItem.glyphFontFamily
@@ -1476,47 +1481,11 @@ BarCapsule {
         }
     }
 
-    // ── battery ──────────────────────────────────────────────────────────
-    // Visible only when the native power singleton's display device is
-    // non-null AND reports itself present — D-18-06 read literally. On
-    // this host that condition is false and the entry contributes zero
-    // extent and zero spacing. No new service connection: `UPower` is
-    // already imported by `SystemResources.qml` elsewhere in this process.
-    readonly property var batteryDevice: UPower.displayDevice
-    readonly property bool batteryPresent: root.batteryDevice !== null
-        && root.batteryDevice !== undefined
-        && root.batteryDevice.isPresent === true
-    readonly property bool batteryOnAc: !UPower.onBattery
-    readonly property int batteryPercent: {
-        const charge = root.batteryDevice?.percentage;
-        return isFinite(charge) ? Math.round(Math.max(0, Math.min(1, charge)) * 100) : 0;
-    }
-    readonly property color batteryColour: {
-        if (root.batteryOnAc)
-            return BarRoles.accent;
-        if (root.batteryPercent <= 15)
-            return BarRoles.danger;
-        if (root.batteryPercent <= 30)
-            return BarRoles.warn;
-        return root.contentColour;
-    }
-
-    readonly property string batteryGlyph: {
-        if (!root.batteryPresent)
-            return "";
-        if (root.batteryDevice.state === UPowerDeviceState.Charging)
-            return "battery_charging_full";
-        if (!root.batteryOnAc && root.batteryPercent <= 15)
-            return "battery_alert";
-        return "battery_full";
-    }
-
     Readout {
-        visible: !AppearanceStyle.pixel && BarEntryModel.entryVisible("battery") && root.batteryPresent
-        glyph: root.batteryGlyph
-        glyphColour: root.batteryColour
+        visible: !AppearanceStyle.pixel && BarEntryModel.entryVisible("battery") && BarBattery.present
+        battery: true
         maxValueText: "100%"
         populated: true
-        valueText: root.batteryPercent + "%"
+        valueText: BarBattery.label
     }
 }

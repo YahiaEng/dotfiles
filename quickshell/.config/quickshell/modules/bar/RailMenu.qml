@@ -22,7 +22,7 @@ SectionPopout {
         if (spaces) return owner.numbers.concat([Compositor.aiWorkspaceNumber, "launcher", "controls"]);
         if (apps) return DesktopEntries.applications.values.filter(app => !app.noDisplay).sort((a,b) => a.name.localeCompare(b.name)).slice(0, 9);
         if (inbox) return NotifServer.history.slice(0, 4);
-        const controls = ["dashboard","audio","wifi","bluetooth","resources","media","tray","updates","ethernet",
+        const controls = ["dashboard","battery","audio","wifi","bluetooth","resources","media","tray","updates","ethernet",
                 "notifications","settings","power"].filter(id => id === "dashboard" || owner.available.includes(id));
         if (owner.compactWorkspaces) controls.unshift("workspaces");
         return controls;

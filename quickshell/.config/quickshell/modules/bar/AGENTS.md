@@ -8,11 +8,15 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 - `AtlasRail.qml` and `rail.js` lay out Folio, Mosaic, Cove, Console and Spine. `RailWorkspace.qml` and `RailMenu.qml` own workspace navigation and compact controls. `SpineFrame.qml` owns the other three edges and `SpineJoin.qml` draws the drawer connection.
 - `BarStyle.qml`, `BarRoles.qml`, `BarPlate.qml`, and `barshape.js` own geometry and styling. `PopoutController.qml`, `PopoutTrigger.qml`, and `SectionPopout.qml` own attachment and dismissal.
+- `SpineDrawer.qml` owns the shared drawer layer for the active rail. `SpinePage.qml` owns its section layouts and `spine.js` owns motion and hit testing. `BarBattery.qml` supplies live UPower state to `BatteryGauge.qml` and `BatteryDetails.qml`.
 
 ## Local Contracts
 
 - Mark the active Spine workspace, including AI, with a short 2 px accent line below the number or on the inward edge of a vertical bar. Keep workspace targets equally sized and selection-independent. Show the app name in the centered title.
 - Center the Spine workspace title and its hover target on the output midpoint in either orientation. Allow for uneven frame insets and unequal groups. Elide or hide the title when it cannot fit safely.
+- Start the Spine highlight under the pointer. Glide between status buttons and fade in place on empty space or exit. Only an explicit pin keeps a selection outside the rail. Never use a compact drawer anchor as a hover target.
+- Move the drawer immediately, filter rapid passes before swapping content and keep the previous page visible through the handoff. Release both pages and clear the input region on dismissal. A briefly retained layer must be inert.
+- Share the charge indicator across all six Atlas bars. Honor entry visibility and device presence, distinguish charging from AC power and show low and critical levels at 30% and 15%. Keep charge changes independent of layout.
 - Keep the pointer region aligned with the resting bar after idle reveal. Verify that a hover drawer opens and remains reachable after an idle hide and show cycle.
 - Preserve the original Pacman capsules. On the other Atlas bars, size the controls for each output independently. Keep the active workspace and AI destination accessible, distinguish workspaces on other monitors and provide access to compacted controls.
 - Keep hover opening, pointer travel into drawers and click-to-pin behavior. Spine wraps all four edges with one reservation per edge. Caelestia fixes the bar and rim at 60 and 10 px. Slim fixes them at 44 and 4 px. Adaptive aims to leave at least 94% of the screen usable, subject to the Slim minimum.
@@ -30,6 +34,7 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 ## Verification
 
 - Run `node hypr/.config/hypr/scripts/tests/atlas-rail-test.mjs` for responsive layouts. Check hover, click, dismissal and shortcuts on both outputs, including opposite vertical placements.
+- Record first entry, quick reversals, travel into the drawer and re-entry after dismissal. Check that the mark never crosses empty groups and the layer releases input when closed.
 - Run `node hypr/.config/hypr/scripts/tests/bar-shape-test.mjs` and `node hypr/.config/hypr/scripts/tests/edgebar-path-test.mjs` for geometry changes.
 
 ## Child DOX Index

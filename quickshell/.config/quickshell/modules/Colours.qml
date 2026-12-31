@@ -87,6 +87,18 @@ Singleton {
         readonly property string roleShadow: root.previewPalette?.shadow ?? root.committed?.shadow ?? "#FF00FF"
     }
 
+    // Battery status must stay distinct even on Folio's inverted paper.
+    readonly property var batteryInk: (paper, level, charging, plugged) => {
+        const dark = paper.hslLightness < 0.5;
+        const tint = (hue, saturation, lightness) => Qt.hsla(hue / 360, saturation, lightness, 1);
+        if (charging) return tint(196, 0.74, dark ? 0.72 : 0.27);
+        if (plugged) return tint(218, 0.52, dark ? 0.75 : 0.35);
+        if (level < 0) return dark ? Qt.lighter(paper, 3) : Qt.darker(paper, 3);
+        if (level <= 15) return tint(4, 0.82, dark ? 0.66 : 0.38);
+        if (level <= 30) return tint(39, 0.82, dark ? 0.62 : 0.30);
+        return tint(108, 0.44, dark ? 0.65 : 0.29);
+    }
+
     readonly property alias primary: effective.rolePrimary
     readonly property alias onPrimary: effective.roleOnPrimary
     readonly property alias primaryContainer: effective.rolePrimaryContainer

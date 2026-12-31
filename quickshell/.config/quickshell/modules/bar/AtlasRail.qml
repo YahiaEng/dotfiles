@@ -1,12 +1,14 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Wayland
 import Quickshell.Networking
 import Quickshell.Services.SystemTray
 import "../"
 import "../dashboard"
 import "../notifications"
 import "rail.js" as Rail
+import "spine.js" as Flow
 
 Item {
     id: rail
@@ -87,6 +89,7 @@ Item {
         if (enabled("mediaConnectivity")) {
             for (const id of ["audio","bluetooth","media"])
                 if (BarEntryModel.entryVisible(id)) items.push(id);
+            if (BarEntryModel.entryVisible("battery") && BarBattery.present) items.push("battery");
             if (BarEntryModel.entryVisible("network")) items.push("wifi","ethernet");
         }
         return items;
@@ -106,14 +109,14 @@ Item {
         return section === "workspaces" ? numbers.length > 0 || cove : available.includes(section);
     }
     readonly property var symbols: ({
-        launcher: folio ? "folder" : "change_history", notifications: NotifServer.unreadCount ? "notifications_active" : "notifications",
+        battery: "battery_full", launcher: folio ? "folder" : "change_history", notifications: NotifServer.unreadCount ? "notifications_active" : "notifications",
         controls: "tune", wifi: "wifi", bluetooth: "bluetooth", ethernet: "lan", tray: "expand_more",
         media: "music_note", resources: "memory", updates: "deployed_code_update", settings: "settings",
         power: "power_settings_new", dashboard: "dashboard", overview: "grid_view", workspaces: "grid_view", clock: "calendar_month",
         audio: host.audioBackend?.masterMuted ? "volume_off" : "volume_up"
     })
     readonly property var titles: ({
-        launcher:"Launcher", notifications:"Notifications", controls:"System", wifi:"Wi-Fi", bluetooth:"Bluetooth",
+        battery:"Battery", launcher:"Launcher", notifications:"Notifications", controls:"System", wifi:"Wi-Fi", bluetooth:"Bluetooth",
         ethernet:"Ethernet", tray:"System tray", media:"Media", resources:"Performance", updates:"Updates",
         settings:"Settings", power:"Power", dashboard:"Dashboard", overview:"Workspaces", workspaces:"Workspaces", clock:"Calendar", audio:"Audio"
     })
@@ -180,11 +183,147 @@ Item {
         }
     }
 
+    readonly property bool ownsDrawer: spine && host === PopoutController.activeBar && PopoutController.anyOpen
+    readonly property string aim: ownsDrawer && !PopoutController.pinnedSection && !PopoutController.popoutHovered
+        ? PopoutController.spineTarget || PopoutController.openSection : PopoutController.openSection
+    readonly property var hoverSlot: cell(aim === "workspaces" ? workspaceKey : aim) ?? cell("controls")
+    readonly property real hoverCenter: (hoverSlot?.at ?? 0) + (hoverSlot?.size ?? 0)/2
+    property bool keepAwake: false
+    IdleInhibitor { window: rail.host; enabled: rail.keepAwake }
+    function trayMenu(item) {
+        const slot = cell("tray") ?? cell("controls");
+        const origin = mapToItem(null,vertical && !leftSide ? 0 : vertical ? depth : slot.at,vertical ? slot.at : depth);
+        PopoutController.closeNow();
+        Qt.callLater(() => { if (item && rail.host) item.display(rail.host,origin.x,origin.y); });
+    }
+    readonly property bool canShowDrawer: ownsDrawer && host.barRendered && supports(PopoutController.openSection)
+    onCanShowDrawerChanged: {
+        if (ownsDrawer && !canShowDrawer) PopoutController.closeNow();
+        if (canShowDrawer) releaseLayer.stop();
+        else if (drawerLoader.active) releaseLayer.restart();
+    }
+    // Mapping a software-rendered Wayland layer can take several frames.
+    // Reuse only the empty surface on a quick return to this display.
+    Timer { id: releaseLayer; interval: 2000 }
+    LazyLoader {
+        active: rail.spine && rail.host === PopoutController.activeBar && rail.host.barRendered
+            && (rail.canShowDrawer || releaseLayer.running)
+        id: drawerLoader
+        readonly property var owner: rail
+        component: SpineDrawer { rail: drawerLoader.owner }
+    }
+    // The drawer can outlive a hover and can use System as a compact
+    // anchor. Neither is evidence that the pointer is over a button.
+    HoverHandler {
+        id: pointer
+        enabled: rail.spine && rail.host.barRendered && !rail.host.barTransitionRunning
+    }
+    Rectangle {
+        id: hoverMark
+        readonly property var targetSlot: {
+            if (!pointer.enabled) return null;
+            const pin = rail.ownsDrawer ? PopoutController.pinnedSection : "";
+            if (pin) return rail.cell(pin === "workspaces" ? rail.workspaceKey : pin) ?? null;
+            if (!pointer.hovered) return null;
+            const point = pointer.point.position;
+            return Flow.hit(rail.plan.items,rail.vertical ? point.y : point.x);
+        }
+        property var previous: null
+        property real center: 0
+        property real size: 0
+        property bool tracking: false
+        function follow() {
+            const next = targetSlot;
+            if (next && previous && next.at === previous.at && next.size === previous.size) return;
+            const travel = Motion.motionEnabled && Flow.sameGroup(previous,next,rail.plan.right);
+            previous = next;
+            if (!next) {
+                glide.stop();
+                tracking = false;
+                return;
+            }
+            const mid = next.at+next.size/2;
+            if (travel) {
+                move.to = mid;
+                resize.to = next.size;
+                glide.restart();
+            } else {
+                glide.stop();
+                center = mid;
+                size = next.size;
+            }
+            tracking = true;
+        }
+        onTargetSlotChanged: follow()
+        ParallelAnimation {
+            id: glide
+            NumberAnimation {
+                id: move
+                target: hoverMark; property: "center"
+                duration: Motion.leafShort2Duration
+                easing.type: Easing.OutCubic
+            }
+            NumberAnimation {
+                id: resize
+                target: hoverMark; property: "size"
+                duration: Motion.leafShort2Duration
+                easing.type: Easing.OutCubic
+            }
+        }
+        opacity: tracking ? 1 : 0
+        Behavior on opacity {
+            enabled: Motion.motionEnabled
+            NumberAnimation { duration: Motion.leafShort2Duration }
+        }
+        x: rail.vertical ? 6 : center-size/2
+        y: rail.vertical ? center-size/2 : 6
+        width: rail.vertical ? rail.depth-12 : size
+        height: rail.vertical ? size : rail.depth-12
+        radius: 16
+        color: Qt.alpha(Colours.primary,0.12)
+    }
+    // Travel the two ends of the underline separately. Workspace hit areas
+    // and the title remain invariant while the active selection changes.
+    Rectangle {
+        id: underline
+        z: 2
+        readonly property var slot: rail.plan.items.find(i=>i.id === "ai" ? rail.active === Compositor.aiWorkspaceNumber : i.number === rail.active)
+        readonly property real center: (slot?.at ?? 0)+(slot?.size ?? 0)/2
+        readonly property real half: Math.min(12,((slot?.size ?? 34)-10)/2)
+        property real begin: center-half
+        property real end: center+half
+        visible: rail.spine && !!slot
+        x: rail.vertical ? rail.leftSide ? rail.depth-5 : 3 : begin
+        y: rail.vertical ? begin : rail.depth-6
+        width: rail.vertical ? 2 : Math.max(2,end-begin)
+        height: rail.vertical ? Math.max(2,end-begin) : 2
+        color: Colours.primary
+        radius: 1
+        Behavior on begin {
+            id: beginTravel
+            enabled: underline.visible && Motion.motionEnabled
+            NumberAnimation {
+                duration: Motion.leafLong2Duration * (beginTravel.targetValue > underline.begin ? 1.5 : 1)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Flow.spatial
+            }
+        }
+        Behavior on end {
+            id: endTravel
+            enabled: underline.visible && Motion.motionEnabled
+            NumberAnimation {
+                duration: Motion.leafLong2Duration * (endTravel.targetValue < underline.end ? 1.5 : 1)
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: Flow.spatial
+            }
+        }
+    }
+
     // Keep a single trigger per section. The system button is also the anchor
     // for a compacted control opened from its menu or from the keyboard.
     Repeater {
         model: ["launcher","focus","readout","handle","controls","audio","wifi","bluetooth","notifications",
-            "media","resources","clock","ethernet","updates","tray"]
+            "media","resources","clock","ethernet","updates","tray","battery"]
         delegate: PopoutTrigger {
             id: trigger
             required property string modelData
@@ -202,11 +341,22 @@ Item {
             width: rail.vertical ? rail.depth : origin?.size ?? 0
             height: rail.vertical ? origin?.size ?? 0 : rail.depth
             Accessible.role: Accessible.Button
-            Accessible.name: workspace ? "Workspaces" : rail.titles[key]
+            Accessible.name: key === "battery" ? "Battery " + BarBattery.label + ", " + BarBattery.status
+                : workspace ? "Workspaces" : rail.titles[key]
             popoutComponent: ({
-                audio: audioView, wifi: wifiView, bluetooth: btView, clock: calendarView,
+                battery: batteryView, audio: audioView, wifi: wifiView, bluetooth: btView, clock: calendarView,
                 resources: statsView, media: mediaView, tray: trayView, ethernet: wiredView, updates: updatesView
             })[key] ?? menuView
+            Component {
+                id: batteryView
+                SectionPopout {
+                    sectionId: "battery"
+                    popoutTitle: "Battery"
+                    popoutGlyph: "battery_full"
+                    onWayfindingActivated: PopoutController.requestDashboard(2)
+                    BatteryDetails { width: parent.width }
+                }
+            }
             Component { id: audioView; AudioPopout { audioBackend: rail.host.audioBackend } }
             Component { id: wifiView; WifiPopout { wifiBackend: rail.host.wifiBackend } }
             Component { id: btView; BluetoothPopout { bluetoothBackend: rail.host.bluetoothBackend } }
@@ -220,6 +370,7 @@ Item {
 
             Rectangle {
                 anchors.centerIn: parent
+                visible: !rail.spine
                 width: Math.min(parent.width, rail.vertical ? 40 : parent.width)
                 height: Math.min(parent.height, !rail.vertical ? 34 : parent.height)
                 radius: 18
@@ -229,11 +380,28 @@ Item {
             }
             ShellText {
                 anchors.centerIn: parent
-                visible: !trigger.workspace && trigger.key !== "clock" && !meters.visible
+                visible: !trigger.workspace && trigger.key !== "clock" && trigger.key !== "battery" && !meters.visible
                 symbol: rail.symbols[trigger.key] ?? ""
                 color: rail.ink
                 font.pixelSize: trigger.key === "launcher" ? 23 : 19
                 anchors.horizontalCenterOffset: rail.folio && trigger.width > 84 && trigger.key === "launcher" ? -28 : 0
+            }
+            Loader {
+                anchors.centerIn: parent
+                active: trigger.key === "battery" && !!trigger.slot
+                sourceComponent: Grid {
+                    columns: rail.vertical ? 1 : 2
+                    spacing: rail.vertical ? 1 : 5
+                    horizontalItemAlignment: Grid.AlignHCenter
+                    verticalItemAlignment: Grid.AlignVCenter
+                    BatteryGauge { paper: rail.paper }
+                    ShellText {
+                        visible: trigger.slot && trigger.slot.size > 32
+                        text: BarBattery.label
+                        color: rail.ink
+                        font { pixelSize: rail.vertical ? 12 : 13; weight: Font.DemiBold }
+                    }
+                }
             }
             ShellText {
                 visible: rail.folio && trigger.width > 84 && trigger.key === "launcher"
@@ -336,7 +504,7 @@ Item {
             }
             MouseArea {
                 anchors.fill: parent
-                enabled: ["launcher","clock","notifications"].includes(trigger.key)
+                enabled: !rail.spine && ["launcher","clock","notifications"].includes(trigger.key)
                 onClicked: rail.action(trigger.key === "clock" ? "dashboard" : trigger.key)
             }
             WheelHandler {

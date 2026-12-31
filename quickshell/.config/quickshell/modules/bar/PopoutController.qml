@@ -49,7 +49,7 @@ Singleton {
     // is a visible act, and no GATE-03 row is needed since
     // `quickshell-bar-tray` already matches the same `quickshell-bar-`
     // pattern prefix.
-    readonly property var sections: ["audio", "wifi", "bluetooth", "clock", "resources", "media", "ethernet", "tray", "updates", "launcher", "notifications", "controls", "workspaces"]
+    readonly property var sections: ["battery", "audio", "wifi", "bluetooth", "clock", "resources", "media", "ethernet", "tray", "updates", "launcher", "notifications", "controls", "workspaces"]
 
     function isValidSection(id) {
         return root.sections.indexOf(id) !== -1;
@@ -133,6 +133,12 @@ Singleton {
     }
 
     function pin(sectionId) {
+        if (root.activeBar?.spine) {
+            dwellTimer.stop();
+            graceTimer.stop();
+            spineTarget = "";
+            hoveredSection = "";
+        }
         if (!root.open(sectionId))
             return false;
         root.pinnedSection = sectionId;
@@ -184,6 +190,13 @@ Singleton {
     // with motion off still lands here immediately: `requestDismiss()`
     // emits `dismissFinished` straight away in that case.
     function closeNow() {
+        if (root.activeBar?.spine) {
+            dwellTimer.stop();
+            graceTimer.stop();
+            hoveredSection = "";
+            lastEntry = 0;
+        }
+        spineTarget = "";
         if (!root.openSection && !root.pinnedSection)
             return;
         root.pinnedSection = "";
@@ -280,7 +293,7 @@ Singleton {
     //    dismissed state and a resting cost added here is permanent. ────
     Timer {
         id: dwellTimer
-        interval: Design.popoutDwellMs
+        interval: root.activeBar?.spine ? root.spineDelay : Design.popoutDwellMs
         repeat: false
         running: false
         onTriggered: {
@@ -295,7 +308,7 @@ Singleton {
 
     Timer {
         id: graceTimer
-        interval: Design.popoutDismissGraceMs
+        interval: root.activeBar?.spine ? 175 : Design.popoutDismissGraceMs
         repeat: false
         running: false
         onTriggered: {
@@ -311,6 +324,11 @@ Singleton {
     //    permanently open, and the 4px gap between the two surfaces is
     //    inside this union by construction while it would be outside any
     //    geometric rectangle. ────────────────────────────────────────────
+    // The drawer follows hoveredSection immediately. Commit its text only
+    // after a stop, so a sweep across the rail skips intermediate pages.
+    property string spineTarget: ""
+    property double lastEntry: 0
+    property int spineDelay: 1
     property string hoveredSection: ""
     property bool popoutHovered: false
 
@@ -329,6 +347,15 @@ Singleton {
         if (root.pinnedSection !== "")
             return;
         graceTimer.stop();
+        if (root.activeBar?.spine) {
+            spineTarget = sectionId;
+            const now = Date.now();
+            // Only filter flyovers. A deliberate stop should start a
+            // handoff within two frames, even on a software-rendered bar.
+            const sweeping = now - lastEntry < 195;
+            spineDelay = sweeping ? 132 : root.anyOpen ? 26 : 1;
+            lastEntry = now;
+        }
         root.hoveredSection = sectionId;
         // Restarting ONE shared timer, rather than one per entry, is what
         // makes a slide across the whole bar toward the tray open
@@ -350,14 +377,18 @@ Singleton {
     function entryExited(sectionId) {
         if (root.pinnedSection !== "")
             return;
+        if (root.hoveredSection !== sectionId) return;
         dwellTimer.stop();
-        if (root.hoveredSection === sectionId)
-            root.hoveredSection = "";
+        root.hoveredSection = "";
         if (root.anyOpen)
             graceTimer.restart();
     }
 
     function popoutEntered() {
+        // A direct crossing into the drawer can beat the text dwell.
+        if (spineTarget && !pinnedSection && Date.now()-lastEntry >= 35)
+            open(spineTarget);
+        spineTarget = "";
         root.popoutHovered = true;
         graceTimer.stop();
     }

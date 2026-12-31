@@ -64,7 +64,7 @@ PanelWindow {
     signal inboxRequested()
     signal overviewRequested()
     onPlacementChanged: if (ownsPopout) PopoutController.closeNow()
-    SpineFrame { host: barWindow }
+    SpineFrame { id: spineFrame; host: barWindow }
 
     // ── Continuous edge-bar weld (quick task 260824-ns3, Task 3, Q4b) ────
     // DELIBERATE REVERSAL OF D-2 ("Bar.qml is not opened, moved,
@@ -205,8 +205,9 @@ PanelWindow {
 
     // Margins and plate spans are logical coordinates, as are Wayland
     // layer positions and the trigger anchors used by SectionPopout.
-    readonly property real alongOrigin: spine
-        ? Math.max(0, Math.min(frameInset, (vertical ? screen?.height - height : screen?.width - width) || 0))
+    readonly property real alongOrigin: spine && screen
+        ? Rail.leadingInset(vertical ? screen.height : screen.width, vertical ? height : width,
+            vertical ? screen.width : screen.height, spineFrame.leadingSpan, frameInset)
         : vertical ? margins.top : margins.left
     function plateFor(screenPosition) {
         return BarShape.at(barWindow.shapePlates, screenPosition - barWindow.alongOrigin);
@@ -319,7 +320,7 @@ PanelWindow {
     // open stretch between Console's two groups belongs to the desktop.
     function supportsSection(section) {
         return adaptive ? !!adaptiveRail.item?.supports(section)
-            : !["launcher", "notifications", "controls", "workspaces"].includes(section);
+            : !["launcher", "notifications", "controls", "workspaces", "battery"].includes(section);
     }
     Item {
         id: barInputArea

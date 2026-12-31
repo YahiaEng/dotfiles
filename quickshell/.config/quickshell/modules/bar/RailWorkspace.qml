@@ -177,16 +177,6 @@ Item {
         y: tile.vertical ? (parent.height - height) / 2 : parent.height / 2 + 11
         color: tile.away ? Colours.tertiary : Qt.alpha(tile.ink, 0.65)
     }
-    // Keep the marker against the workspace-facing edge on both side bars.
-    Rectangle {
-        visible: tile.marked
-        width: tile.vertical ? 2 : Math.max(0, Math.min(24, parent.width - 10))
-        height: tile.vertical ? 24 : 2
-        x: tile.vertical ? (tile.owner.leftSide ? parent.width - 5 : 3) : (parent.width - width) / 2
-        y: tile.vertical ? (parent.height - height) / 2 : parent.height - 6
-        radius: 1
-        color: Colours.primary
-    }
     MouseArea {
         id: area
         anchors.fill: parent
