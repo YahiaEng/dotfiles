@@ -3,6 +3,7 @@
 // background Rectangle; this file is the bar's counterpart to
 // PanelDialog.qml's role for the panel family.
 import QtQuick
+import Quickshell
 import "../"
 import "../dashboard"
 
@@ -11,7 +12,7 @@ Rectangle {
 
     // The single value every chrome geometry binding reads — inherited
     // from the one entry list rather than re-read by each capsule.
-    readonly property bool vertical: BarEntryModel.isVertical
+    readonly property bool vertical: QsWindow.window?.vertical ?? BarEntryModel.isVertical
     // Set by the owning slot component, used to fetch its own entries.
     property string capsuleId: ""
     // The pinned/focused state 18-13 will drive.

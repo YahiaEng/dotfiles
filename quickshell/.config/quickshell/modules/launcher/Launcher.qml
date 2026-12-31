@@ -112,7 +112,9 @@ PanelWindow {
     property var questRail: null
     readonly property bool questAttached: AppearanceStyle.pixel
         && (LauncherState.mode === LauncherState.modeApps || LauncherState.mode === LauncherState.modeMenu)
-    readonly property bool spineJoined: !edgeBarRailPresent && BarStyle.joinsTop(hostBar, panel.width)
+    readonly property bool spineJoined: !!hostBar?.spine && hostBar.barRendered && !themeBrowser && !wallpaperGallery
+    readonly property bool bottomSpine: spineJoined && hoverSummoned
+    readonly property bool sideSpine: spineJoined && hostBar.vertical && !bottomSpine
     readonly property color menuAccent: BarStyle.styled ? BarRoles.shapeAccent : Colours.primary
 
     // ── Animated dismiss (quick task 260822-sht, Task 1 REWORK) ─────────
@@ -197,8 +199,8 @@ PanelWindow {
     readonly property int paperInset: Math.round(Math.max(12, Math.min(82, width * 0.052)))
     readonly property int drawerTopMargin: 10
     readonly property bool shortQuest: AppearanceStyle.pixel && (screen?.height ?? 720) < 460
-    readonly property bool fromBottom: questAttached || !AppearanceStyle.pixel && (BarStyle.bottomBar || edgeBarRailPresent)
-    margins.top: AppearanceStyle.paper && !wallpaperGallery ? (paperButton && !themeBrowser ? 0 : 25)
+    readonly property bool fromBottom: bottomSpine || questAttached || !AppearanceStyle.pixel && (BarStyle.bottomBar || edgeBarRailPresent)
+    margins.top: spineJoined ? 0 : AppearanceStyle.paper && !wallpaperGallery ? (paperButton && !themeBrowser ? 0 : 25)
         : shortQuest && questAttached && hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8
         : AppearanceStyle.pixel && !wallpaperGallery ? 12 : fromBottom ? 0
         : (BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : drawerTopMargin)
@@ -538,6 +540,18 @@ PanelWindow {
         opacity: launcherWindow._dismissing ? 0 : 1
         Behavior on opacity { NumberAnimation { duration: Motion.emphasizedOutDuration } }
     }
+    SpineJoin {
+        visible: launcherWindow.spineJoined
+        vertical: launcherWindow.sideSpine
+        onLeft: !!launcherWindow.hostBar?.onLeft
+        radius: launcherWindow.hostBar?.dimensions.radius ?? 0
+        width: vertical ? panel.width * panel.displayedProgress : panel.width
+        height: vertical ? panel.height : panel.height * panel.displayedProgress
+        x: vertical && onLeft ? 0 : panel.x
+        y: vertical || launcherWindow.bottomSpine ? panel.y : 0
+        transform: Scale { origin.y: panel.height * panel.displayedProgress / 2; yScale: launcherWindow.bottomSpine ? -1 : 1 }
+        flushStart: vertical
+    }
     PaperScroll {
         id: panel
         scrollEnabled: AppearanceStyle.paper && !launcherWindow.wallpaperGallery
@@ -559,9 +573,11 @@ PanelWindow {
                 ? 640 : 500, launcherWindow.width - 24)
             : Math.min(launcherWindow.width - 24, BarStyle.bottomBar && LauncherState.mode === LauncherState.modeApps
             ? (BarStyle.mac ? 690 : 620) : Design.launcherPanelWidth)
-        height: launcherWindow.questAttached && launcherWindow.height > 0
+        height: (launcherWindow.questAttached || launcherWindow.spineJoined) && launcherWindow.height > 0
             ? Math.min(launcherWindow.height, contentColumn.implicitHeight + 32) : contentColumn.implicitHeight + 32
-        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.horizontalCenter: launcherWindow.sideSpine ? undefined : parent.horizontalCenter
+        x: launcherWindow.sideSpine ? (launcherWindow.hostBar.onLeft ? -width * (1 - displayedProgress)
+            : parent.width - width * displayedProgress) : 0
         anchors.horizontalCenterOffset: launcherWindow.themeBrowser ? 0 : AppearanceStyle.paper
             ? (width - parent.width) / 2 + (launcherWindow.paperButton
                 ? AppearanceStyle.paperPanelLeft(launcherWindow.paperButton, width, parent.width) : launcherWindow.paperInset)
@@ -570,7 +586,8 @@ PanelWindow {
             ? Math.max(width / 2 + 8, Math.min(parent.width - width / 2 - 8, launcherWindow.startCenter)) - parent.width / 2 : 0
         readonly property bool spotlight: BarStyle.mac && LauncherState.mode === LauncherState.modeApps
         // The layout sets the resting position. Translate animates independently.
-        y: launcherWindow.questAttached ? Math.max(0, parent.height - height)
+        y: launcherWindow.bottomSpine ? parent.height - height * displayedProgress
+            : launcherWindow.spineJoined ? (launcherWindow.sideSpine ? 0 : -height * (1 - displayedProgress)) : launcherWindow.questAttached ? Math.max(0, parent.height - height)
             : launcherWindow.themeBrowser || AppearanceStyle.pixel || spotlight ? Math.max(0, (parent.height - height) / 2)
             : launcherWindow.fromBottom ? parent.height - height : 0
 
@@ -699,13 +716,13 @@ PanelWindow {
 
         transform: [
             Translate {
-                y: panel.scrollEnabled || launcherWindow.wallpaperGallery ? 0
+                y: launcherWindow.spineJoined || panel.scrollEnabled || launcherWindow.wallpaperGallery ? 0
                     : Motion.panelOffset(panel.displayedProgress, launcherWindow.fromBottom || AppearanceStyle.pixel ? 1 : -1)
             },
             Scale {
                 origin.x: panel.width / 2
                 origin.y: panel.spotlight ? panel.height / 2 : launcherWindow.fromBottom ? panel.height : 0
-                xScale: panel.scrollEnabled || launcherWindow.wallpaperGallery ? 1 : Motion.panelScale(panel.displayedProgress)
+                xScale: launcherWindow.spineJoined || panel.scrollEnabled || launcherWindow.wallpaperGallery ? 1 : Motion.panelScale(panel.displayedProgress)
                 yScale: xScale
             }
         ]
@@ -733,7 +750,7 @@ PanelWindow {
         Loader {
             id: styledFrame
             anchors.fill: parent
-            active: BarStyle.styled && !AppearanceStyle.pixel && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
+            active: BarStyle.styled && !launcherWindow.spineJoined && !AppearanceStyle.pixel && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
             sourceComponent: BarPlate {
                 openEdge: launcherWindow.spineJoined
                 transform: Scale {

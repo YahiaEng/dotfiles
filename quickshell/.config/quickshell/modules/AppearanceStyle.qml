@@ -124,7 +124,7 @@ Singleton {
     }
     function permits(setting, value) {
         const field = setting + "s";
-        const spec = manifest;
+        const spec = catalog.find(item => item.id === desktop) ?? manifest;
         if (spec?.[field]?.includes(value)) return true;
         const owners = catalog.filter(item => item[field]?.includes(value)).map(item => item.name);
         return refuse(owners.length ? value + " belongs to " + owners.join(" and ") : "Unknown " + setting + ": " + value);

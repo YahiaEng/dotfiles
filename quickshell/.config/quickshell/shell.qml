@@ -76,7 +76,6 @@ ShellRoot {
 
     function focusedMenuScreen(preferred) {
         if (preferred && desktopScreens.includes(preferred)) return preferred;
-        if (Compositor.isWeaselway) return mainScreen ?? primaryBarScreen;
         return desktopScreens.find(output => output.name === Compositor.keyboardOutputName) ?? primaryBarScreen;
     }
 
@@ -219,7 +218,7 @@ ShellRoot {
         }
     }
     readonly property string desktopLayout: Prefs.getValue("bar.layout")
-    readonly property string edgeBarStyle: AppearanceStyle.pixel ? "off" : desktopLayout !== "rails" ? "off" : root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
+    readonly property string edgeBarStyle: BarStyle.adaptive || AppearanceStyle.pixel ? "off" : desktopLayout !== "rails" ? "off" : root._edgeBarStyles.indexOf(root._edgeBarStyleRaw) !== -1 ? root._edgeBarStyleRaw : "continuous"
     // Answers "is any rail present at all" — NEVER "is the style non-off"
     // reasoned about at a call site. Launcher.qml's direction branch reads
     // ONLY this predicate, per Q2b — the load-bearing detail that keeps a
@@ -882,7 +881,10 @@ ShellRoot {
     component OutputBar: Bar {
         id: outputBar
         readonly property bool showsResourceMetrics: barRendered && requiresResources
-        visible: root.desktopLayout === "rails"
+        // Map once the saved appearance and per-output placement have settled.
+        property bool mounted: false
+        Component.onCompleted: Qt.callLater(() => { if (outputBar) mounted = true; })
+        visible: mounted && root.desktopLayout === "rails"
         // Quick task 260824-ns3, Task 3 (Q4b, REVERSES D-2) — threaded so
         // Bar.qml can weld its own slab to the edge bar's rails on
         // Continuous, the one style where the bar and the rail share a
@@ -923,7 +925,11 @@ ShellRoot {
         // the same `openSettings()` verb Super+comma and the QML menu
         // already call — never a second summon path.
         onSettingsRequested: root.openSettings()
-        onDashboardDwellTriggered: root.hoverDashboard(outputBar.screen)
+        onMenuRequested: root.openLauncher(LauncherState.modeMenu, outputBar.screen)
+        onLauncherDwellTriggered: if (!launcherLoader.active) root.hoverLauncher(outputBar.screen)
+        onInboxRequested: notifCentreInstance.toggle(outputBar.screen)
+        onOverviewRequested: root.toggleOverview(outputBar.screen)
+        onDashboardDwellTriggered: if (!dashboardLoader.active) root.hoverDashboard(outputBar.screen)
     }
 
     readonly property var barInstance: monitorBars.instances.find(bar => bar.screen === primaryBarScreen) ?? null
@@ -1090,8 +1096,6 @@ ShellRoot {
 
     readonly property bool edgeBarFourSided: edgeBarStyle === "halo" || edgeBarStyle === "brackets"
     readonly property bool edgeBarDetachedContinuous: edgeBarStyle === "continuous" && BarStyle.styled
-    readonly property bool edgeBarMergedTop: edgeBarStyle === "continuous" && !BarStyle.styled && !BarEntryModel.isVertical
-    readonly property bool edgeBarRightRail: root.edgeBarMergedTop || root.edgeBarDetachedContinuous
     readonly property bool outerBarRailCovered: BarStyle.styled && root.barVisibilityState !== "hidden-hard"
 
     property var controlScreen: null
@@ -1448,11 +1452,14 @@ ShellRoot {
         readonly property var questRail: questRailLoader.item
         readonly property bool railsPresent: root.edgeBarRailPresent && root._edgeBarMountArmed
         readonly property var outputBar: outputScreen ? PopoutController.barForScreen(outputScreen) : barInstance
+        readonly property bool vertical: BarEntryModel.orientationFor(outputScreen) !== "horizontal"
+        readonly property bool mergedTop: root.edgeBarStyle === "continuous" && !BarStyle.styled && !vertical
+        readonly property bool rightRail: mergedTop || root.edgeBarDetachedContinuous || (root.edgeBarStyle === "continuous" && !!outputBar?.onLeft)
         readonly property real barReservation: outputBar?.zoneReserved
-            ? outputBar.reservedZoneExtent + (outputBar.vertical ? outputBar.margins.right : outputBar.margins.top) : 0
-        readonly property real rightJoinExtension: root.edgeBarDetachedContinuous && BarEntryModel.isVertical
+            ? outputBar.reservedZoneExtent + (outputBar.vertical ? (outputBar.onLeft ? outputBar.margins.left : outputBar.margins.right) : outputBar.margins.top) : 0
+        readonly property real rightJoinExtension: root.edgeBarDetachedContinuous && outputEdges.vertical
             ? barReservation : 0
-        readonly property bool rightCoversBarEdge: root.outerBarRailCovered && BarEntryModel.isVertical
+        readonly property bool rightCoversBarEdge: root.outerBarRailCovered && outputEdges.vertical
         readonly property bool outerBrackets: BarStyle.styled && root.edgeBarStyle === "brackets"
 
         LazyLoader {
@@ -1490,20 +1497,20 @@ ShellRoot {
         }
 
         LazyLoader {
-            active: outputEdges.railsPresent && !root.edgeBarMergedTop
+            active: outputEdges.railsPresent && !outputEdges.mergedTop
             EdgeBar {
                 screen: outputEdges.outputScreen
                 edge: "top"
-                reservePaintedEdge: Compositor.externalWorkspaces && !(outputEdges.barReservation > 0 && !BarEntryModel.isVertical)
+                reservePaintedEdge: Compositor.externalWorkspaces && !(outputEdges.barReservation > 0 && !outputEdges.vertical)
                 style: root.edgeBarStyle
                 runsToCorner: root.edgeBarDetachedContinuous
                 cornerRunExtension: outputEdges.rightJoinExtension
-                absoluteEdge: outputEdges.outerBrackets || (root.outerBarRailCovered && !BarEntryModel.isVertical)
-                bulgeWidth: root._openTopPanel && outputEdges.outputScreen === root.primaryBarScreen
+                absoluteEdge: outputEdges.outerBrackets || (root.outerBarRailCovered && !outputEdges.vertical)
+                bulgeWidth: root._openTopPanel && outputEdges.outputScreen === root.panelScreen
                     ? root._openTopPanel.panelWidth : Design.edgeBarBulgeWidthTop
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
                 surfaceOpen: (dashboardLoader.active && outputEdges.outputScreen === root.dashboardScreen)
-                    || (root._openTopPanel !== null && outputEdges.outputScreen === root.primaryBarScreen)
+                    || (root._openTopPanel !== null && outputEdges.outputScreen === root.panelScreen)
                 onBulgeHoverTriggered: root.hoverDashboard(outputEdges.outputScreen)
             }
         }
@@ -1516,7 +1523,7 @@ ShellRoot {
                 reservePaintedEdge: Compositor.externalWorkspaces
                 style: root.edgeBarStyle
                 absoluteEdge: outputEdges.outerBrackets
-                runsToCorner: root.edgeBarRightRail
+                runsToCorner: outputEdges.rightRail
                 cornerRunExtension: outputEdges.rightJoinExtension
                 bulgeWidth: Design.edgeBarBulgeWidthBottom
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
@@ -1538,18 +1545,18 @@ ShellRoot {
         }
 
         LazyLoader {
-            active: (root.edgeBarFourSided || root.edgeBarRightRail) && root._edgeBarMountArmed
+            active: (root.edgeBarFourSided || outputEdges.rightRail) && root._edgeBarMountArmed
             EdgeBar {
                 screen: outputEdges.outputScreen
                 edge: "right"
-                reservePaintedEdge: Compositor.externalWorkspaces && !(outputEdges.barReservation > 0 && BarEntryModel.isVertical)
+                reservePaintedEdge: Compositor.externalWorkspaces && !(outputEdges.barReservation > 0 && outputEdges.vertical)
                 style: root.edgeBarStyle
                 animatedBulge: root.edgeBarAnimatedBulgeEffective
-                fullRun: root.edgeBarRightRail
+                fullRun: outputEdges.rightRail
                 standaloneCornerRun: root.edgeBarDetachedContinuous
                 absoluteEdge: outputEdges.outerBrackets || outputEdges.rightCoversBarEdge
                 cornerTopReservation: !standaloneCornerRun || absoluteEdge ? 0
-                    : (BarEntryModel.isVertical || !root.outerBarRailCovered ? Design.edgeBarThickness : outputEdges.barReservation)
+                    : (outputEdges.vertical || !root.outerBarRailCovered ? Design.edgeBarThickness : outputEdges.barReservation)
                 cornerBottomReservation: standaloneCornerRun && !absoluteEdge ? Design.edgeBarThickness : 0
             }
         }
@@ -2598,7 +2605,9 @@ ShellRoot {
         return barScreens.map(screen => {
             const panels = [];
             if (desktopLayout === "rails")
-                panels.push(["quickshell-bar", BarEntryModel.isVertical ? "right" : "top"]);
+                panels.push(["quickshell-bar", BarStyle.shape === "mosaic" && BarEntryModel.orientationFor(screen) === "horizontal" ? "bottom"
+                    : BarEntryModel.orientationFor(screen) === "vertical-left" ? "left"
+                    : BarEntryModel.orientationFor(screen) === "vertical-right" ? "right" : "top"]);
             const fullscreen = Compositor.fullscreenOn(screen);
             if (AppearanceStyle.pixel && barVisibilityState === "visible" && !fullscreen)
                 panels.push(["atlas-quest-edge-rail", "bottom"]);
@@ -2679,8 +2688,9 @@ ShellRoot {
     // validation is restated here and no second source of truth for the
     // section list is created.
     function selectFocusedBar(section) {
-        return PopoutController.isValidSection(section)
-            && PopoutController.selectBar(PopoutController.barForScreen(root.focusedMenuScreen()), true);
+        const bar = PopoutController.barForScreen(root.focusedMenuScreen());
+        return PopoutController.isValidSection(section) && !!bar?.supportsSection(section)
+            && PopoutController.selectBar(bar, true);
     }
 
     IpcHandler {

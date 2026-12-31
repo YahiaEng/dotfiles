@@ -57,7 +57,18 @@ def legacy_desktop(style, prefs):
     return {"dock": "macos", "taskbar": "windows"}.get(prefs.get("bar", {}).get("layout"), "atlas")
 
 
+def atlas_choice(key, value):
+    if key == "orientation" and value == "vertical":
+        return "vertical-right"
+    if key == "shape":
+        return {"bevel": "folio", "orbit": "mosaic", "notch": "cove", "split": "console"}.get(value, value)
+    return value
+
+
 def compatible(target, manifest):
+    if manifest["id"] == "atlas":
+        for key in ("shape", "orientation"):
+            target[key] = atlas_choice(key, target.get(key))
     for key in ("cursor", "sound"):
         allowed = manifest[key + "s"]
         if target.get(key) not in allowed:
@@ -89,6 +100,8 @@ def plan(action, value):
                         ("material", prefs.get("appearance", {}).get("windowMaterial"))):
         allowed = catalog[active][key + "s"]
         choice = memory.get(active, {}).get(key, legacy)
+        if active == "atlas":
+            choice = atlas_choice(key, choice)
         old[key] = choice if choice in allowed else allowed[0]
     if not app.get("desktop") and active != "atlas":
         memory.setdefault("atlas", {})["orientation"] = line(HOME / ".local/state/quickshell/bar-orientation", "horizontal")
@@ -130,6 +143,8 @@ def plan(action, value):
         target["autoHide"] = value == "true"
     elif action in ("--sound", "--cursor", "--material", "--shape", "--orientation"):
         key = action[2:]
+        if destination == "atlas":
+            value = atlas_choice(key, value)
         if value not in spec[key + "s"]:
             owner = next((m["name"] for m in catalog.values() if value in m[key + "s"]), None)
             raise ValueError(f"{value} belongs to {owner}" if owner else f"unknown {key}: {value}")

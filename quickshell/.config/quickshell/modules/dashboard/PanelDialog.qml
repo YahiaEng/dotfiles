@@ -62,7 +62,7 @@ PanelWindow {
     property string advancedPage: ""
     signal advancedRequested(string page)
     default property alias body: bodyContent.data
-    property int panelWidth: Math.min(850, (screen?.width || 900) - 40)
+    property int panelWidth: Math.min(850, (screen?.width || 900) - 40 - (sideSpine ? hostBar.reservedZoneExtent + hostBar.frameInset : spineJoined ? 40 : 0))
     property int panelHeight: Math.min(620, (screen?.height || 720) - 90)
     readonly property var panelStates: ["populated", "pending", "empty", "failed"]
 
@@ -153,23 +153,25 @@ PanelWindow {
     property real homeAnchorX: screen?.width ?? 0
     property bool attached: false
     readonly property bool pacmanAttached: attached && !BarStyle.styled
-    readonly property bool spineJoined: BarStyle.joinsTop(hostBar, panelWidth)
+    readonly property bool spineJoined: !!hostBar?.spine && hostBar.barRendered
+    readonly property bool sideSpine: spineJoined && hostBar.vertical
+    readonly property bool leftSpine: sideSpine && hostBar.onLeft
     readonly property int pacmanTopRadius: pacmanAttached ? 0 : Design.popoutCornerRadius
-    readonly property int flareRadius: pacmanAttached ? Design.attachedCornerRadius : 0
+    readonly property int flareRadius: spineJoined ? hostBar.dimensions.radius : pacmanAttached ? Design.attachedCornerRadius : 0
 
-    anchors.top: !BarStyle.bottomBar
+    anchors.top: !sideSpine && !BarStyle.bottomBar
     anchors.bottom: BarStyle.bottomBar
-    anchors.right: BarStyle.windows && !AppearanceStyle.homeComputer
-    anchors.left: paperButton !== null || AppearanceStyle.homeComputer
+    anchors.right: sideSpine ? !leftSpine : BarStyle.windows && !AppearanceStyle.homeComputer
+    anchors.left: leftSpine || paperButton !== null || AppearanceStyle.homeComputer
     margins.left: AppearanceStyle.homeComputer ? HomeComputer.popoutLeft(homeAnchorX, implicitWidth, screen?.width ?? implicitWidth)
         : paperButton ? AppearanceStyle.paperPanelLeft(paperButton, implicitWidth, screen?.width ?? implicitWidth, true) : 0
     margins.bottom: AppearanceStyle.homeComputer ? HomeComputer.popoutGap : BarStyle.bottomBar ? BarStyle.bottomGap : 0
     property real taskbarInset: 10
     margins.right: BarStyle.windows ? Math.min(taskbarInset, Math.max(0, (screen?.width ?? 0) - panelWidth)) : 0
-    margins.top: paperButton || BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined)
+    margins.top: spineJoined || paperButton || BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined)
         : (pacmanAttached ? 0 : WindowInset.insetFor("top"))
-    implicitWidth: panelWindow.panelWidth + 2 * panelWindow.flareRadius
-    implicitHeight: panelWindow.panelHeight
+    implicitWidth: panelWindow.panelWidth + (sideSpine ? 0 : 2 * panelWindow.flareRadius)
+    implicitHeight: panelWindow.panelHeight + (sideSpine ? 2 * panelWindow.flareRadius : 0)
     exclusiveZone: 0
     exclusionMode: ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
@@ -213,12 +215,22 @@ PanelWindow {
     property bool opened: false
     property bool _dismissing: false
 
+    SpineJoin {
+        visible: panelWindow.spineJoined
+        vertical: panelWindow.sideSpine
+        onLeft: panelWindow.leftSpine
+        radius: panelWindow.flareRadius
+        x: onLeft ? 0 : panel.x
+        y: vertical ? panel.y : 0
+        width: vertical ? panel.width * panel.displayedProgress : panel.width
+        height: vertical ? panel.height : panel.height * panel.displayedProgress
+    }
     PaperScroll {
         id: panel
         edge: BarStyle.bottomBar ? Qt.BottomEdge : Qt.TopEdge
         width: panelWindow.panelWidth
         height: panelWindow.panelHeight
-        x: panelWindow.flareRadius
+        x: panelWindow.sideSpine ? (panelWindow.leftSpine ? -1 : 1) * width * (1 - displayedProgress) : panelWindow.flareRadius
         property real revealProgress: panelWindow.opened ? 1 : 0
         readonly property real displayedProgress: Motion.panelProgress(revealProgress)
         progress: displayedProgress
@@ -231,7 +243,7 @@ PanelWindow {
                 easing.bezierCurve: panelWindow._dismissing ? Motion.spatialOutReverseEasing : Motion.spatialInEasing
             }
         }
-        y: scrollEnabled ? 0 : Motion.panelOffset(displayedProgress, BarStyle.bottomBar && !AppearanceStyle.pixel ? 1 : -1)
+        y: panelWindow.sideSpine ? panelWindow.flareRadius : panelWindow.spineJoined ? -height * (1 - displayedProgress) : scrollEnabled ? 0 : Motion.panelOffset(displayedProgress, BarStyle.bottomBar && !AppearanceStyle.pixel ? 1 : -1)
     }
 
     PaperFrame {
@@ -250,7 +262,7 @@ PanelWindow {
 
     Loader {
         anchors.fill: panel
-        active: BarStyle.styled && !AppearanceStyle.pixel
+        active: BarStyle.styled && !panelWindow.spineJoined && !AppearanceStyle.pixel
         sourceComponent: BarPlate {
             openEdge: panelWindow.spineJoined
         }

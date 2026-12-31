@@ -170,6 +170,8 @@ def at_edge(layer, screen, edge):
         offset = y - screen["y"]
     elif edge == "bottom":
         offset = screen["y"] + screen["height"] - (y + height)
+    elif edge == "left":
+        offset = x - screen["x"]
     else:
         offset = screen["x"] + screen["width"] - (x + width)
     # Allow themed margins and a neighbouring rail, while rejecting a centered layer.

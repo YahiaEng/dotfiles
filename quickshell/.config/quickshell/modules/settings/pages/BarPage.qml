@@ -44,11 +44,12 @@ PageBase {
             readonly property string layoutStyle: Prefs.getValue("bar.layout")
             Rectangle {
                 anchors { left: parent.left; right: parent.right; top: parent.top; margins: 5 }
-                height: 5; radius: 2; color: Colours.primary; visible: parent.layoutStyle === "rails"
+                height: 5; radius: 2; color: Colours.primary; visible: parent.layoutStyle === "rails" && !BarEntryModel.isVertical
             }
             Rectangle {
-                anchors { right: parent.right; top: parent.top; bottom: parent.bottom; margins: 5 }
-                width: 4; color: Colours.primary; visible: parent.layoutStyle === "rails"
+                anchors { top: parent.top; bottom: parent.bottom; margins: 5 }
+                x: BarEntryModel.orientation === "vertical-left" ? 5 : parent.width - width - 5
+                width: 4; color: Colours.primary; visible: parent.layoutStyle === "rails" && BarEntryModel.isVertical
             }
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -78,18 +79,38 @@ PageBase {
         SelectRow {
             visible: AppearanceStyle.desktop === "atlas"
             label: "Bar orientation"
-            subtext: "Edge and direction of the bar"
-            model: [
-                { value: "horizontal", display: "Horizontal" },
-                { value: "vertical", display: "Vertical" }
-            ]
+            subtext: "Default for displays without an override"
+            model: BarEntryModel.orientations
             currentValue: BarEntryModel.orientation
-            onSelected: (value) => {
+            enabled: !barOrientationProc.running
+            onSelected: value => {
                 barSection.pendingOrientation = value;
                 barOrientationProc.running = true;
             }
         }
-
+        Repeater {
+            model: AppearanceStyle.desktop === "atlas" ? Quickshell.screens.filter(output => output.name && output.name !== "FALLBACK") : []
+            delegate: SelectRow {
+                required property var modelData
+                label: modelData.name
+                subtext: "Bar orientation on this display"
+                model: [{ value: "inherit", display: "Use default" }].concat(BarEntryModel.orientations)
+                currentValue: BarEntryModel.overrides?.[modelData.name] || "inherit"
+                onSelected: value => BarEntryModel.setOrientation(modelData, value)
+            }
+        }
+        SelectRow {
+            visible: BarStyle.shape === "spine"
+            label: "Spine frame"
+            subtext: "Adaptive uses the slim frame below 900 logical pixels"
+            model: [
+                { value: "auto", display: "Adaptive" },
+                { value: "exact", display: "Caelestia" },
+                { value: "slim", display: "Slim" }
+            ]
+            currentValue: Prefs.getValue("bar.spineFrame")
+            onSelected: value => Prefs.setValue("bar.spineFrame", value)
+        }
         SelectRow {
             visible: AppearanceStyle.desktop === "atlas"
             label: "Bar shape"
@@ -248,7 +269,7 @@ PageBase {
     //    style:halo" dead state, and this picker's five values are the
     //    whole state space.
     SettingsSection {
-        visible: AppearanceStyle.desktop === "atlas"
+        visible: AppearanceStyle.desktop === "atlas" && !BarStyle.adaptive
         title: "Edge bar"
         icon: "border_horizontal"
 

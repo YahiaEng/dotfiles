@@ -1,20 +1,5 @@
-// Bar.qml — the orientation-driven root (Phase 18 Plan 05, QBAR-02).
-//
-// `BarEntryModel.isVertical` is the ONE value every geometry binding in
-// this file reads. There is no second arrangement, no forked layout file
-// and no branch deciding which capsules render or in what order. The
-// capsule-to-capsule axis is one positioner whose rows/columns are bound
-// rather than a pair of sibling positioners, because a pair is the
-// forked-arrangement failure in miniature. The vertical reservation
-// totals 50 — the bar's own column width plus a SINGLE edge margin, the
-// exact D-18-38 arithmetic 18-01 proved at 46 on the horizontal axis,
-// applied unchanged on the other axis. See the exclusiveZone binding
-// below for the exact formula and the live measurement that proved it.
-//
-// This file, modules/bar/qmldir and shell.qml's bar wiring are FROZEN
-// for wave 3: 18-08, 18-09, 18-10 and 18-11 each fill exactly one
-// capsule component and none of them edits this file — a wave-3 plan
-// that finds it needs an edit here has found an 18-05 scope correction.
+// One layer per output. AtlasRail uses the available run on this output.
+// Pacman and the Pixel Quest HUD use the capsule zones below.
 //
 // ── Carried unchanged from 18-01 (the phase's tracer, QBAR-01) ──────────
 //   1. exclusiveZone: the surface's own content extent alone
@@ -59,12 +44,27 @@ import "bar"
 // shape, differing only in drawing each cap as two quarter arcs.
 import "edgebarpath.js" as EdgeBarPath
 import "bar/barshape.js" as BarShape
+import "bar/rail.js" as Rail
 
 PanelWindow {
     id: barWindow
 
     // The single value the whole file binds to.
-    readonly property bool vertical: BarEntryModel.isVertical
+    readonly property string placement: BarEntryModel.orientationFor(screen)
+    readonly property bool vertical: placement !== "horizontal"
+    readonly property bool onLeft: placement === "vertical-left"
+    readonly property bool bottom: !vertical && BarStyle.shape === "mosaic"
+    readonly property bool adaptive: BarStyle.adaptive
+    readonly property bool spine: BarStyle.shape === "spine"
+    readonly property var dimensions: Rail.metrics(BarStyle.shape, vertical, screen?.width ?? 0,
+        screen?.height ?? 0, Prefs.getValue("bar.spineFrame"))
+    readonly property int frameInset: spine ? dimensions.rim : 0
+    signal menuRequested()
+    signal launcherDwellTriggered()
+    signal inboxRequested()
+    signal overviewRequested()
+    onPlacementChanged: if (ownsPopout) PopoutController.closeNow()
+    SpineFrame { host: barWindow }
 
     // ── Continuous edge-bar weld (quick task 260824-ns3, Task 3, Q4b) ────
     // DELIBERATE REVERSAL OF D-2 ("Bar.qml is not opened, moved,
@@ -125,7 +125,7 @@ PanelWindow {
     property string edgeBarStyle: "off"
     readonly property bool _styled: BarStyle.styled
     readonly property bool _continuousStyle: !barWindow._styled && barWindow.edgeBarStyle === "continuous"
-    readonly property bool _continuousWeld: barWindow._continuousStyle && barWindow.vertical
+    readonly property bool _continuousWeld: barWindow._continuousStyle && barWindow.vertical && !onLeft
     readonly property bool _continuousWeldH: barWindow._continuousStyle && !barWindow.vertical
     readonly property bool _welded: barWindow._continuousWeld || barWindow._continuousWeldH
 
@@ -182,7 +182,7 @@ PanelWindow {
     }
 
     readonly property var shapePlates: {
-        if (!barWindow._styled)
+        if (!barWindow._styled || barWindow.adaptive)
             return [];
         const zones = [startZone, centerZone, endZone].map((item, index) => {
             const part = ["start", "center", "end"][index];
@@ -205,7 +205,9 @@ PanelWindow {
 
     // Margins and plate spans are logical coordinates, as are Wayland
     // layer positions and the trigger anchors used by SectionPopout.
-    readonly property real alongOrigin: barWindow.vertical ? barWindow.margins.top : barWindow.margins.left
+    readonly property real alongOrigin: spine
+        ? Math.max(0, Math.min(frameInset, (vertical ? screen?.height - height : screen?.width - width) || 0))
+        : vertical ? margins.top : margins.left
     function plateFor(screenPosition) {
         return BarShape.at(barWindow.shapePlates, screenPosition - barWindow.alongOrigin);
     }
@@ -229,10 +231,10 @@ PanelWindow {
     //    orientations; left is true only when not vertical; bottom is
     //    true only when vertical. ─────────────────────────────────────
     anchors {
-        top: true
-        left: !barWindow.vertical
-        right: true
-        bottom: barWindow.vertical
+        top: !barWindow.bottom
+        left: !barWindow.vertical || barWindow.onLeft
+        right: !barWindow.onLeft
+        bottom: barWindow.vertical || barWindow.bottom
     }
 
     // ── Margins — a ternary per property, never a branch ────────────────
@@ -255,8 +257,8 @@ PanelWindow {
     // leaving a 25px wedge of nothing under the last stretch of rail. Run to
     // the corner instead and the strip's end sits 10px inside the cap, where
     // the slab has already climbed to within ~5px of it.
-    margins.top: AppearanceStyle.pixel ? 8 : barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
-    margins.right: barWindow.vertical ? (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
+    margins.top: adaptive ? 0 : AppearanceStyle.pixel ? 8 : barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
+    margins.right: adaptive || onLeft ? 0 : barWindow.vertical ? (barWindow._styled ? barWindow._shapeOuterMargin : Design.barEdgeMargin)
         : (AppearanceStyle.pixel ? 12 : barWindow._continuousWeldH ? Design.edgeBarCornerInset : Design.barSideMargin)
     // margins.LEFT keeps `barSideMargin` in every case. Round 1 of this task
     // dropped it to 0 so the slab reached the screen corner, on the reasoning
@@ -264,8 +266,8 @@ PanelWindow {
     // That strip is no longer mounted in this orientation (shell.qml), so the
     // left end is now the silhouette's ONE OPEN END — and it should line up
     // with the bottom rail's own 10px inset rather than run past it.
-    margins.left: AppearanceStyle.pixel ? 12 : barWindow.vertical ? 0 : Design.barSideMargin
-    margins.bottom: barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : 0
+    margins.left: adaptive ? 0 : onLeft ? Design.barEdgeMargin : AppearanceStyle.pixel ? 12 : barWindow.vertical ? 0 : Design.barSideMargin
+    margins.bottom: adaptive ? 0 : barWindow.vertical ? (barWindow._continuousWeld ? 0 : Design.barSideMargin) : 0
 
     // ── Extent — the free axis is the one both opposite edges anchor, so
     //    the compositor's own stretch behaviour determines its real size
@@ -283,10 +285,10 @@ PanelWindow {
     // The horizontal surface holds the slab and the flare below it.
     implicitHeight: barWindow.vertical
         ? 0
-        : (barWindow._styled ? barWindow._shapeDepth : Design.barHeight
+        : adaptive ? dimensions.depth : (barWindow._styled ? barWindow._shapeDepth : Design.barHeight
           + (barWindow._continuousWeldH ? 2 * Design.edgeBarWeldRim : 0) + barWindow._weldFlareOverhang)
     implicitWidth: barWindow.vertical
-        ? (barWindow._styled ? barWindow._shapeDepth : Design.barColumnWidth
+        ? (adaptive ? dimensions.depth : barWindow._styled ? barWindow._shapeDepth : Design.barColumnWidth
           + (barWindow._continuousWeld ? (Design.edgeBarSideMargin + Design.barColumnWidth / 2) : 0))
         : 0
 
@@ -299,7 +301,7 @@ PanelWindow {
     focusable: false
     // Reserve the painted depth through both rims in either Continuous
     // orientation. Hyprland adds the anchored margin once to this zone.
-    readonly property int reservedZoneExtent: barWindow._styled ? barWindow._shapeDepth
+    readonly property int reservedZoneExtent: adaptive ? dimensions.depth : barWindow._styled ? barWindow._shapeDepth
         : (barWindow._welded ? barWindow._weldSlabDepth : barWindow._weldCoreDepth)
     exclusiveZone: barWindow.zoneReserved ? barWindow.reservedZoneExtent : 0
     exclusionMode: ExclusionMode.Normal
@@ -313,10 +315,12 @@ PanelWindow {
     // surface takes input everywhere it is mapped — which would have made a
     // 2550x20 invisible strip across the top of every window swallow clicks.
     //
-    // In every other case `barInputArea` IS the whole surface, so the mask
-    // is a no-op and the vertical bar's own long-standing 32px leftward
-    // overhang keeps behaving exactly as it always has. Not widened here:
-    // that is a separate, pre-existing question.
+    // Floating layouts take input only along their visible bands. The
+    // open stretch between Console's two groups belongs to the desktop.
+    function supportsSection(section) {
+        return adaptive ? !!adaptiveRail.item?.supports(section)
+            : !["launcher", "notifications", "controls", "workspaces"].includes(section);
+    }
     Item {
         id: barInputArea
         x: 0
@@ -399,6 +403,8 @@ PanelWindow {
     mask: Region {
         item: barInputArea
         Region { item: dashDwellArea }
+        Region { item: barWindow.barRendered ? adaptiveRail.item?.firstBand ?? null : null }
+        Region { item: barWindow.barRendered ? adaptiveRail.item?.lastBand ?? null : null }
         BarPlateRegion {
             plate: barWindow.shapePlates[0] ?? null
             vertical: barWindow.vertical
@@ -1537,6 +1543,12 @@ PanelWindow {
             }
         }
 
+        Loader {
+            id: adaptiveRail
+            anchors.fill: parent
+            active: barWindow.adaptive
+            sourceComponent: AtlasRail { host: barWindow }
+        }
         Repeater {
             model: barWindow.shapePlates.length
             delegate: BarPlate {
@@ -1599,7 +1611,7 @@ PanelWindow {
                 : (barWindow.vertical ? 0 : (parent.height - height) / 2)
 
             Repeater {
-                model: BarEntryModel.capsulesForZone(BarEntryModel.zoneStart)
+                model: barWindow.adaptive ? [] : BarEntryModel.capsulesForZone(BarEntryModel.zoneStart, barWindow.vertical)
                 delegate: Loader {
                     required property var modelData
                     sourceComponent: barWindow.questTwoRows
@@ -1639,7 +1651,7 @@ PanelWindow {
                 : (parent.height - height) / 2
 
             Repeater {
-                model: BarEntryModel.capsulesForZone(BarEntryModel.zoneCenter)
+                model: barWindow.adaptive ? [] : BarEntryModel.capsulesForZone(BarEntryModel.zoneCenter, barWindow.vertical)
                 delegate: Loader {
                     required property var modelData
                     sourceComponent: barWindow.questTwoRows
@@ -1669,7 +1681,7 @@ PanelWindow {
             // order and therefore stable — the ordering contract in
             // must_haves.
             Repeater {
-                model: BarEntryModel.capsulesForZone(BarEntryModel.zoneEnd)
+                model: barWindow.adaptive ? [] : BarEntryModel.capsulesForZone(BarEntryModel.zoneEnd, barWindow.vertical)
                 delegate: Loader {
                     required property var modelData
                     sourceComponent: barWindow.questTwoRows

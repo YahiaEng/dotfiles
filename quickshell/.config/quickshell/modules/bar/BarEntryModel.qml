@@ -1,31 +1,5 @@
-// BarEntryModel.qml — the single entry list QBAR-02 requires (Phase 18
-// Plan 05).
-//
-// (a) This is the ONE entry list. Orientation is a property carried by
-//     every entry (D-18-13), never a second arrangement — a parallel
-//     ordering array anywhere in this repo would fail QBAR-02 even if it
-//     rendered correctly, because the requirement is architectural, not
-//     visual.
-//
-// (b) The orientation value lives at `orientationStatePath` below, a plain
-//     one-word text file under quickshell's own state directory —
-//     deliberately NOT at either of two more obvious paths. Reason one:
-//     the theme state directory has exactly one writer (commit.sh's atomic
-//     rsync, T-12-21) and a second writer there is forbidden. Reason two:
-//     the retired top bar's own layout-selector file carries a
-//     retired-surface name that retirement-check (18-06) would correctly
-//     flag in its blocking tier. Quickshell already treats its own state
-//     directory as this host's home for exactly this kind of scalar file
-//     (see the sibling files already living there).
-//
-// (c) Write side: 18-11's settings-drawer and Super-menu toggle (D-18-30).
-//     This file is a read-only consumer and, like Colours.qml, deliberately
-//     never writes back.
-//
-// (d) An absent file is a valid, defaulted state — no install-time seed
-//     exists and none is needed. 18-11 must not add one, and whichever
-//     later plan retires the old layout selector must not look for one
-//     here either.
+// Atlas uses a theme-owned default plus output-specific overrides. Only use
+// the legacy orientation file when there is no selection in the theme snapshot.
 pragma Singleton
 
 import QtQuick
@@ -37,10 +11,12 @@ Singleton {
     id: root
 
     // ── Orientation ──────────────────────────────────────────────────────
-    // A two-member allowlist — no orientation string is ever a bare literal
-    // at a comparison site.
     readonly property string orientationHorizontal: "horizontal"
-    readonly property string orientationVertical: "vertical"
+    readonly property var orientations: [
+        { value: "horizontal", display: "Horizontal" },
+        { value: "vertical-left", display: "Vertical left" },
+        { value: "vertical-right", display: "Vertical right" }
+    ]
     readonly property string orientationStatePath: Quickshell.env("HOME") + "/.local/state/quickshell/bar-orientation"
 
     // Plain-text scalar idiom (Probe.qml's currentThemeFile/modeFile,
@@ -55,21 +31,25 @@ Singleton {
         onFileChanged: reload()
     }
 
-    // The validated read. This is a two-member allowlist: every other
-    // input — absent file, empty file, whitespace, a typo, a long string, a
-    // path-shaped string — resolves to horizontal rather than to a third
-    // state or an error. The value is only ever COMPARED here; it never
-    // reaches a dispatch string, a process argument or a constructed path.
     readonly property string orientation: {
-        if (AppearanceStyle.pixel || Prefs.getValue("bar.layout") !== "rails") return root.orientationHorizontal;
-        var raw = AppearanceStyle.selection.desktops?.atlas?.orientation || (orientationFile.text() || "").trim();
-        return raw === root.orientationVertical ? root.orientationVertical : root.orientationHorizontal;
+        if (AppearanceStyle.desktop !== "atlas") return orientationHorizontal;
+        const raw = AppearanceStyle.selection.desktops?.atlas?.orientation || (orientationFile.text() || "").trim();
+        if (raw === "vertical") return "vertical-right";
+        return orientations.some(option => option.value === raw) ? raw : orientationHorizontal;
     }
-    // The single boolean every consumer binds to, so no consumer re-does
-    // the string comparison itself.
-    readonly property bool isVertical: root.orientation === root.orientationVertical
+    readonly property var overrides: Prefs.getValue("bar.outputOrientations")
+    function orientationFor(screen) {
+        if (AppearanceStyle.desktop !== "atlas") return orientationHorizontal;
+        return overrides?.[screen?.name] || orientation;
+    }
+    function setOrientation(screen, value) {
+        const choices = Object.assign({}, overrides);
+        if (value === "inherit") delete choices[screen.name];
+        else choices[screen.name] = value;
+        Prefs.setValue("bar.outputOrientations", choices);
+    }
+    readonly property bool isVertical: orientation !== orientationHorizontal
 
-    // ── Zone vocabulary ──────────────────────────────────────────────────
     // One three-name vocabulary shared by BOTH orientations. This is what
     // keeps D-18-13 exactly true while using ONE vocabulary instead of two:
     // start means the left edge horizontally and the top edge vertically;
@@ -266,7 +246,7 @@ Singleton {
     //    false-is-falsy footgun guard: a capsule the operator explicitly
     //    turned OFF (`false`) must not be silently read as "unset,
     //    default to visible".
-    function capsulesForZone(zoneName) {
+    function capsulesForZone(zoneName, vertical = root.isVertical) {
         var result = [];
         for (var i = 0; i < root.capsules.length; i++) {
             var capsule = root.capsules[i];
@@ -280,7 +260,7 @@ Singleton {
                 visible = true;
             if (!visible)
                 continue;
-            var zoneValue = root.isVertical ? capsule.zone.vertical : capsule.zone.horizontal;
+            var zoneValue = vertical ? capsule.zone.vertical : capsule.zone.horizontal;
             if (zoneValue === zoneName)
                 result.push(capsule);
         }

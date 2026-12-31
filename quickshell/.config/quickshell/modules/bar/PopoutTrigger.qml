@@ -62,11 +62,18 @@ Item {
     // mapping does not re-evaluate when an ancestor moves. Styled plates
     // republish after the zones reflow so an open popout follows its trigger.
     property real _publishedCentre: 0
+    function updateAnchor() {
+        if (ownsPopout && sectionId === PopoutController.openSection) Qt.callLater(publishAnchor);
+    }
+    onXChanged: updateAnchor()
+    onYChanged: updateAnchor()
+    onWidthChanged: updateAnchor()
+    onHeightChanged: updateAnchor()
 
     function publishAnchor() {
         const centre = triggerRoot.mapToItem(null, triggerRoot.width / 2, triggerRoot.height / 2);
         triggerRoot._publishedCentre = (triggerRoot.hostBar?.alongOrigin ?? 0)
-            + (BarEntryModel.isVertical ? centre.y : centre.x);
+            + (triggerRoot.hostBar?.vertical ? centre.y : centre.x);
     }
 
     Connections {
@@ -206,7 +213,7 @@ Item {
             // BEFORE the section opens, so they still supply a fresher
             // reading for the common case.
             triggerRoot.publishAnchor();
-            popoutLoader.item.vertical = Qt.binding(function () { return BarEntryModel.isVertical; });
+            popoutLoader.item.vertical = Qt.binding(function () { return !!triggerRoot.hostBar?.vertical; });
             popoutLoader.item.pinned = Qt.binding(function () { return triggerRoot.pinned; });
             popoutLoader.item.triggerCentre = Qt.binding(function () { return triggerRoot._publishedCentre; });
             // `closeNow`, not `close`: this is the END of the exit, so it

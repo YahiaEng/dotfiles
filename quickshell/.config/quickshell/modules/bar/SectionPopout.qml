@@ -166,9 +166,10 @@ PanelWindow {
     //    from in PanelDialog and why. ────────────────────────────────────
     screen: PopoutController.rootScreen
     anchors {
-        top: true
-        left: !popoutWindow.vertical
-        right: popoutWindow.vertical
+        top: !popoutWindow.fromBottom
+        bottom: popoutWindow.fromBottom
+        left: !popoutWindow.vertical || popoutWindow.fromLeft
+        right: popoutWindow.vertical && !popoutWindow.fromLeft
     }
 
     // All margins use the same screen coordinate space as the trigger.
@@ -207,19 +208,32 @@ PanelWindow {
     // edge, which for a vertical bar means above and below it, never
     // further into the screen. And only while attached — unattached the
     // window is exactly its panel again, byte-identical to before.
-    readonly property real panelWidth: Math.max(Design.popoutMinWidth, Math.min(Design.popoutMaxWidth, bodyColumn.implicitWidth + Design.spacingMd * 2))
+    readonly property real panelWidth: Math.min(
+        Math.max(1, (screen?.width ?? 1280) - (vertical ? acrossStart + slabDepth + joinSpace + 8 : 2 * flareRadius)),
+        Math.max(Design.popoutMinWidth, Math.min(Design.popoutMaxWidth, bodyColumn.implicitWidth + Design.spacingMd * 2)))
     // Header, body, ONE spacing gap, the foot band, and a final spacing
     // gap below it (Task 3 appends the foot band to this sum).
     readonly property real panelHeight: Math.min(
         Design.popoutHeaderHeight + bodyViewport.contentHeight + popoutFoot.height + 2 * Design.spacingMd,
-        (screen?.height || 720) - (vertical ? 2 * flareRadius : acrossStart + slabDepth) - 8)
+        Math.max(1, (screen?.height || 720) - (vertical ? 2 * flareRadius : acrossStart + slabDepth + joinSpace) - 8))
 
     readonly property bool attached: PopoutController.rootAttached
-    readonly property int flareRadius: attached ? Design.attachedCornerRadius : 0
+    readonly property bool fromLeft: vertical && !!hostBar?.onLeft
+    readonly property bool fromBottom: !vertical && !!hostBar?.bottom
+    readonly property int flareRadius: spineJoined ? hostBar.dimensions.radius : attached ? Design.attachedCornerRadius : 0
     readonly property real slabDepth: attached ? PopoutController.rootSlabWidth : 0
 
-    implicitWidth: popoutWindow.panelWidth + (vertical ? slabDepth : 2 * flareRadius)
-    implicitHeight: popoutWindow.panelHeight + (vertical ? 2 * flareRadius : slabDepth)
+    // A corner drawer curves into the perpendicular frame as well.
+    readonly property int rim: spineJoined ? hostBar.frameInset : 0
+    readonly property bool flushStart: spineJoined && triggerCentre <= screenAlong / 2
+        && triggerCentre - alongExtent / 2 < rim + flareRadius
+    readonly property bool flushEnd: spineJoined && triggerCentre > screenAlong / 2
+        && screenAlong - triggerCentre - alongExtent / 2 < rim + flareRadius
+    readonly property int joinSpace: spineJoined ? flareRadius : 0
+    readonly property int bodyStart: flushStart ? rim : flushEnd ? 2 * flareRadius - rim : flareRadius
+
+    implicitWidth: popoutWindow.panelWidth + (vertical ? slabDepth + joinSpace : 2 * flareRadius)
+    implicitHeight: popoutWindow.panelHeight + (vertical ? 2 * flareRadius : slabDepth + joinSpace)
 
     property bool opened: false
     property bool _armed: false
@@ -279,8 +293,22 @@ PanelWindow {
         height: Math.max(0, Math.min(spawnClip.height, panel.y + panel.height) - Math.max(0, panel.y))
     }
 
+    SpineJoin {
+        visible: popoutWindow.spineJoined
+        vertical: popoutWindow.vertical
+        onLeft: popoutWindow.fromLeft
+        radius: popoutWindow.flareRadius
+        flushStart: popoutWindow.flushStart
+        flushEnd: popoutWindow.flushEnd
+        width: popoutInput.width
+        height: popoutInput.height
+        x: popoutInput.x
+        y: popoutInput.y
+    }
+
     Item {
         id: spawnClip
+        x: popoutWindow.vertical && !popoutWindow.fromLeft ? popoutWindow.joinSpace : 0
         y: popoutWindow.vertical ? 0 : popoutWindow.slabDepth
         width: popoutWindow.panelWidth + (popoutWindow.vertical ? 0 : 2 * popoutWindow.flareRadius)
         height: popoutWindow.panelHeight + (popoutWindow.vertical ? 2 * popoutWindow.flareRadius : 0)
@@ -300,11 +328,11 @@ PanelWindow {
         width: popoutWindow.panelWidth
         height: popoutWindow.panelHeight
         x: popoutWindow.vertical
-            ? (popoutWindow.opened ? 0 : AppearanceStyle.pixel ? 8 : width)
-            : popoutWindow.flareRadius
+            ? (popoutWindow.opened ? 0 : popoutWindow.fromLeft ? -width : AppearanceStyle.pixel ? 8 : width)
+            : popoutWindow.bodyStart
         y: popoutWindow.vertical
-            ? popoutWindow.flareRadius
-            : (popoutWindow.opened ? 0 : AppearanceStyle.pixel ? -8 : -height)
+            ? popoutWindow.bodyStart
+            : (popoutWindow.opened ? 0 : popoutWindow.fromBottom ? height : AppearanceStyle.pixel ? -8 : -height)
 
         Behavior on x {
             enabled: Motion.motionEnabled && popoutWindow._armed
@@ -414,7 +442,7 @@ PanelWindow {
 
     Loader {
         anchors.fill: panel
-        active: BarStyle.styled && !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
+        active: BarStyle.styled && !popoutWindow.spineJoined && !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
         sourceComponent: BarPlate {
             vertical: popoutWindow.vertical
             corners: BarShape.corners(BarStyle.shape, popoutWindow.hostPlate?.part ?? "full")
@@ -557,7 +585,9 @@ PanelWindow {
                     enabled: Motion.motionEnabled && popoutWindow._armed
                     NumberAnimation { duration: Motion.spatialInDuration; easing.type: Easing.OutCubic }
                 }
-                width: Design.popoutMaxWidth - Design.spacingMd * 2
+                width: Math.min(Design.popoutMaxWidth, (popoutWindow.screen?.width ?? 1280)
+                    - (popoutWindow.vertical ? popoutWindow.acrossStart + popoutWindow.slabDepth + popoutWindow.joinSpace + 8
+                        : 2 * popoutWindow.flareRadius)) - Design.spacingMd * 2
                 spacing: Design.spacingMd
             }
         }
@@ -703,20 +733,16 @@ PanelWindow {
     readonly property real alongMargin: Math.min(Design.barSideMargin, Math.max(0, (screenAlong - alongExtent) / 2))
     readonly property var hostBar: PopoutController.activeBar
     readonly property var hostPlate: BarStyle.styled && hostBar ? hostBar.plateFor(triggerCentre) : null
-    readonly property bool spineJoined: BarStyle.shape === "spine" && !!hostPlate
+    readonly property bool spineJoined: !!hostBar?.spine && hostBar.barRendered
     readonly property bool fitsWeld: attached && Boolean(hostBar)
         && hostBar.popoutWeldEnd - hostBar.popoutWeldStart >= alongExtent
     readonly property real alongStart: {
+        if (flushStart) return 0;
+        if (flushEnd) return Math.max(0, screenAlong - alongExtent);
         let first = fitsWeld ? Math.ceil(hostBar.popoutWeldStart) : alongMargin;
         let last = fitsWeld ? Math.floor(hostBar.popoutWeldEnd - alongExtent)
                             : screenAlong - alongExtent - alongMargin;
         let desired = triggerCentre - alongExtent / 2;
-        if (spineJoined && hostPlate.last - hostPlate.first >= alongExtent + 26) {
-            first = Math.max(first, hostBar.alongOrigin + hostPlate.first + 13);
-            last = Math.min(last, hostBar.alongOrigin + hostPlate.last - 13 - alongExtent);
-        } else if (BarStyle.shape === "split" && hostPlate) {
-            desired = hostBar.alongOrigin + (hostPlate.part === "end" ? hostPlate.last - alongExtent : hostPlate.first);
-        }
         return Math.max(first, Math.min(Math.round(desired), last));
     }
     readonly property real acrossStart: {
@@ -725,12 +751,13 @@ PanelWindow {
         if (!BarStyle.styled)
             return PopoutController.rootInset;
         const edge = hostPlate ? PopoutController.rootOuterInset + hostPlate.depth : PopoutController.rootInset;
-        return spineJoined ? Math.max(0, edge - BarStyle.spineJoinOverlap) : edge + BarStyle.profile.gap;
+        return spineJoined ? edge : edge + BarStyle.profile.gap;
     }
 
-    margins.top: vertical ? alongStart : acrossStart
-    margins.left: vertical ? 0 : alongStart
-    margins.right: vertical ? acrossStart : 0
+    margins.top: vertical ? alongStart : fromBottom ? 0 : acrossStart
+    margins.bottom: fromBottom ? acrossStart : 0
+    margins.left: fromLeft ? acrossStart : vertical ? 0 : alongStart
+    margins.right: vertical && !fromLeft ? acrossStart : 0
 
     readonly property int borderWidth: Design.borderWidth
 
@@ -760,7 +787,7 @@ PanelWindow {
     Binding {
         target: PopoutController
         property: "openTop"
-        value: popoutWindow.alongStart + popoutWindow.flareRadius
+        value: popoutWindow.alongStart + popoutWindow.bodyStart
         restoreMode: Binding.RestoreNone
     }
     Binding {

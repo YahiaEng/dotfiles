@@ -75,10 +75,11 @@ Singleton {
         { pageIdx: 1, section: "Motion", label: "Wallpaper motion", keywords: "wallpaper motion video playing stopped animation" },
 
         // ── pageIdx 2 — Bar ───────────────────────────────────────────────
-        { pageIdx: 2, section: "Layout", label: "Bar orientation", keywords: "bar orientation horizontal vertical dock topbar" },
+        { pageIdx: 2, section: "Layout", label: "Bar orientation", keywords: "bar orientation horizontal vertical left right output monitor dock topbar" },
         { pageIdx: 2, section: "Layout", label: "Auto-hide bottom bar", keywords: "reserve space hover reveal dock taskbar" },
         { pageIdx: 2, section: "Layout", label: "Desktop theme", keywords: "dock bottom mac windows taskbar rails running apps" },
-        { pageIdx: 2, section: "Layout", label: "Bar shape", keywords: "bar shape pacman bevel notch orbit split spine silhouette workspace glyph popout" },
+        { pageIdx: 2, section: "Layout", label: "Spine frame", keywords: "Caelestia adaptive slim" },
+        { pageIdx: 2, section: "Layout", label: "Bar shape", keywords: "bar shape pacman folio cove mosaic console spine silhouette workspace glyph popout" },
         { pageIdx: 2, section: "Pixel Quest bottom bar", label: "RPG bottom bar", keywords: "pixel quest bottom rail biome pixel art landscape terrain", desktops: ["pixel-quest"] },
         { pageIdx: 2, section: "Pixel Quest bottom bar", label: "RPG rail design", keywords: "pixel quest terrain canopy road floodgate market buried keep landscape", desktops: ["pixel-quest"] },
         { pageIdx: 2, section: "Pixel Quest bottom bar", label: "Animate bottom bar", keywords: "pixel quest bottom rail hostile mob combat sprite animation", desktops: ["pixel-quest"] },
@@ -384,7 +385,7 @@ Singleton {
             if (row.pageIdx === 2) {
                 const atlas = AppearanceStyle.desktop === "atlas";
                 const rails = atlas || AppearanceStyle.pixel;
-                if ((!atlas && (row.section === "Edge bar" || ["Bar shape", "Bar orientation"].includes(row.label)))
+                if ((!atlas && (row.section === "Edge bar" || ["Bar shape", "Bar orientation", "Spine frame"].includes(row.label)))
                     || (!rails && row.section === "Capsules") || (rails && row.label === "Auto-hide bottom bar")) continue;
             }
             if (row.label === "Switch compositor" && (Compositor.isWeaselway || !(Compositor.externalWorkspaces || Compositor.alternateSessionInstalled)))

@@ -49,7 +49,7 @@ Singleton {
     // is a visible act, and no GATE-03 row is needed since
     // `quickshell-bar-tray` already matches the same `quickshell-bar-`
     // pattern prefix.
-    readonly property var sections: ["audio", "wifi", "bluetooth", "clock", "resources", "media", "ethernet", "tray", "updates"]
+    readonly property var sections: ["audio", "wifi", "bluetooth", "clock", "resources", "media", "ethernet", "tray", "updates", "launcher", "notifications", "controls", "workspaces"]
 
     function isValidSection(id) {
         return root.sections.indexOf(id) !== -1;
@@ -74,10 +74,10 @@ Singleton {
     property var selectedBar: null
     readonly property var activeBar: available(selectedBar) ? selectedBar : available(defaultBar) ? defaultBar : null
     readonly property var rootScreen: activeBar ? activeBar.screen : null
-    readonly property bool rootAttached: activeBar ? activeBar._welded : false
-    readonly property real rootOuterInset: activeBar ? (activeBar.vertical ? activeBar.margins.right : activeBar.margins.top) : 0
-    readonly property real rootInset: rootOuterInset + (activeBar ? activeBar.reservedZoneExtent : 0)
-    readonly property real rootSlabWidth: activeBar ? (activeBar.vertical ? activeBar._weldSlabWidth : activeBar._weldSlabDepth) : 0
+    readonly property bool rootAttached: !!activeBar?._welded
+    readonly property real rootOuterInset: (activeBar?.vertical ? (activeBar.onLeft ? activeBar.margins.left : activeBar.margins.right) : activeBar?.margins.top) ?? 0
+    readonly property real rootInset: rootOuterInset + (activeBar?.reservedZoneExtent ?? 0)
+    readonly property real rootSlabWidth: (activeBar?.vertical ? activeBar._weldSlabWidth : activeBar?._weldSlabDepth) ?? 0
 
     function available(bar) {
         return !!bar && bar.visible && Quickshell.screens.includes(bar.screen);
@@ -103,7 +103,13 @@ Singleton {
         return true;
     }
 
-    onActiveBarChanged: closeNow()
+    onActiveBarChanged: {
+        dwellTimer.stop();
+        graceTimer.stop();
+        hoveredSection = "";
+        popoutHovered = false;
+        closeNow();
+    }
     onRootScreenChanged: closeNow()
 
     // The popout publishes its clamped body span for the vertical bulge.
@@ -181,6 +187,7 @@ Singleton {
         if (!root.openSection && !root.pinnedSection)
             return;
         root.pinnedSection = "";
+        root.popoutHovered = false;
         root.openSection = "";
         console.log("popout: dismiss");
     }
@@ -235,7 +242,7 @@ Singleton {
     // Defaults true because there is no reveal animation yet — this is
     // the one half of D-18-19 this plan cannot prove today, named rather
     // than quietly assumed.
-    readonly property bool barSettled: activeBar ? activeBar.barRendered && !activeBar.barTransitionRunning : false
+    readonly property bool barSettled: !!activeBar?.barRendered && !activeBar.barTransitionRunning
 
     // Set true by the first pointer move reported on a settled bar; reset
     // to false whenever barSettled goes false, through an explicit change

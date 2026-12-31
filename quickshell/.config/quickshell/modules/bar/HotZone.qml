@@ -38,13 +38,15 @@ PanelWindow {
 
     // The same entry-model boolean every capsule already binds to — one
     // orientation truth in the shell, not a second.
-    readonly property bool vertical: BarEntryModel.isVertical
+    readonly property bool vertical: BarEntryModel.orientationFor(screen) !== "horizontal"
+    readonly property bool onLeft: BarEntryModel.orientationFor(screen) === "vertical-left"
+    readonly property bool onBottom: !vertical && BarStyle.shape === "mosaic"
 
     anchors {
-        top: true
-        left: !hotZoneWindow.vertical
-        right: true
-        bottom: hotZoneWindow.vertical
+        top: !hotZoneWindow.onBottom
+        left: !hotZoneWindow.vertical || hotZoneWindow.onLeft
+        right: !hotZoneWindow.onLeft
+        bottom: hotZoneWindow.vertical || hotZoneWindow.onBottom
     }
 
     // Cross-axis extent is the surface's OWN geometry — Design.hotZoneDepth

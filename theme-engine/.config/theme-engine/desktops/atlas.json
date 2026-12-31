@@ -21,11 +21,11 @@
   "cornerRadius": 12,
   "shapes": [
     "pacman",
-    "bevel",
-    "notch",
-    "orbit",
-    "split",
-    "spine"
+    "spine",
+    "folio",
+    "mosaic",
+    "cove",
+    "console"
   ],
   "materials": [
     "blur",
@@ -33,7 +33,8 @@
   ],
   "orientations": [
     "horizontal",
-    "vertical"
+    "vertical-left",
+    "vertical-right"
   ],
   "autoHideOptions": [
     false

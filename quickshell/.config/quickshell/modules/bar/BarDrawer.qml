@@ -51,7 +51,8 @@ PanelWindow {
     //    ternary anywhere in this file and none should be added. ────────
     anchors {
         top: true
-        right: true
+        right: !drawerRoot.hostBar?.onLeft
+        left: !!drawerRoot.hostBar?.onLeft
     }
 
     // Declared as a bare literal, not an expression: the GATE-03 forward
@@ -150,7 +151,8 @@ PanelWindow {
     readonly property real _verticalDesiredTop: drawerRoot.screenTriggerCentre - drawerRoot.height / 2
     readonly property real _verticalClampedTop: Math.max(Design.barSideMargin, Math.min(drawerRoot._verticalDesiredTop, (drawerRoot.screen ? drawerRoot.screen.height : drawerRoot.height) - drawerRoot.height - Design.barSideMargin))
 
-    margins.right: drawerRoot._verticalRightMargin
+    margins.right: hostBar?.onLeft ? 0 : _verticalRightMargin
+    margins.left: hostBar?.onLeft ? _verticalRightMargin : 0
     margins.top: drawerRoot._verticalClampedTop
 
     // ── Chrome — reads as a continuation of the bar capsule, NOT as a

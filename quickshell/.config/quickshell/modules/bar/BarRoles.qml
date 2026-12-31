@@ -100,17 +100,17 @@ Singleton {
     // continue to use their own semantic colours independently of the shape.
     readonly property color shapeAccent: {
         switch (BarStyle.shape) {
-        case "bevel": return Colours.tertiary;
-        case "orbit": return Colours.secondary;
-        case "split": return Colours.primary;
+        case "folio": return Colours.tertiary;
+        case "mosaic": return Colours.secondary;
+        case "console": return Colours.primary;
         case "spine": return Colours.onSurface;
         default: return Colours.primary;
         }
     }
     readonly property color onShapeAccent: {
         switch (BarStyle.shape) {
-        case "bevel": return Colours.onTertiary;
-        case "orbit": return Colours.onSecondary;
+        case "folio": return Colours.onTertiary;
+        case "mosaic": return Colours.onSecondary;
         case "spine": return Colours.surface;
         default: return Colours.onPrimary;
         }

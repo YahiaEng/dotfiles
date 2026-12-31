@@ -77,6 +77,8 @@ Singleton {
         "bar.questRailDesign",
         "bar.animateBottomBar",
         "bar.shape",
+        "bar.outputOrientations",
+        "bar.spineFrame",
         "bar.capsules.launcher",
         "bar.capsules.workspaces",
         "bar.capsules.idleInhibitor",
@@ -347,6 +349,8 @@ Singleton {
         "bar.questRailDesign": "canopy-road",
         "bar.animateBottomBar": false,
         "bar.shape": "pacman",
+        "bar.outputOrientations": {},
+        "bar.spineFrame": "auto",
         "bar.capsules.launcher": true,
         "bar.capsules.workspaces": true,
         "bar.capsules.idleInhibitor": true,
@@ -572,6 +576,10 @@ Singleton {
     }
 
     function validDesktopPreference(path, value) {
+        if (path === "bar.outputOrientations")
+            return value && typeof value === "object" && !Array.isArray(value)
+                && Object.values(value).every(item => ["horizontal", "vertical-left", "vertical-right"].includes(item));
+        if (path === "bar.spineFrame") return ["auto", "exact", "slim"].includes(value);
         if (path === "bar.questRailDesign")
             return QuestTerrain.designs.some(design => design.value === value);
         if (path === "focus.session") {

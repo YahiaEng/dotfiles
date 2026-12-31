@@ -27,7 +27,7 @@ Item {
     property string tipId: ""
     property int delay: Design.tooltipDelayMs
     property bool bottomBar: false
-    readonly property bool vertical: !bottomBar && BarEntryModel.isVertical
+    readonly property bool vertical: !bottomBar && (hostWindow?.vertical ?? BarEntryModel.isVertical)
     readonly property var hostWindow: QsWindow.window
 
     // Published ONCE when the dwell timer fires, never a live binding —
@@ -43,7 +43,7 @@ Item {
         const win = hostRoot.hostWindow;
         if (!win?.margins || win.exclusiveZone > 0) return 0;
         if (hostRoot.bottomBar) return win.margins.bottom + win.height;
-        return hostRoot.vertical ? win.margins.right + win.width : 0;
+        return hostRoot.vertical ? (win.onLeft ? win.margins.left : win.margins.right) + win.width : 0;
     }
 
     onActiveChanged: {

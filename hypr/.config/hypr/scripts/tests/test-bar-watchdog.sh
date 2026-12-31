@@ -342,13 +342,13 @@ cat > "$BIN_DIR/hyprctl" <<'SHIM'
 #!/usr/bin/env bash
 y=480
 [[ -s "$REMOUNT_LOG" ]] && y=1088
-printf '{"DP-1":{"levels":{"2":[{"namespace":"quickshell-bar","x":12,"y":8,"w":1896,"h":56}]}},"DP-2":{"levels":{"2":[{"namespace":"quickshell-bar","x":1932,"y":%d,"w":1256,"h":56}]}}}\n' "$y"
+printf '{"DP-1":{"levels":{"2":[{"namespace":"quickshell-bar","x":12,"y":8,"w":60,"h":1064}]}},"DP-2":{"levels":{"2":[{"namespace":"quickshell-bar","x":1932,"y":%d,"w":1256,"h":56}]}}}\n' "$y"
 SHIM
 cat > "$BIN_DIR/qs" <<'SHIM'
 #!/usr/bin/env bash
 case "$5" in
     surfacePlan)
-        printf '%s\n' '[{"output":"DP-1","x":0,"y":0,"width":1920,"height":1080,"panels":[["quickshell-bar","top"]]},{"output":"DP-2","x":1920,"y":1080,"width":1280,"height":800,"panels":[["quickshell-bar","top"]]}]'
+        printf '%s\n' '[{"output":"DP-1","x":0,"y":0,"width":1920,"height":1080,"panels":[["quickshell-bar","left"]]},{"output":"DP-2","x":1920,"y":1080,"width":1280,"height":800,"panels":[["quickshell-bar","top"]]}]'
         ;;
     remount)
         printf '%s\n' "$6" >> "$REMOUNT_LOG"

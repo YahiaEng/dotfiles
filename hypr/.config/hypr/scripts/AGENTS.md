@@ -12,6 +12,7 @@ Own shared launch, session, utility, and diagnosis commands.
 
 ## Local Contracts
 
+- Report each output’s actual bar edge to `bar-watchdog.sh`. Check the left or right edge for vertical placements and the bottom edge for horizontal Mosaic.
 - Preserve literal argv, title, working directory, app ID, and hold semantics for terminal callers. Retain standalone operation for recovery paths that run while Quickshell is unavailable.
 - In Weaselway sessions rooted at `/`, open interactive terminals in `$HOME` unless the caller supplies a directory or command.
 - Keep explicit menu and Settings routes on the shell IPC path where the command already uses it.

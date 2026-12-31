@@ -10,10 +10,10 @@ Singleton {
 
     readonly property var options: [
         { value: "pacman", display: "Pacman" },
-        { value: "bevel", display: "Bevel" },
-        { value: "notch", display: "Notch" },
-        { value: "orbit", display: "Orbit" },
-        { value: "split", display: "Split" },
+        { value: "folio", display: "Folio" },
+        { value: "cove", display: "Cove" },
+        { value: "mosaic", display: "Mosaic" },
+        { value: "console", display: "Console" },
         { value: "spine", display: "Spine" }
     ]
     readonly property string layout: Prefs.getValue("bar.layout")
@@ -24,8 +24,12 @@ Singleton {
     // Normal layer surfaces already exclude the bar except in auto-hide mode.
     readonly property int bottomGap: 8 + (Prefs.getValue("bar.autohideDock") ? barHeight : 0)
 
-    readonly property string stored: Prefs.getValue("bar.shape")
+    readonly property string stored: {
+        const value = Prefs.getValue("bar.shape");
+        return ({bevel:"folio", notch:"cove", orbit:"mosaic", split:"console"})[value] ?? value;
+    }
     readonly property string shape: AppearanceStyle.pixel ? "stepped" : !bottomBar && supports(root.stored) ? root.stored : "pacman"
+    readonly property bool adaptive: AppearanceStyle.desktop === "atlas" && styled
     readonly property bool styled: root.shape !== "pacman"
     readonly property int spineJoinOverlap: 2
 
@@ -42,26 +46,10 @@ Singleton {
             icons: { launcher: "quest_compass", cpu: "quest_pulse", updates: "deployed_code_update", idle: "dark_mode",
                 settings: "settings", power: "power_settings_new" }
         },
-        bevel: {
-            extraDepth: 0, gap: Design.spacingSm,
-            icons: { launcher: "grid_view", cpu: "developer_board", updates: "update", idle: "bolt",
-                audio: "graphic_eq", wifi: "network_wifi_3_bar", settings: "tune", power: "mode_off_on" }
-        },
-        notch: {
-            extraDepth: Design.spacingLg, gap: Design.spacingXs,
-            icons: { launcher: "dashboard_customize", cpu: "memory", updates: "system_update_alt", idle: "flashlight_on",
-                audio: "volume_up", wifi: "wifi_2_bar", settings: "settings", power: "power_settings_new" }
-        },
-        orbit: {
-            extraDepth: Design.spacingXs * 2, gap: Design.spacingMd,
-            icons: { launcher: "blur_circular", cpu: "speed", updates: "download_for_offline", idle: "radio_button_checked",
-                audio: "equalizer", wifi: "wifi", settings: "settings_suggest", power: "mode_standby" }
-        },
-        split: {
-            extraDepth: 0, gap: Design.spacingXs + Design.spacingXs / 2,
-            icons: { launcher: "view_column", cpu: "dns", updates: "sync_alt", idle: "brightness_3",
-                audio: "volume_down", wifi: "wifi_1_bar", settings: "build_circle", power: "power_off" }
-        },
+        folio: { extraDepth: 0, gap: Design.spacingSm, icons: {} },
+        mosaic: { extraDepth: 0, gap: Design.spacingXs, icons: {} },
+        cove: { extraDepth: 0, gap: Design.spacingXs, icons: {} },
+        console: { extraDepth: 0, gap: Design.spacingXs, icons: {} },
         spine: {
             extraDepth: 0, gap: 0,
             icons: { launcher: "view_stream", cpu: "monitoring", updates: "arrow_circle_down", idle: "dark_mode",
@@ -74,7 +62,7 @@ Singleton {
     }
 
     function reservesTop(bar) {
-        return !!bar && !bar.vertical && bar.zoneReserved;
+        return !!bar && !bar.vertical && !bar.bottom && bar.zoneReserved;
     }
 
     function joinsTop(bar, cardWidth) {

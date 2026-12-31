@@ -78,7 +78,7 @@ PanelDialog {
     property var backend: null
 
     panelTitle: "Audio mixer"
-    panelWidth: Math.min(620, (screen?.width || 850) - 40)
+    panelWidth: Math.min(620, (screen?.width || 850) - 40 - (sideSpine ? hostBar.reservedZoneExtent + hostBar.frameInset : spineJoined ? 40 : 0))
     panelHeight: Math.min((screen?.height || 650) - 90, Math.max(300, pinnedBlock.implicitHeight + 168 + Math.min(4, root.backend?.streamNodes.length || 1) * 50))
     panelGlyph: "volume_up"
     namespaceSuffix: "audio-panel"

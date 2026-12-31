@@ -14,6 +14,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 
 ## Local Contracts
 
+- For Spine, attach dashboard, launcher, inbox and panel surfaces to the frame on their own display. Derive the join from the animated surface bounds and keep content inside the usable area.
 - Use `MacTitleBar.qml` for each macOS floating window, including Settings, Appearance, Packages and the fallback file picker. Red invokes the owning close or cancel path. Yellow preserves the loaded window in `MacWindows.qml` for restoration. Green toggles full screen and double-clicking the title toggles maximization. Leave transient menus and panels undecorated.
 - Keep the macOS title bar colors and sidebar icon colors in `Colours.qml`. Other desktop styles keep their own palettes and navigation.
 - Use shared theme tokens and native themed controls for overlays, tooltips, fonts, and motion. Scope output state to the monitor that owns the surface.

@@ -6,10 +6,13 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Ownership
 
+- `AtlasRail.qml` and `rail.js` lay out Folio, Mosaic, Cove, Console and Spine. `RailWorkspace.qml` and `RailMenu.qml` own workspace navigation and compact controls. `SpineFrame.qml` owns the other three edges and `SpineJoin.qml` draws the drawer connection.
 - `BarStyle.qml`, `BarRoles.qml`, `BarPlate.qml`, and `barshape.js` own geometry and styling. `PopoutController.qml`, `PopoutTrigger.qml`, and `SectionPopout.qml` own attachment and dismissal.
 
 ## Local Contracts
 
+- Preserve the original Pacman capsules. On the other Atlas bars, size the controls for each output independently. Keep the active workspace and AI destination accessible, distinguish workspaces on other monitors and provide access to compacted controls.
+- Keep hover opening, pointer travel into drawers and click-to-pin behavior. Spine wraps all four edges with one reservation per edge. Use a 60 px bar and 10 px rim, or 44 px and 4 px in Slim. Adaptive selects Slim when either logical screen dimension is below 900 px.
 - The macOS menu bar combines desktop actions with menus exported by the active application. Keep the AI destination and clock accessible. The Dock shares app artwork with Spotlight through `DockApps`, respects hidden pins and exposes Calendar, Settings, Downloads and Trash. Use a 36 px menu bar with 15 px labels at scale 1.
 - Reserve Dock space unless the user selects auto-hide. Scale artwork around its bottom edge from a shared pointer position. Keep hit areas fixed and animate only the transition into or out of magnification. Offer minimized Atlas windows in both the Dock and Window menu.
 - An attached popout follows its owning button and output. Dismiss conflicting popouts when another opens and handle output removal through the shell’s shared routing.
@@ -22,6 +25,7 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Verification
 
+- Run `node hypr/.config/hypr/scripts/tests/atlas-rail-test.mjs` for responsive layouts. Check hover, click, dismissal and shortcuts on both outputs, including opposite vertical placements.
 - Run `node hypr/.config/hypr/scripts/tests/bar-shape-test.mjs` and `node hypr/.config/hypr/scripts/tests/edgebar-path-test.mjs` for geometry changes.
 
 ## Child DOX Index

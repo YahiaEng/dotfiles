@@ -313,7 +313,8 @@ PanelWindow {
     property bool edgeBarPanelsAttach: false
 
     readonly property bool pacmanAttached: !AppearanceStyle.paper && !BarStyle.styled && edgeBarPanelsAttach
-    readonly property bool spineJoined: BarStyle.joinsTop(hostBar, drawerWidth)
+    readonly property bool spineJoined: !!hostBar?.spine && hostBar.barRendered
+    readonly property bool sideSpine: spineJoined && hostBar.vertical && !hoverSummoned
 
     readonly property bool shortQuest: AppearanceStyle.pixel && (screen?.height ?? 720) < 460
     readonly property int drawerInset: AppearanceStyle.pixel ? 14 : spacingLg
@@ -322,7 +323,7 @@ PanelWindow {
         exclusionMode === ExclusionMode.Ignore ? 0 : (questRail?.exclusiveZone ?? 0))
         : BarStyle.bottomBar ? BarStyle.bottomGap : 0
     margins.right: BarStyle.windows ? 10 : 0
-    margins.top: paperButton ? 0 : shortQuest ? (hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8 : 8)
+    margins.top: spineJoined ? 0 : paperButton ? 0 : shortQuest ? (hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8 : 8)
         : AppearanceStyle.pixel ? 12 : BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : (pacmanAttached ? 0 : 10)
 
     // ── Dynamic per-tab geometry (D-02/D-04 SUPERSEDED, render-gate
@@ -376,7 +377,8 @@ PanelWindow {
     // already reads off `header.width` reactively, so nothing downstream
     // needed a change to follow this resize.
     readonly property real drawerWidth: Math.min(
-        Math.max(280, (screen?.width || Quickshell.screens[0]?.width || drawerMinWidth) - drawerInset * 2),
+        Math.max(280, (screen?.width || Quickshell.screens[0]?.width || drawerMinWidth) - drawerInset * 2
+            - (spineJoined && hostBar.vertical ? hostBar.reservedZoneExtent + hostBar.frameInset : 0)),
         Math.max(drawerMinWidth, activeContentWidth + drawerInset * 2))
     readonly property real drawerHeight: Math.max(drawerMinHeight, tabBarHeight + activeContentHeight + drawerInset * 2)
     // No implicitWidth/implicitHeight: the surface takes its extent from the
@@ -650,13 +652,24 @@ PanelWindow {
     // only thing that resizes. Centred in QML rather than by the compositor,
     // so position and size always update in the same frame — the property
     // the compositor could not give us (see the layer-posture note above).
+    SpineJoin {
+        visible: dashboardWindow.spineJoined
+        vertical: dashboardWindow.sideSpine
+        onLeft: !!dashboardWindow.hostBar?.onLeft
+        radius: dashboardWindow.hostBar?.dimensions.radius ?? 0
+        width: vertical ? panel.width * panel.displayedProgress : panel.width
+        height: vertical ? panel.height : panel.height * panel.displayedProgress
+        x: vertical && onLeft ? 0 : panel.x
+        y: vertical ? panel.y : 0
+        flushEnd: vertical
+    }
     PaperScroll {
         id: panel
         edge: dashboardWindow.fromBottom ? Qt.BottomEdge : Qt.TopEdge
         width: dashboardWindow.drawerWidth
         height: dashboardWindow.height > 0
             ? Math.min(dashboardWindow.drawerHeight, dashboardWindow.height - 8) : dashboardWindow.drawerHeight
-        anchors.horizontalCenter: dashboardWindow.paperButton || BarStyle.windows ? undefined : parent.horizontalCenter
+        anchors.horizontalCenter: dashboardWindow.sideSpine || dashboardWindow.paperButton || BarStyle.windows ? undefined : parent.horizontalCenter
         anchors.left: dashboardWindow.paperButton ? parent.left : undefined
         anchors.leftMargin: dashboardWindow.paperButton
             ? AppearanceStyle.paperPanelLeft(dashboardWindow.paperButton, width, parent.width) : 0
@@ -706,7 +719,10 @@ PanelWindow {
 
         readonly property real slideOffset: scrollEnabled ? 0 : Motion.panelOffset(displayedProgress, dashboardWindow.fromBottom ? 1 : -1)
         anchors.bottomMargin: dashboardWindow.fromBottom ? -slideOffset : 0
-        y: dashboardWindow.fromBottom ? 0 : slideOffset
+        x: dashboardWindow.sideSpine ? (dashboardWindow.hostBar.onLeft ? -width * (1 - displayedProgress)
+            : parent.width - width * displayedProgress) : 0
+        y: dashboardWindow.sideSpine ? parent.height - height : dashboardWindow.spineJoined ? -height * (1 - displayedProgress)
+            : dashboardWindow.fromBottom ? 0 : slideOffset
         Component.onCompleted: {
             dashboardWindow._commitResizeOrigin();
             panel.opened = true;
@@ -752,7 +768,7 @@ PanelWindow {
 
     Loader {
         anchors.fill: parent
-        active: BarStyle.styled && !AppearanceStyle.pixel
+        active: BarStyle.styled && !dashboardWindow.spineJoined && !AppearanceStyle.pixel
         sourceComponent: BarPlate {
             openEdge: dashboardWindow.spineJoined
         }

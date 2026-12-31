@@ -48,6 +48,7 @@ PanelWindow {
 
     // ── Public contract — set entirely by BarTooltipHost. ───────────────
     property string text: ""
+    readonly property bool onLeft: vertical && BarEntryModel.orientationFor(screen) === "vertical-left"
     property bool vertical: false
     property bool bottomBar: false
     property real triggerCentre: 0
@@ -57,8 +58,8 @@ PanelWindow {
     anchors {
         top: !tooltipRoot.bottomBar
         bottom: tooltipRoot.bottomBar
-        left: !tooltipRoot.vertical
-        right: tooltipRoot.vertical
+        left: !tooltipRoot.vertical || tooltipRoot.onLeft
+        right: tooltipRoot.vertical && !tooltipRoot.onLeft
     }
 
     exclusiveZone: 0
@@ -128,8 +129,8 @@ PanelWindow {
 
     margins.top: tooltipRoot.bottomBar ? 0 : tooltipRoot.vertical ? tooltipRoot._verticalClampedTop : tooltipRoot._horizontalTopMargin
     margins.bottom: tooltipRoot.bottomBar ? tooltipRoot.hostClearance + Design.spacingXs : 0
-    margins.left: tooltipRoot.vertical ? 0 : tooltipRoot._horizontalClampedLeft
-    margins.right: tooltipRoot.vertical ? tooltipRoot._verticalRightMargin : 0
+    margins.left: onLeft ? _verticalRightMargin : tooltipRoot.vertical ? 0 : tooltipRoot._horizontalClampedLeft
+    margins.right: !onLeft && tooltipRoot.vertical && !tooltipRoot.onLeft ? tooltipRoot._verticalRightMargin : 0
 
     TooltipFrame {
         id: frame

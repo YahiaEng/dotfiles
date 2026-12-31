@@ -13,6 +13,7 @@ Render and publish one desktop appearance across Atlas Shell and its apps.
 
 ## Local Contracts
 
+- The Atlas catalog lists Pacman, Spine, Folio, Mosaic, Cove and Console. Publish the shared orientation as `horizontal`, `vertical-left` or `vertical-right`. Display overrides belong to Quickshell.
 - The macOS desktop uses a muted light scheme, blue accents and distinct glide and window timing. Preserve explicit alternative palette choices and the existing Golden Coast wallpaper selection.
 - Keep static palettes and wallpaper-derived Material You on the same generation pipeline. Runtime output lives under `~/.local/state/theme/`.
 - Update the stowed template or generator for durable fixes. Update the output contract when adding or relocating a generated artifact.
