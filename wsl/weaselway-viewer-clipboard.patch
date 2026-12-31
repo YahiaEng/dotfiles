@@ -1,0 +1,25 @@
+--- a/client/SDL/SDL3/sdl_clip.cpp
++++ b/client/SDL/SDL3/sdl_clip.cpp
+@@ -359,8 +359,20 @@
+ 			return true;
+ 
+ 		/* SDL copies the mime type strings */
+-		return SDL_SetClipboardData(sdlClip::ClipDataCb, sdlClip::ClipCleanCb, this, cmimes.data(),
+-		                            cmimes.size());
++		/* Another Windows application can briefly hold OpenClipboard. Returning
++		 * false here tears down the entire SDL event loop, including every display.
++		 * Bound the wait on the UI thread and let the next offer recover. */
++		for (Uint32 delay = 1; ; delay *= 2)
++		{
++			if (SDL_SetClipboardData(sdlClip::ClipDataCb, sdlClip::ClipCleanCb, this,
++			                         cmimes.data(), cmimes.size()))
++				return true;
++			if (delay > 8)
++				break;
++			SDL_Delay(delay);
++		}
++		WLog_Print(_log, WLOG_WARN, "Skipping clipboard offer: %s", SDL_GetError());
++		return true;
+ 	}
+ 
+ 	if (ev.timestamp == _last_timestamp)

@@ -440,6 +440,8 @@ if ($Action -in 'arrange', 'watch') {
     }
 
     if ($Action -eq 'watch') {
+        # Keep a process handle so the full Windows exit code survives process exit.
+        $null = $process.Handle
         $pending = ''
         $wasVisible = $true
         while (!$process.WaitForExit(750)) {
@@ -459,6 +461,7 @@ if ($Action -in 'arrange', 'watch') {
                 $pending = $snapshot
             }
         }
+        [Console]::Error.WriteLine(('Viewer {0} exited with 0x{1:X8}' -f $process.Id, $process.ExitCode))
         return
     }
 

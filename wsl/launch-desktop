@@ -288,7 +288,13 @@ fi
 start_weaselwayd
 
 log="$runtime/arch-hyprland-viewer.log"
-: > "$log"
+# The first user services can start before RTKit authorizes the graphical login.
+# Retry in place once Hyprland has a socket, without interrupting playback.
+(
+    timeout 8s python3 "$script_dir/ensure-audio-rt.py" ||
+        printf 'Check PipeWire scheduling with python verify/wsl-audio.py\n' >&2
+) 8>&- 9>&- >>"$runtime/arch-hyprland-audio.log" 2>&1 &
+
 start_viewer() {
     local width=800 height=500 count
     local -a screens
@@ -299,7 +305,10 @@ start_viewer() {
         # Initial RDP negotiation caps the size. Let placement grow larger views.
         if (( width > 4096 || height > 2048 )); then width=800 height=500; fi
     fi
-    apply_layout
+    apply_layout || return
+    if [[ -f "$log.1" ]]; then mv -f "$log.1" "$log.2"; fi
+    if [[ -f "$log" ]]; then mv -f "$log" "$log.1"; fi
+    printf '%(%FT%T%z)T Starting viewer for %s\n' -1 "$profile" > "$log"
     (
         # Windows can add a resize frame when it moves a borderless window
         # during a display change. Placement still resizes the client directly.
@@ -326,16 +335,8 @@ start_viewer() {
     sync_wallpaper "$count" 8>&- 9>&- >>"$log" 2>&1 &
 }
 
-manage_viewer() {
-    local viewer_pid handles next_layout
-    start_viewer
-    if [[ "$mode" == --display-settings ]]; then
-        mkdir -p "$(dirname "$profile_file")"
-        printf '%s\n' "$profile" > "$profile_file.tmp"
-        mv "$profile_file.tmp" "$profile_file"
-    fi
-    flock -u 8
-
+watch_viewer() {
+    local next_layout
     while kill -0 "$viewer_pid" 2>/dev/null; do
         if ! next_layout="$(windows_action watch "$profile" "$layout" "$handles" 2>>"$log" | tr -d '\r')"; then
             sleep 1
@@ -364,13 +365,44 @@ manage_viewer() {
         fi
         flock -u 8
     done
+}
 
-    if ! wait "$viewer_pid"; then
-        if ! grep -q 'ERRCONNECT_CONNECT_CANCELLED' "$log"; then
-            printf 'The Weaselway viewer exited with an error. See %s\n' "$log" >&2
-            exit 1
-        fi
+manage_viewer() {
+    local viewer_pid handles status started retries=0
+    start_viewer
+    if [[ "$mode" == --display-settings ]]; then
+        mkdir -p "$(dirname "$profile_file")"
+        printf '%s\n' "$profile" > "$profile_file.tmp"
+        mv "$profile_file.tmp" "$profile_file"
     fi
+    while true; do
+        flock -u 8
+        started=$SECONDS
+        watch_viewer
+        status=0
+        wait "$viewer_pid" || status=$?
+        printf '%(%FT%T%z)T Viewer status %s\n' -1 "$status" >> "$log"
+        # FreeRDP also logs CONNECT_CANCELLED while unwinding SDL exceptions.
+        # A real window close should leave the desktop disconnected.
+        if ! grep -Eq '\[exception\]|ERRCONNECT_CONNECT_TRANSPORT_FAILED|exited with 0x[C-F]' "$log" &&
+            { (( status == 0 || status == 145 )) || grep -q ERRCONNECT_CONNECT_CANCELLED "$log"; }; then
+            return 0
+        fi
+        # An explicit disconnect or a new launcher owns the handover. Never
+        # wait for its switch lock while holding the foreground viewer lock.
+        flock -n 8 || return 0
+        if (( SECONDS - started >= 60 )); then retries=0; fi
+        if (( retries >= 2 )) || ! systemctl is-active --quiet weaselway-session.service; then
+            printf 'The Weaselway viewer exited with an error. See %s\n' "$log" >&2
+            return 1
+        fi
+        retries=$((retries + 1))
+        printf 'Reconnecting viewer (attempt %d)\n' "$retries" >> "$log"
+        sleep "$retries"
+        layout="$(windows_action layout "$profile" | tr -d '\r')"
+        start_weaselwayd
+        start_viewer
+    done
 }
 
 manage_viewer

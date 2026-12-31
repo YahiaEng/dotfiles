@@ -15,6 +15,7 @@ Provide isolated gates for installing, stowing, and exercising the desktop.
 - `spotify-test.py` checks fresh Spicetify application, cache reuse, package replacement and fallback in a disposable home.
 - `zen-first-run-test.sh` uses a disposable home and the installed Zen binary to verify a normal launch after fresh profile setup.
 - `atlas-wsl-profile.py --live` measures the running Weaselway Hyprland session. It needs Python evdev and writable uinput. Leave the unlocked desktop idle while it opens Overview and the wallpaper gallery using shortcuts and dismisses them through IPC.
+- `wsl-viewer-test.sh` exercises the viewer launcher's retry limit, log rotation, cancellation and switch lock with stand-ins for both desktops.
 - `wsl-audio.py` checks real-time scheduling and samples 1,000 PipeWire cycles with the viewer connected. It checks for new timing errors without recording sound or changing playback.
 
 ## Local Contracts

@@ -1394,6 +1394,8 @@ verify_packages() {
 
 section_wsl() {
     sudo install -Dm755 "$REPO_DIR/wsl/custom-weaselway-session" /usr/local/bin/custom-weaselway-session
+    install -Dm644 "$REPO_DIR/wsl/pipewire-buffer.conf" \
+        "${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d/40-atlas-buffer.conf"
     local service
     for service in gvfs-metadata quickshell weaselwayd; do
         install -Dm644 "$REPO_DIR/wsl/$service-scheduling.conf" \
@@ -1432,7 +1434,7 @@ if "$PLAN_ONLY"; then
                 echo "Weaselway: provision the stack for the running WSL2 kernel."
             fi
             if ! "$GAMING_ONLY"; then
-                echo "WSL setup: install RTKit, service scheduling, the Hyprland session command, Codex clipboard adapter and Windows shortcuts."
+                echo "WSL setup: install RTKit, PipeWire buffer settings, service scheduling, the Hyprland session command, Codex clipboard adapter and Windows shortcuts."
             fi
             echo "WSL gaming: install the Steam launcher for Weaselway."
         fi
