@@ -11,7 +11,8 @@ Own Atlas app search, the main menu, and its picker modes.
 
 ## Local Contracts
 
-- **Super+T** prepares the palette catalog while browsing desktops. Reuse it across **Customize colors** and Back. Center the saved palette before previewing a selection so the shell never flashes the first result.
+- Label the **Super+T** choices **Themes** for whole-shell styles and **Colors** for the active theme's palette. Keep this vocabulary in design previews and the eventual redesign.
+- Prepare the palette catalog while browsing themes and reuse it across mode changes. Center the saved palette before previewing a selection so the shell never flashes the first result.
 - **Super+B** uses the same labels and values as Settings from `BarEntryModel.orientations`. Preselect the saved default and preserve per-display overrides.
 - The macOS application search uses centered Spotlight geometry and the Dock artwork. Preserve keyboard navigation and the shared query and result model.
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
