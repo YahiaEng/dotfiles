@@ -19,9 +19,7 @@ PageBase {
 
     title: "Bar"
 
-    // ── Bar orientation — inline SelectRow over bar-orientation.sh's own
-    //    closed two-value set. Current value from the entry model's own
-    //    state file; the script owns the write. ─────────────────────────
+    // Super+B and this selector share the default. Each display may override it.
     SettingsSection {
         id: barSection
         title: "Layout"
@@ -102,7 +100,7 @@ PageBase {
         SelectRow {
             visible: BarStyle.shape === "spine"
             label: "Spine frame"
-            subtext: "Adaptive uses the slim frame below 900 logical pixels"
+            subtext: "Adaptive sizes the bar and rim to fit each display"
             model: [
                 { value: "auto", display: "Adaptive" },
                 { value: "exact", display: "Caelestia" },

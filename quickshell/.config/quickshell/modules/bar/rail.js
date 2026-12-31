@@ -1,15 +1,32 @@
-// Logical pixels. The two vertical edges share one reading order.
+// Use logical screen dimensions, never the usable area or current workspace
+// count. Reserving space or opening a window must not resize the bar again.
 function metrics(shape, vertical, width, height, frame) {
-    const tight = vertical ? width < 900 : height < 650;
-    const slim = frame === "slim" || (frame === "auto" && Math.min(width, height) < 900);
+    const length = Math.max(1, vertical ? height : width);
+    const across = Math.max(1, vertical ? width : height);
+    // Allow full-size controls at 1440 px. Short edges and shallow work
+    // areas independently limit padding, including short vertical Folio.
+    const room = Math.max(0, Math.min(1, (length - 710) / 730, (across - 720) / 720));
+    const fit = (min, max) => Math.round(min + (max - min) * room);
+    if (shape === "spine") {
+        // Try the largest whole-pixel bar that fits. Count the rim on
+        // all three other edges, preserving the Slim minimum on tiny outputs.
+        const fixed = frame === "slim" || frame === "exact";
+        let step = fixed ? (frame === "slim" ? 0 : 16) : fit(0, 16);
+        for (;; step--) {
+            const depth = 44 + step;
+            const rim = 4 + Math.round(6 * step / 16);
+            const usable = (length - 2 * rim) * (across - depth - rim);
+            if (fixed || step === 0 || usable >= 0.94 * length * across)
+                return {depth, rim, radius: 18 + Math.round(7 * step / 16)};
+        }
+    }
     const depth = {
-        spine: slim ? 44 : 60,
-        folio: vertical ? (tight ? 48 : 72) : 36,
-        mosaic: vertical ? (tight ? 54 : 58) : (tight ? 44 : 50),
-        cove: vertical ? 52 : (tight ? 42 : 44),
-        console: vertical ? (tight ? 56 : 64) : (tight ? 43 : 48)
+        folio: vertical ? fit(48, 72) : fit(32, 36),
+        mosaic: vertical ? fit(54, 58) : fit(44, 50),
+        cove: vertical ? fit(48, 52) : fit(42, 44),
+        console: vertical ? fit(56, 64) : fit(43, 48)
     }[shape];
-    return {depth:depth ?? 0, rim: slim ? 4 : 10, radius: slim ? 18 : 25, tight};
+    return {depth:depth ?? 0, rim:0, radius:0, tight:room < 0.5};
 }
 
 // Reserve the star, clock and overflow before distributing space to workspaces.

@@ -29,16 +29,38 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
                 }
             }
         }
-        for (const [width,height] of [[640,480],[720,1280],[1920,1200],[1920,1080]]) {
-            const {depth,rim} = metrics(shape,vertical,width,height,"auto");
-            assert.ok(depth > 0 && depth <= (vertical ? 72 : 60));
-            if (shape !== "spine") continue;
-            const slim = Math.min(width,height) < 900;
-            assert.equal(depth,slim ? 44 : 60);
-            assert.equal(rim,slim ? 4 : 10);
-            assert.equal(metrics(shape,vertical,width,height,"slim").depth,44);
-            assert.equal(metrics(shape,vertical,width,height,"exact").depth,60);
+        // A monitor's logical geometry is independent of its scale and of
+        // the workspaces drawn on it. Sweep each axis past the old thresholds.
+        for (const resizeLength of [false, true]) {
+            let previous;
+            const depths = new Set();
+            for (let size = 300; size <= 2160; size++) {
+                const length = resizeLength ? size : 1920;
+                const across = resizeLength ? 1920 : size;
+                const [w,h] = vertical ? [across,length] : [length,across];
+                const {depth,rim} = metrics(shape,vertical,w,h,"auto");
+                assert.ok(Number.isInteger(depth) && depth >= 32 && depth <= (vertical ? 72 : 60));
+                if (previous) {
+                    assert.ok(depth >= previous.depth && depth <= previous.depth + 1);
+                    assert.ok(rim >= previous.rim && rim <= previous.rim + 1);
+                }
+                previous = {depth,rim};
+                depths.add(depth);
+                if (shape === "folio" && vertical && length < 710) assert.equal(depth,48);
+                if (shape !== "spine") continue;
+                assert.ok(depth >= 44 && depth <= 60 && rim >= 4 && rim <= 10);
+                const usable = (length - 2*rim) * (across - depth - rim);
+                const slim = (length - 8) * (across - 48);
+                assert.ok(usable >= Math.min(slim, 0.94 * length * across));
+                if (length >= 1440 && across >= 1440) assert.equal(depth,60);
+                for (const [mode,bar,edge] of [["slim",44,4],["exact",60,10]]) {
+                    const fixed = metrics(shape,vertical,w,h,mode);
+                    assert.equal(fixed.depth,bar);
+                    assert.equal(fixed.rim,edge);
+                }
+            }
+            assert.ok(depths.size >= 3, shape + " must have intermediate thicknesses");
         }
     }
 }
-console.log("Atlas bar layouts checked", checks);
+console.log("Atlas bar layouts checked", checks, "and continuous sizing sweeps on both axes");

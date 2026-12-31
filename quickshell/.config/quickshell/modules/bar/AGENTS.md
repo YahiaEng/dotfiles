@@ -12,7 +12,8 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 ## Local Contracts
 
 - Preserve the original Pacman capsules. On the other Atlas bars, size the controls for each output independently. Keep the active workspace and AI destination accessible, distinguish workspaces on other monitors and provide access to compacted controls.
-- Keep hover opening, pointer travel into drawers and click-to-pin behavior. Spine wraps all four edges with one reservation per edge. Use a 60 px bar and 10 px rim, or 44 px and 4 px in Slim. Adaptive selects Slim when either logical screen dimension is below 900 px.
+- Keep hover opening, pointer travel into drawers and click-to-pin behavior. Spine wraps all four edges with one reservation per edge. Caelestia fixes the bar and rim at 60 and 10 px. Slim fixes them at 44 and 4 px. Adaptive aims to leave at least 94% of the screen usable, subject to the Slim minimum.
+- Scale all five adaptive layouts from each output’s logical dimensions and orientation. Keep reservations stable when workspaces, drawers and window contents change.
 - The macOS menu bar combines desktop actions with menus exported by the active application. Keep the AI destination and clock accessible. The Dock shares app artwork with Spotlight through `DockApps`, respects hidden pins and exposes Calendar, Settings, Downloads and Trash. Use a 36 px menu bar with 15 px labels at scale 1.
 - Reserve Dock space unless the user selects auto-hide. Scale artwork around its bottom edge from a shared pointer position. Keep hit areas fixed and animate only the transition into or out of magnification. Offer minimized Atlas windows in both the Dock and Window menu.
 - An attached popout follows its owning button and output. Dismiss conflicting popouts when another opens and handle output removal through the shell’s shared routing.

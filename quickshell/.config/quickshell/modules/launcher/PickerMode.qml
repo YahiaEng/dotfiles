@@ -5,6 +5,7 @@ import Quickshell.Io
 import ".."
 import "."
 import "../dashboard"
+import "../bar"
 
 Item {
     id: root
@@ -18,8 +19,10 @@ Item {
     readonly property bool _isRecordAudio: pickerId === "recordaudio"
     readonly property bool isLogoPicker: pickerId === "fastfetchlogo"
     readonly property string logoScript: Quickshell.env("HOME") + "/.config/hypr/scripts/fastfetch-logo-picker.sh"
-    readonly property var shown: values.map((value, index) => ({ value, label: displays[index] }))
-        .filter(entry => !isLogoPicker || entry.label.toLowerCase().includes(LauncherState.query.trim().toLowerCase()))
+    readonly property var shown: pickerId === "barorientation"
+        ? BarEntryModel.orientations.map(option => ({ value: option.value, label: option.display }))
+        : values.map((value, index) => ({ value, label: displays[index] }))
+            .filter(entry => !isLogoPicker || entry.label.toLowerCase().includes(LauncherState.query.trim().toLowerCase()))
 
     onShownChanged: currentIndex = Math.min(Math.max(0, currentIndex), Math.max(0, count - 1))
 
@@ -65,14 +68,6 @@ Item {
             root.dismissCallback();
     }
 
-    // ── Bar orientation data source (consumer 6) ────────────────────────
-    // Same two display labels and slugs `bar-orientation.sh`'s own arrays
-    // hold, preselected from the same state file the script writes
-    // (`~/.local/state/quickshell/bar-orientation` — the script's own
-    // `STATE_FILE`, verified against its source, not the plan text's
-    // shorthand path).
-    readonly property var _barValues: ["horizontal", "vertical"]
-
     // ── Record audio data source (consumer 5) ───────────────────────────
     // Same three display labels and device-string mappings
     // `record-toggle.sh`'s own retired `pick_audio()` interactive branch
@@ -91,9 +86,7 @@ Item {
             root.values = root._audioValues;
             root.currentIndex = 0;
         } else {
-            root.values = AppearanceStyle.manifest.orientations || root._barValues;
-            root.displays = root.values.map(value => value === "vertical" ? "Vertical" : "Horizontal");
-            root.currentIndex = Math.max(0, root.values.indexOf(BarEntryModel.orientation));
+            root.currentIndex = Math.max(0, root.shown.findIndex(option => option.value === BarEntryModel.orientation));
         }
     }
 

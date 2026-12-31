@@ -2,6 +2,12 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## December 31, 2026 Adaptive sizing and Super+B
+
+- Reproduced three Horizontal labels and a missing `BarEntryModel` reference. [Super+B](../quickshell/.config/quickshell/modules/launcher/PickerMode.qml) now reads the Settings choices. On Hyprland 0.57.2 through Weaselway, opened the picker on both outputs, selected Horizontal → Vertical left → Vertical right → Horizontal with the keyboard and checked each saved highlight and actual bar edge.
+- [Adaptive sizing](../quickshell/.config/quickshell/modules/bar/rail.js) uses both logical dimensions. At scale 1, horizontal Spine reserved a 54 px bar and 8 px rim on Virtual-1 (1920×1200), and 50 px and 6 px on Virtual-2 (1920×1080). Vertical bars measured 55 px and 52 px on either side. Hover drawers opened flush on both displays. Left horizontal Adaptive active.
+- [Geometry checks](../hypr/.config/hypr/scripts/tests/atlas-rail-test.mjs) passed 5,040 layouts and 37,220 sizing samples across both axes. The fixed Spine modes, short vertical Folio and the 94% usable-area target above the Slim minimum are covered. Watchdog, path, Settings index, color, motion and shell checks passed. Mixed-scale hardware remains unverified.
+
 ## December 31, 2026 Atlas bars and display routing
 
 - Implemented the approved [Atlas bar layouts](../quickshell/.config/quickshell/modules/bar/AtlasRail.qml). Pacman remains the default. **Settings → Bar** offers the shared orientation, a separate choice for each display, and Adaptive, Caelestia or Slim sizing for Spine. The [theme engine](../theme-engine/.config/theme-engine/lib/appearance.py) migrates older choices.
