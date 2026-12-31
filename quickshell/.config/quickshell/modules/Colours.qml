@@ -20,7 +20,6 @@ Singleton {
     readonly property color filmStock: "#15130f"
     readonly property color filmEdge: "#786140"
     readonly property color filmStamp: "#ffc46b"
-    readonly property color filmHole: "#eddfbe"
     readonly property var filmHues: ["#ef6646", "#f79c39", "#f4d14e", "#65bf85", "#6daff2", "#ad87e7", "#ef94b8", "#c5c2ba"]
     readonly property color brassInk: "#281c13"
     readonly property color brassText: "#f4dfb1"

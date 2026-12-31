@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="456" height="303" viewBox="0 0 456 303">
+  <defs>
+    <rect id="hole" x="16" y="8" width="12" height="10.6" rx="2" fill="#eddfbe"/>
+    <g id="row">
+      <use href="#hole"/>
+      <use href="#hole" x="21.7"/>
+      <use href="#hole" x="43.4"/>
+      <use href="#hole" x="65.1"/>
+      <use href="#hole" x="86.8"/>
+    </g>
+  </defs>
+  <use href="#row"/>
+  <use href="#row" x="108.5"/>
+  <use href="#row" x="217"/>
+  <use href="#row" x="325.5"/>
+</svg>

@@ -412,6 +412,8 @@ hl.layer_rule({ match = { namespace = "^quickshell-.*" }, ignore_alpha = 0.5 })
 -- Spine animates its own opaque drawer. Keep the compositor from
 -- animating its layer again or blurring the transparent area around it.
 hl.layer_rule({ match = { namespace = "quickshell-barspine" }, no_anim = true, blur = false })
+-- Software-rendered Film draws its own shadows and motion across the output.
+hl.layer_rule({ match = { namespace = "quickshell-film" }, no_anim = true, blur = false })
 
 -- quickshell-dashboard's own ignore_alpha — REVISED (D-21-26, frost
 -- unification, measured 2026-08-15/16). Until this revision this row was

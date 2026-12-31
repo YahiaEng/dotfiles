@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 80 80">
+  <defs>
+    <linearGradient id="fade" x2="0" y2="1">
+      <stop stop-opacity="0"/>
+      <stop offset=".25" stop-opacity=".04"/>
+      <stop offset=".5" stop-opacity=".20"/>
+      <stop offset=".75" stop-opacity=".56"/>
+      <stop offset="1" stop-opacity=".88"/>
+    </linearGradient>
+    <radialGradient id="corner" cx="1" cy="1" r="1">
+      <stop stop-opacity=".88"/>
+      <stop offset=".25" stop-opacity=".56"/>
+      <stop offset=".5" stop-opacity=".20"/>
+      <stop offset=".75" stop-opacity=".04"/>
+      <stop offset="1" stop-opacity="0"/>
+    </radialGradient>
+    <g id="edge">
+      <rect width="36" height="36" fill="url(#corner)"/>
+      <rect x="36" width="8" height="36" fill="url(#fade)"/>
+    </g>
+  </defs>
+  <use href="#edge"/>
+  <use href="#edge" transform="rotate(90 40 40)"/>
+  <use href="#edge" transform="rotate(180 40 40)"/>
+  <use href="#edge" transform="rotate(270 40 40)"/>
+  <rect x="36" y="36" width="8" height="8" fill-opacity=".88"/>
+</svg>

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import Quickshell.Io
 import ".."
@@ -79,26 +78,30 @@ FocusScope {
 
     // Only the settled selection may request a detailed still and its print colors.
     property var details: ({})
-    property var detailCache: ({})
+    readonly property var detailCache: WallpaperLibrary.printDetails
     onSelectionChanged: {
         applyError = "";
         settledSelection = "";
-        details = detailCache[selection] || ({});
+        details = detailCache[WallpaperLibrary.thumbnails[selection]] || ({});
         dwell.restart();
     }
     Timer {
         id: dwell
-        interval: Motion.standardDuration
+        interval: root.inspecting ? Motion.leafShort2Duration : Motion.standardSlowDuration
         onTriggered: {
             root.settledSelection = root.selection;
-            info.load();
+            if (!root.searching) info.load();
         }
     }
     Process {
         id: info
         property string entry
+        property string identity
         function load() {
-            if (running || !root.settledSelection || root.detailCache[root.settledSelection]) return;
+            if (running || root.searching || !root.settledSelection) return;
+            const key = WallpaperLibrary.thumbnails[root.settledSelection];
+            if (!key || root.detailCache[key]) return;
+            identity = key;
             entry = root.settledSelection;
             command = [root.helper, "--details", root.pathFor(entry)];
             running = true;
@@ -106,8 +109,8 @@ FocusScope {
         stdout: StdioCollector { id: data }
         onExited: code => {
             if (!code && data.text.trim()) {
-                root.detailCache[entry] = JSON.parse(data.text);
-                if (entry === root.selection) root.details = root.detailCache[entry];
+                root.detailCache[identity] = JSON.parse(data.text);
+                if (entry === root.selection) root.details = root.detailCache[identity];
             }
             if (entry !== root.settledSelection) Qt.callLater(info.load);
         }
@@ -158,11 +161,12 @@ FocusScope {
     }
     function find(text) {
         searching = true;
-        search.open(text);
+        search.item.open(text);
     }
     function closeSearch() {
         searching = false;
         keys.forceActiveFocus();
+        if (settledSelection) info.load();
     }
     function acceptSearch(path, term, category, color) {
         query = term;
@@ -190,6 +194,9 @@ FocusScope {
     Connections {
         target: WallpaperLibrary
         function onLoadedChanged() { root.startAtActive(); }
+        function onPosterReady(key, uri) {
+            if (uri && key === root.settledSelection) info.load();
+        }
         function onApplyFinished(path, succeeded) {
             if (path !== root.requestedPath) return;
             root.requestedPath = "";
@@ -246,13 +253,12 @@ FocusScope {
         color: Colours.surfaceContainer
         border.color: Qt.alpha(Colours.onSurface, .12)
         radius: 14
-        RectangularShadow {
+        FilmShadow {
             anchors.fill: parent
+            extent: 20
+            drop: 7
+            opacity: .34
             z: -1
-            color: Qt.alpha(Colours.shadeBlack, .34)
-            offset: Qt.vector2d(0, 7)
-            blur: 20
-            radius: parent.radius
         }
         MouseArea { anchors.fill: parent }
     }
@@ -280,7 +286,7 @@ FocusScope {
             Loader {
                 id: deck
                 anchors.centerIn: parent
-                active: root.ready && !root.gridMode && root.count > 0 && !root.inspecting && !root.searching
+                active: root.ready && root.width > 0 && root.height > 0 && !root.gridMode && root.count > 0 && !root.inspecting && !root.searching
                 sourceComponent: FilmDeck { picker: root; frameWidth: root.filmWidth }
             }
             Tray {
@@ -294,6 +300,7 @@ FocusScope {
                     cellWidth: width / root.columns
                     cellHeight: cellWidth * .65
                     clip: true
+                    reuseItems: true
                     currentIndex: root.currentIndex
                     function reveal() { if (count) positionViewAtIndex(root.currentIndex, GridView.Contain); }
                     onCountChanged: Qt.callLater(reveal)
@@ -312,6 +319,7 @@ FocusScope {
                             WallpaperTile {
                                 anchors { fill: parent; margins: 4; bottomMargin: 26 }
                                 entry: modelData
+                                priority: index === root.currentIndex
                                 picker: root
                             }
                             Text {
@@ -496,5 +504,10 @@ FocusScope {
             }
         }
     }
-    FilmSearch { id: search; anchors.centerIn: parent; visible: root.searching; picker: root }
+    Loader {
+        id: search
+        anchors.centerIn: parent
+        active: root.searching
+        sourceComponent: FilmSearch { picker: root }
+    }
 }

@@ -11,6 +11,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 - `appearance/AtRailGrip.qml` handles sidebar drag geometry for Atelier and Settings.
 - `HomeIcon.qml` draws the shared Home Computer artwork from `home-icons.js`, including the AI brands.
 - `SelectionListView.qml` keeps the selected row visible in the launcher and Home Computer and Paper workspace switchers.
+- `WallpaperLibrary.qml` owns the catalog, thumbnail queue and print details shared across picker openings.
 
 ## Local Contracts
 
@@ -21,6 +22,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 - Keep `Colours` bound to the committed palette. Pass candidate colors through the preview's local `scheme` property, including shared controls.
 - Keep fixed artwork, compositing and cursor preview colors in `Colours.qml` or the owning sprite palette. Check references and literal colors with `colour-lint`.
 - `FocusSession.qml` shares a single timer between the launcher, bar and desktop. Preserve its original duration in milliseconds across pauses for progress displays. Accept older saved sessions with just a deadline or remainder.
+- Warm up to nine existing 640-pixel posters around the active wallpaper after shell startup. Generate missing posters on demand with at most two workers, prioritizing the selection and sharing duplicate requests. Key print details by the versioned poster URI.
 - Preserve launch lifetime independently of the dismissible UI. Use `AppLaunch` or `Quickshell.execDetached` as appropriate for commands that must survive dismissal.
 - Restore inherited graphics, worker and codec settings in `AppLaunch` when the WSL shell launcher supplies private overrides.
 - Give the Package Workbench's full update the `atlas-package-update` application ID so the compositor opens it in a floating terminal over the existing workspace.

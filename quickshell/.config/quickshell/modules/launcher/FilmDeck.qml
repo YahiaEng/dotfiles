@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import ".."
 import "../dashboard"
 
@@ -16,40 +15,60 @@ Item {
 
     // Keep an unwrapped frame number so a step across the end is one pitch.
     // Interruptions start at the actual sub-frame position, even on reversal.
-    property int destination: 0
+    property int destination: picker.currentIndex
+    property real position: picker.currentIndex
     property real origin: 0
-    property real phase: 1
-    readonly property real position: {
-        const t = Math.min(1, phase / .83);
-        const travel = t < 1 ? 1.008 * (1 - (1 - t) ** 3 * (1 + 3 * t))
-            : 1 + .008 * ((1 - phase) / .17) ** 2;
-        return origin + (destination - origin) * travel;
-    }
+    readonly property bool moving: pull.running || follow.running
+
     function align() {
-        advance.stop();
+        pull.stop();
+        follow.stop();
         destination = picker.currentIndex;
-        origin = destination;
-        phase = 1;
+        position = destination;
     }
     function move(steps) {
-        const from = position;
-        advance.stop();
-        destination += steps;
-        if (!Motion.motionEnabled || Math.abs(destination - from) > 3.8) {
+        const interrupted = moving;
+        pull.stop();
+        follow.stop();
+        if (!Motion.motionEnabled) {
             align();
             return;
         }
-        origin = from;
-        phase = 0;
-        advance.restart();
+        destination += steps;
+        origin = position;
+        if (interrupted) {
+            // Keep up with repeated input without replaying the initial acceleration.
+            follow.from = position;
+            follow.to = destination;
+            follow.restart();
+        } else {
+            pull.restart();
+        }
+    }
+    QtObject {
+        id: transport
+        property real phase: 0
+        onPhaseChanged: {
+            const t = Math.min(1, phase / .83);
+            const travel = t < 1 ? 1.008 * (1 - (1 - t) ** 3 * (1 + 3 * t))
+                : 1 + .008 * ((1 - phase) / .17) ** 2;
+            deck.position = deck.origin + (deck.destination - deck.origin) * travel;
+        }
     }
     NumberAnimation {
-        id: advance
-        target: deck
+        id: pull
+        target: transport
         property: "phase"
         from: 0
         to: 1
-        duration: Math.round(Motion.standardSlowDuration * 31 / 30 * Math.min(1.16, Math.max(.56, Math.sqrt(Math.abs(deck.destination - deck.origin)))))
+        duration: Math.round(Motion.standardSlowDuration * 31 / 30)
+    }
+    NumberAnimation {
+        id: follow
+        target: deck
+        property: "position"
+        duration: Motion.spatialOutDuration
+        easing.type: Easing.OutCubic
     }
     Component.onCompleted: align()
 
@@ -58,53 +77,27 @@ Item {
         const first = Math.round(position) - Math.floor(pool / 2);
         return first + ((index - first) % pool + pool) % pool;
     }
-    component Holes: Item {
-        required property int count
-        Repeater {
-            model: parent.count
-            Rectangle {
-                required property int index
-                x: (index + .22) * parent.width / parent.count
-                width: parent.width * .56 / parent.count
-                height: parent.height
-                color: Colours.filmHole
-                radius: height * .18
-            }
-        }
-    }
     component Frame: Item {
         id: cell
         required property int number
-        property bool central: false
         readonly property int serial: deck.picker.wrap(number)
         readonly property string entry: deck.picker.filtered[serial] || ""
-        readonly property real inset: width * (central ? .024 : .0375)
-        Holes {
-            x: cell.inset
-            y: parent.height * .025
-            width: parent.width - 2 * x
-            height: parent.height * .035
-            count: cell.central ? 20 : 12
+        Image {
+            anchors.fill: parent
+            source: Qt.resolvedUrl("../../assets/film-header.svg")
+            sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+            sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
         }
         WallpaperTile {
-            x: cell.inset
+            x: cell.width * .024
             y: parent.height * .09
             width: parent.width - 2 * x
             height: parent.height * .785
             picker: deck.picker
             entry: cell.entry
-            detailed: cell.central && cell.number === deck.destination
-        }
-        Holes {
-            visible: !cell.central
-            x: cell.inset
-            y: parent.height * .923
-            width: parent.width - 2 * x
-            height: parent.height * .035
-            count: 12
+            detailed: cell.number === deck.destination
         }
         Item {
-            visible: cell.central
             anchors.bottom: parent.bottom
             x: parent.width * .03
             width: parent.width - 2 * x
@@ -116,19 +109,12 @@ Item {
                 font: sequence.font
                 elide: Text.ElideRight
             }
-            Row {
+            Image {
                 id: code
                 anchors { right: sequence.left; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                spacing: 2
-                Repeater {
-                    model: Math.floor(cell.width / 20)
-                    Rectangle {
-                        required property int index
-                        height: Math.round(cell.height * .05)
-                        width: [1, 3, 1, 2, 1][index % 5]
-                        color: Qt.alpha(Colours.filmStamp, index % 3 ? .56 : .85)
-                    }
-                }
+                width: cell.width * .18
+                height: cell.height * .05
+                source: Qt.resolvedUrl("../../assets/film-barcode.svg")
             }
             Text {
                 id: sequence
@@ -164,27 +150,39 @@ Item {
             color: Colours.filmStock
             border.color: Colours.filmEdge
             radius: deck.frameWidth * .014
-            RectangularShadow {
+            FilmShadow {
                 anchors.fill: parent
+                extent: 16
+                drop: 6
+                opacity: .60
                 z: -1
-                radius: side.radius
-                blur: 16
-                offset: Qt.vector2d(0, 6)
-                color: Qt.alpha(Colours.shadeBlack, .6)
             }
-            Frame { id: sideFrame; anchors.fill: parent; number: side.number }
+            Image {
+                anchors.fill: parent
+                source: Qt.resolvedUrl("../../assets/film-edge.svg")
+                sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
+                sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
+            }
+            WallpaperTile {
+                id: sideFrame
+                picker: deck.picker
+                entry: deck.picker.filtered[deck.picker.wrap(side.number)] || ""
+                x: parent.width * .0375
+                y: parent.height * .09
+                width: parent.width - 2 * x
+                height: parent.height * .785
+            }
             HoverHandler { id: hover; cursorShape: Qt.PointingHandCursor }
-            ThemedToolTip { visible: hover.hovered && !advance.running; text: deck.picker.collection(sideFrame.entry) + " · " + deck.picker.title(sideFrame.entry) }
+            ThemedToolTip { visible: hover.hovered && !deck.moving; text: deck.picker.collection(sideFrame.entry) + " · " + deck.picker.title(sideFrame.entry) }
             TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: deck.picker.shift(side.number - deck.destination) }
         }
     }
 
-    RectangularShadow {
+    FilmShadow {
         anchors.fill: gate
-        offset: Qt.vector2d(0, 12)
-        radius: gate.radius
-        blur: 30
-        color: Qt.alpha(Colours.shadeBlack, .7)
+        extent: 30
+        drop: 12
+        opacity: .70
     }
     Rectangle {
         id: gate
@@ -201,7 +199,6 @@ Item {
             Frame {
                 required property int index
                 number: deck.slot(index, 3)
-                central: true
                 width: gate.width
                 height: gate.height
                 x: (number - deck.position) * width
@@ -211,14 +208,19 @@ Item {
         TapHandler { gesturePolicy: TapHandler.WithinBounds; onTapped: deck.picker.inspect() }
     }
 
-    WheelHandler {
-        property double lastStep: 0
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.NoButton
+        property real remainder: 0
         onWheel: event => {
             const delta = event.angleDelta.y || event.angleDelta.x;
-            const now = Date.now();
-            if (!delta || now - lastStep < 85) return;
-            lastStep = now;
-            deck.picker.shift(delta < 0 ? 1 : -1);
+            if (delta * remainder < 0 || event.phase === Qt.ScrollBegin) remainder = 0;
+            remainder += delta;
+            const steps = Math.trunc(remainder / 120);
+            if (steps) {
+                remainder -= steps * 120;
+                deck.picker.shift(-steps);
+            }
         }
     }
     DragHandler {

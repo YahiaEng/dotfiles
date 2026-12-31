@@ -1866,6 +1866,13 @@ ShellRoot {
         }
     }
 
+    // Warm existing posters once the shell is up. Keep the picker itself lazy.
+    Timer {
+        interval: 1800
+        running: true
+        onTriggered: WallpaperLibrary.refresh()
+    }
+
     // ── Launcher (quick task 260822-sht — the native QML launcher that
     //    replaced the retired external launcher + backend daemon) ────────
     // Same summon-via-LazyLoader mechanism as the panels/overview above.

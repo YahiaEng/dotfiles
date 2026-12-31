@@ -21,8 +21,10 @@ Own Atlas app search, the main menu, and its picker modes.
 - The macOS application search uses centered Spotlight geometry and the Dock artwork. Preserve keyboard navigation and the shared query and result model.
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
 - Commands that outlive the launcher use the shared detached launch path. Theme and wallpaper selections use the shared theme application paths.
-- Use cached thumbnails for gallery side cards. Load the detailed still only for the settled selection and fall back to the original if thumbnail generation fails.
+- Use cached posters for Film, grid and search. Load the original still for settled inspection, larger display sizes or poster failure. Defer color sampling until the selection settles.
+- Mount search on demand. Pick the software-rendered Film namespace before mapping a direct Super+W window and keep it stable until dismissal.
 - Keep **Super+W** on the invoking output. Advance the picture, sprockets, collection and frame number together inside a fixed opening. Reverse from the current position, wrap by one frame and skip travel when motion is disabled.
+- Accumulate partial wheel steps over the full deck, including the center. Preserve the single-step film advance and shorten travel from the current position on repeated input.
 - Keep Space for preview and G for grid visible. Hold B to compare with the current wallpaper. In search, Enter selects a result. Only Apply or Enter outside search may call `WallpaperLibrary.apply`.
 - In the Super tap menu, keep **Apps → All Apps** and **Custom app** first, followed by YouTube and saved websites in alphabetical order. Refresh on launcher open. Pass only the action or app ID as a literal argument to `atlas-web-app` from both menu and command search.
 - The AI menu exposes the AI workspace and ComfyUI. Keep opening and stopping ComfyUI, Civitai imports, and the models folder searchable across launcher layouts. Use the active theme's artwork for branded AI tools and AI actions. Keep the workspace sparkle for the AI destination.
@@ -34,7 +36,7 @@ Own Atlas app search, the main menu, and its picker modes.
 ## Verification
 
 - Open **Super+T** on the focused output. Check card movement, Tab, search, preview, comparison and Escape. Confirm browsing leaves the other outputs and saved appearance unchanged.
-- Check **Super+W** with arrows, rapid reversals, side clicks, Space, B, G, favorites, search and Escape. Test actual submission with an isolated wallpaper picker.
+- Check **Super+W** with empty and warm caches, wheel input over the center, arrows, rapid reversals, side clicks, Space, B, G, favorites, search and Escape. Test actual submission with an isolated wallpaper picker.
 - Run `hypr/.config/hypr/scripts/tests/atlas-shortcuts.py --captures <directory>` when changing configured entry points.
 
 ## Child DOX Index

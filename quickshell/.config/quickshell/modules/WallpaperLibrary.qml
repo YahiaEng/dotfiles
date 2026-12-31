@@ -10,6 +10,7 @@ Singleton {
     readonly property string directory: home + "/Pictures/Wallpapers"
     readonly property string picker: home + "/.config/hypr/scripts/wallpaper-picker.sh"
     property var entries: []
+    property var printDetails: ({})
     property var thumbnails: ({})
     property string activePath: ""
     property string applyingPath: ""
@@ -20,6 +21,75 @@ Singleton {
     property double catalogReadAt: 0
     property bool selectionDirty: false
     signal applyFinished(string path, bool succeeded)
+
+    // Hold only the opening fan's decoded 640px prints. There is no window
+    // and no original image decoding until a picker explicitly asks for it.
+    Instantiator {
+        model: Math.min(9, root.entries.length)
+        Image {
+            required property int index
+            readonly property int first: Math.max(0, root.entries.indexOf(root.activePath))
+            readonly property int offset: index % 2 ? -(index + 1) / 2 : index / 2
+            readonly property string entry: root.entries[(first + offset + root.entries.length) % root.entries.length] || ""
+            asynchronous: true
+            visible: false
+            fillMode: Image.PreserveAspectCrop
+            source: root.thumbnails[entry] || ""
+        }
+    }
+
+    // Center and side cells share prints. Limit cold misses to two decoders,
+    // putting a new selection ahead of queued offscreen requests.
+    signal posterReady(string key, string uri)
+    property var pending: []
+    function requestPoster(tile) {
+        if (firstWorker.keys.includes(tile.cacheKey) || secondWorker.keys.includes(tile.cacheKey)) return;
+        // A delegate may be recycled before a decoder is free.
+        if (!pending.includes(tile)) pending.push(tile);
+        Qt.callLater(dispatch);
+    }
+    function dispatch() {
+        pending = pending.filter(tile => tile && tile.waiting);
+        for (const worker of [firstWorker, secondWorker]) {
+            if (worker.running || worker.keys.length || !pending.length) continue;
+            const index = pending.findIndex(tile => tile.priority);
+            const first = pending[Math.max(0, index)];
+            const batch = [first];
+            // Run the selected print alone. Amortize Python startup for its neighbors.
+            if (!first.priority && !first.largePoster) {
+                for (const tile of pending) {
+                    if (!tile.largePoster && !batch.some(t => t.entry === tile.entry)) batch.push(tile);
+                    if (batch.length === 4) break;
+                }
+            }
+            worker.keys = batch.map(tile => tile.cacheKey);
+            pending = pending.filter(tile => !worker.keys.includes(tile.cacheKey));
+            worker.command = [home + "/.config/hypr/scripts/atlas-wallpaper-thumb",
+                "--size", first.largePoster ? "1920" : "640", "--batch"]
+                .concat(batch.map(tile => directory + "/" + tile.entry));
+            worker.running = true;
+        }
+    }
+    component PosterWorker: Process {
+        id: worker
+        property var keys: []
+        stdout: SplitParser {
+            onRead: line => {
+                const key = worker.keys.shift();
+                if (!key) return;
+                const uri = line.startsWith("file://") ? line : "";
+                if (uri) root.thumbnails[key] = uri;
+                root.posterReady(key, uri);
+            }
+        }
+        onExited: {
+            for (const key of keys) root.posterReady(key, "");
+            keys = [];
+            Qt.callLater(root.dispatch);
+        }
+    }
+    PosterWorker { id: firstWorker }
+    PosterWorker { id: secondWorker }
 
     function refresh() {
         if (catalog.running || (loaded && Date.now() - catalogReadAt < 10000))
@@ -75,7 +145,8 @@ Singleton {
                     if (!active.running && !root.selectionDirty)
                         root.activePath = result.active;
                     root.thumbnails = result.thumbs || ({});
-                    root.entries = result.entries;
+                    if (result.entries.length !== root.entries.length || result.entries.some((path, i) => root.entries[i] !== path))
+                        root.entries = result.entries;
                     root.catalogReadAt = Date.now();
                     root.loaded = true;
                 } catch (error) {

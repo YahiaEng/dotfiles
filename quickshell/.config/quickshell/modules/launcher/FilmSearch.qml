@@ -118,6 +118,7 @@ Rectangle {
             height: Math.max(50, Math.min(312, search.picker.height - 265))
             model: search.matches
             clip: true
+            reuseItems: true
             boundsBehavior: Flickable.StopAtBounds
             keyNavigationWraps: true
             Text {

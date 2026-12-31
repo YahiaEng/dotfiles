@@ -15,6 +15,7 @@ Own the Hyprland configuration and shared desktop command entry points.
 - Keep the full package-update terminal centered, floating, and sized within the active output.
 - Keep the ComfyUI setup and model dialogs centered and floating.
 - Spine animates its opaque drawer in Quickshell. Keep the `quickshell-barspine` layer free of compositor animation and blur after the shell-wide rules.
+- Direct Super+W on software rendering uses `quickshell-film`. Keep its blur and compositor animation disabled after the shell-wide rules. Other launcher routes retain their usual effects.
 
 ## Work Guidance
 

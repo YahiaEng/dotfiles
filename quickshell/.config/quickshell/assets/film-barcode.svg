@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="82" height="15">
+  <defs>
+    <g id="group" fill="#ffc46b">
+      <path d="M0 0h1v15H0zM11 0h2v15h-2z" opacity=".85"/>
+      <path d="M3 0h3v15H3zM8 0h1v15H8zM15 0h1v15h-1z" opacity=".56"/>
+    </g>
+  </defs>
+  <use href="#group"/>
+  <use href="#group" x="18"/>
+  <use href="#group" x="36"/>
+  <use href="#group" x="54"/>
+  <use href="#group" x="72"/>
+</svg>

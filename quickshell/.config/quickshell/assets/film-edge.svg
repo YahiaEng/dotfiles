@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="303" viewBox="0 0 288 303">
+  <defs>
+    <g id="pair" fill="#eddfbe">
+      <rect x="16" y="8" width="12" height="10" rx="2"/>
+      <rect x="16" y="280" width="12" height="10" rx="2"/>
+    </g>
+    <g id="row">
+      <use href="#pair"/>
+      <use href="#pair" x="22"/>
+      <use href="#pair" x="44"/>
+      <use href="#pair" x="66"/>
+    </g>
+  </defs>
+  <use href="#row"/>
+  <use href="#row" x="88"/>
+  <use href="#row" x="176"/>
+</svg>

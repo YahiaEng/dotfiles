@@ -1,5 +1,4 @@
 import QtQuick
-import Quickshell.Io
 import ".."
 
 // One image life cycle for the film, grid, search results and inspection.
@@ -8,6 +7,7 @@ Item {
     required property var picker
     required property string entry
     property bool detailed: false
+    property bool priority: detailed
     readonly property bool settled: detailed && entry !== "" && entry === picker.settledSelection
     readonly property bool live: entry.includes("/live/")
     readonly property bool video: /\.(mp4|webm|mkv|mov|avi|m4v)$/i.test(entry)
@@ -18,35 +18,35 @@ Item {
     property bool failed: false
     clip: true
 
+    property bool waiting: false
     function loadPoster() {
         if (!entry || !picker) return;
         const cached = WallpaperLibrary.thumbnails[cacheKey];
         if (cached) {
+            waiting = false;
             poster = cached;
             return;
         }
-        if (thumbnail.running) return;
-        thumbnail.pending = cacheKey;
-        thumbnail.command = [picker.helper, "--size", largePoster ? "1920" : "640", picker.pathFor(entry)];
-        thumbnail.running = true;
+        waiting = true;
+        WallpaperLibrary.requestPoster(tile);
     }
+    onPriorityChanged: if (priority && waiting) Qt.callLater(loadPoster)
     onLargePosterChanged: Qt.callLater(loadPoster)
     onEntryChanged: {
         failed = false;
-        poster = "";
-        Qt.callLater(loadPoster);
+        waiting = false;
+        poster = entry ? WallpaperLibrary.thumbnails[cacheKey] || "" : "";
+        if (!poster.toString()) Qt.callLater(loadPoster);
     }
     Component.onCompleted: loadPoster()
 
-    Process {
-        id: thumbnail
-        property string pending
-        stdout: StdioCollector { id: result }
-        onExited: code => {
-            const uri = result.text.trim();
-            if (!code && uri) WallpaperLibrary.thumbnails[pending] = uri;
-            if (pending !== tile.cacheKey) Qt.callLater(tile.loadPoster);
-            else if (!code && uri) tile.poster = uri;
+    Connections {
+        enabled: tile.waiting
+        target: WallpaperLibrary
+        function onPosterReady(key, uri) {
+            if (key !== tile.cacheKey) return;
+            tile.waiting = false;
+            if (uri) tile.poster = uri;
             else if (!tile.poster.toString()) tile.failed = true;
         }
     }
@@ -61,7 +61,9 @@ Item {
     }
     Image {
         anchors.fill: parent
-        source: !tile.live && (tile.settled || tile.failed) ? tile.original : ""
+        // The small cached print already covers a normal 1× film frame.
+        source: !tile.live && (tile.failed || (tile.settled && (tile.picker.inspecting
+            || Math.max(width, height) * Screen.devicePixelRatio > 640))) ? tile.original : ""
         sourceSize.width: Math.ceil(width * Screen.devicePixelRatio)
         sourceSize.height: Math.ceil(height * Screen.devicePixelRatio)
         asynchronous: true

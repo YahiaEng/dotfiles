@@ -17,6 +17,7 @@ Own shared launch, session, utility, and diagnosis commands.
 - In Weaselway sessions rooted at `/`, open interactive terminals in `$HOME` unless the caller supplies a directory or command.
 - Keep explicit menu and Settings routes on the shell IPC path where the command already uses it.
 - `atlas-wallpaper-thumb --details PATH` returns the oriented dimensions or video label and up to four color swatches as JSON. Sample the 640-pixel poster on demand, leaving gallery startup and wallpaper selection independent of this work.
+- `atlas-wallpaper-thumb --batch PATH ...` flushes one file URI per input in order. A failed image emits `-` on stdout and a diagnostic on stderr so later responses stay aligned.
 - The WSL llvmpipe path in `quickshell-launch.sh` defaults to two renderer workers. Respect an explicit `LP_NUM_THREADS` and keep the saved environment list paired with Quickshell’s `AppLaunch.qml`.
 - `atlas-web-app` adds HTTP(S) sites to `${XDG_DATA_HOME:-$HOME/.local/share}/atlas-web-apps/apps.json`. Launch each site in its own single-instance WebKitGTK window with separate data and cache directories keyed by app ID. YouTube is built in.
 - ComfyUI starts on demand at `127.0.0.1:8188`. Focus the AI workspace and present a single desktop window with application ID `io.github.yahiaeng.AtlasComfyUI`. Use a dedicated WebKitGTK data and cache directory. Keep the server, models, and generated files in `${XDG_DATA_HOME:-$HOME/.local/share}/atlas-comfyui`. Setup logs live under the user's state directory.

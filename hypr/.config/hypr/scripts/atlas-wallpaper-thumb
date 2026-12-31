@@ -140,6 +140,7 @@ def thumbnail(source, size):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("path", nargs="?", type=Path)
+    parser.add_argument("--batch", nargs="+", type=Path)
     parser.add_argument("--details", action="store_true")
     parser.add_argument("--hues", action="store_true")
     parser.add_argument("--catalog", action="store_true")
@@ -150,6 +151,15 @@ if __name__ == "__main__":
             print(json.dumps(catalog()))
         elif args.hues:
             print(json.dumps(dominant_hues()))
+        elif args.batch:
+            # One line per input, even on failure. Let Qt show the first print
+            # while the rest share the interpreter and Pillow imports.
+            for path in args.batch:
+                try:
+                    print(thumbnail(path, args.size), flush=True)
+                except (OSError, ValueError, subprocess.SubprocessError) as error:
+                    print(error, file=sys.stderr)
+                    print("-", flush=True)
         elif args.details and args.path:
             print(json.dumps(details(args.path)))
         elif args.path:

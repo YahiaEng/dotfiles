@@ -80,8 +80,11 @@ PanelWindow {
     // welded/square-round corner shape, the flare and the rim clip below
     // branch on THIS one.
     property bool edgeBarPanelsAttach: false
-    readonly property bool wallpaperGallery: LauncherState.mode === "wallpaper"
-    readonly property bool themeBrowser: LauncherState.mode === "theme" || LauncherState.mode === "palette"
+    // The singleton still holds the previous route while this window is built.
+    property bool routeReady: false
+    readonly property string browserRoute: routeReady ? LauncherState.mode : LauncherState.pendingMode
+    readonly property bool wallpaperGallery: browserRoute === "wallpaper"
+    readonly property bool themeBrowser: browserRoute === "theme" || browserRoute === "palette"
     function escapeLauncher() {
         InterfaceSounds.play("dismiss");
         _beginDismiss();
@@ -207,7 +210,10 @@ PanelWindow {
     }
 
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.namespace: "quickshell-launcher"
+    // A namespace change remaps the surface and can clear its keyboard grab.
+    // Only direct Film summons on software rendering skip compositor blur.
+    property bool filmLayer: LauncherState.pendingMode === "wallpaper" && AppLaunch.softwareRendering
+    WlrLayershell.namespace: filmLayer ? "quickshell-film" : "quickshell-launcher"
     WlrLayershell.keyboardFocus: (AppearanceStyle.paper || Compositor.externalWorkspaces || BarStyle.bottomBar) ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
 
     color: "transparent"
@@ -630,7 +636,7 @@ PanelWindow {
         // change restarts the timer, so the slide starts once the size has
         // held still for one interval.
         function _armAndOpen() {
-            if (panel.opened || panel.height <= 0)
+            if (panel.opened || panel.height <= 0 || !panel.visible)
                 return;
             // Arm one tick BEFORE the flip so `Behavior.enabled` has
             // already re-evaluated true when `opened` changes; doing both
@@ -649,7 +655,8 @@ PanelWindow {
             repeat: false
             onTriggered: panel._armAndOpen()
         }
-        onHeightChanged: if (!panel.opened)
+        onVisibleChanged: if (visible && !opened) settleTimer.restart()
+        onHeightChanged: if (visible && !panel.opened)
             settleTimer.restart()
 
         // Hard stop: never leave the panel invisible if the size never
@@ -657,7 +664,7 @@ PanelWindow {
         // holds here too.
         Timer {
             interval: 500
-            running: !panel.opened
+            running: panel.visible && !panel.opened
             repeat: false
             onTriggered: panel._armAndOpen()
         }
@@ -675,7 +682,7 @@ PanelWindow {
             }
         }
 
-        Component.onCompleted: settleTimer.restart()
+        Component.onCompleted: if (visible) settleTimer.restart()
 
         transform: [
             Translate {
@@ -1133,6 +1140,7 @@ PanelWindow {
                     ? resultsViewport.naturalHeight : resultsViewport.height
                 onSourceComponentChanged: resultsViewport.contentY = 0
                 sourceComponent: {
+                    if (LauncherState.pendingMode === "wallpaper") return null;
                     if (LauncherState.query.trim() && (LauncherState.mode === LauncherState.modeApps
                         || (LauncherState.mode === LauncherState.modeMenu && !LauncherState.navStack.length)))
                         return commandComponent;
@@ -1693,8 +1701,10 @@ PanelWindow {
     // own content Item ships the identical mechanism one level up; here
     // the field itself is the equivalent target (see header note).
     Component.onCompleted: {
+        filmLayer = filmLayer; // Freeze before reset consumes pendingMode.
         MenuTree.refreshApps();
         LauncherState.reset();
+        routeReady = true;
         if (!launcherWindow.hoverSummoned) InterfaceSounds.play("launch");
         if (!themeBrowser && !wallpaperGallery) searchField.forceActiveFocus();
         // Operator round 12 — construction IS the open event (the surface
