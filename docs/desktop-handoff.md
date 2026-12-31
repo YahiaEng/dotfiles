@@ -2,6 +2,14 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 1, 2027 Film and brass widgets
+
+- Implemented the approved floating [Super+W picker](../quickshell/.config/quickshell/modules/launcher/WallpaperMode.qml) and [film advance](../quickshell/.config/quickshell/modules/launcher/FilmDeck.qml). Space previews, B compares while held, G switches layouts, F toggles a favorite and / opens search. The [thumbnail helper](../hypr/.config/hypr/scripts/atlas-wallpaper-thumb) provides dimensions and sampled colors on demand.
+- Added [Brass clock, Brass weather and Brass focus](../quickshell/.config/quickshell/modules/dashboard/BrassWidget.qml) to **Style → Edit desktop widgets → Widgets**. Each display keeps its own placements. The timer shares [Atlas Focus](../quickshell/.config/quickshell/modules/FocusSession.qml) with the bar and launcher.
+- On Arch WSL2 with Hyprland 0.57.2 through Weaselway, Virtual-1 at 1920×1200 and scale 1, the initial hot reload rejected new inline QML types. Restarted `quickshell.service` and confirmed Configuration Loaded. Opened Super+W, recorded the film advance, inspected Space and held-B previews and checked Escape twice. Saved appearance and Quickshell preferences matched their pre-test files byte for byte.
+- Isolated Sway runs at 1280×720 and 1440×900 covered side clicks, grid, search, hue filtering, favorites and a recorded Apply argument with spaces. A 390×844 run checked wraparound with motion disabled. With simulated focus on a 900×1440 secondary output, the 1440×900 primary capture stayed identical throughout navigation, preview and dismissal.
+- Added all three widgets through the isolated editor. Checked initial hands and sand, an unavailable forecast, day, sunset and night using sample data, and start, pause, resume and reset. QML parsing, Quickshell doctor self-tests, motion and color checks passed. Physical multi-monitor use, live video playback and a real wallpaper change remain unverified in this pass.
+
 ## December 31, 2026 Press theme switcher
 
 - Implemented the approved [Press design](../quickshell/.config/quickshell/modules/launcher/ThemeMode.qml) for **Super+T**. The cards and controls float above the desktop. **Themes** shows [reference captures](../quickshell/.config/quickshell/assets/desktops/) of each theme's bar, launcher and dashboard. **Colors** renders the [dashboard sample](../quickshell/.config/quickshell/modules/launcher/PressPreview.qml) in the selected palette on the current wallpaper.

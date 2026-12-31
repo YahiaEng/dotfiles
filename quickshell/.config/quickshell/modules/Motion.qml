@@ -99,6 +99,8 @@ Singleton {
         onLoadFailed: tokens = ({})
     }
 
+    readonly property int standardSlowDuration: motion.semantic?.["standard-slow"]?.duration_ms ?? 300
+
     // Shared Spine travel and content timing. The spring uses logical time.
     readonly property int leafLong2Duration: motion.semantic?.["leaf-long2"]?.duration_ms ?? 500
     readonly property int leafShort2Duration: motion.semantic?.["leaf-short2"]?.duration_ms ?? 100

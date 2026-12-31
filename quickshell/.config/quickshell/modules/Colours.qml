@@ -17,6 +17,16 @@ Singleton {
     readonly property color homeIconHighlight: "#e9e1cb"
     readonly property color homeIconInk: "#202b32"
     readonly property color overviewBackdrop: Qt.rgba(0.055, 0.063, 0.075, 1)
+    readonly property color filmStock: "#15130f"
+    readonly property color filmEdge: "#786140"
+    readonly property color filmStamp: "#ffc46b"
+    readonly property color filmHole: "#eddfbe"
+    readonly property var filmHues: ["#ef6646", "#f79c39", "#f4d14e", "#65bf85", "#6daff2", "#ad87e7", "#ef94b8", "#c5c2ba"]
+    readonly property color brassInk: "#281c13"
+    readonly property color brassText: "#f4dfb1"
+    readonly property color brassLabel: "#d7b783"
+    readonly property color brassGold: "#efc673"
+    readonly property color brassShadow: "#a16b34"
     readonly property color wallpaperScrim: "#181920"
     readonly property color cursorSampleLight: "#efece6"
     readonly property color cursorSampleDark: "#232932"

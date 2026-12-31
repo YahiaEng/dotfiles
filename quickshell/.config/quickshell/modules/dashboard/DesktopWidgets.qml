@@ -24,6 +24,9 @@ PanelWindow {
         { id: "terrain", label: "Wire terrain", glyph: "grid_4x4", x: .35, y: .25 },
         { id: "monitor", label: "System monitor", glyph: "monitor_heart", x: .1, y: .3 },
         { id: "focus", label: "Focus timer", glyph: "timer", x: .5, y: .5 },
+        { id: "brass-clock", label: "Brass clock", glyph: "watch", x: .2, y: .5 },
+        { id: "brass-weather", label: "Brass weather", glyph: "partly_cloudy_day", x: .5, y: .5 },
+        { id: "brass-focus", label: "Brass focus", glyph: "hourglass_top", x: .8, y: .5 },
         { id: "skyline", label: "Day–night skyline", glyph: "location_city", x: .7, y: .7 },
         { id: "train", label: "Pixel railway", glyph: "train", x: .4, y: .8 },
         { id: "rain", label: "Glyph rain", glyph: "terminal", x: .77, y: .32 },
@@ -31,7 +34,7 @@ PanelWindow {
     ]
     readonly property bool grid: Prefs.getValue("desktop.grid")
     property bool manipulating: false
-    readonly property bool weatherEnabled: DesktopLayout.enabled(screen, "weather")
+    readonly property bool weatherEnabled: DesktopLayout.enabled(screen, "weather") || DesktopLayout.enabled(screen, "brass-weather")
     anchors { top: true; bottom: true; left: true; right: true }
     exclusiveZone: 0
     color: "transparent"
@@ -136,6 +139,7 @@ PanelWindow {
                 id: slot
                 required property var modelData
                 readonly property string kind: modelData.id
+                readonly property bool brass: kind.startsWith("brass-")
                 readonly property bool printFace: ["atlas", "rain", "terrain", "train", "skyline", "landscape"].includes(kind)
                 readonly property bool animated: ["rain", "terrain", "train", "skyline"].includes(kind)
                 property bool placing: false
@@ -161,14 +165,14 @@ PanelWindow {
                     property bool expanded: false
                     readonly property bool selected: desktop.editing && desktop.selection === slot.kind
                     clip: true
-                    implicitHeight: slot.animated ? 156 : content.implicitHeight + 16
+                    implicitHeight: slot.brass ? width * 368 / 300 : slot.animated ? 156 : content.implicitHeight + 16
                     color: "transparent"
                     border.width: selected ? 2 : desktop.editing ? 1 : 0
                     border.color: Qt.alpha(Colours.primary, .65)
                     readonly property bool animateArt: !Prefs.getValue("appearance.staticArtwork") && Motion.motionEnabled
                         && (desktop.editing || !Compositor.coversDesktopCard(desktop.screen, canvas.width, canvas.height,
                             slot.x, slot.y, slot.width, slot.height))
-                    PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel; surface: Colours.surfaceContainerLow; light: card.selected ? Colours.primary : Colours.outline; z: -1 }
+                    PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel && !slot.brass; surface: Colours.surfaceContainerLow; light: card.selected ? Colours.primary : Colours.outline; z: -1 }
                     // Keep animated damage local to this widget in a placed layout.
                     // During editing the same scene follows the pointer inside the overlay.
                     Loader {
@@ -192,10 +196,19 @@ PanelWindow {
                             TerminalScene { anchors.fill: parent; kind: slot.kind; moving: card.animateArt }
                         }
                     }
+                    Loader {
+                        active: slot.brass
+                        anchors.fill: parent
+                        sourceComponent: BrassWidget {
+                            kind: slot.kind
+                            weather: desktop.weather
+                            interactive: !desktop.editing
+                        }
+                    }
                     HoverHandler { enabled: !desktop.editing; cursorShape: Qt.ArrowCursor }
                     Flickable {
                         id: viewport
-                        visible: !slot.animated
+                        visible: !slot.animated && !slot.brass
                         anchors.fill: parent
                         anchors.margins: 8
                         contentWidth: width
@@ -205,13 +218,14 @@ PanelWindow {
                         clip: true
                         Column {
                             id: content
-                            visible: !slot.animated
+                            visible: !slot.animated && !slot.brass
                             width: viewport.width
                             y: Math.max(0, (viewport.height - implicitHeight) / 2)
                             spacing: 9
                             Loader {
                                 width: parent.width
                                 sourceComponent: {
+                                    if (slot.brass) return null;
                                     switch (slot.kind) {
                                     case "clock": return clockBody;
                                     case "weather": return weatherBody;

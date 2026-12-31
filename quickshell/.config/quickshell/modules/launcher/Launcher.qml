@@ -86,7 +86,6 @@ PanelWindow {
         InterfaceSounds.play("dismiss");
         _beginDismiss();
     }
-    property bool wallpaperSearch: false
     property Bar hostBar: null
     property var questRail: null
     readonly property bool questAttached: AppearanceStyle.pixel
@@ -144,7 +143,7 @@ PanelWindow {
 
     property var afterDismissCommand: null
     readonly property string renderedMode: resultsLoader.item?.recording === true && LauncherState.mode === "capture"
-        ? "capture-recording" : (themeLoader.item || resultsLoader.item) ? LauncherState.mode : ""
+        ? "capture-recording" : (browserLoader.item || resultsLoader.item) ? LauncherState.mode : ""
     property bool _dismissing: false
     function _beginDismiss() {
         hoverLeaveTimer.stop();
@@ -179,16 +178,15 @@ PanelWindow {
     readonly property int drawerTopMargin: 10
     readonly property bool shortQuest: AppearanceStyle.pixel && (screen?.height ?? 720) < 460
     readonly property bool fromBottom: bottomSpine || questAttached || !AppearanceStyle.pixel && (BarStyle.bottomBar || edgeBarRailPresent)
-    margins.top: themeBrowser || spineJoined ? 0 : AppearanceStyle.paper && !wallpaperGallery ? (paperButton ? 0 : 25)
+    margins.top: wallpaperGallery || themeBrowser || spineJoined ? 0 : AppearanceStyle.paper && !wallpaperGallery ? (paperButton ? 0 : 25)
         : shortQuest && questAttached && hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8
         : AppearanceStyle.pixel && !wallpaperGallery ? 12 : fromBottom ? 0
         : (BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : drawerTopMargin)
     margins.bottom: {
-        if (themeBrowser) return 0;
-        if (AppearanceStyle.pixel) return wallpaperGallery ? 0
-            : questAttached ? AppearanceStyle.questRailPopupMargin(Prefs.getValue("bar.rpgBottomBar"),
+        if (themeBrowser || wallpaperGallery) return 0;
+        if (AppearanceStyle.pixel) return questAttached ? AppearanceStyle.questRailPopupMargin(Prefs.getValue("bar.rpgBottomBar"),
                 exclusionMode === ExclusionMode.Ignore ? 0 : (questRail?.exclusiveZone ?? 0)) : 7;
-        if (BarStyle.bottomBar) return wallpaperGallery ? 0 : AppearanceStyle.homeComputer ? HomeComputer.popoutGap : BarStyle.bottomGap;
+        if (BarStyle.bottomBar) return AppearanceStyle.homeComputer ? HomeComputer.popoutGap : BarStyle.bottomGap;
         if (!edgeBarRailPresent)
             return 0;
         if (BarStyle.styled)
@@ -506,13 +504,6 @@ PanelWindow {
     // rather than by the compositor, so position and size always update
     // in the same frame — the property the compositor could not give us
     // (see the layer-posture note above). Mirrors Dashboard.qml:557-601.
-    Item {
-        id: galleryStage
-        anchors.fill: parent
-        visible: launcherWindow.wallpaperGallery
-        opacity: launcherWindow._dismissing ? 0 : 1
-        Behavior on opacity { NumberAnimation { duration: Motion.emphasizedOutDuration } }
-    }
     SpineJoin {
         visible: launcherWindow.spineJoined
         vertical: launcherWindow.sideSpine
@@ -788,13 +779,12 @@ PanelWindow {
 
         Column {
             id: contentColumn
-            parent: launcherWindow.wallpaperGallery ? galleryStage : panel.page
+            parent: panel.page
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.margins: launcherWindow.wallpaperGallery ? 0 : 16
-            anchors.topMargin: launcherWindow.wallpaperGallery ? Math.max(0, (galleryStage.height - contentColumn.implicitHeight) / 2) : 16
-            spacing: launcherWindow.wallpaperGallery ? 0 : 12
+            anchors.margins: 16
+            spacing: 12
 
             PaperTitle {
                 id: paperTitle
@@ -832,10 +822,10 @@ PanelWindow {
             Item {
                 id: searchRow
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: launcherWindow.wallpaperGallery ? Math.min(340, parent.width - 24) : parent.width
+                width: parent.width
                 opacity: height > 0 ? 1 : 0
                 clip: true
-                height: launcherWindow.wallpaperGallery && !launcherWindow.wallpaperSearch && !searchField.text ? 0 : Math.max(searchField.implicitHeight, sortToggle.height)
+                height: Math.max(searchField.implicitHeight, sortToggle.height)
 
                 ShellText {
                     visible: panel.spotlight
@@ -851,12 +841,8 @@ PanelWindow {
                     anchors.right: sortToggle.visible ? sortToggle.left : parent.right
                     anchors.rightMargin: sortToggle.visible ? Design.spacingSm : 0
                     anchors.verticalCenter: parent.verticalCenter
-                    // Mode-aware: a sticky mode filters ITSELF, so promising
-                    // "apps" while the panel shows a wallpaper strip is a lie
-                    // about what typing will do.
                     placeholderText: LauncherState.mode === "fastfetchlogo" ? "Search text logos…"
                         : LauncherState.mode === "keybinds" ? "Search shortcuts…"
-                        : LauncherState.mode === "wallpaper" ? "Search wallpapers…"
                         : BarStyle.mac ? "Spotlight Search" : AppearanceStyle.pixel && LauncherState.mode === LauncherState.modeMenu ? "Search applications…" : "Search..."
                     color: Colours.onSurface
                     font.pixelSize: panel.spotlight ? 23 : 18
@@ -1122,7 +1108,7 @@ PanelWindow {
                         - homeTitleHeight - paperTitleHeight
                         - (questTitle.visible ? questTitle.height + contentColumn.spacing : 0)
                         - (questHint.visible ? questHint.height + contentColumn.spacing : 0))
-                height: launcherWindow.wallpaperGallery ? naturalHeight : Math.min(naturalHeight, heightLimit)
+                height: Math.min(naturalHeight, heightLimit)
                 contentWidth: width
                 contentHeight: resultsLoader.height
                 clip: interactive
@@ -1187,19 +1173,12 @@ PanelWindow {
                     // already established for a mode value written as a
                     // literal in MenuTree.qml. Task 4 does not touch
                     // LauncherState.qml.
-                    // "wallpaper" (quick task 260826-wl3) — same
-                    // literal-mode precedent as "updates"/"systeminfo"
-                    // below: reachable only via `qs ipc call launcher open
-                    // wallpaper` (which Super+W and Style > Wallpaper both
-                    // go through) and never via a typed route prefix, so it
-                    // stays out of LauncherState's prefix table too.
-                    case "wallpaper":
-                        return wallpaperComponent;
                     case "systeminfo":
                         return systemInfoComponent;
+                    case "wallpaper":
                     case "theme":
                     case "palette":
-                        return null; // Press owns the full output and its keyboard focus.
+                        return null; // The floating browser owns the full output and its keyboard focus.
                     case "barorientation":
                         return barOrientationPickerComponent;
                     // "recordaudio"/"clipboardwipe" (quick task
@@ -1407,7 +1386,7 @@ PanelWindow {
 
             // `icon`/`font` word routes (quick task 260828-ah9, D-01) —
             // Specimen's typed half, `dismissCallback` resolved in THIS
-            // document's scope exactly like `wallpaperComponent` below.
+            // document's scope.
             Component {
                 id: iconModeComponent
 
@@ -1462,24 +1441,6 @@ PanelWindow {
             //    "pick" — the user reads the list and closes the launcher
             //    themselves (Escape/click-outside), same as leaving apps
             //    mode open after a search that didn't launch anything. ────
-            // ── Style > Wallpaper (quick task 260826-wl3) — the
-            //    horizontal carousel with live preview. `dismissCallback`
-            //    is resolved in THIS document's scope, where
-            //    `launcherWindow` is visible, then handed over as a plain
-            //    function-valued property, exactly as menuComponent does.
-            //    `query` is bound so the search field filters the strip.
-            Component {
-                id: wallpaperComponent
-
-                WallpaperMode {
-                    stageHeight: launcherWindow.height
-                    onFilterChosen: Qt.callLater(() => searchField.forceActiveFocus())
-                    onSearchRequested: { launcherWindow.wallpaperSearch = !launcherWindow.wallpaperSearch; searchField.forceActiveFocus(); }
-                    dismissCallback: launcherWindow._beginDismiss
-                    query: LauncherState.query
-                }
-            }
-
             Component {
                 id: systemInfoComponent
 
@@ -1692,17 +1653,28 @@ PanelWindow {
     // ── Click-outside dismiss — Overview.qml's proven grab shape,
     //    reused verbatim (this task's own plan text names this line). ────
     Loader {
-        id: themeLoader
+        id: browserLoader
         anchors.fill: parent
-        active: launcherWindow.themeBrowser
+        active: launcherWindow.themeBrowser || launcherWindow.wallpaperGallery
         opacity: launcherWindow._dismissing ? 0 : 1
         Behavior on opacity {
             enabled: Motion.motionEnabled
             NumberAnimation { duration: Motion.spatialOutDuration }
         }
-        sourceComponent: ThemeMode {
-            dismissing: launcherWindow._dismissing
-            onDismissRequested: launcherWindow._beginDismiss()
+        sourceComponent: launcherWindow.wallpaperGallery ? film : press
+        Component {
+            id: film
+            WallpaperMode {
+                dismissing: launcherWindow._dismissing
+                onDismissRequested: launcherWindow._beginDismiss()
+            }
+        }
+        Component {
+            id: press
+            ThemeMode {
+                dismissing: launcherWindow._dismissing
+                onDismissRequested: launcherWindow._beginDismiss()
+            }
         }
         onLoaded: item.forceActiveFocus()
         onActiveChanged: if (!active && !launcherWindow._dismissing) searchField.forceActiveFocus()
@@ -1724,7 +1696,7 @@ PanelWindow {
         MenuTree.refreshApps();
         LauncherState.reset();
         if (!launcherWindow.hoverSummoned) InterfaceSounds.play("launch");
-        if (!themeBrowser) searchField.forceActiveFocus();
+        if (!themeBrowser && !wallpaperGallery) searchField.forceActiveFocus();
         // Operator round 12 — construction IS the open event (the surface
         // is built fresh on every summon), so the summon's provenance is
         // captured here and the abandoned-peek timer starts.

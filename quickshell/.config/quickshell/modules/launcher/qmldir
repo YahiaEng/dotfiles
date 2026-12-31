@@ -68,9 +68,6 @@ ConfirmMode 1.0 ConfirmMode.qml
 EmojiMode 1.0 EmojiMode.qml
 ClipboardMode 1.0 ClipboardMode.qml
 KeybindsMode 1.0 KeybindsMode.qml
-# WallpaperMode (quick task 260826-wl3) — the horizontal wallpaper carousel
-# with live preview, reached via `qs ipc call launcher open wallpaper`.
-# Declared in the same commit that creates it, per this manifest's own rule.
 WallpaperMode 1.0 WallpaperMode.qml
 ThemeMode 1.0 ThemeMode.qml
 PressCard 1.0 PressCard.qml
@@ -92,7 +89,8 @@ FontMode 1.0 FontMode.qml
 # same commit that creates it, per this manifest's own rule.
 CommandMode 1.0 CommandMode.qml
 WallpaperTile 1.0 WallpaperTile.qml
-WallpaperToolButton 1.0 WallpaperToolButton.qml
+FilmDeck 1.0 FilmDeck.qml
+FilmSearch 1.0 FilmSearch.qml
 
 AppGrid 1.0 AppGrid.qml
 ClipboardPreview 1.0 ClipboardPreview.qml

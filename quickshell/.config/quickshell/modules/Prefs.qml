@@ -584,8 +584,9 @@ Singleton {
             return QuestTerrain.designs.some(design => design.value === value);
         if (path === "focus.session") {
             if (!value || Array.isArray(value) || typeof value !== "object") return false;
-            const keys = Object.keys(value);
-            return !keys.length || (keys.length === 1 && ["deadline","remainder"].includes(keys[0])
+            if (value.duration !== undefined && (!Number.isSafeInteger(value.duration) || value.duration <= 0)) return false;
+            const keys = Object.keys(value).filter(key => key !== "duration");
+            return (!keys.length && value.duration === undefined) || (keys.length === 1 && ["deadline","remainder"].includes(keys[0])
                 && Number.isSafeInteger(value[keys[0]]) && value[keys[0]] > 0);
         }
         if (path === "desktop.cabinetPins")
@@ -602,7 +603,7 @@ Singleton {
         if (path === "desktop.widgets") {
             const record = obj => obj && typeof obj === "object" && !Array.isArray(obj);
             return record(value) && Object.values(value).every(display => record(display) && Object.entries(display).every(([id, card]) =>
-                ["weather", "clock", "media", "calendar", "uptime", "dial", "landscape", "atlas", "rain", "terrain", "train", "monitor", "focus", "skyline"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
+                ["weather", "clock", "media", "calendar", "uptime", "dial", "landscape", "atlas", "rain", "terrain", "train", "monitor", "focus", "brass-clock", "brass-weather", "brass-focus", "skyline"].includes(id) && record(card) && Object.entries(card).every(([key, v]) =>
                     key === "enabled" || key === "large" ? typeof v === "boolean" :
                     key === "width" || key === "height" ? Number.isFinite(v) && v > 0 :
                     (key === "x" || key === "y") && Number.isFinite(v) && v >= 0 && v <= 1)));
