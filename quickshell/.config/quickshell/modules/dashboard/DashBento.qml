@@ -67,6 +67,7 @@ import "../"
 
 Item {
     id: root
+    property var scheme: Colours
 
     anchors.fill: parent
 
@@ -183,13 +184,14 @@ Item {
 
             // ── Weather, the largest non-media radius ──────────────────
             ShellTile {
+                scheme: root.scheme
                 id: weatherCell
                 anchors.left: parent.left
                 anchors.top: parent.top
                 width: root.weatherCellWidth
                 height: root.topRowHeight
                 radius: root.radiusWeather
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 readonly property var current: root.hasWeather ? root.weatherBackend.current : null
 
@@ -211,8 +213,8 @@ Item {
                         pixelSize: root.fontDisplay + root.spacingMd
                         baseFillAxis: 1
                         singleToneColor: weatherCell.current
-                            ? (WeatherPalette.forSymbol(weatherCell.current.symbol) || Colours.primary)
-                            : Colours.primary
+                            ? (WeatherPalette.forSymbol(weatherCell.current.symbol) || root.scheme.primary)
+                            : root.scheme.primary
                         sunColor: WeatherPalette.sun
                         moonColor: WeatherPalette.night
                         cloudColor: WeatherPalette.cloudLit
@@ -230,7 +232,7 @@ Item {
                                 : "—"
                             font.pixelSize: root.fontDisplay
                             font.weight: root.weightDisplay
-                            color: Colours.primary
+                            color: root.scheme.primary
                         }
 
                         ShellText {
@@ -246,7 +248,7 @@ Item {
                             }
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
                 }
@@ -254,6 +256,7 @@ Item {
 
             // ── Identity ───────────────────────────────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: identityCell
                 anchors.left: weatherCell.right
                 anchors.leftMargin: root.spacingMd
@@ -261,7 +264,7 @@ Item {
                 anchors.top: parent.top
                 height: root.topRowHeight
                 radius: root.radiusPanel
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 Row {
                     anchors.left: parent.left
@@ -293,7 +296,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: AppearanceStyle.controlRadius(width / 2)
-                            color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
+                            color: Qt.alpha(root.scheme.onSurface, 0.10)
                         }
 
                         Image {
@@ -337,7 +340,7 @@ Item {
                             visible: faceImage.status !== Image.Ready
                             symbol: "person"
                             font.pixelSize: root.fontDisplay
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
 
@@ -349,7 +352,7 @@ Item {
                             text: Quickshell.env("USER") || "user"
                             font.pixelSize: root.fontHeading
                             font.weight: root.weightBody
-                            color: Colours.onSurface
+                            color: root.scheme.onSurface
                         }
 
                         // "up 4h 12m · Arch Linux". Both halves are new in
@@ -371,7 +374,7 @@ Item {
                             visible: text.length > 0
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
 
                         // The compositor and the live theme. Both are facts
@@ -382,7 +385,7 @@ Item {
                             text: "Hyprland" + (root.currentThemeName !== "" ? " · " + root.currentThemeName : "")
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
                 }
@@ -390,6 +393,7 @@ Item {
 
             // ── Clock, stacked HH / ••• / MM ───────────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: clockCell
                 anchors.left: parent.left
                 anchors.top: weatherCell.bottom
@@ -397,7 +401,7 @@ Item {
                 width: root.clockCellWidth
                 height: root.middleRowHeight
                 radius: root.radiusRail
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 Column {
                     anchors.centerIn: parent
@@ -408,7 +412,7 @@ Item {
                         text: Qt.formatDateTime(systemClock.date, "HH")
                         font.pixelSize: root.fontDisplay + root.spacingSm
                         font.weight: root.weightDisplay
-                        color: Colours.secondary
+                        color: root.scheme.secondary
                         lineHeight: 1.0
                     }
 
@@ -420,7 +424,7 @@ Item {
                         text: "•••"
                         font.pixelSize: root.fontHeading
                         font.weight: root.weightBody
-                        color: Colours.primary
+                        color: root.scheme.primary
                         lineHeight: 1.1
                     }
 
@@ -429,7 +433,7 @@ Item {
                         text: Qt.formatDateTime(systemClock.date, "mm")
                         font.pixelSize: root.fontDisplay + root.spacingSm
                         font.weight: root.weightDisplay
-                        color: Colours.secondary
+                        color: root.scheme.secondary
                         lineHeight: 1.0
                     }
                 }
@@ -437,6 +441,7 @@ Item {
 
             // ── Calendar ───────────────────────────────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: calendarCell
                 anchors.left: clockCell.right
                 anchors.leftMargin: root.spacingMd
@@ -445,7 +450,7 @@ Item {
                 width: root.calendarCellWidth
                 height: root.middleRowHeight
                 radius: root.radiusPanel
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 // ── Date arithmetic, carried across from DashLanes.qml
                 //    unchanged. Pure maths: no backend, no state file, no
@@ -527,7 +532,7 @@ Item {
                             text: calendarCell.monthLabel
                             font.pixelSize: root.fontBody
                             font.weight: root.weightBody
-                            color: Colours.onSurface
+                            color: root.scheme.onSurface
                         }
 
                         ShellText {
@@ -537,7 +542,7 @@ Item {
                             text: "scroll to change month"
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
-                            color: Colours.outline
+                            color: root.scheme.outline
                         }
                         AgendaSetup { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
                     }
@@ -555,7 +560,7 @@ Item {
                                 text: modelData.text
                                 font.pixelSize: root.fontLabel
                                 font.weight: root.weightBody
-                                color: modelData.isFriday ? Colours.primary : Colours.outline
+                                color: modelData.isFriday ? root.scheme.primary : root.scheme.outline
                             }
                         }
                     }
@@ -573,14 +578,14 @@ Item {
                                 width: calendarCell.cellWidth
                                 height: root.calendarDayHeight
 
-                                AgendaDate { date: dayCell.modelData.date; z: 2 }
+                                AgendaDate { scheme: root.scheme; date: dayCell.modelData.date; z: 2 }
                                 Rectangle {
                                     anchors.centerIn: parent
                                     width: Math.min(parent.width, parent.height)
                                     height: width
                                     radius: AppearanceStyle.controlRadius(width / 2)
                                     visible: dayCell.modelData.isToday
-                                    color: Colours.primary
+                                    color: root.scheme.primary
                                 }
 
                                 ShellText {
@@ -590,12 +595,12 @@ Item {
                                     font.weight: dayCell.modelData.isToday ? root.weightEmphasis : root.weightBody
                                     color: {
                                         if (dayCell.modelData.isToday)
-                                            return Colours.onPrimary;
+                                            return root.scheme.onPrimary;
                                         if (!dayCell.modelData.inMonth)
-                                            return Colours.outline;
+                                            return root.scheme.outline;
                                         if (dayCell.modelData.isFriday)
-                                            return Colours.primary;
-                                        return Colours.onSurface;
+                                            return root.scheme.primary;
+                                        return root.scheme.onSurface;
                                     }
                                 }
                             }
@@ -623,6 +628,7 @@ Item {
 
             // ── Resource rail ──────────────────────────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: railCell
                 anchors.right: parent.right
                 anchors.top: weatherCell.bottom
@@ -630,7 +636,7 @@ Item {
                 width: root.railCellWidth
                 height: root.middleRowHeight
                 radius: root.radiusRail
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 Column {
                     id: railColumn
@@ -638,19 +644,19 @@ Item {
                     spacing: root.spacingMd
 
                     MiniResource {
-                        accent: Colours.primary
+                        accent: root.scheme.primary
                         fraction: root.hasReader ? root.systemResources.cpuFraction : 0
                         populated: root.hasReader && root.systemResources.cpuState === "populated"
                     }
 
                     MiniResource {
-                        accent: Colours.secondary
+                        accent: root.scheme.secondary
                         fraction: root.hasReader ? root.systemResources.memoryFraction : 0
                         populated: root.hasReader && root.systemResources.memoryState === "populated"
                     }
 
                     MiniResource {
-                        accent: Colours.tertiary
+                        accent: root.scheme.tertiary
                         fraction: root.hasReader ? root.systemResources.storageFraction : 0
                         populated: root.hasReader && root.systemResources.storageState === "populated"
                     }
@@ -667,6 +673,7 @@ Item {
             // See the header for why these are here rather than in the media
             // column the plate draws them in.
             QuickToggles {
+                scheme: root.scheme
                 id: toggles
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -681,13 +688,14 @@ Item {
 
         // ══ MEDIA — the largest radius, spanning the full height ═══════
         ShellTile {
+            scheme: root.scheme
             id: mediaCell
             anchors.right: parent.right
             anchors.top: parent.top
             anchors.bottom: parent.bottom
             width: root.mediaCellWidth
             radius: root.radiusMedia
-            color: Colours.surfaceVariant
+            color: root.scheme.surfaceVariant
 
             readonly property bool populated: root.hasMedia && root.mediaBackend.widgetState === "populated"
 
@@ -705,7 +713,7 @@ Item {
                     Rectangle {
                         anchors.fill: parent
                         radius: AppearanceStyle.controlRadius(width / 2)
-                        color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
+                        color: Qt.alpha(root.scheme.onSurface, 0.10)
                     }
 
                     Image {
@@ -745,7 +753,7 @@ Item {
                         visible: artImage.status !== Image.Ready
                         symbol: "music_note"
                         font.pixelSize: root.fontDisplay
-                        color: Colours.onSurfaceVariant
+                        color: root.scheme.onSurfaceVariant
                     }
                 }
 
@@ -756,7 +764,7 @@ Item {
                     text: mediaCell.populated && root.hasMedia ? root.mediaBackend.displayTitle : "Nothing playing"
                     font.pixelSize: root.fontBody
                     font.weight: root.weightBody
-                    color: Colours.onSurface
+                    color: root.scheme.onSurface
                 }
 
                 ShellText {
@@ -767,7 +775,7 @@ Item {
                     text: mediaCell.populated && root.hasMedia ? root.mediaBackend.displayArtist : ""
                     font.pixelSize: root.fontLabel
                     font.weight: root.weightBody
-                    color: Colours.onSurfaceVariant
+                    color: root.scheme.onSurfaceVariant
                 }
 
                 // Progress. Track is alpha over onSurface, NOT surfaceVariant
@@ -779,13 +787,13 @@ Item {
                     width: parent.width
                     height: root.spacingSm
                     radius: AppearanceStyle.controlRadius(height / 2)
-                    color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
+                    color: Qt.alpha(root.scheme.onSurface, 0.14)
 
                     Rectangle {
                         width: parent.width * Math.max(0, Math.min(1, mediaCell.positionFraction))
                         height: parent.height
                         radius: parent.radius
-                        color: Colours.primary
+                        color: root.scheme.primary
 
                         Behavior on width {
                             NumberAnimation {
@@ -875,15 +883,15 @@ Item {
             anchors.fill: parent
             radius: AppearanceStyle.controlRadius(width / 2)
             color: tb.filled
-                ? Colours.primary
-                : Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
+                ? root.scheme.primary
+                : Qt.alpha(root.scheme.onSurface, 0.10)
         }
 
         ShellText {
             anchors.centerIn: parent
             symbol: tb.glyph
             font.pixelSize: tb.diameter * 0.55
-            color: tb.filled ? Colours.onPrimary : Colours.onSurface
+            color: tb.filled ? root.scheme.onPrimary : root.scheme.onSurface
         }
 
         MouseArea {
@@ -899,6 +907,7 @@ Item {
     // without it Dial reserves its caption line whether or not it has text,
     // which is the 18px that overflowed a card during 260826-rfy.
     component MiniResource: Dial {
+        scheme: root.scheme
         id: mr
         required property bool populated
 
@@ -911,14 +920,14 @@ Item {
         detailText: ""
         // This dial sits ON a `surfaceVariant` cell, so Dial's default track
         // (also surfaceVariant) is invisible — measured, not assumed.
-        trackColor: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
+        trackColor: Qt.alpha(root.scheme.onSurface, 0.14)
         widgetState: mr.populated ? "populated" : "pending"
         value: mr.populated ? mr.fraction : 0
         valueText: mr.populated && root.hasReader
             ? Math.round(mr.fraction * 100) + "" : ""
 
         property real fraction: 0
-        property color accent: Colours.primary
+        property color accent: root.scheme.primary
         accentColor: mr.accent
     }
 }

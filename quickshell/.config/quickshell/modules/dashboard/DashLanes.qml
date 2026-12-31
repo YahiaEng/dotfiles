@@ -46,6 +46,7 @@ import "../"
 
 Item {
     id: root
+    property var scheme: Colours
 
     anchors.fill: parent
 
@@ -161,10 +162,11 @@ Item {
             width: root.leftLaneWidth
 
             ShellTile {
+                scheme: root.scheme
                 anchors.fill: parent
                 visible: AppearanceStyle.pixel
-                color: AppearanceStyle.questWell
-                accent: AppearanceStyle.questSeam
+                color: AppearanceStyle.questWellFor(root.scheme)
+                accent: AppearanceStyle.questSeamFor(root.scheme)
             }
 
             Column {
@@ -181,7 +183,7 @@ Item {
                     visible: AppearanceStyle.pixel
                     text: Qt.formatDateTime(systemClock.date, "dddd, d MMMM")
                     font.pixelSize: root.fontLabel
-                    color: Colours.onSurfaceVariant
+                    color: root.scheme.onSurfaceVariant
                 }
 
                 ShellText {
@@ -189,7 +191,7 @@ Item {
                     readout: true
                     font.pixelSize: AppearanceStyle.pixel ? root.fontDisplay + root.spacingXs : root.fontDisplay + root.spacingMd
                     font.weight: root.weightDisplay
-                    color: AppearanceStyle.pixel ? Colours.primary : Colours.onSurface
+                    color: AppearanceStyle.pixel ? root.scheme.primary : root.scheme.onSurface
                 }
 
                 ShellText {
@@ -197,11 +199,12 @@ Item {
                     text: Qt.formatDateTime(systemClock.date, "dddd, d MMMM")
                     font.pixelSize: root.fontBody
                     font.weight: root.weightBody
-                    color: Colours.onSurfaceVariant
+                    color: root.scheme.onSurfaceVariant
                 }
             }
 
             ShellTile {
+                scheme: root.scheme
                 id: calendarCard
                 anchors.left: parent.left
                 anchors.right: parent.right
@@ -209,7 +212,7 @@ Item {
                 anchors.topMargin: AppearanceStyle.pixel ? 0 : root.laneGap
                 anchors.bottom: parent.bottom
                 radius: root.cardRadius
-                color: AppearanceStyle.pixel ? "transparent" : Colours.surfaceVariant
+                color: AppearanceStyle.pixel ? "transparent" : root.scheme.surfaceVariant
 
                 Rectangle {
                     visible: AppearanceStyle.pixel
@@ -218,7 +221,7 @@ Item {
                     anchors.rightMargin: root.spacingMd
                     anchors.bottomMargin: 4
                     height: 1
-                    color: AppearanceStyle.questSeam
+                    color: AppearanceStyle.questSeamFor(root.scheme)
                 }
 
                 // ── Date arithmetic, carried across from DashboardTab.qml.
@@ -308,7 +311,7 @@ Item {
                             text: calendarCard.monthLabel
                             font.pixelSize: root.fontBody
                             font.weight: root.weightBody
-                            color: Colours.onSurface
+                            color: root.scheme.onSurface
                         }
 
                         ShellText {
@@ -318,7 +321,7 @@ Item {
                             text: "scroll to change month"
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
-                            color: Colours.outline
+                            color: root.scheme.outline
                         }
                         AgendaSetup { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }
                     }
@@ -336,8 +339,8 @@ Item {
                                 text: modelData.text
                                 font.pixelSize: root.fontLabel
                                 font.weight: root.weightBody
-                                color: modelData.isFriday ? Colours.primary
-                                    : AppearanceStyle.pixel ? Colours.onSurfaceVariant : Colours.outline
+                                color: modelData.isFriday ? root.scheme.primary
+                                    : AppearanceStyle.pixel ? root.scheme.onSurfaceVariant : root.scheme.outline
                             }
                         }
                     }
@@ -355,14 +358,15 @@ Item {
                                 width: calendarCard.cellWidth
                                 height: root.calendarCellSize
 
-                                AgendaDate { date: dayCell.modelData.date; z: 2 }
+                                AgendaDate { scheme: root.scheme; date: dayCell.modelData.date; z: 2 }
                                 ShellTile {
+                                    scheme: root.scheme
                                     anchors.centerIn: parent
                                     width: Math.min(parent.width, parent.height)
                                     height: width
                                     visible: AppearanceStyle.pixel && dayCell.modelData.isToday
-                                    color: Colours.primary
-                                    accent: Colours.onPrimaryContainer
+                                    color: root.scheme.primary
+                                    accent: root.scheme.onPrimaryContainer
                                 }
                                 Rectangle {
                                     anchors.centerIn: parent
@@ -370,7 +374,7 @@ Item {
                                     height: width
                                     radius: AppearanceStyle.controlRadius(width / 2)
                                     visible: !AppearanceStyle.pixel && dayCell.modelData.isToday
-                                    color: Colours.primary
+                                    color: root.scheme.primary
                                 }
 
                                 ShellText {
@@ -381,12 +385,12 @@ Item {
                                     font.weight: dayCell.modelData.isToday ? root.weightEmphasis : root.weightBody
                                     color: {
                                         if (dayCell.modelData.isToday)
-                                            return Colours.onPrimary;
+                                            return root.scheme.onPrimary;
                                         if (!dayCell.modelData.inMonth)
-                                            return Colours.outline;
+                                            return root.scheme.outline;
                                         if (dayCell.modelData.isFriday)
-                                            return Colours.primary;
-                                        return Colours.onSurface;
+                                            return root.scheme.primary;
+                                        return root.scheme.onSurface;
                                     }
                                 }
                             }
@@ -428,7 +432,8 @@ Item {
                 spacing: 7
 
                 QuestJournalRow {
-                    accent: AppearanceStyle.questAccent("weather")
+                    scheme: root.scheme
+                    accent: AppearanceStyle.questAccent("weather", root.scheme)
                     glyph: weatherCard.current?.symbol || "partly_cloudy_day"
                     title: weatherCard.current ? root.weatherBackend.formatTemperature(weatherCard.current.temperature)
                         + " · " + weatherCard.current.label : "Weather"
@@ -436,7 +441,8 @@ Item {
                     onClicked: root.tabRequested(root.weatherTabIndex)
                 }
                 QuestJournalRow {
-                    accent: AppearanceStyle.questAccent("media")
+                    scheme: root.scheme
+                    accent: AppearanceStyle.questAccent("media", root.scheme)
                     glyph: "music_note"
                     title: root.mediaBackend?.hasPlayer ? root.mediaBackend.displayTitle : "Media"
                     detail: root.mediaBackend?.hasPlayer
@@ -445,7 +451,8 @@ Item {
                     onClicked: root.tabRequested(root.mediaTabIndex)
                 }
                 QuestJournalRow {
-                    accent: AppearanceStyle.questAccent("resources")
+                    scheme: root.scheme
+                    accent: AppearanceStyle.questAccent("resources", root.scheme)
                     glyph: "quest_pulse"
                     title: "System resources"
                     detail: root.hasReader ? [
@@ -458,11 +465,13 @@ Item {
                 Row {
                     spacing: 6
                     QuestJournalAction {
+                        scheme: root.scheme
                         glyph: "tune"
                         text: "Controls"
                         onClicked: root.panelRequested("quest-controls")
                     }
                     QuestJournalAction {
+                        scheme: root.scheme
                         glyph: "inbox"
                         text: "Inbox"
                         onClicked: root.panelRequested("quest-inbox")
@@ -472,6 +481,7 @@ Item {
 
             // ── Weather ────────────────────────────────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: weatherCard
                 visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
@@ -479,7 +489,7 @@ Item {
                 anchors.top: parent.top
                 height: root.weatherCardHeight
                 radius: root.cardRadius
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 readonly property var current: root.hasWeather ? root.weatherBackend.current : null
 
@@ -503,8 +513,8 @@ Item {
                         pixelSize: root.fontDisplay
                         baseFillAxis: 1
                         singleToneColor: weatherCard.current
-                            ? (WeatherPalette.forSymbol(weatherCard.current.symbol) || Colours.primary)
-                            : Colours.primary
+                            ? (WeatherPalette.forSymbol(weatherCard.current.symbol) || root.scheme.primary)
+                            : root.scheme.primary
                         sunColor: WeatherPalette.sun
                         moonColor: WeatherPalette.night
                         cloudColor: WeatherPalette.cloudLit
@@ -522,7 +532,7 @@ Item {
                                 : "—"
                             font.pixelSize: root.fontHeading
                             font.weight: root.weightEmphasis
-                            color: Colours.primary
+                            color: root.scheme.primary
                         }
 
                         ShellText {
@@ -538,7 +548,7 @@ Item {
                             }
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
                 }
@@ -546,6 +556,7 @@ Item {
 
             // ── Media ──────────────────────────────────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: mediaCard
                 visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
@@ -554,7 +565,7 @@ Item {
                 anchors.topMargin: root.laneGap
                 height: root.mediaCardHeight
                 radius: root.cardRadius
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 readonly property bool populated: root.hasMedia && root.mediaBackend.widgetState === "populated"
                 readonly property int artSize: AppearanceStyle.pixel ? 48 : 84
@@ -574,7 +585,7 @@ Item {
                         Rectangle {
                             anchors.fill: parent
                             radius: AppearanceStyle.controlRadius(width / 2)
-                            color: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
+                            color: Qt.alpha(root.scheme.onSurface, 0.10)
                         }
 
                         Image {
@@ -618,7 +629,7 @@ Item {
                             visible: artImage.status !== Image.Ready
                             symbol: "music_note"
                             font.pixelSize: root.iconSizeMd
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
 
@@ -629,7 +640,7 @@ Item {
                         text: mediaCard.populated && root.hasMedia ? root.mediaBackend.displayTitle : "Nothing playing"
                         font.pixelSize: root.fontBody
                         font.weight: root.weightBody
-                        color: Colours.onSurface
+                        color: root.scheme.onSurface
                     }
 
                     ShellText {
@@ -640,7 +651,7 @@ Item {
                         text: mediaCard.populated && root.hasMedia ? root.mediaBackend.displayArtist : ""
                         font.pixelSize: root.fontLabel
                         font.weight: root.weightBody
-                        color: Colours.onSurfaceVariant
+                        color: root.scheme.onSurfaceVariant
                     }
 
                     Row {
@@ -691,6 +702,7 @@ Item {
 
             // ── Resources ──────────────────────────────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: resourcesCard
                 visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
@@ -699,7 +711,7 @@ Item {
                 anchors.topMargin: root.laneGap
                 height: root.resourcesCardHeight
                 radius: root.cardRadius
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 Row {
                     id: resourcesRow
@@ -708,21 +720,21 @@ Item {
 
                     MiniResource {
                         label: "CPU"
-                        accent: Colours.primary
+                        accent: root.scheme.primary
                         fraction: root.hasReader ? root.systemResources.cpuFraction : 0
                         populated: root.hasReader && root.systemResources.cpuState === "populated"
                     }
 
                     MiniResource {
                         label: "RAM"
-                        accent: Colours.secondary
+                        accent: root.scheme.secondary
                         fraction: root.hasReader ? root.systemResources.memoryFraction : 0
                         populated: root.hasReader && root.systemResources.memoryState === "populated"
                     }
 
                     MiniResource {
                         label: "Disk"
-                        accent: Colours.tertiary
+                        accent: root.scheme.tertiary
                         fraction: root.hasReader ? root.systemResources.storageFraction : 0
                         populated: root.hasReader && root.systemResources.storageState === "populated"
                     }
@@ -736,6 +748,7 @@ Item {
             }
 
             QuickToggles {
+                scheme: root.scheme
                 id: toggles
                 visible: !AppearanceStyle.pixel
                 anchors.left: parent.left
@@ -765,15 +778,15 @@ Item {
             anchors.fill: parent
             radius: AppearanceStyle.controlRadius(width / 2)
             color: tb.filled
-                ? Colours.primary
-                : Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.10)
+                ? root.scheme.primary
+                : Qt.alpha(root.scheme.onSurface, 0.10)
         }
 
         ShellText {
             anchors.centerIn: parent
             symbol: tb.glyph
             font.pixelSize: tb.diameter * 0.55
-            color: tb.filled ? Colours.onPrimary : Colours.onSurface
+            color: tb.filled ? root.scheme.onPrimary : root.scheme.onSurface
         }
 
         MouseArea {
@@ -795,6 +808,7 @@ Item {
     // it actually has to fit inside: the default 20px overran the 36px inner
     // circle and drew across its own arc.
     component MiniResource: Dial {
+        scheme: root.scheme
         id: mr
         required property bool populated
 
@@ -806,7 +820,7 @@ Item {
         // (also surfaceVariant) is invisible — measured, not assumed. Alpha
         // over onSurface, matching what `PerfTelemetry.qml`'s BarTile does
         // for the same reason.
-        trackColor: Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
+        trackColor: Qt.alpha(root.scheme.onSurface, 0.14)
         widgetState: mr.populated ? "populated" : "pending"
         value: mr.populated ? mr.fraction : 0
         valueText: mr.populated && root.hasReader
@@ -814,7 +828,7 @@ Item {
         detailText: ""
 
         property real fraction: 0
-        property color accent: Colours.primary
+        property color accent: root.scheme.primary
         accentColor: mr.accent
     }
 }

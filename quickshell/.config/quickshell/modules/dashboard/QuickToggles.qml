@@ -70,6 +70,7 @@ import "../"
 
 Item {
     id: root
+    property var scheme: Colours
 
     // ── Constants mirrored from 14-UI-SPEC.md / dashboardWindow (see header
     //    comment above — this file cannot reach dashboardWindow's copies). ─
@@ -245,12 +246,13 @@ Item {
         }
 
         ShellTile {
+            scheme: root.scheme
             id: container
             anchors.fill: parent
             radius: root.chipRadius
             clip: true
-            color: chipItem.lit ? Colours.primary : Colours.surfaceVariant
-            accent: chipItem.lit ? Colours.onPrimary : Colours.outline
+            color: chipItem.lit ? root.scheme.primary : root.scheme.surfaceVariant
+            accent: chipItem.lit ? root.scheme.onPrimary : root.scheme.outline
             Behavior on color {
                 enabled: Motion.motionEnabled
                 ColorAnimation {
@@ -261,6 +263,7 @@ Item {
             }
 
             HomeBevel {
+                scheme: root.scheme
                 anchors.fill: parent
                 visible: AppearanceStyle.homeComputer
                 face: container.color
@@ -274,7 +277,7 @@ Item {
                 width: 0
                 height: 0
                 radius: AppearanceStyle.controlRadius(width / 2)
-                color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
+                color: chipItem.lit ? root.scheme.onPrimary : root.scheme.onSurfaceVariant
                 opacity: 0
             }
 
@@ -282,7 +285,7 @@ Item {
                 id: pendingPulseLayer
                 anchors.fill: parent
                 radius: AppearanceStyle.controlRadius(parent.radius)
-                color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
+                color: chipItem.lit ? root.scheme.onPrimary : root.scheme.onSurfaceVariant
                 opacity: 0
                 visible: chipItem.pending
 
@@ -329,7 +332,7 @@ Item {
                     font.pixelSize: root.iconSizeMd
                     property real iconFill: chipItem.litProgress
                     font.variableAxes: root.fillAxisAvailable ? { "FILL": chipItem.litProgress } : ({})
-                    color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
+                    color: chipItem.lit ? root.scheme.onPrimary : root.scheme.onSurfaceVariant
                     Behavior on color {
                         enabled: Motion.motionEnabled
                         ColorAnimation {
@@ -379,7 +382,7 @@ Item {
                     // shrinking at that width.
                     fontSizeMode: Text.HorizontalFit
                     minimumPixelSize: root.fontLabel - 3
-                    color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
+                    color: chipItem.lit ? root.scheme.onPrimary : root.scheme.onSurfaceVariant
                     Behavior on color {
                         enabled: Motion.motionEnabled
                         ColorAnimation {
@@ -455,7 +458,7 @@ Item {
                 anchors.margins: root.spacingXs
                 symbol: "chevron_right"
                 font.pixelSize: root.chevronGlyphSize
-                color: chipItem.lit ? Colours.onPrimary : Colours.onSurfaceVariant
+                color: chipItem.lit ? root.scheme.onPrimary : root.scheme.onSurfaceVariant
                 Behavior on color {
                     enabled: Motion.motionEnabled
                     ColorAnimation {
@@ -515,6 +518,7 @@ Item {
     }
 
     AtlasButton {
+        scheme: root.scheme
         id: editButton
         anchors.right: parent.right
         anchors.top: parent.top
@@ -531,10 +535,10 @@ Item {
             x: editButton.width - width
             y: -height - 4
             width: 290
-            background: Rectangle { color: Colours.surfaceContainerHigh; border.color: Colours.outline; radius: 12 }
+            background: Rectangle { color: root.scheme.surfaceContainerHigh; border.color: root.scheme.outline; radius: 12 }
             contentItem: Column {
                 spacing: 3
-                ShellText { text: "Quick Controls"; font.bold: true; font.pixelSize: 17; color: Colours.onSurface }
+                ShellText { text: "Quick Controls"; font.bold: true; font.pixelSize: 17; color: root.scheme.onSurface }
                 Repeater {
                     model: root.chipModel.concat(root.catalog.filter(c => !root.order.includes(c.name)))
                     Row {
@@ -543,6 +547,7 @@ Item {
                         readonly property int slot: root.order.indexOf(modelData.name)
                         width: parent.width
                         AtlasButton {
+                            scheme: root.scheme
                             width: 180; height: 32
                             text: (editorRow.slot >= 0 ? "✓  " : "+  ") + editorRow.modelData.label
                             onClicked: {
@@ -550,13 +555,13 @@ Item {
                                 Prefs.setValue("quick.controls", editorRow.slot >= 0 ? root.order.filter(n => n !== id) : root.order.concat(id));
                             }
                         }
-                        AtlasButton { width: 40; height: 32; text: "↑"; Accessible.name: "Move earlier"; enabled: editorRow.slot > 0; onClicked: root.moveChip(editorRow.modelData.name, -1) }
-                        AtlasButton { width: 40; height: 32; text: "↓"; Accessible.name: "Move later"; enabled: editorRow.slot >= 0 && editorRow.slot < root.order.length - 1; onClicked: root.moveChip(editorRow.modelData.name, 1) }
+                        AtlasButton { scheme: root.scheme; width: 40; height: 32; text: "↑"; Accessible.name: "Move earlier"; enabled: editorRow.slot > 0; onClicked: root.moveChip(editorRow.modelData.name, -1) }
+                        AtlasButton { scheme: root.scheme; width: 40; height: 32; text: "↓"; Accessible.name: "Move later"; enabled: editorRow.slot >= 0 && editorRow.slot < root.order.length - 1; onClicked: root.moveChip(editorRow.modelData.name, 1) }
                     }
                 }
                 Row {
-                    AtlasButton { text: "Reset"; onClicked: Prefs.setValue("quick.controls", ["gaming","dnd","dark","volume","wifi","bluetooth"]) }
-                    AtlasButton { text: "Done"; onClicked: controlsEditor.close() }
+                    AtlasButton { scheme: root.scheme; text: "Reset"; onClicked: Prefs.setValue("quick.controls", ["gaming","dnd","dark","volume","wifi","bluetooth"]) }
+                    AtlasButton { scheme: root.scheme; text: "Done"; onClicked: controlsEditor.close() }
                 }
             }
         }

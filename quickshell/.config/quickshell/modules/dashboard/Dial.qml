@@ -41,6 +41,7 @@ import "../"
 
 Item {
     id: root
+    property var scheme: Colours
 
     // ── Local design constants (see header note above) — names unchanged,
     //    values now sourced from `Design`. ──────────────────────────────
@@ -95,7 +96,7 @@ Item {
     // stays the muted `Colours.surfaceVariant` regardless, so only the
     // value arc (+ centre text + caption icon) carries the accent, exactly
     // the "muted track, coloured progress" split the reference shell uses.
-    property color accentColor: Colours.primary
+    property color accentColor: root.scheme.primary
 
     // The unfilled arc. Defaults to `Colours.surfaceVariant`, i.e. exactly
     // today's value, so no existing call site changes.
@@ -110,7 +111,7 @@ Item {
     // and the accent, with no track anywhere. This is the same class as
     // 14-10's invisible GPU ring, which is why the fix is a property rather
     // than a new palette role.
-    property color trackColor: Colours.surfaceVariant
+    property color trackColor: root.scheme.surfaceVariant
     // Material Symbols ligature identifying the metric type (e.g. "memory",
     // "storage") — shown beside the caption at every D-41 state, since it
     // names WHAT the dial measures, not whether data arrived yet. Empty
@@ -270,10 +271,11 @@ Item {
     }
 
     ShellTile {
+        scheme: root.scheme
         anchors.fill: dialShape
         anchors.margins: 2
         visible: AppearanceStyle.pixel
-        color: Colours.surfaceContainerHigh
+        color: root.scheme.surfaceContainerHigh
         accent: root.accentColor
 
         Row {
@@ -318,7 +320,7 @@ Item {
         // Populated: the ring's own accent colour, not a neutral — this is
         // round 2's "more life" feedback landing on the centre figure too,
         // not just the arc. Pending/empty stay the subdued neutral.
-        color: root.widgetState === "populated" ? root.accentColor : Colours.onSurfaceVariant
+        color: root.widgetState === "populated" ? root.accentColor : root.scheme.onSurfaceVariant
         Behavior on color {
             enabled: Motion.motionEnabled
             ColorAnimation {
@@ -366,7 +368,7 @@ Item {
             text: root.widgetState === "empty" ? root.emptyText : root.label
             font.pixelSize: root._fontLabel
             font.weight: root._weightBody
-            color: Colours.onSurfaceVariant
+            color: root.scheme.onSurfaceVariant
         }
     }
 
@@ -383,6 +385,6 @@ Item {
         text: root.widgetState === "populated" ? root.detailText : ""
         font.pixelSize: root._fontLabel
         font.weight: root._weightBody
-        color: Colours.onSurfaceVariant
+        color: root.scheme.onSurfaceVariant
     }
 }

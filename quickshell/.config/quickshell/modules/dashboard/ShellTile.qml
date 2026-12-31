@@ -3,9 +3,10 @@ import "../"
 
 Item {
     id: tile
-    property color color: Colours.surfaceVariant
+    property var scheme: Colours
+    property color color: tile.scheme.surfaceVariant
     property real radius: 8
-    property color accent: Colours.outline
+    property color accent: tile.scheme.outline
 
     Rectangle {
         anchors.fill: parent
@@ -13,7 +14,7 @@ Item {
         color: AppearanceStyle.desktop === "macos" ? Qt.alpha(tile.color, tile.color.a * 0.82) : tile.color
         radius: AppearanceStyle.controlRadius(tile.radius)
         border.width: tile.color.a > 0 && (AppearanceStyle.desktop === "windows" || AppearanceStyle.desktop === "macos") ? 1 : 0
-        border.color: AppearanceStyle.desktop === "windows" ? Colours.outlineVariant : Qt.alpha(Colours.onSurface, 0.12)
+        border.color: AppearanceStyle.desktop === "windows" ? tile.scheme.outlineVariant : Qt.alpha(tile.scheme.onSurface, 0.12)
     }
 
     PixelFrame {

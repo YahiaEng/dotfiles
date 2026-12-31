@@ -2,12 +2,19 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## December 31, 2026 Press theme switcher
+
+- Implemented the approved [Press design](../quickshell/.config/quickshell/modules/launcher/ThemeMode.qml) for **Super+T**. The cards and controls float above the desktop. **Themes** shows [reference captures](../quickshell/.config/quickshell/assets/desktops/) of each theme's bar, launcher and dashboard. **Colors** renders the [dashboard sample](../quickshell/.config/quickshell/modules/launcher/PressPreview.qml) in the selected palette on the current wallpaper.
+- On Arch WSL2, Hyprland 0.57.2 through Weaselway, Virtual-1 at 1920×1200 and scale 1, checked opening, mouse selection, Space, the bar sample, holding B to compare, switching tabs, arrow navigation, Escape and outside dismissal. Corrected the initial card overlap and removed the full-screen backdrop. The saved appearance was byte-identical after browsing.
+- Tested all six theme contexts and Lanes, Bento and Column previews in isolated Quickshell sessions. Checked search and recorded the theme engine requests for Pixel Quest and Nord without applying them to the live desktop. Preview cache checks, QML parsing, color and motion lint and shell diagnostic self-tests passed.
+- On headless Sway with simulated Mango output selection, opened Press on a 900×1440 portrait output beside a 1440×900 landscape output. Fixed a palette leak into the other output. The primary captures matched before, during and after previewing and dismissing. Physical multi-monitor and mixed-scale verification remain open.
+
 ## December 31, 2026 Settings and palette responsiveness
 
 - [Settings](../quickshell/.config/quickshell/modules/settings/Pages.qml) mounts the latest selection without waiting for the outgoing animation. On Arch WSL2, Hyprland 0.57.2 through Weaselway, Virtual-1 at 1920×1200 and scale 1, opened **Super+,** and clicked Appearance → Bar → Overview → Bar. Median time from button release to a nearly settled heading fell from 589 to 234 ms. These are four local screen samples per build under variable load, with a threshold below 6% of the original image difference. Verified a search jump to Bar and direct navigation to Appearance.
 - [Super+T](../quickshell/.config/quickshell/modules/launcher/Launcher.qml) starts preparing colors while browsing desktops. **Customize colors** still showed the loading message after 2.5 s in the original capture. With a warm catalog the selected card settled in about 232 ms. Checked arrow navigation and Escape back to desktops and out of the launcher. No appearance was applied.
 - [theme-preview](../theme-engine/.config/theme-engine/theme-preview) produced byte-identical output for all 26 palettes. Three alternating local runs gave median command times of 1,100 ms originally, 479 ms to rebuild and 10 ms to reuse. [Cache tests](../verify/theme-preview-test.sh), theme publication, parity, Settings index, motion, color, QML parsing and shell diagnostics passed.
-- **Pending design approval.** The first switcher drafts were rejected. The new **Themes** and **Colors** study compares Press, Shutters and Dial outside the live configuration. Checked 44 isolated 1600×1000 Quickshell captures with sample workspaces across three designs in Chromium. Reviewed both modes in Zen from 930×960 to 1920×1200, including 1280×720. Live behavior on multiple outputs and overall session latency remain unmeasured in this pass.
+- Compared Press, Shutters and Dial outside the live configuration using 44 isolated 1600×1000 Quickshell captures with sample workspaces. Reviewed both modes in Zen from 930×960 to 1920×1200, including 1280×720. The user chose Press.
 
 ## December 31, 2026 Spine drawers, hover response and battery
 

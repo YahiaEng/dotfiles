@@ -8,11 +8,14 @@ Own Atlas app search, the main menu, and its picker modes.
 
 - `MenuTree.qml` declares menu items. `Launcher.qml` mounts modes and handles keyboard navigation. `LauncherState.qml` owns shared query and route state.
 - `MenuMark.qml` uses the active theme’s symbol renderer for branded AI entries in the menu and command search.
+- `ThemeMode.qml` owns the Press switcher. `PressCard.qml` draws the fan with original prints from `assets/press/`. `PressPreview.qml` shows the selected sample and the Before comparison.
 
 ## Local Contracts
 
-- Label the **Super+T** choices **Themes** for whole-shell styles and **Colors** for the active theme's palette. Keep this vocabulary in design previews and the eventual redesign.
-- Prepare the palette catalog while browsing themes and reuse it across mode changes. Center the saved palette before previewing a selection so the shell never flashes the first result.
+- Label the **Super+T** choices **Themes** for whole-shell styles and **Colors** for the active theme's palette. Load the color catalog while browsing themes. Start each tab on its saved choice and retain separate selections until dismissal.
+- Keep Press floating on the invoking display. Leave the desktop visible around and between the cards, search, controls and preview. Use the committed shell colors for controls. A click outside dismisses the menu.
+- Keep the bar, launcher and dashboard samples in `assets/desktops/` in sync with all six themes. Capture isolated sessions with sample workspaces. Label these as theme samples. For Colors, render the active dashboard layout on the current wallpaper.
+- Clicking the selected card or pressing Space opens its preview. Hold Before or B to compare. Search selects a card. Only Apply or Enter outside search may submit the selection to the theme engine.
 - **Super+B** uses the same labels and values as Settings from `BarEntryModel.orientations`. Preselect the saved default and preserve per-display overrides.
 - The macOS application search uses centered Spotlight geometry and the Dock artwork. Preserve keyboard navigation and the shared query and result model.
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
@@ -27,6 +30,7 @@ Own Atlas app search, the main menu, and its picker modes.
 
 ## Verification
 
+- Open **Super+T** on the focused output. Check card movement, Tab, search, preview, comparison and Escape. Confirm browsing leaves the other outputs and saved appearance unchanged.
 - Run `hypr/.config/hypr/scripts/tests/atlas-shortcuts.py --captures <directory>` when changing configured entry points.
 
 ## Child DOX Index

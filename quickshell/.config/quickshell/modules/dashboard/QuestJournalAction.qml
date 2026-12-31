@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import "../"
 
 AtlasButton {
+    scheme: journalAction.scheme
     id: journalAction
     required property string glyph
     implicitHeight: 37
@@ -13,13 +14,13 @@ AtlasButton {
             anchors.verticalCenter: parent.verticalCenter
             symbol: journalAction.glyph
             font.pixelSize: 19
-            color: Colours.secondary
+            color: journalAction.scheme.secondary
         }
         ShellText {
             anchors.verticalCenter: parent.verticalCenter
             text: journalAction.text
             font.pixelSize: Design.fontLabel
-            color: Colours.onSurface
+            color: journalAction.scheme.onSurface
         }
     }
 }

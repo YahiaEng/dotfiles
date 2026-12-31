@@ -143,10 +143,10 @@ Singleton {
             icon: "brush",
             children: [
                 {
-                    text: "Desktop themes", icon: "desktop_theme", mode: "theme"
+                    text: "Themes", icon: "desktop_theme", mode: "theme"
                 },
                 {
-                    text: "Color palettes", icon: "palette", mode: "palette"
+                    text: "Colors", icon: "palette", mode: "palette"
                 },
                 {
                     text: "  Wallpaper",

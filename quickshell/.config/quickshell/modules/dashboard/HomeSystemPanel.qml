@@ -5,6 +5,7 @@ import "../"
 
 Flickable {
     id: systemPanel
+    property var scheme: Colours
     required property var resources
     required property var player
     required property var sound
@@ -32,8 +33,8 @@ Flickable {
         Rectangle {
             Layout.fillWidth: true
             height: 29
-            color: Colours.secondaryContainer
-            HomeBevel { anchors.fill: parent; face: parent.color }
+            color: systemPanel.scheme.secondaryContainer
+            HomeBevel { scheme: systemPanel.scheme; anchors.fill: parent; face: parent.color }
             Row {
                 anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
                 spacing: 7
@@ -43,14 +44,14 @@ Flickable {
                     text: box.caption
                     fontRole: "heading"
                     font.pixelSize: 17
-                    color: Colours.onSecondaryContainer
+                    color: systemPanel.scheme.onSecondaryContainer
                 }
             }
         }
         Item {
             Layout.fillWidth: true
             implicitHeight: lines.implicitHeight + 20
-            HomeBevel { anchors.fill: parent; inset: true; face: Colours.surface }
+            HomeBevel { scheme: systemPanel.scheme; anchors.fill: parent; inset: true; face: systemPanel.scheme.surface }
             ColumnLayout {
                 id: lines
                 width: Math.max(1, parent.width - 22)
@@ -70,13 +71,13 @@ Flickable {
         spacing: 3
         RowLayout {
             Layout.fillWidth: true
-            ShellText { Layout.fillWidth: true; text: meter.label; color: Colours.onSurface }
-            ShellText { text: meter.value; color: Colours.onSurface; fontRole: "readout"; font.pixelSize: 16 }
+            ShellText { Layout.fillWidth: true; text: meter.label; color: systemPanel.scheme.onSurface }
+            ShellText { text: meter.value; color: systemPanel.scheme.onSurface; fontRole: "readout"; font.pixelSize: 16 }
         }
         Item {
             Layout.fillWidth: true
             height: 17
-            HomeBevel { anchors.fill: parent; inset: true; face: Colours.surfaceVariant }
+            HomeBevel { scheme: systemPanel.scheme; anchors.fill: parent; inset: true; face: systemPanel.scheme.surfaceVariant }
             Row {
                 id: blocks
                 anchors.fill: parent
@@ -88,7 +89,7 @@ Flickable {
                         required property int index
                         width: Math.max(0, (blocks.width - 38) / 20)
                         height: blocks.height
-                        color: index < Math.round(meter.fraction * 20) ? Colours.primary : "transparent"
+                        color: index < Math.round(meter.fraction * 20) ? systemPanel.scheme.primary : "transparent"
                     }
                 }
             }
@@ -96,6 +97,7 @@ Flickable {
     }
 
     component LinkButton: AtlasButton {
+        scheme: systemPanel.scheme
         id: link
         property string glyph
         property string detail
@@ -113,17 +115,17 @@ Flickable {
                     fontRole: "heading"
                     font.pixelSize: 17
                     elide: Text.ElideRight
-                    color: Colours.onSurface
+                    color: systemPanel.scheme.onSurface
                 }
                 ShellText {
                     Layout.fillWidth: true
                     text: link.detail
                     font.pixelSize: 12
                     elide: Text.ElideRight
-                    color: Colours.onSurfaceVariant
+                    color: systemPanel.scheme.onSurfaceVariant
                 }
             }
-            ShellText { text: "›"; font.pixelSize: 19; color: Colours.onSurface }
+            ShellText { text: "›"; font.pixelSize: 19; color: systemPanel.scheme.onSurface }
         }
     }
 
@@ -147,7 +149,7 @@ Flickable {
                 text: "Uptime  " + (systemPanel.resources?.uptimeText || "—")
                 fontRole: "readout"
                 font.pixelSize: 15
-                color: Colours.onSurfaceVariant
+                color: systemPanel.scheme.onSurfaceVariant
                 elide: Text.ElideRight
             }
         }
@@ -196,19 +198,20 @@ Flickable {
             Layout.columnSpan: cards.columns
             Layout.fillWidth: true
             HomeBevel {
+                scheme: systemPanel.scheme
                 Layout.fillWidth: true
                 implicitHeight: 28
                 inset: true
-                face: Colours.surface
+                face: systemPanel.scheme.surface
                 ShellText {
                     anchors.centerIn: parent
                     text: Qt.formatDateTime(clock.date, "ddd d MMM  ·  HH:mm")
                     fontRole: "readout"
                     font.pixelSize: 16
-                    color: Colours.onSurface
+                    color: systemPanel.scheme.onSurface
                 }
             }
-            AtlasButton { text: "Performance details"; onClicked: systemPanel.tabRequested(systemPanel.performanceIndex) }
+            AtlasButton { scheme: systemPanel.scheme; text: "Performance details"; onClicked: systemPanel.tabRequested(systemPanel.performanceIndex) }
         }
     }
 }

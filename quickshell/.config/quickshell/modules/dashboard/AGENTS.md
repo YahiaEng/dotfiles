@@ -12,6 +12,7 @@ Own the dashboard, shared panel frames, and media, network, and system providers
 
 - Preserve the existing audio input selection unless the user requests a change. The physical desktop’s chosen playback route is motherboard Line Out.
 - Use private PipeWire and Pulse sockets and disable WirePlumber hardware monitors for isolated audio tests. D-Bus isolation alone still permits ALSA discovery.
+- Dashboard layouts and their child tiles inherit `scheme` with `Colours` as the default. Keep empty states usable in the Press preview without starting device providers or enabling system actions.
 
 ## Work Guidance
 

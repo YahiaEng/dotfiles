@@ -22,6 +22,16 @@ Singleton {
     readonly property color cursorSampleDark: "#232932"
     readonly property color creatureShadow: "#233038"
 
+    // Original Press artwork keeps its inks when comparing different palettes.
+    readonly property var pressCovers: ({
+        "atlas": ["#f3dbad", "#172f2c"],
+        "pixel-quest": ["#332538", "#ffe8a6"],
+        "windows": ["#acdcfa", "#20224e"],
+        "macos": ["#f6bbb8", "#591e2a"],
+        "home-computer": ["#93e7cb", "#013226"],
+        "paper": ["#ede4cc", "#392929"]
+    })
+
     // Set false only on a FILE-level load failure (see loadFailed below) —
     // an explicit, inspectable flag rather than relying purely on
     // JsonAdapter's implicit per-key fallback. Not currently surfaced in
@@ -29,7 +39,6 @@ Singleton {
     // sufficient per D-11's "loud, not silent" requirement; kept here for
     // diagnosability (e.g. a future log line) without another plan needing
     // to touch this file to add it.
-    property var previewPalette: null
     readonly property var committed: ThemeSnapshot.data.colors ?? legacy.colors
     readonly property bool loadHealthy: !!committed?.primary
 
@@ -48,43 +57,43 @@ Singleton {
         onLoadFailed: colors = ({})
     }
 
-    // Consumers read the preview or the committed role from the same property.
+    // A picker preview never overrides the committed roles on other outputs.
     QtObject {
         id: effective
 
-        readonly property string rolePrimary: root.previewPalette?.primary ?? root.committed?.primary ?? "#FF00FF"
-        readonly property string roleOnPrimary: root.previewPalette?.onPrimary ?? root.committed?.onPrimary ?? "#FF00FF"
-        readonly property string rolePrimaryContainer: root.previewPalette?.primaryContainer ?? root.committed?.primaryContainer ?? "#FF00FF"
-        readonly property string roleOnPrimaryContainer: root.previewPalette?.onPrimaryContainer ?? root.committed?.onPrimaryContainer ?? "#FF00FF"
-        readonly property string roleSecondary: root.previewPalette?.secondary ?? root.committed?.secondary ?? "#FF00FF"
-        readonly property string roleOnSecondary: root.previewPalette?.onSecondary ?? root.committed?.onSecondary ?? "#FF00FF"
-        readonly property string roleSecondaryContainer: root.previewPalette?.secondaryContainer ?? root.committed?.secondaryContainer ?? "#FF00FF"
-        readonly property string roleOnSecondaryContainer: root.previewPalette?.onSecondaryContainer ?? root.committed?.onSecondaryContainer ?? "#FF00FF"
-        readonly property string roleTertiary: root.previewPalette?.tertiary ?? root.committed?.tertiary ?? "#FF00FF"
-        readonly property string roleOnTertiary: root.previewPalette?.onTertiary ?? root.committed?.onTertiary ?? "#FF00FF"
-        readonly property string roleTertiaryContainer: root.previewPalette?.tertiaryContainer ?? root.committed?.tertiaryContainer ?? "#FF00FF"
-        readonly property string roleOnTertiaryContainer: root.previewPalette?.onTertiaryContainer ?? root.committed?.onTertiaryContainer ?? "#FF00FF"
-        readonly property string roleSurface: root.previewPalette?.surface ?? root.committed?.surface ?? "#FF00FF"
-        readonly property string roleOnSurface: root.previewPalette?.onSurface ?? root.committed?.onSurface ?? "#FF00FF"
-        readonly property string roleSurfaceVariant: root.previewPalette?.surfaceVariant ?? root.committed?.surfaceVariant ?? "#FF00FF"
-        readonly property string roleOnSurfaceVariant: root.previewPalette?.onSurfaceVariant ?? root.committed?.onSurfaceVariant ?? "#FF00FF"
-        readonly property string roleSurfaceContainerLowest: root.previewPalette?.surfaceContainerLowest ?? root.committed?.surfaceContainerLowest ?? "#FF00FF"
-        readonly property string roleSurfaceContainerLow: root.previewPalette?.surfaceContainerLow ?? root.committed?.surfaceContainerLow ?? "#FF00FF"
-        readonly property string roleSurfaceContainer: root.previewPalette?.surfaceContainer ?? root.committed?.surfaceContainer ?? "#FF00FF"
-        readonly property string roleSurfaceContainerHigh: root.previewPalette?.surfaceContainerHigh ?? root.committed?.surfaceContainerHigh ?? "#FF00FF"
-        readonly property string roleSurfaceContainerHighest: root.previewPalette?.surfaceContainerHighest ?? root.committed?.surfaceContainerHighest ?? "#FF00FF"
-        readonly property string roleSurfaceDim: root.previewPalette?.surfaceDim ?? root.committed?.surfaceDim ?? "#FF00FF"
-        readonly property string roleSurfaceBright: root.previewPalette?.surfaceBright ?? root.committed?.surfaceBright ?? "#FF00FF"
-        readonly property string roleBackground: root.previewPalette?.background ?? root.committed?.background ?? "#FF00FF"
-        readonly property string roleOnBackground: root.previewPalette?.onBackground ?? root.committed?.onBackground ?? "#FF00FF"
-        readonly property string roleOutline: root.previewPalette?.outline ?? root.committed?.outline ?? "#FF00FF"
-        readonly property string roleOutlineVariant: root.previewPalette?.outlineVariant ?? root.committed?.outlineVariant ?? "#FF00FF"
-        readonly property string roleError: root.previewPalette?.error ?? root.committed?.error ?? "#FF00FF"
-        readonly property string roleOnError: root.previewPalette?.onError ?? root.committed?.onError ?? "#FF00FF"
-        readonly property string roleErrorContainer: root.previewPalette?.errorContainer ?? root.committed?.errorContainer ?? "#FF00FF"
-        readonly property string roleOnErrorContainer: root.previewPalette?.onErrorContainer ?? root.committed?.onErrorContainer ?? "#FF00FF"
-        readonly property string roleScrim: root.previewPalette?.scrim ?? root.committed?.scrim ?? "#FF00FF"
-        readonly property string roleShadow: root.previewPalette?.shadow ?? root.committed?.shadow ?? "#FF00FF"
+        readonly property string rolePrimary: root.committed?.primary ?? "#FF00FF"
+        readonly property string roleOnPrimary: root.committed?.onPrimary ?? "#FF00FF"
+        readonly property string rolePrimaryContainer: root.committed?.primaryContainer ?? "#FF00FF"
+        readonly property string roleOnPrimaryContainer: root.committed?.onPrimaryContainer ?? "#FF00FF"
+        readonly property string roleSecondary: root.committed?.secondary ?? "#FF00FF"
+        readonly property string roleOnSecondary: root.committed?.onSecondary ?? "#FF00FF"
+        readonly property string roleSecondaryContainer: root.committed?.secondaryContainer ?? "#FF00FF"
+        readonly property string roleOnSecondaryContainer: root.committed?.onSecondaryContainer ?? "#FF00FF"
+        readonly property string roleTertiary: root.committed?.tertiary ?? "#FF00FF"
+        readonly property string roleOnTertiary: root.committed?.onTertiary ?? "#FF00FF"
+        readonly property string roleTertiaryContainer: root.committed?.tertiaryContainer ?? "#FF00FF"
+        readonly property string roleOnTertiaryContainer: root.committed?.onTertiaryContainer ?? "#FF00FF"
+        readonly property string roleSurface: root.committed?.surface ?? "#FF00FF"
+        readonly property string roleOnSurface: root.committed?.onSurface ?? "#FF00FF"
+        readonly property string roleSurfaceVariant: root.committed?.surfaceVariant ?? "#FF00FF"
+        readonly property string roleOnSurfaceVariant: root.committed?.onSurfaceVariant ?? "#FF00FF"
+        readonly property string roleSurfaceContainerLowest: root.committed?.surfaceContainerLowest ?? "#FF00FF"
+        readonly property string roleSurfaceContainerLow: root.committed?.surfaceContainerLow ?? "#FF00FF"
+        readonly property string roleSurfaceContainer: root.committed?.surfaceContainer ?? "#FF00FF"
+        readonly property string roleSurfaceContainerHigh: root.committed?.surfaceContainerHigh ?? "#FF00FF"
+        readonly property string roleSurfaceContainerHighest: root.committed?.surfaceContainerHighest ?? "#FF00FF"
+        readonly property string roleSurfaceDim: root.committed?.surfaceDim ?? "#FF00FF"
+        readonly property string roleSurfaceBright: root.committed?.surfaceBright ?? "#FF00FF"
+        readonly property string roleBackground: root.committed?.background ?? "#FF00FF"
+        readonly property string roleOnBackground: root.committed?.onBackground ?? "#FF00FF"
+        readonly property string roleOutline: root.committed?.outline ?? "#FF00FF"
+        readonly property string roleOutlineVariant: root.committed?.outlineVariant ?? "#FF00FF"
+        readonly property string roleError: root.committed?.error ?? "#FF00FF"
+        readonly property string roleOnError: root.committed?.onError ?? "#FF00FF"
+        readonly property string roleErrorContainer: root.committed?.errorContainer ?? "#FF00FF"
+        readonly property string roleOnErrorContainer: root.committed?.onErrorContainer ?? "#FF00FF"
+        readonly property string roleScrim: root.committed?.scrim ?? "#FF00FF"
+        readonly property string roleShadow: root.committed?.shadow ?? "#FF00FF"
     }
 
     // Battery status must stay distinct even on Folio's inverted paper.

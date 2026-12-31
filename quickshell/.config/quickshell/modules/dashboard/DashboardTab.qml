@@ -245,6 +245,7 @@ import "../"
 
 Item {
     id: root
+    property var scheme: Colours
 
     anchors.fill: parent
 
@@ -429,7 +430,7 @@ Item {
     // fourth time this class has been hit. Alpha over onSurface, matching
     // what `DashLanes`' MiniResource and `PerfTelemetry`'s BarTile already do.
     readonly property color miniDialTrackColour:
-        Qt.rgba(Colours.onSurface.r, Colours.onSurface.g, Colours.onSurface.b, 0.14)
+        Qt.alpha(root.scheme.onSurface, 0.14)
 
     readonly property int miniDialPitch: 56
     readonly property int miniDialGap: root.miniDialPitch - root.miniDialDiameter
@@ -529,7 +530,7 @@ Item {
                                 : "—"
                             font.pixelSize: root.fontHeading
                             font.weight: root.weightEmphasis
-                            color: Colours.primary
+                            color: root.scheme.primary
                         }
 
                         ShellText {
@@ -543,7 +544,7 @@ Item {
                             }
                             font.pixelSize: root.fontLabel
                             font.weight: root.weightBody
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
 
@@ -553,8 +554,8 @@ Item {
                         pixelSize: root.fontDisplay
                         baseFillAxis: 1
                         singleToneColor: heroWeather.current
-                            ? (WeatherPalette.forSymbol(heroWeather.current.symbol) || Colours.primary)
-                            : Colours.primary
+                            ? (WeatherPalette.forSymbol(heroWeather.current.symbol) || root.scheme.primary)
+                            : root.scheme.primary
                         sunColor: WeatherPalette.sun
                         moonColor: WeatherPalette.night
                         cloudColor: WeatherPalette.cloudLit
@@ -607,7 +608,7 @@ Item {
                         text: Qt.locale().toString(systemClock.date, Qt.locale().timeFormat(Locale.ShortFormat))
                         font.pixelSize: root.fontDisplay
                         font.weight: root.weightDisplay
-                        color: Colours.onSurface
+                        color: root.scheme.onSurface
                     }
                     // Round-3 fix — three runs (prefix / day-number /
                     // suffix) instead of one opaque Text, so only the
@@ -623,20 +624,20 @@ Item {
                             text: heroTextColumn.datePrefix
                             font.pixelSize: root.fontBody
                             font.weight: root.weightBody
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                         ShellText {
                             visible: heroTextColumn.dayNumberIndex >= 0
                             text: heroTextColumn.dayNumberText
                             font.pixelSize: root.fontBody
                             font.weight: root.weightEmphasis
-                            color: Colours.tertiary
+                            color: root.scheme.tertiary
                         }
                         ShellText {
                             text: heroTextColumn.dateSuffix
                             font.pixelSize: root.fontBody
                             font.weight: root.weightBody
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
                 }
@@ -644,12 +645,13 @@ Item {
 
             // ── 2. Calendar month grid (D-34, D-18) ──────────────────────
             ShellTile {
+                scheme: root.scheme
                 id: calendarCard
                 width: parent.width
                 height: root.calendarCardHeight
                 radius: root.cardRadius
                 visible: Prefs.getValue("dashboard.panels.calendar")
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
 
                 property int viewYear: systemClock.date.getFullYear()
                 property int viewMonth: systemClock.date.getMonth()
@@ -767,7 +769,7 @@ Item {
                         text: calendarCard.monthLabel
                         font.pixelSize: root.fontHeading
                         font.weight: root.weightEmphasis
-                        color: Colours.onSurface
+                        color: root.scheme.onSurface
                     }
 
                     Row {
@@ -799,7 +801,7 @@ Item {
                                     width: 0
                                     height: 0
                                     radius: AppearanceStyle.controlRadius(width / 2)
-                                    color: Colours.onSurfaceVariant
+                                    color: root.scheme.onSurfaceVariant
                                     opacity: 0
                                 }
                             }
@@ -808,7 +810,7 @@ Item {
                                 anchors.centerIn: parent
                                 symbol: chevron.glyph
                                 font.pixelSize: root.iconSizeMd
-                                color: Colours.onSurfaceVariant
+                                color: root.scheme.onSurfaceVariant
                             }
 
                             MouseArea {
@@ -895,7 +897,7 @@ Item {
                                 font.pixelSize: root.fontLabel
                                 // Round-3 fix — Friday (this locale's own
                                 // weekend day) takes the tertiary accent.
-                                color: modelData.isFriday ? Colours.tertiary : Colours.onSurfaceVariant
+                                color: modelData.isFriday ? root.scheme.tertiary : root.scheme.onSurfaceVariant
                             }
                         }
                     }
@@ -941,7 +943,7 @@ Item {
                                 width: Math.min(parent.width, parent.height) - 4
                                 height: width
                                 radius: AppearanceStyle.controlRadius(width / 2)
-                                color: dayCell.isToday ? Colours.primary : Qt.alpha(Colours.primary, 0)
+                                color: dayCell.isToday ? root.scheme.primary : Qt.alpha(root.scheme.primary, 0)
                                 Behavior on color {
                                     enabled: Motion.motionEnabled
                                     ColorAnimation {
@@ -961,10 +963,10 @@ Item {
                                 // highlight does not already claim the cell
                                 // (today wins; primary is the one reserved
                                 // accent for it per 14-UI-SPEC.md).
-                                color: dayCell.isToday ? Colours.onPrimary
-                                    : dayCell.isFriday ? Colours.tertiary
-                                    : dayCell.inMonth ? Colours.onSurface
-                                    : Colours.onSurfaceVariant
+                                color: dayCell.isToday ? root.scheme.onPrimary
+                                    : dayCell.isFriday ? root.scheme.tertiary
+                                    : dayCell.inMonth ? root.scheme.onSurface
+                                    : root.scheme.onSurfaceVariant
                                 opacity: dayCell.inMonth ? 1 : 0.5
                                 Behavior on color {
                                     enabled: Motion.motionEnabled
@@ -980,7 +982,7 @@ Item {
                         Repeater {
                             model: calendarCard.calendarDays
                             delegate: DayCell {
-                                AgendaDate { date: modelData.date }
+                                AgendaDate { scheme: root.scheme; date: modelData.date }
                                 dayNumber: modelData.day
                                 inMonth: modelData.inMonth
                                 isToday: modelData.isToday
@@ -1038,9 +1040,10 @@ Item {
             // this the deep-link convention Phase 15 inherits rather than
             // two similar widgets.
             component DeepLinkSurface: ShellTile {
+                scheme: root.scheme
                 id: linkSurface
                 radius: root.cardRadius
-                color: Colours.surfaceVariant
+                color: root.scheme.surfaceVariant
                 clip: true
 
                 property int targetTabIndex: -1
@@ -1050,7 +1053,7 @@ Item {
                     width: 0
                     height: 0
                     radius: AppearanceStyle.controlRadius(width / 2)
-                    color: Colours.onSurfaceVariant
+                    color: root.scheme.onSurfaceVariant
                     opacity: 0
                 }
 
@@ -1179,7 +1182,7 @@ Item {
 
                             ShapePath {
                                 fillColor: "transparent"
-                                strokeColor: Colours.outline
+                                strokeColor: root.scheme.outline
                                 strokeWidth: root.compactRingStrokeWidth
                                 capStyle: ShapePath.RoundCap
                                 strokeStyle: ShapePath.DashLine
@@ -1218,7 +1221,7 @@ Item {
                                 id: compactArtBackground
                                 anchors.fill: parent
                                 radius: AppearanceStyle.controlRadius(width / 2)
-                                color: Colours.surfaceVariant
+                                color: root.scheme.surfaceVariant
                             }
 
                             Image {
@@ -1274,7 +1277,7 @@ Item {
                                 visible: compactArtImage.status !== Image.Ready
                                 symbol: "music_note"
                                 font.pixelSize: root.compactArtCircleSize * 0.42
-                                color: Colours.onSurfaceVariant
+                                color: root.scheme.onSurfaceVariant
                             }
                         }
                     }
@@ -1303,7 +1306,7 @@ Item {
                                 : (compactMedia.isPending ? "—" : "Nothing playing")
                             font.pixelSize: root.fontBody
                             font.weight: compactMedia.isPopulated ? root.weightEmphasis : root.weightBody
-                            color: compactMedia.isPopulated ? Colours.onSurface : Colours.onSurfaceVariant
+                            color: compactMedia.isPopulated ? root.scheme.onSurface : root.scheme.onSurfaceVariant
                         }
                         // Structurally present at every state (default
                         // visible: true) rather than toggled — an empty
@@ -1317,7 +1320,7 @@ Item {
                             textFormat: Text.PlainText
                             text: (compactMedia.isPopulated && root.mediaBackend.displayArtist !== "") ? root.mediaBackend.displayArtist : ""
                             font.pixelSize: root.fontLabel
-                            color: Colours.onSurfaceVariant
+                            color: root.scheme.onSurfaceVariant
                         }
                     }
 
@@ -1365,14 +1368,14 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: AppearanceStyle.controlRadius(width / 2)
-                                color: Colours.surfaceVariant
+                                color: root.scheme.surfaceVariant
                                 opacity: compactMedia.isPopulated ? 1 : 0.5
 
                                 ShellText {
                                     anchors.centerIn: parent
                                     symbol: "skip_previous"
                                     font.pixelSize: root.iconSizeMd - 4
-                                    color: Colours.onSurfaceVariant
+                                    color: root.scheme.onSurfaceVariant
                                 }
                             }
 
@@ -1395,7 +1398,7 @@ Item {
                                 id: compactPlayPauseCircle
                                 anchors.fill: parent
                                 radius: AppearanceStyle.controlRadius(width / 2)
-                                color: compactMedia.isPopulated ? Colours.primary : Colours.surfaceVariant
+                                color: compactMedia.isPopulated ? root.scheme.primary : root.scheme.surfaceVariant
                                 opacity: compactMedia.isPopulated ? 1 : 0.5
                                 Behavior on color {
                                     enabled: Motion.motionEnabled
@@ -1410,7 +1413,7 @@ Item {
                                     anchors.centerIn: parent
                                     symbol: compactPlayPause.playing ? "pause" : "play_arrow"
                                     font.pixelSize: root.iconSizeMd
-                                    color: compactMedia.isPopulated ? Colours.onPrimary : Colours.onSurfaceVariant
+                                    color: compactMedia.isPopulated ? root.scheme.onPrimary : root.scheme.onSurfaceVariant
                                 }
                             }
 
@@ -1430,14 +1433,14 @@ Item {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: AppearanceStyle.controlRadius(width / 2)
-                                color: Colours.surfaceVariant
+                                color: root.scheme.surfaceVariant
                                 opacity: compactMedia.isPopulated ? 1 : 0.5
 
                                 ShellText {
                                     anchors.centerIn: parent
                                     symbol: "skip_next"
                                     font.pixelSize: root.iconSizeMd - 4
-                                    color: Colours.onSurfaceVariant
+                                    color: root.scheme.onSurfaceVariant
                                 }
                             }
 
@@ -1529,6 +1532,7 @@ Item {
                         spacing: root.miniDialGap
 
                         Dial {
+                            scheme: root.scheme
                             diameter: root.miniDialDiameter
                             ringThickness: root.miniRingThickness
                             label: "CPU"
@@ -1536,7 +1540,7 @@ Item {
                             collapseEmptyLines: true
                             centerFontSize: root.fontLabel
                             trackColor: root.miniDialTrackColour
-                            accentColor: Colours.primary
+                            accentColor: root.scheme.primary
                             widgetState: resourcesStrip.hasResources ? root.systemResources.cpuState : "pending"
                             value: resourcesStrip.hasResources ? root.systemResources.cpuFraction : 0
                             valueText: resourcesStrip.hasResources ? root.systemResources.formatPercent(root.systemResources.cpuFraction) : ""
@@ -1544,6 +1548,7 @@ Item {
                             emptyText: "Unavailable"
                         }
                         Dial {
+                            scheme: root.scheme
                             diameter: root.miniDialDiameter
                             ringThickness: root.miniRingThickness
                             // "RAM", not "Memory" — the plate's own labels are
@@ -1554,7 +1559,7 @@ Item {
                             collapseEmptyLines: true
                             centerFontSize: root.fontLabel
                             trackColor: root.miniDialTrackColour
-                            accentColor: Colours.secondary
+                            accentColor: root.scheme.secondary
                             widgetState: resourcesStrip.hasResources ? root.systemResources.memoryState : "pending"
                             value: resourcesStrip.hasResources ? root.systemResources.memoryFraction : 0
                             valueText: resourcesStrip.hasResources ? root.systemResources.formatPercent(root.systemResources.memoryFraction) : ""
@@ -1582,6 +1587,7 @@ Item {
                         // round 2's primary/secondary/tertiary/error mapping)
                         // so this mini strip reads as the same dial family.
                         Dial {
+                            scheme: root.scheme
                             diameter: root.miniDialDiameter
                             ringThickness: root.miniRingThickness
                             label: "Disk"
@@ -1589,7 +1595,7 @@ Item {
                             collapseEmptyLines: true
                             centerFontSize: root.fontLabel
                             trackColor: root.miniDialTrackColour
-                            accentColor: Colours.tertiary
+                            accentColor: root.scheme.tertiary
                             widgetState: resourcesStrip.hasResources ? root.systemResources.storageState : "pending"
                             value: resourcesStrip.hasResources ? root.systemResources.storageFraction : 0
                             valueText: resourcesStrip.hasResources ? root.systemResources.formatPercent(root.systemResources.storageFraction) : ""
@@ -1611,12 +1617,13 @@ Item {
                         // then unhiding it would be the exact layout jump D-41
                         // exists to prevent.
                         Dial {
+                            scheme: root.scheme
                             visible: root.batteryPresent
                             diameter: root.miniDialDiameter
                             ringThickness: root.miniRingThickness
                             label: "Batt"
                             icon: "battery_full"
-                            accentColor: Colours.error
+                            accentColor: root.scheme.error
                             collapseEmptyLines: true
                             centerFontSize: root.fontLabel
                             trackColor: root.miniDialTrackColour
@@ -1636,6 +1643,7 @@ Item {
     // ── Toggle-block footer (D-38, 14-04) — the tab's base line, unchanged
     //    apart from nothing: it already carried an id. ───────────────────
     QuickToggles {
+        scheme: root.scheme
         id: toggles
         anchors.left: parent.left
         anchors.right: parent.right

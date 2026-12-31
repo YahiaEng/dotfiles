@@ -73,6 +73,9 @@ KeybindsMode 1.0 KeybindsMode.qml
 # Declared in the same commit that creates it, per this manifest's own rule.
 WallpaperMode 1.0 WallpaperMode.qml
 ThemeMode 1.0 ThemeMode.qml
+PressCard 1.0 PressCard.qml
+PressButton 1.0 PressButton.qml
+PressPreview 1.0 PressPreview.qml
 PickerCarousel 1.0 PickerCarousel.qml
 # PkgMode (quick task 260828-75k) — the `+` route. Plain Item-rooted mode
 # result view, same non-singleton shape as every other mode above.
@@ -95,4 +98,3 @@ AppGrid 1.0 AppGrid.qml
 ClipboardPreview 1.0 ClipboardPreview.qml
 ClipboardAction 1.0 ClipboardAction.qml
 CaptureMode 1.0 CaptureMode.qml
-DesktopPicker 1.0 DesktopPicker.qml

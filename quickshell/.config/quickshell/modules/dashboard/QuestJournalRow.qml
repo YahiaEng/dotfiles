@@ -5,6 +5,7 @@ import "../"
 
 AbstractButton {
     id: journalRow
+    property var scheme: Colours
     required property string glyph
     required property string title
     required property string detail
@@ -13,9 +14,10 @@ AbstractButton {
     height: 65
     Accessible.name: title
     background: ShellTile {
-        color: AppearanceStyle.questFace(AppearanceStyle.questWell, journalRow.accent,
+        scheme: journalRow.scheme
+        color: AppearanceStyle.questFace(AppearanceStyle.questWellFor(journalRow.scheme), journalRow.accent,
             journalRow.hovered || journalRow.visualFocus ? 0.20 : 0.09)
-        accent: journalRow.visualFocus ? Colours.primary : AppearanceStyle.questSeam
+        accent: journalRow.visualFocus ? journalRow.scheme.primary : AppearanceStyle.questSeamFor(journalRow.scheme)
         Rectangle {
             anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
             anchors.leftMargin: 5
@@ -28,11 +30,12 @@ AbstractButton {
     contentItem: RowLayout {
         spacing: 8
         ShellTile {
+            scheme: journalRow.scheme
             Layout.leftMargin: 14
             Layout.preferredWidth: 34
             Layout.preferredHeight: 34
-            color: AppearanceStyle.questWell
-            accent: AppearanceStyle.questSeam
+            color: AppearanceStyle.questWellFor(journalRow.scheme)
+            accent: AppearanceStyle.questSeamFor(journalRow.scheme)
 
             ShellText {
                 anchors.centerIn: parent
@@ -50,14 +53,14 @@ AbstractButton {
                 font.pixelSize: Design.fontBody
                 font.bold: true
                 elide: Text.ElideRight
-                color: Colours.onSurface
+                color: journalRow.scheme.onSurface
             }
             ShellText {
                 Layout.fillWidth: true
                 text: journalRow.detail
                 font.pixelSize: Design.fontLabel
                 elide: Text.ElideRight
-                color: Colours.onSurfaceVariant
+                color: journalRow.scheme.onSurfaceVariant
             }
         }
         ShellText {

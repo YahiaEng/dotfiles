@@ -72,8 +72,10 @@ Singleton {
     readonly property string pixelIconFamily: icons.name
     readonly property color questCase: questFace(Colours.surface, "#515f4a", 0.17)
     readonly property color questHeader: questFace(Colours.surface, "#101a16", 0.30)
-    readonly property color questWell: questFace(Colours.surface, "#061613", 0.40)
-    readonly property color questSeam: questFace(Colours.outline, questWell, 0.48)
+    readonly property color questWell: questWellFor(Colours)
+    function questWellFor(scheme) { return questFace(scheme.surface, "#061613", 0.40); }
+    readonly property color questSeam: questSeamFor(Colours)
+    function questSeamFor(scheme) { return questFace(scheme.outline, questWellFor(scheme), 0.48); }
     readonly property color questBronze: questFace(Colours.primary, questCase, 0.48)
     readonly property int questRailButtonHeight: 36
     readonly property int questHudCell: 34
@@ -98,18 +100,18 @@ Singleton {
     function questFace(surface: color, tint: color, amount: real): color {
         return Qt.tint(surface, Qt.alpha(tint, amount));
     }
-    function questAccent(section: string): color {
+    function questAccent(section, scheme = Colours) {
         switch (section) {
         case "audio":
         case "media":
         case "notifications":
-            return Colours.tertiary;
+            return scheme.tertiary;
         case "clock":
         case "resources":
         case "updates":
-            return Colours.primary;
+            return scheme.primary;
         default:
-            return Colours.secondary;
+            return scheme.secondary;
         }
     }
     function controlRadius(radius) {

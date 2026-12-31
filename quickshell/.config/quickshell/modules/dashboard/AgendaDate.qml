@@ -4,6 +4,7 @@ import ".."
 
 Item {
     id: cell
+    property var scheme: Colours
     required property date date
     anchors.fill: parent
     readonly property string month: Qt.formatDate(date, "yyyy-MM")
@@ -15,7 +16,7 @@ Item {
     Rectangle {
         anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottomMargin: 1; width: 4; height: 4; radius: 2
-        visible: cell.events.length > 0; color: Colours.tertiary
+        visible: cell.events.length > 0; color: cell.scheme.tertiary
     }
     TapHandler {
         enabled: !!cell.source
