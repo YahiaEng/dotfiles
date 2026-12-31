@@ -8,7 +8,7 @@ Own Windows viewer integration, display layout, input forwarding, and software-r
 
 - `install-stack` and `custom-weaselway-session` own setup and startup. `launch-desktop`, `windows-viewer.ps1`, and `display-layout.py` coordinate Windows monitors and Hyprland logical positions.
 - The root installer copies `weaselwayd-scheduling.conf`, `quickshell-scheduling.conf` and `gvfs-metadata-scheduling.conf` into the corresponding user service drop-in directories as `40-atlas-scheduling.conf`.
-- Full WSL setup installs `pipewire-buffer.conf` as `pipewire/pipewire.conf.d/40-atlas-buffer.conf` under the user config directory. Use 1,024 frames for the default and maximum quantum. Allow shorter client requests.
+- Full WSL setup installs `pipewire-buffer.conf` as `pipewire/pipewire.conf.d/40-atlas-buffer.conf` under the user config directory. Keep the default at 1,024 frames, allow up to 2,048 for buffered playback and honor shorter client requests.
 - `install-touch` builds the Windows viewer with native touch, cursor, clipboard and playback patches. Reuse cursor images by bitmap and hotspot, preserve physical pixel size, and keep the active cursor alive across shape changes. The private Aquamarine package under `system/atlas-cursor/` supplies the hotspot.
 - Connectivity, touch, and GPU-specific helpers use the WSL profile selected by the installer.
 - `install-codex-clipboard` installs `codex-clipboard` under `/usr/local/libexec` and links it as `/usr/local/bin/powershell.exe` for Codex's system helper lookup. Preserve existing third-party adapters.
