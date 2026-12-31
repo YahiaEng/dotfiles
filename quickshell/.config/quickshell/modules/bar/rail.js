@@ -70,7 +70,6 @@ function layout(shape, vertical, length, ids, active, available, current, midpoi
     }
     const ideal = vertical ? (mosaic ? 65 : folio ? 53 : consoleBar ? 39 : 51)
         : (mosaic ? 98 : folio ? 112 : consoleBar ? 48 : 54);
-    const bonus = spine && !short && slots.includes(active) ? (vertical ? 33 : 68) : 0;
     // Keep a 72 px title target and 12 px of clearance on both sides
     // when the workspaces still fit at their minimum hit size.
     const titleMargin = 12, minTitle = 72;
@@ -78,9 +77,9 @@ function layout(shape, vertical, length, ids, active, available, current, midpoi
     const afterTitle = length - pad - total(tail.slice(split)) + gap - midpoint;
     const keepTitle = spine && current && beforeTitle >= minRun() && afterTitle >= minTitle / 2 + titleMargin;
     const run = keepTitle ? Math.min(free(), beforeTitle) : free();
-    const more = Math.min(bonus, Math.max(0, run - minRun()));
-    const unit = Math.min(ideal, Math.floor((run - more) / Math.max(1, slots.length)) - gap);
-    const keys = slots.map(n => ({id:"ws", number:n, size:unit + (n === active ? more : 0)}));
+    // Selection moves the underline without shifting neighboring targets.
+    const unit = Math.min(ideal, Math.floor(run / Math.max(1, slots.length)) - gap);
+    const keys = slots.map(n => ({id:"ws", number:n, size:unit}));
     const first = lead.concat(keys, tail.slice(0, split)), last = tail.slice(split);
     const span = total(first) + total(last) - gap;
     const centered = mosaic || cove;

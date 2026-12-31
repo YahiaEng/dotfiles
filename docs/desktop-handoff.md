@@ -6,7 +6,8 @@ This record preserves the previous handoff, including accepted work and pending 
 
 - Centered the [workspace title](../quickshell/.config/quickshell/modules/bar/AtlasRail.qml) on its display. On Arch WSL2, Hyprland 0.57.2 through Weaselway at scale 1, horizontal title text moved from x=1043.5 to 960 on Virtual-1 (1920×1200) and from x=1042.5 to 960 on Virtual-2 (1920×1080). The layout suite covers both orientations, asymmetric reservations and odd dimensions.
 - Reproduced a visible bar with an unreachable title after idle. The [input regions](../quickshell/.config/quickshell/modules/Bar.qml) now use resting coordinates. Verified hover, entry into the drawer and dismissal on each output before and after idle hide and show. Bar geometry, shell diagnostics, color and motion checks passed.
-- Active workspace highlight alternatives remain isolated previews pending user selection.
+- Implemented the approved [Spine underline](../quickshell/.config/quickshell/modules/bar/RailWorkspace.qml). Clicked workspaces 1 → 2 → 1 and confirmed the other targets stayed in place. Checked both inward-facing vertical markers through **Super+B** on both Weaselway displays, restored horizontal mode and verified hover into the workspace drawer on each display.
+- Compared 32 isolated Qt workspace renders against option A across Gruvbox and Latte, including compact, vertical, empty and AI selections. Differences were at most one level per RGB channel. The [layout suite](../hypr/.config/hypr/scripts/tests/atlas-rail-test.mjs) now checks that changing the active workspace preserves target positions and sizes.
 
 ## December 31, 2026 Adaptive sizing and Super+B
 

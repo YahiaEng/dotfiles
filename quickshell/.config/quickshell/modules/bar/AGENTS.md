@@ -11,6 +11,7 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Local Contracts
 
+- Mark the active Spine workspace, including AI, with a short 2 px accent line below the number or on the inward edge of a vertical bar. Keep workspace targets equally sized and selection-independent. Show the app name in the centered title.
 - Center the Spine workspace title and its hover target on the output midpoint in either orientation. Allow for uneven frame insets and unequal groups. Elide or hide the title when it cannot fit safely.
 - Keep the pointer region aligned with the resting bar after idle reveal. Verify that a hover drawer opens and remains reachable after an idle hide and show cycle.
 - Preserve the original Pacman capsules. On the other Atlas bars, size the controls for each output independently. Keep the active workspace and AI destination accessible, distinguish workspaces on other monitors and provide access to compacted controls.

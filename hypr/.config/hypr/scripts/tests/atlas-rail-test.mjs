@@ -5,6 +5,9 @@ import { runInNewContext } from "node:vm";
 const source = new URL("../../../../../quickshell/.config/quickshell/modules/bar/rail.js", import.meta.url);
 const { layout, metrics } = runInNewContext(readFileSync(source, "utf8") + "\n;({ layout, metrics })");
 const enabled = ["launcher", "readout", "handle", "ai", "controls", "clock", "audio", "wifi", "notifications", "bluetooth", "tray", "media", "resources"];
+// All targets keep their positions when selection changes. On a short
+// bar, a visible slot can represent a different workspace to keep focus in view.
+const positions = cells => cells.map(({id,at,size}) => [id,at,size]);
 const workspaces = [1,2,3,4,5,6,7,8,9];
 let checks = 0;
 for (const shape of ["spine","folio","mosaic","cove","console"]) {
@@ -18,6 +21,10 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
                         assert.equal(items.filter(item => item.id === "ai").length, 1, context);
                         if (shape !== "cove" && ids.includes(active))
                             assert.ok(items.some(item => item.number === active), context);
+                        if (shape === "spine") {
+                            const reference = layout(shape,vertical,length,ids,10,features,true);
+                            assert.deepEqual(positions(items),positions(reference.items),context);
+                        }
                         const title = items.find(item => item.id === "focus");
                         if (shape === "spine" && length >= 1200) assert.ok(title, context);
                         if (title) {

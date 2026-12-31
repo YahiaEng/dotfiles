@@ -171,13 +171,6 @@ Item {
         width: vertical ? rail.depth : rail.plan.last - rail.plan.start + 24
         height: vertical ? rail.plan.last - rail.plan.start + 24 : rail.depth
     }
-    Band {
-        visible: rail.spine && rail.numbers.length > 0
-        start: (rail.cell("ws")?.at ?? 0) + 15
-        end: (rail.cell("ai")?.at ?? 0) - 5
-        inset: Math.floor((rail.depth - 2) / 2)
-        color: Qt.alpha(rail.ink, 0.23)
-    }
     Repeater {
         model: rail.plan.items.filter(item => item.id === "ws" || item.id === "ai")
         delegate: RailWorkspace {
