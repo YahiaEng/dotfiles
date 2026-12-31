@@ -2,11 +2,15 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
-Updated 2026-12-03. This checkout at `~/dotfiles` serves a physical Arch desktop and the `archlinux` WSL2 distro. The dynamic cursors repair was verified on the physical desktop. The live Weaselway checks below were run on WSL2. Hyprland 0.57.2, Quickshell 0.3.2, Fastfetch 2.71.0 and Kitty 0.51.1 were used for the checks below.
+## December 31, 2026 handoff
 
-Inspect `git status --short` first and preserve existing edits. Treat the verified fixes below as completed. The user will provide the next tasks in a fresh context.
+- **Resume with WSL audio scheduling.** `9655cc64` is on `main`. On the December 30 boot, RTKit was active but `python verify/wsl-audio.py` failed its scheduling check on December 31. Both `pipewire` and `pipewire-pulse` had `data-loop.0` threads in class `TS` at nice −11. Both ran at `RR` priority 20 after the December 29 service restart. The earlier claim that the full fix persisted was premature.
+- **What persisted.** All three installed scheduling drop-ins matched the checkout. The live CPU weights were 300 for Weaselway, 100 for Quickshell and 10 for GVFS metadata. GVFS retained its quarter-core quota and 128 MiB soft memory threshold. Hyprland was driving Virtual-1 at 1920×1200 and Virtual-2 at 1920×1080, both 60 Hz at scale 1.
+- **Evidence and next check.** `pw-top -b -n 2` showed two accumulated sink errors and four forwarding errors. No playback application was active at that sample. The scheduling check exited before profiling, so these counts do not establish fresh dropouts. Compare PipeWire and RTKit startup logs before restarting services. Recheck scheduling after a fresh WSL start, then run `python verify/wsl-audio.py` during playback and a real build. Confirm sound in the Windows viewer. No services were restarted during this handoff.
+- **Preserve other work.** The Gradle build belongs to another Codex session. The December 29 priority changes applied only to the running daemons. No persistent Gradle worker limit was selected. The pre-existing edit to `vscodium/.local/share/applications/claude-code-url-handler.desktop` remains outside these commits.
+- **Other work on main.** `afa13d29` routes Codex text to the Linux clipboard and retains Windows sharing. `48d3bd37` and `6bcab0f9` cover the macOS theme, Dock and window controls. See the dated checks below for coverage and limitations.
 
-After the user marks a task done, update this file with the outcome, relevant paths, verification, and any open checks before the next fresh context.
+The original December 3 checks used Hyprland 0.57.2, Quickshell 0.3.2, Fastfetch 2.71.0 and Kitty 0.51.1. Dynamic cursors were verified on physical Arch and Weaselway on Arch WSL2.
 
 ## December 29 WSL responsiveness and audio
 

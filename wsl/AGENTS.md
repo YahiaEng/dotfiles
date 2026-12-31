@@ -31,7 +31,7 @@ Own Windows viewer integration, display layout, input forwarding, and software-r
 - Disconnect and reconnect Bluetooth headphones during playback and during silence. Verify the same viewer process plays through the Windows default device after each switch.
 - Check pointer travel across text, links and plain backgrounds with tilt enabled. Inspect the active cursor plane’s `HOTSPOT_X` and `HOTSPOT_Y` using `modetest -M dxgdrm -p`.
 - Use the WSL display-layout checks and the live Hyprland/Quickshell checks in the desktop handoff.
-- Run `python verify/wsl-audio.py` with a connected viewer during playback. Check actual listening separately. Restarting PipeWire can leave Zen playing without a stream until a pause, resume or seek reconnects it.
+- Verify scheduling after a fresh WSL start before restarting audio services. Run `python verify/wsl-audio.py` with the viewer connected during playback under load. An active RTKit service alone does not confirm real-time scheduling. Check actual listening separately. Restarting PipeWire can leave Zen playing without a stream until a pause, resume or seek reconnects it.
 - After Codex updates, verify a drag selection reaches `wl-paste`, Foot **Ctrl+V**, clipboard history and Windows. Check the writer arguments against the installed release when the adapter stops matching.
 
 ## Child DOX Index
