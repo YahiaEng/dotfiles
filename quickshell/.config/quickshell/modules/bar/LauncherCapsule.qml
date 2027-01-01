@@ -194,9 +194,9 @@ BarCapsule {
             anchors.margins: 1
             visible: AppearanceStyle.pixel
             color: cellMouseArea.containsMouse
-                ? AppearanceStyle.questFace(AppearanceStyle.questWell, Colours.primary, 0.18)
+                ? AppearanceStyle.questFace(AppearanceStyle.questWell, BarRoles.accent, 0.18)
                 : AppearanceStyle.questWell
-            accent: cellMouseArea.containsMouse ? Colours.primary : AppearanceStyle.questSeam
+            accent: cellMouseArea.containsMouse ? BarRoles.accent : AppearanceStyle.questSeam
         }
 
         ShellText {
@@ -212,7 +212,7 @@ BarCapsule {
             text: AppearanceStyle.pixel ? pixelGlyph : cellItem.entry.glyph ?? ""
             font.family: AppearanceStyle.pixel ? AppearanceStyle.pixelIconFamily : launcherCapsule.appGlyphFontFamily
             font.pixelSize: Design.barGlyphSize
-            color: AppearanceStyle.pixel ? (cellMouseArea.containsMouse ? Colours.primary : Colours.secondary)
+            color: AppearanceStyle.pixel ? (cellMouseArea.containsMouse ? BarRoles.accent : BarRoles.secondaryAccent)
                 : cellMouseArea.containsMouse ? BarRoles.accent : BarRoles.capsuleFg
 
             TextMetrics {
@@ -270,9 +270,9 @@ BarCapsule {
             anchors.fill: parent
             anchors.margins: -2
             visible: AppearanceStyle.pixel
-            surface: Colours.secondary
-            light: Colours.secondary
-            shade: Colours.secondaryContainer
+            surface: BarRoles.secondaryAccent
+            light: BarRoles.secondaryAccent
+            shade: BarRoles.secondaryContainer
             deepRim: true
             stepSize: 2
         }
@@ -291,7 +291,7 @@ BarCapsule {
             // Athena colours the app-launcher trigger glyph @accent
             // unconditionally, not as a state indicator (style-athena.scss:81)
             // — this is a permanent accent glyph, so no ternary.
-            color: AppearanceStyle.pixel ? Colours.onSecondary : BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
+            color: AppearanceStyle.pixel ? BarRoles.onSecondaryAccent : BarStyle.styled ? BarRoles.shapeAccent : BarRoles.accent
         }
 
         HoverHandler {

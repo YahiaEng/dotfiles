@@ -23,11 +23,11 @@ PanelWindow {
 
     SystemClock { id: clock; precision: SystemClock.Minutes }
     PaperFrame { anchors.fill: parent; stroke: 0 }
-    Rectangle { anchors { bottom: parent.bottom; left: parent.left; right: parent.right } height: 1; color: Colours.outline }
+    Rectangle { anchors { bottom: parent.bottom; left: parent.left; right: parent.right } height: 1; color: BarRoles.outlineColour }
     Rectangle {
         anchors { bottom: parent.bottom; bottomMargin: 2; left: parent.left; right: parent.right }
         height: 1
-        color: Qt.alpha(Colours.outline, 0.38)
+        color: Qt.alpha(BarRoles.outlineColour, 0.38)
     }
     RowLayout {
         id: barRow

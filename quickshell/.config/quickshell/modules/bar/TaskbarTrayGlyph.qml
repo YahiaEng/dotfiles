@@ -11,7 +11,7 @@ Item {
         visible: parent.bluetooth
         symbol: parent.bluetoothEnabled ? "bluetooth" : "bluetooth_disabled"
         font.pixelSize: 20
-        color: Colours.onSurface
+        color: BarRoles.ink
     }
     Image {
         anchors.fill: parent

@@ -67,7 +67,7 @@ FocusScope {
                             text: groupTab.text
                             font.pixelSize: 13
                             font.weight: Font.DemiBold
-                            color: Colours.onSurface
+                            color: BarRoles.ink
                             elide: Text.ElideRight
                         }
                     }
@@ -79,7 +79,7 @@ FocusScope {
                 visible: cabinet.number !== 1 && cabinet.number !== 2
                 text: HomeComputer.label(cabinet.number)
                 elide: Text.ElideRight
-                color: Colours.onSurface
+                color: BarRoles.ink
                 font.pixelSize: 13
             }
             Item { Layout.fillWidth: true; visible: cabinet.number === 1 || cabinet.number === 2 }
@@ -98,7 +98,7 @@ FocusScope {
             Layout.fillWidth: true
             Layout.preferredHeight: cabinet.editing ? 138 : 94
             inset: true
-            face: Colours.surfaceVariant
+            face: BarRoles.surfaceVariantColour
             clip: true
 
             ColumnLayout {
@@ -113,11 +113,11 @@ FocusScope {
                     placeholderText: "Find apps to pin"
                     Accessible.name: placeholderText
                     selectByMouse: true
-                    color: Colours.onSurface
+                    color: BarRoles.ink
                     background: HomeBevel {
                         inset: true
                         focused: filter.activeFocus
-                        face: Colours.surface
+                        face: BarRoles.surfaceColour
                     }
                 }
 
@@ -169,7 +169,7 @@ FocusScope {
                                 elide: Text.ElideRight
                                 font.pixelSize: 13
                                 font.weight: Font.DemiBold
-                                color: Colours.onSurface
+                                color: BarRoles.ink
                             }
                         }
                         ThemedToolTip {
@@ -195,7 +195,7 @@ FocusScope {
                 anchors.verticalCenterOffset: cabinet.editing ? 20 : 0
                 visible: tools.count === 0
                 text: cabinet.editing ? (filter.text ? "No matching apps" : "Search to add an app") : "No pinned tools"
-                color: Colours.onSurfaceVariant
+                color: BarRoles.capsuleFg
                 font.pixelSize: 13
             }
         }
@@ -206,7 +206,7 @@ FocusScope {
             spacing: 7
             ShellText {
                 text: "Running"
-                color: Colours.onSurfaceVariant
+                color: BarRoles.capsuleFg
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
             }
@@ -214,7 +214,7 @@ FocusScope {
                 Layout.fillWidth: true
                 visible: cabinet.windows.length === 0
                 text: "No open windows"
-                color: Colours.onSurfaceVariant
+                color: BarRoles.capsuleFg
                 font.pixelSize: 13
             }
             ListView {

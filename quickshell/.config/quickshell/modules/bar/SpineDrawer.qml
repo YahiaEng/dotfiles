@@ -203,7 +203,7 @@ PanelWindow {
             y: 6; spacing: 4
             Repeater {
                 model: drawer.rail.consoleBar ? 8 : 0
-                Rectangle { width: 14; height: 2; radius: 1; color: Qt.alpha(Colours.tertiary,0.52) }
+                Rectangle { width: 14; height: 2; radius: 1; color: Qt.alpha(BarRoles.alternateAccent,0.52) }
             }
         }
     }

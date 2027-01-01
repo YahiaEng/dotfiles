@@ -9,8 +9,8 @@ import "../packages"
 // Only the current page and the outgoing page exist during a transition.
 Flickable {
     id: view
-    readonly property color mutedInk: rail.folio ? Qt.alpha(rail.ink, 0.78) : Colours.onSurfaceVariant
-    readonly property color onAccent: rail.folio ? rail.paper : rail.consoleBar ? Colours.onTertiary : Colours.onPrimary
+    readonly property color mutedInk: rail.folio ? Qt.alpha(rail.ink, 0.78) : BarRoles.capsuleFg
+    readonly property color onAccent: rail.folio ? rail.paper : rail.consoleBar ? BarRoles.onAlternateAccent : BarRoles.onAccent
     readonly property color accent: rail.selectionInk
     required property var rail
     required property string section
@@ -242,7 +242,7 @@ Flickable {
             onMoved: level.input ? view.audio.setInputVolume(value) : view.audio.setMasterVolume(value)
             background: Meter {
                 width: slider.availableWidth; x: slider.leftPadding; y: (slider.height-height)/2
-                value: slider.position; tint: level.muted ? Colours.outline : view.accent
+                value: slider.position; tint: level.muted ? BarRoles.outlineColour : view.accent
             }
             handle: Rectangle {
                 x: slider.leftPadding+slider.visualPosition*(slider.availableWidth-width)
@@ -275,7 +275,7 @@ Flickable {
                 selectionColor: view.accent
                 selectedTextColor: view.onAccent
                 font.pixelSize: 15
-                background: Rectangle { radius: 12; color: view.rail.folio ? Qt.alpha(view.rail.ink, 0.10) : Colours.surfaceContainerHigh }
+                background: Rectangle { radius: 12; color: view.rail.folio ? Qt.alpha(view.rail.ink, 0.10) : BarRoles.raised }
                 onAccepted: if (apps.count) apps.itemAt(0).click()
             }
             Caption { visible: !apps.count; text: "No matching applications"; height: 46 }
@@ -352,8 +352,8 @@ Flickable {
                                 background: Rectangle {
                                     radius: 10; height: 47
                                     border.width: tile.current ? 2 : 1
-                                    border.color: tile.current ? Colours.primary : Qt.alpha(Colours.onSurface,0.13)
-                                    color: Qt.alpha(Colours.onSurface,tile.hovered ? 0.15 : 0.06)
+                                    border.color: tile.current ? BarRoles.accent : Qt.alpha(BarRoles.ink,0.13)
+                                    color: Qt.alpha(BarRoles.ink,tile.hovered ? 0.15 : 0.06)
                                     Row {
                                         anchors.fill: parent; anchors.margins: 5; spacing: 3
                                         Repeater {
@@ -361,14 +361,14 @@ Flickable {
                                             Rectangle {
                                                 width: (parent.width-3*(parent.children.length-2))/(parent.children.length-1)
                                                 height: parent.height; radius: 4
-                                                color: Qt.alpha(Colours.onSurface,0.11)
+                                                color: Qt.alpha(BarRoles.ink,0.11)
                                             }
                                         }
                                     }
                                     ShellText {
                                         anchors.centerIn: parent
                                         symbol: tile.ai ? Compositor.aiWorkspaceGlyph : view.rail.app(tile.ws).icon
-                                        color: tile.current ? Colours.primary : Colours.onSurface
+                                        color: tile.current ? BarRoles.accent : BarRoles.ink
                                         font.pixelSize: 19
                                     }
                                 }
@@ -451,11 +451,11 @@ Flickable {
                 Rectangle {
                     id: cover
                     width: Math.min(82,parent.width/3); height: width; radius: 13
-                    color: Colours.primaryContainer
+                    color: BarRoles.accentContainer
                     anchors.verticalCenter: parent.verticalCenter
                     ShellText {
                         anchors.centerIn: parent
-                        symbol: "music_note"; color: Colours.onPrimaryContainer; font.pixelSize: 32
+                        symbol: "music_note"; color: BarRoles.onAccentContainer; font.pixelSize: 32
                     }
                     Image {
                         anchors.fill: parent; fillMode: Image.PreserveAspectCrop
@@ -624,7 +624,7 @@ Flickable {
                     ShellText {
                         required property string modelData
                         symbol: modelData; font.pixelSize: 26
-                        color: view.rail.wired ? view.accent : Colours.outline
+                        color: view.rail.wired ? view.accent : BarRoles.outlineColour
                     }
                 }
             }
@@ -729,8 +729,8 @@ Flickable {
         Column {
             spacing: 9
             Graph { metric: "cpu"; title: "CPU" }
-            Graph { metric: "memory"; title: "Memory"; tint: Colours.tertiary }
-            Graph { visible: !!view.stats?.gpuAvailable; metric: "gpu"; title: "GPU"; tint: Colours.secondary }
+            Graph { metric: "memory"; title: "Memory"; tint: BarRoles.alternateAccent }
+            Graph { visible: !!view.stats?.gpuAvailable; metric: "gpu"; title: "GPU"; tint: BarRoles.secondaryAccent }
             Caption { text: "Storage   "+ Math.round((view.stats?.storageFraction ?? 0)*100)+"%" }
             Meter { value: view.stats?.storageFraction ?? 0 }
             Link { text: "Performance dashboard"; onClicked: PopoutController.requestDashboard(2) }
@@ -759,7 +759,7 @@ Flickable {
                                     Rectangle {
                                         required property int index
                                         width: Math.max(1,(metric.width-96)/26-3); height: 15; radius: 1
-                                        color: index < Math.ceil(26*metric.fraction) ? (metric.modelData==="cpu" ? Colours.tertiary : Colours.secondary) : Qt.alpha(view.rail.ink,0.15)
+                                        color: index < Math.ceil(26*metric.fraction) ? (metric.modelData==="cpu" ? BarRoles.alternateAccent : BarRoles.secondaryAccent) : Qt.alpha(view.rail.ink,0.15)
                                     }
                                 }
                             }

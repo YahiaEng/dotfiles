@@ -22,9 +22,9 @@ Item {
     readonly property bool mosaic: BarStyle.shape === "mosaic"
     readonly property bool consoleBar: BarStyle.shape === "console"
     readonly property bool cove: BarStyle.shape === "cove"
-    readonly property color selectionInk: folio ? Colours.onPrimary : consoleBar ? Colours.tertiary : Colours.primary
-    readonly property color ink: folio ? Colours.surface : Colours.onSurface
-    readonly property color paper: folio ? Colours.onSurface : Colours.surface
+    readonly property color selectionInk: folio ? BarRoles.onAccent : consoleBar ? BarRoles.alternateAccent : BarRoles.accent
+    readonly property color ink: folio ? BarRoles.surfaceColour : BarRoles.ink
+    readonly property color paper: folio ? BarRoles.ink : BarRoles.surfaceColour
     readonly property var spaces: Compositor.externalWorkspaces ? Compositor.barWorkspaces(host.screen?.name) : Hyprland.workspaces.values
     readonly property var current: Compositor.externalWorkspaces
         ? spaces.find(ws => ws.is_active && ws.output === host.screen?.name)
@@ -277,7 +277,7 @@ Item {
         width: rail.vertical ? rail.depth-12 : size
         height: rail.vertical ? size : rail.depth-12
         radius: rail.folio ? 2 : rail.mosaic || rail.consoleBar ? 8 : 16
-        color: Qt.alpha(rail.folio ? rail.ink : Colours.primary,0.12)
+        color: Qt.alpha(rail.folio ? rail.ink : BarRoles.accent,0.12)
     }
     // Travel the two ends of the underline separately. Workspace hit areas
     // and the title remain invariant while the active selection changes.
@@ -430,7 +430,7 @@ Item {
                 ShellText {
                     text: String(rail.active)
                     font { pixelSize: 27; weight: Font.Bold }
-                    color: Colours.primary
+                    color: BarRoles.accent
                 }
                 Column {
                     ShellText {
@@ -446,7 +446,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: rail.windows(rail.current).length + " open"
                         font.pixelSize: 11
-                        color: Colours.onSurfaceVariant
+                        color: BarRoles.capsuleFg
                     }
                 }
                 ShellText {
@@ -471,7 +471,7 @@ Item {
                             required property int index
                             width: 3; height: 3 + index * 2
                             anchors.bottom: parent.bottom
-                            color: index < meters.load * 8 ? Colours.primary : Colours.outline
+                            color: index < meters.load * 8 ? BarRoles.accent : BarRoles.outlineColour
                         }
                     }
                 }

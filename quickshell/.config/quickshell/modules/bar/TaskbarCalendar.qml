@@ -61,9 +61,9 @@ PanelWindow {
             HomeBevel { anchors.fill: parent; visible: AppearanceStyle.homeComputer; face: parent.color }
             PaperFrame { anchors.fill: parent; visible: AppearanceStyle.paper }
             PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel }
-            color: AppearanceStyle.paper ? "transparent" : Colours.surfaceContainerHigh
+            color: AppearanceStyle.paper ? "transparent" : BarRoles.raised
             border.width: AppearanceStyle.paper ? 0 : 1
-            border.color: Qt.alpha(Colours.onSurface, 0.24)
+            border.color: Qt.alpha(BarRoles.ink, 0.24)
             TapHandler {}
         }
         Flickable {
@@ -98,14 +98,14 @@ PanelWindow {
                 }
                 ShellText {
                     text: Qt.formatDate(calendar.today, "dddd, d MMMM")
-                    font.pixelSize: 18; font.weight: Font.DemiBold; color: Colours.onSurface
+                    font.pixelSize: 18; font.weight: Font.DemiBold; color: BarRoles.ink
                 }
                 Item {
                     width: parent.width; height: 32
                     ShellText {
                         anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
                         text: Qt.formatDate(calendar.monthStart, "MMMM yyyy")
-                        color: Colours.onSurface; font.pixelSize: 14
+                        color: BarRoles.ink; font.pixelSize: 14
                     }
                     Row {
                         anchors.right: parent.right
@@ -131,11 +131,11 @@ PanelWindow {
                             anchors.centerIn: parent
                             width: Math.min(parent.width, parent.height); height: width; radius: width / 2
                             visible: model.today
-                            color: Colours.primary
+                            color: BarRoles.accent
                         }
                         ShellText {
                             anchors.centerIn: parent; text: model.day
-                            color: model.today ? Colours.onPrimary : model.month === grid.month ? Colours.onSurface : Colours.onSurfaceVariant
+                            color: model.today ? BarRoles.onAccent : model.month === grid.month ? BarRoles.ink : BarRoles.capsuleFg
                             opacity: model.month === grid.month ? 1 : 0.65
                         }
                     }

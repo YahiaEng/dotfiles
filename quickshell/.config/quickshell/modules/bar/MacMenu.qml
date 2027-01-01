@@ -26,8 +26,8 @@ AtlasMenu {
     palette: AtlasPalette {}
     background: Rectangle {
         radius: 13
-        color: Qt.alpha(Colours.surface, 0.96)
-        border.color: Qt.alpha(Colours.onSurface, 0.17)
+        color: Qt.alpha(BarRoles.surfaceColour, 0.96)
+        border.color: Qt.alpha(BarRoles.ink, 0.17)
         GlassRim { anchors.fill: parent; cornerRadius: parent.radius; intensity: 0.55 }
     }
 }

@@ -38,7 +38,7 @@ Scope {
             exclusiveZone: frame.rim
             WlrLayershell.namespace: "atlas-spine-" + modelData
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            color: frame.host.barRendered ? Colours.surface : "transparent"
+            color: frame.host.barRendered ? BarRoles.surfaceColour : "transparent"
             Item {
                 anchors.centerIn: parent
                 height: parent.height
@@ -94,7 +94,7 @@ Scope {
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         strokeWidth: -1
-                        fillColor: Colours.surface
+                        fillColor: BarRoles.surfaceColour
                         PathSvg {
                             readonly property int r: frame.radius
                             path: "M0 0 H" + r + " A" + r + " " + r + " 0 0 0 0 " + r + " Z"

@@ -260,7 +260,7 @@ BarCapsule {
                     visible: AppearanceStyle.pixel && readoutItem.metricLabel.length > 0
                     text: readoutItem.metricLabel
                     font.pixelSize: 11
-                    color: Colours.onSurfaceVariant
+                    color: BarRoles.capsuleFg
                 }
             }
         }
@@ -576,7 +576,7 @@ BarCapsule {
             // severityColour's threshold branches never fire for this
             // instance and it falls straight to the override below.
             useContentOverride: true
-            contentOverride: AppearanceStyle.pixel ? Colours.tertiary : BarRoles.fillUpdatesFg
+            contentOverride: AppearanceStyle.pixel ? BarRoles.alternateAccent : BarRoles.fillUpdatesFg
             valueText: root.pendingUpdatesCount.toString()
             onActivated: root.launchUpgrade()
             // Tooltip removed on operator request (2026-08-28). The updates

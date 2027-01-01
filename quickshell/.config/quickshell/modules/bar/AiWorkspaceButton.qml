@@ -31,6 +31,6 @@ AtlasButton {
         width: 9
         height: 2
         radius: 1
-        color: Colours.primary
+        color: BarRoles.accent
     }
 }

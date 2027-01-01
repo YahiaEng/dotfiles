@@ -26,8 +26,8 @@ Item {
         && (vertical ? slot.size >= (tab ? 50 : 74) : slot.size >= 88)
     readonly property bool icon: !ai && !consoleKey && !picture && (count || away || selected)
         && (vertical ? slot.size >= 43 : slot.size >= 47)
-    readonly property color ink: !selected ? (urgent ? Colours.error : owner.ink)
-        : owner.folio ? Colours.onPrimary : consoleKey ? Colours.tertiary : Qt.tint(owner.ink, Qt.alpha(Colours.primary, 0.80))
+    readonly property color ink: !selected ? (urgent ? BarRoles.danger : owner.ink)
+        : owner.folio ? BarRoles.onAccent : consoleKey ? BarRoles.alternateAccent : Qt.tint(owner.ink, Qt.alpha(BarRoles.accent, 0.80))
     readonly property string description: (ai ? Compositor.aiWorkspaceLabel : "Workspace " + number + " · " + app.name)
         + (away ? " · " + away : "") + (count ? " · " + count + (count === 1 ? " window" : " windows") : "")
     x: vertical ? 0 : slot.at
@@ -59,10 +59,10 @@ Item {
         color: {
             if (tile.selected) return tile.spine ? tile.owner.paper : Qt.tint(tile.owner.paper, Qt.alpha(tile.ink,tile.tab ? 0.10 : 0.08));
             if (area.containsMouse) return Qt.tint(tile.owner.paper, Qt.alpha(tile.owner.ink, 0.17));
-            return tile.consoleKey || tile.picture ? Colours.surfaceContainerHigh : tile.owner.paper;
+            return tile.consoleKey || tile.picture ? BarRoles.raised : tile.owner.paper;
         }
         border.width: tile.consoleKey || (tile.urgent && !tile.selected) ? 1 : 0
-        border.color: tile.urgent ? Colours.error : Qt.alpha(tile.ink, 0.25)
+        border.color: tile.urgent ? BarRoles.danger : Qt.alpha(tile.ink, 0.25)
 
         Rectangle {
             visible: tile.tab
@@ -77,7 +77,7 @@ Item {
             width: parent.width - 6; height: 3; radius: 1
             anchors.bottom: parent.bottom
             anchors.horizontalCenter: parent.horizontalCenter
-            color: Qt.alpha(Colours.shadeBlack, 0.32)
+            color: Qt.alpha(BarRoles.shadow, 0.32)
         }
         Rectangle {
             visible: tile.consoleKey && !tile.selected && (tile.count || tile.ai)
@@ -109,8 +109,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: tile.ai || !tile.spine && tile.away && !tile.remoteMiniature && (tile.vertical ? face.width >= 32 : tile.slot.size >= 35)
                     symbol: tile.ai ? Compositor.aiWorkspaceGlyph : "monitor"
-                    color: tile.spine ? Colours.primary : tile.selected || tile.owner.folio ? tile.ink
-                        : tile.away ? Colours.tertiary : Colours.primary
+                    color: tile.spine ? BarRoles.accent : tile.selected || tile.owner.folio ? tile.ink
+                        : tile.away ? BarRoles.alternateAccent : BarRoles.accent
                     font.pixelSize: tile.spine ? 20 : tile.ai ? 21 : 14
                 }
             }
@@ -119,9 +119,9 @@ Item {
                 symbol: tile.away ? "monitor" : tile.app.icon
                 font.pixelSize: 16
                 color: {
-                    if (!tile.spine) return tile.selected || tile.tab ? tile.ink : Colours.primary;
-                    if (tile.away) return Colours.tertiary;
-                    return tile.selected ? Colours.primary : Qt.alpha(tile.ink, 0.78);
+                    if (!tile.spine) return tile.selected || tile.tab ? tile.ink : BarRoles.accent;
+                    if (tile.away) return BarRoles.alternateAccent;
+                    return tile.selected ? BarRoles.accent : Qt.alpha(tile.ink, 0.78);
                 }
             }
             ShellText {
@@ -160,7 +160,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     x: tile.count > 1 ? 1 : (parent.width-width)/2
                     symbol: tile.remoteMiniature ? "monitor" : tile.app.icon
-                    color: tile.remoteMiniature ? Colours.tertiary : tile.ink
+                    color: tile.remoteMiniature ? BarRoles.alternateAccent : tile.ink
                     font.pixelSize: tile.count > 1 ? 12 : 15
                 }
             }
@@ -169,7 +169,7 @@ Item {
             visible: tile.away && (tile.ai || !tile.spine && !tile.vertical && tile.slot.size < 35)
             anchors.right: parent.right
             y: 3; width: 6; height: width; radius: width/2
-            color: Colours.tertiary
+            color: BarRoles.alternateAccent
         }
     }
     Rectangle {
@@ -177,7 +177,7 @@ Item {
         width: 4; height: 4; radius: 2
         x: tile.vertical ? parent.width / 2 + 11 : (parent.width - width) / 2
         y: tile.vertical ? (parent.height - height) / 2 : parent.height / 2 + 11
-        color: tile.away ? Colours.tertiary : Qt.alpha(tile.ink, 0.65)
+        color: tile.away ? BarRoles.alternateAccent : Qt.alpha(tile.ink, 0.65)
     }
     MouseArea {
         id: area

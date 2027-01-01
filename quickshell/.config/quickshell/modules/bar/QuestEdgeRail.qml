@@ -182,17 +182,17 @@ PanelWindow {
         implicitHeight: AppearanceStyle.questRailButtonHeight
         background: Rectangle {
             color: !gate.highlighted ? "transparent"
-                : rail.rpg ? Qt.alpha(Colours.primary, gate.down ? 0.27 : 0.14)
-                : AppearanceStyle.questFace(AppearanceStyle.questWell, Colours.primary, gate.down ? 0.31 : 0.21)
+                : rail.rpg ? Qt.alpha(BarRoles.accent, gate.down ? 0.27 : 0.14)
+                : AppearanceStyle.questFace(AppearanceStyle.questWell, BarRoles.accent, gate.down ? 0.31 : 0.21)
             border.width: gate.visualFocus ? 1 : 0
-            border.color: Colours.primary
+            border.color: BarRoles.accent
             Rectangle {
                 visible: gate.highlighted
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
                 anchors.margins: 5
                 anchors.bottomMargin: 2
                 height: 1
-                color: Colours.primary
+                color: BarRoles.accent
             }
         }
         contentItem: Item {
@@ -204,13 +204,13 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     symbol: gate.glyph
                     font.pixelSize: 22
-                    color: rail.rpg ? "#bdd194" : gate.highlighted ? Colours.primary : Colours.secondary
+                    color: rail.rpg ? "#bdd194" : gate.highlighted ? BarRoles.accent : BarRoles.secondaryAccent
                 }
                 ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: gate.text
                     font.pixelSize: Design.fontBody
-                    color: rail.rpg ? "#fff1d8" : gate.hovered ? Colours.onPrimaryContainer : Colours.onSurface
+                    color: rail.rpg ? "#fff1d8" : gate.hovered ? BarRoles.onAccentContainer : BarRoles.ink
                 }
             }
         }

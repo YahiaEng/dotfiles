@@ -22,10 +22,10 @@ Shape {
     PixelFrame {
         anchors.fill: parent
         visible: AppearanceStyle.pixel
-        surface: root.hudPart ? Colours.surface : Qt.rgba(root.fill.r, root.fill.g, root.fill.b, 1)
-        light: root.hudPart === "start" ? Colours.secondary
-            : root.hudPart === "end" ? Colours.tertiary : root.rim === BarRoles.shapeRim ? Colours.primary : root.rim
-        shade: Qt.tint(Colours.surface, Qt.alpha(Colours.shadeBlack, 0.35))
+        surface: root.hudPart ? BarRoles.surfaceColour : Qt.rgba(root.fill.r, root.fill.g, root.fill.b, 1)
+        light: root.hudPart === "start" ? BarRoles.secondaryAccent
+            : root.hudPart === "end" ? BarRoles.alternateAccent : root.rim === BarRoles.shapeRim ? BarRoles.accent : root.rim
+        shade: Qt.tint(BarRoles.surfaceColour, Qt.alpha(BarRoles.shadow, 0.35))
         deepRim: true
         stepSize: root.hudPart ? 3 : Math.min(3, Math.max(1, root.lineWidth + 1))
     }
@@ -35,7 +35,7 @@ Shape {
         anchors.bottom: parent.bottom
         width: Math.min(52, parent.width / 4)
         height: 3
-        color: Colours.primary
+        color: BarRoles.accent
         anchors.bottomMargin: 2
     }
     preferredRendererType: Shape.CurveRenderer

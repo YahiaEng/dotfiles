@@ -432,7 +432,7 @@ PanelWindow {
         }
     }
 
-    HomeBevel { anchors.fill: panel; visible: AppearanceStyle.homeComputer; face: Colours.surfaceContainerHigh }
+    HomeBevel { anchors.fill: panel; visible: AppearanceStyle.homeComputer; face: BarRoles.raised }
 
     QuestFrame {
         anchors.fill: panel
@@ -560,7 +560,7 @@ PanelWindow {
             anchors.fill: bodyViewport
             anchors.margins: -5
             visible: AppearanceStyle.homeComputer
-            face: Colours.surface
+            face: BarRoles.surfaceColour
             inset: true
         }
         Flickable {
@@ -665,7 +665,7 @@ PanelWindow {
                 anchors.horizontalCenter: parent.horizontalCenter
                 radius: height / 2
                 color: AppearanceStyle.pixel ? AppearanceStyle.questHeader : BarRoles.popoutSurfaceVariant
-                accent: AppearanceStyle.pixel ? popoutWindow.questAccent : Colours.outline
+                accent: AppearanceStyle.pixel ? popoutWindow.questAccent : BarRoles.outlineColour
                 opacity: popoutWindow.wayfindingAvailable ? 1 : popoutFoot.disabledOpacity
 
                 ShellText {

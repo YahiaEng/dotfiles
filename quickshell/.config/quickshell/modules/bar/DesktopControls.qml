@@ -27,8 +27,8 @@ PanelWindow {
         anchors.bottom: BarStyle.windows ? parent.bottom : undefined
         anchors.margins: 8
         radius: BarStyle.mac ? 26 : 10
-        color: Qt.alpha(Colours.surfaceContainerHigh, BarStyle.mac ? 0.88 : 0.99)
-        border.color: BarStyle.mac ? Qt.alpha(Colours.onSurface, 0.19) : Colours.outlineVariant
+        color: Qt.alpha(BarRoles.raised, BarStyle.mac ? 0.88 : 0.99)
+        border.color: BarStyle.mac ? Qt.alpha(BarRoles.ink, 0.19) : BarRoles.softOutline
         GlassRim { anchors.fill: parent; visible: BarStyle.mac; cornerRadius: parent.radius }
         MouseArea { anchors.fill: parent }
         ColumnLayout {
@@ -41,7 +41,7 @@ PanelWindow {
             ShellText {
                 text: BarStyle.mac ? "Control Center" : "Quick Settings"
                 heading: true
-                color: Colours.onSurface
+                color: BarRoles.ink
                 font.pixelSize: 19
                 font.weight: Font.DemiBold
             }
@@ -59,9 +59,9 @@ PanelWindow {
                         text: modelData.title
                         background: Rectangle {
                             radius: BarStyle.mac ? 19 : 7
-                            color: control.hovered || control.down ? Colours.primaryContainer : BarStyle.mac ? Qt.alpha(Colours.surface, 0.82) : Colours.surfaceContainerHighest
+                            color: control.hovered || control.down ? BarRoles.accentContainer : BarStyle.mac ? Qt.alpha(BarRoles.surfaceColour, 0.82) : BarRoles.raisedHigh
                             border.width: control.visualFocus ? 2 : 1
-                            border.color: control.visualFocus ? Colours.primary : Qt.alpha(Colours.onSurface, 0.15)
+                            border.color: control.visualFocus ? BarRoles.accent : Qt.alpha(BarRoles.ink, 0.15)
                         }
                         contentItem: Row {
                             spacing: 7
@@ -69,13 +69,13 @@ PanelWindow {
                             ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 symbol: control.modelData.glyph
-                                color: Colours.primary
+                                color: BarRoles.accent
                                 font.pixelSize: 19
                             }
                             ShellText {
                                 anchors.verticalCenter: parent.verticalCenter
                                 text: control.modelData.title
-                                color: Colours.onSurface
+                                color: BarRoles.ink
                                 font.pixelSize: 14
                             }
                         }
@@ -104,12 +104,12 @@ PanelWindow {
                         width: volume.availableWidth
                         height: BarStyle.mac ? 24 : 4
                         radius: BarStyle.mac ? 12 : 2
-                        color: BarStyle.mac ? Qt.alpha(Colours.onSurface, 0.19) : Colours.outlineVariant
+                        color: BarStyle.mac ? Qt.alpha(BarRoles.ink, 0.19) : BarRoles.softOutline
                         Rectangle {
                             width: parent.width * volume.visualPosition
                             height: parent.height
                             radius: parent.radius
-                            color: Colours.primary
+                            color: BarRoles.accent
                         }
                     }
                     handle: Rectangle {
@@ -118,9 +118,9 @@ PanelWindow {
                         width: BarStyle.mac ? 20 : 12
                         height: BarStyle.mac ? 20 : 16
                         radius: BarStyle.mac ? 10 : 3
-                        color: BarStyle.mac ? Colours.highlightWhite : Colours.primary
+                        color: BarStyle.mac ? BarRoles.highlight : BarRoles.accent
                         border.width: volume.visualFocus ? 2 : 0
-                        border.color: Colours.onPrimary
+                        border.color: BarRoles.onAccent
                     }
                 }
             }

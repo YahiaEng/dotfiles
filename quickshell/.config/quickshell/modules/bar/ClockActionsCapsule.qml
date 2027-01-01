@@ -153,9 +153,9 @@ BarCapsule {
             width: clockTriggerGrid.width + (clockActionsCapsule.vertical || clockActionsCapsule.narrowHud ? Design.barCapsulePadding * 2 : Design.spacingLg)
             height: AppearanceStyle.pixel ? 34 : clockTriggerGrid.height + Design.barCapsulePadding * 2
             border.width: AppearanceStyle.pixel ? 1 : 0
-            border.color: Qt.alpha(Colours.primary, 0.65)
+            border.color: Qt.alpha(BarRoles.accent, 0.65)
             radius: AppearanceStyle.controlRadius(clockActionsCapsule.vertical ? width / 2 : height / 2)
-            color: AppearanceStyle.pixel ? AppearanceStyle.questFace(Colours.surface, Colours.primary, 0.13) : BarRoles.fillClock
+            color: AppearanceStyle.pixel ? AppearanceStyle.questFace(BarRoles.surfaceColour, BarRoles.accent, 0.13) : BarRoles.fillClock
             Behavior on color {
                 enabled: Motion.motionEnabled
                 ColorAnimation {
@@ -288,7 +288,7 @@ BarCapsule {
                 id: clockGlyphText
                 symbol: "schedule"
                 font.pixelSize: Design.barGlyphSize
-                color: AppearanceStyle.pixel ? Colours.primary : BarRoles.fillClockFg
+                color: AppearanceStyle.pixel ? BarRoles.accent : BarRoles.fillClockFg
                 verticalAlignment: Text.AlignVCenter
                 height: Design.barGlyphSize
             }
@@ -305,7 +305,7 @@ BarCapsule {
                 // operator's "the font is lighter" is fixed at the source
                 // rather than approximated with DemiBold.
                 font.weight: AppearanceStyle.pixel ? Font.Medium : Design.weightBold
-                color: AppearanceStyle.pixel ? Colours.primary : BarRoles.fillClockFg
+                color: AppearanceStyle.pixel ? BarRoles.accent : BarRoles.fillClockFg
                 // MEASURED 2026-08-12: "HH:mm" at this size and weight renders
                 // 61.3px wide, against a barColumnWidth of 44. The whole
                 // capsule's content grid took that width and, being centred in
@@ -344,7 +344,7 @@ BarCapsule {
                 visible: clockActionsCapsule.vertical
                 font.pixelSize: Design.barBodySize
                 font.weight: Design.weightBody
-                color: AppearanceStyle.pixel ? Colours.primary : BarRoles.fillClockFg
+                color: AppearanceStyle.pixel ? BarRoles.accent : BarRoles.fillClockFg
                 text: Qt.formatDateTime(barClock.date, "ddd")
             }
         }

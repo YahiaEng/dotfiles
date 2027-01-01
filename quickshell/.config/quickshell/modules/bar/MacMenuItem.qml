@@ -8,14 +8,14 @@ MenuItem {
     horizontalPadding: 11
     contentItem: Text {
         text: (item.checked ? "✓  " : "") + item.text
-        color: item.highlighted ? Colours.onPrimary : Colours.onSurface
+        color: item.highlighted ? BarRoles.onAccent : BarRoles.ink
         font.family: AppearanceStyle.bodyFamily
         font.pixelSize: 14
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
     }
     background: Rectangle {
-        color: item.highlighted ? Colours.primary : "transparent"
+        color: item.highlighted ? BarRoles.accent : "transparent"
         radius: 7
     }
 }

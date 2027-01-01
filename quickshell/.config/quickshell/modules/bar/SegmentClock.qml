@@ -28,7 +28,7 @@ Grid {
                     width: dot ? 3 : wide ? 10 : 2
                     height: dot ? 3 : wide ? 2 : 8
                     radius: 1
-                    color: Colours.tertiary
+                    color: BarRoles.alternateAccent
                     opacity: dot || digit.lit.includes("abcdefg"[index]) ? 1 : 0.13
                 }
             }

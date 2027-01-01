@@ -4,9 +4,9 @@ import "../dashboard"
 
 Column {
     id: details
-    property color ink: Colours.onSurface
-    property color caption: Colours.onSurfaceVariant
-    property color paper: Colours.surface
+    property color ink: BarRoles.ink
+    property color caption: BarRoles.capsuleFg
+    property color paper: BarRoles.surfaceColour
     spacing: 12
     Item {
         width: parent.width; height: 64

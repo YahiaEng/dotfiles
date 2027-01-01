@@ -310,50 +310,24 @@ QSD_PANEL_NAMESPACE_SUFFIX="-panel"
 #    3=overlay) | reservation permission (reserve|noreserve) | lifetime
 #    (permanent|transient).
 #
-#    A FUTURE EDITOR MUST: add one row, add nothing else. The closure
-#    this registry drives — in _qsd_assert_bar_surface_registry_source and
-#    _qsd_assert_bar_surface_registry_live below — is what makes forgetting
-#    a row impossible rather than merely discouraged: a row whose file is
-#    missing fails, and a file anywhere under the scan root that declares
-#    a layer namespace and is not a registry row or in
-#    QSD_KNOWN_NONBAR_FRAMES also fails.
-#
-#    `bar/BarDrawer.qml` (18-11's recommended Option B for D-18-11's
-#    vertical drawers) was an OPEN DECISION when this array was first
-#    written, not yet taken. The decision was taken by quick task
-#    260812-59l (closing GATE-02 row B.4-DRAWER): the file ships, and its
-#    row is below. Its namespace prefix is `quickshell-bardrawer-`, NOT
-#    `quickshell-bar-drawer-` — a future editor must not "fix" this to
-#    look more like a hyphenated compound word. The reason:
-#    _qsd_assert_bar_surface_registry_live (below) requires every live
-#    bar-family namespace to match EXACTLY ONE registry row, and the
-#    SectionPopout row above stores the pattern prefix `quickshell-bar-`,
-#    which matches ANY string beginning with that prefix plus at least
-#    one character. A namespace of the shape `quickshell-bar-…` would
-#    therefore match both the SectionPopout row and this file's own row,
-#    be counted `unmatched`, and fail the live half the moment a drawer
-#    is actually open. `quickshell-bardrawer-…` still starts with
-#    `quickshell-bar` (so the broad candidate net still captures it) and
-#    with `quickshell-` (so the family-wide blur/ignore_alpha layer rules
-#    still apply), while resolving to exactly one row.
-#
-#    Ordered and INDEXED, never associative — bash associative-array
-#    iteration order is unspecified, and a report string that changes
-#    order between runs would make a committed fixture's verdict
-#    order-dependent, the same class of defect the ten hardware keys in
-#    this file already avoid this way.
-#    `bar/BarTooltip.qml` (quick task 260812-69w, F2 — GATE-02 iteration-1
-#    defect) was added the same way BarDrawer.qml was: its namespace
-#    prefix is `quickshell-bartip-`, NOT `quickshell-bar-tip-` — the same
-#    reason BarDrawer.qml's own row is `quickshell-bardrawer-` and not
-#    `quickshell-bar-drawer-`. The SectionPopout row's pattern prefix
-#    `quickshell-bar-` matches ANY string beginning with that prefix plus
-#    at least one character, so `quickshell-bar-tip-…` would match both
-#    rows, be counted `unmatched`, and fail the live half the moment a
-#    tooltip is shown. `quickshell-bartip-…` still starts with
-#    `quickshell-bar` (broad candidate net) and `quickshell-` (family
-#    blur/ignore_alpha rules), while resolving to exactly one row.
+#    Register each window and add a source fixture. Exact names take
+#    precedence over prefixes, including hot zones and Spine corners.
 QSD_BAR_SURFACE_ROWS=(
+    "bar/QuestEdgeRail.qml|atlas-quest-edge-rail|exact|2|reserve|permanent"
+    "bar/QuestEdgeRail.qml|atlas-quest-scenery|exact|1|noreserve|transient"
+    "bar/AtlasDock.qml|atlas-dock-reveal|exact|3|noreserve|transient"
+    "bar/AtlasDock.qml|atlas-app-dock|exact|2|reserve|permanent"
+    "bar/SpineFrame.qml|atlas-spine-|pattern|2|reserve|permanent"
+    "bar/SpineFrame.qml|atlas-spine-corners|exact|2|noreserve|transient"
+    "bar/HomeTaskbar.qml|atlas-home-taskbar|exact|2|reserve|permanent"
+    "bar/MacMenuBar.qml|atlas-menubar|exact|2|reserve|permanent"
+    "bar/PaperBar.qml|atlas-paper-bar|exact|2|reserve|permanent"
+    "bar/TaskbarCalendar.qml|quickshell-taskbar-calendar|exact|3|noreserve|transient"
+    "bar/TaskbarDismissArea.qml|atlas-taskbar-dismiss|exact|2|noreserve|transient"
+    "bar/DesktopControls.qml|atlas-desktop-controls|exact|3|noreserve|transient"
+    "bar/CabinetSurface.qml|atlas-program-cabinet|exact|3|noreserve|transient"
+    "bar/CabinetSurface.qml|atlas-cabinet-desktop|exact|1|noreserve|transient"
+    "centre/NotifCentre.qml|atlas-inbox-dismiss|exact|2|noreserve|transient"
     "Bar.qml|quickshell-bar|exact|2|reserve|permanent"
     "bar/SectionPopout.qml|quickshell-bar-|pattern|3|noreserve|transient"
     "bar/SpineDrawer.qml|quickshell-barspine|exact|3|noreserve|transient"
@@ -485,27 +459,19 @@ QSD_BAR_SURFACE_ROWS=(
     #                    typo for 0: -1 also opts the surface out of
     #                    honouring OTHER surfaces' exclusive zones, which is
     #                    what lets a full-screen saver cover the bar. The
-    #                    bar remains the single RESERVING surface.
+    #                    saver must leave all bar reservations unchanged.
     #      `transient` — a LazyLoader-summoned idle surface destroyed on
     #                    dismiss, mirroring the OSD/power-menu rows rather
     #                    than the permanent bar/edge/notif rows.
     "screensaver/ScreensaverSurface.qml|quickshell-screensaver|exact|3|noreserve|transient"
 )
 
-# Pre-existing summonable layer-shell frames this phase did not add and
-# does not register — declaring a real WlrLayershell.namespace is
-# expected and correct for these, matched by basename. PanelDialog.qml is
-# the shared frame D-18-15 built the registry below to compensate for
-# (its own header forbids a bespoke PanelWindow beyond it); Dashboard.qml,
-# Overview.qml, Probe.qml and ScreencopyProbe.qml all predate this phase.
-# Launcher.qml (quick task 260822-sht) is the native QML launcher's own
-# dedicated PanelWindow (D-1's Option B — a dedicated frame, not the
-# shared PanelDialog.qml above), declaring `quickshell-launcher` since
-# Task 1; it is the ONLY launcher-package file that declares its own
-# WlrLayershell.namespace — every other file under modules/launcher/
-# (MenuMode.qml, EmojiMode.qml, KeybindsMode.qml, etc.) is a child
-# component rendered inside this one frame, not a separate layer surface.
-QSD_KNOWN_NONBAR_FRAMES=(PanelDialog.qml Dashboard.qml Overview.qml Probe.qml ScreencopyProbe.qml Launcher.qml)
+# Independently owned frames, matched by their full module-relative paths.
+QSD_KNOWN_NONBAR_FRAMES=(
+    dashboard/PanelDialog.qml dashboard/DesktopWidgets.qml dashboard/QuestQuickSettings.qml
+    Dashboard.qml Overview.qml SessionOverview.qml HomeOverview.qml Probe.qml ScreencopyProbe.qml
+    launcher/Launcher.qml PaperDesktop.qml PaperNoteEditor.qml settings/Settings.qml
+)
 
 PASS=0
 FAIL=0
@@ -942,17 +908,21 @@ _qsd_assert_panel_layers() {
     [[ "$total" -eq "$expected_count" && "$off_level" -eq 0 && "$wrong_pid" -eq 0 && "$unknown_ns" -eq 0 && "$ns_ok" -eq 1 ]]
 }
 
-# Source half — no file under the panel QML directory (excluding
-# PanelDialog.qml itself, which legitimately owns WlrLayershell.namespace
-# as the shared frame) may set the layer namespace directly. Comments
-# stripped first (qml `//`) so a header note restating the fence is safe.
+# Shared panel bodies inherit their namespace. Desktop widgets and Quest
+# controls own separate windows in the same directory.
 _qsd_assert_panel_source() {
     local dir="$1" f bad=0
     while IFS= read -r f; do
-        [[ "$(basename -- "$f")" == "PanelDialog.qml" ]] && continue
-        if _qsd_matches "$(grep -vE '^\s*//' -- "$f" 2>/dev/null)" 'WlrLayershell\.namespace'; then
-            bad=$((bad + 1))
-        fi
+        local bindings
+        bindings=$(_qsd_strip_qml_comments "$f" | grep -E 'WlrLayershell\.namespace[[:space:]]*:')
+        case "${f##*/}" in
+            PanelDialog.qml) continue ;;
+            DesktopWidgets.qml)
+                bindings=$(grep -Ev '^[[:space:]]*WlrLayershell\.namespace: "atlas-(desktop"|art-" \+ slot.kind)$' <<<"$bindings") ;;
+            QuestQuickSettings.qml)
+                bindings=$(grep -Ev '^[[:space:]]*WlrLayershell\.namespace: "quickshell-panel-quest-controls"$' <<<"$bindings") ;;
+        esac
+        [[ -n "$bindings" ]] && bad=$((bad + 1))
     done < <(find -L "$dir" -maxdepth 1 -type f -name '*.qml' 2>/dev/null)
     printf 'bad=%s' "$bad"
     [[ "$bad" -eq 0 ]]
@@ -1669,6 +1639,35 @@ _qsd_restore_quickshell_layer_rules() {
     done
 }
 
+# Compare every signed edge delta by output name. Unrelated reservations
+# may remain in both samples. Missing surfaces and hotplug must fail closed.
+_qsd_check_release() {
+    jq -ce -n --argjson before "$1" --argjson after "$2" --argjson plan "$3" '
+        def zones: type == "array" and length == 4 and all(.[]; type == "number" and . >= 0);
+        ($before | map(.name) | sort) as $names
+        | select(($names | length) > 0 and ($names | unique) == $names
+            and ($after | map(.name) | sort) == $names
+            and ($plan | map(.output) | unique | length) == ($plan | length)
+            and ($plan | length) > 0 and all($plan[]; (.reservations | zones)
+                and (.output as $n | $names | index($n) != null))
+            and all($before[], $after[]; .reserved | zones))
+        | INDEX($after[]; .name) as $hidden
+        | INDEX($plan[]; .output) as $expected
+        | [ $before[] | . as $m | {output: .name,
+            expected: ($expected[.name].reservations // [0,0,0,0]),
+            released: [range(4) as $i | $m.reserved[$i] - $hidden[$m.name].reserved[$i]]} ]
+        | if all(.[]; .expected == .released) then . else error(tostring) end
+    '
+}
+
+_qsd_plan_mapped() {
+    jq -e --argjson plan "$1" '
+        . as $layers | ($plan | length) > 0 and all($plan[]; .output as $out |
+            all(.panels[]; .[0] as $ns |
+                [$layers[$out].levels[][] | select(.namespace == $ns)] | length == 1))
+    ' >/dev/null 2>&1
+}
+
 _qsd_check_bar_reserved_zone_stability() {
     if ! command -v jq >/dev/null 2>&1 || ! command -v hyprctl >/dev/null 2>&1; then
         echo "  [SKIP] bar-reserved-zone-stability (QBAR-12): jq or hyprctl not found"
@@ -1703,8 +1702,9 @@ _qsd_check_bar_reserved_zone_stability() {
     # ── T-11-11: arm BEFORE the first toggle. A single flag covers the
     #    whole mutate-and-restore window; an interrupt anywhere inside it
     #    leaves exactly one outstanding toggle for the trap to undo. ─────
+    local plan pre post
+    plan=$(qs ipc call bar surfacePlan 2>/dev/null)
     BAR_STABILITY_TOGGLE_PENDING=1
-    local pre post
     pre=$(_qsd_monitors_json)
     "$BAR_VISIBILITY_SH" keybind toggle >/dev/null 2>&1
     sleep 0.3
@@ -1741,43 +1741,9 @@ _qsd_check_bar_reserved_zone_stability() {
     restored_status=$("$BAR_VISIBILITY_SH" status 2>/dev/null)
     _qsd_reservation_equal "$(_qsd_monitors_json)" "$pre" && restore_verified=1
 
-    local diff_res set_changed axes_changed axis delta
-    diff_res=$(_qsd_reservation_diff "$pre" "$post")
-    set_changed=$(printf '%s' "$diff_res" | grep -oP 'set-changed=\K[0-9]+')
-    axes_changed=$(printf '%s' "$diff_res" | grep -oP 'axes-changed=\K[0-9]+')
-    axis=$(printf '%s' "$diff_res" | grep -oP 'axis=\K-?[0-9]+')
-    delta=$(printf '%s' "$diff_res" | grep -oP 'delta=\K[0-9]+')
-
-    local design_path expected_extent="" extent_rc=1
-    design_path=$(_qsd_design_qml_path)
-    if [[ "$axis" == "1" || "$axis" == "2" ]]; then
-        expected_extent=$(_qsd_expected_extent "$design_path" "$axis" "$(qs ipc call prefs get edgeBar.style 2>/dev/null)"); extent_rc=$?
-    fi
-
-    local reservation_ok=1 reservation_reason="" expected_axes=1
-    if jq -e 'any(.[]; .name == "Virtual-1")' <<<"$pre" >/dev/null; then
-        expected_axes=$(jq '[.[] | select(.name | test("^Virtual-[1-4]$"))] | length' <<<"$pre")
-    fi
-    if [[ "$set_changed" != "0" ]]; then
-        reservation_ok=0
-        reservation_reason="monitor set changed mid-transition"
-    elif [[ "$axes_changed" == "0" ]]; then
-        reservation_ok=0
-        reservation_reason="zero delta — the bar reserves nothing"
-    elif [[ "$axes_changed" != "$expected_axes" ]]; then
-        reservation_ok=0
-        reservation_reason="expected one reservation change for each bar"
-    elif [[ "$extent_rc" -ne 0 || "$delta" != "$expected_extent" ]]; then
-        reservation_ok=0
-        reservation_reason="measured delta does not equal the extent parsed from Design.qml"
-    elif [[ "$expected_axes" -gt 1 ]] && ! jq -e --argjson after "$post" --argjson axis "$axis" --argjson extent "$expected_extent" '
-        all(.[] | select(.name | test("^Virtual-[1-4]$"));
-            . as $before | ($after[] | select(.name == $before.name)) as $later
-            | ($before.reserved[$axis] - $later.reserved[$axis]) == $extent)
-    ' <<<"$pre" >/dev/null; then
-        reservation_ok=0
-        reservation_reason="a virtual output did not release the expected bar reservation"
-    fi
+    local reservation_ok=1 reservation_reason
+    reservation_reason=$(_qsd_check_release "$pre" "$post" "$plan" 2>&1) || reservation_ok=0
+    reservation_reason=${reservation_reason:-"invalid bar plan or monitor set changed"}
 
     # ── Hot-reload half — runs on every plain invocation. Touch the bar's
     #    own source under the watched config directory, poll (bounded, no
@@ -1806,7 +1772,7 @@ _qsd_check_bar_reserved_zone_stability() {
         touch -- "$BAR_QML_PATH" 2>/dev/null
         for ((attempt = 0; attempt < 40; attempt++)); do
             sleep 0.25
-            if hyprctl layers -j 2>/dev/null | jq -e '[.[] | .levels? // {} | to_entries[] | .value[]? | select(.namespace=="quickshell-bar")] | length > 0' >/dev/null 2>&1; then
+            if _qsd_plan_mapped "$plan" <<<"$(_qsd_layers_json)"; then
                 found=1
                 break
             fi
@@ -1847,7 +1813,7 @@ _qsd_check_bar_reserved_zone_stability() {
         local comp_attempt comp_bar_back=0
         for ((comp_attempt = 0; comp_attempt < 40; comp_attempt++)); do
             sleep 0.25
-            if hyprctl layers -j 2>/dev/null | jq -e '[.[] | .levels? // {} | to_entries[] | .value[]? | select(.namespace=="quickshell-bar")] | length > 0' >/dev/null 2>&1; then
+            if _qsd_plan_mapped "$plan" <<<"$(_qsd_layers_json)"; then
                 comp_bar_back=1
                 break
             fi
@@ -1884,7 +1850,7 @@ _qsd_check_bar_reserved_zone_stability() {
     [[ "$manifest_rc" -ne 0 ]] && overall_rc=1
     [[ "$compositor_reload_relevant" -eq 1 && "$compositor_reload_ok" -ne 1 ]] && overall_rc=1
 
-    check "bar-reserved-zone-stability (QBAR-12, replaces the D-16-23 reserved-array-manifest-coverage slot — one-reservation model: the bar's own reservation exists, is attributable, is stable): delta=${delta} axis=${axis} (0=left,1=top,2=right,3=bottom), expected=${expected_extent:-<n/a>} (source=Design.qml, parsed not restated), ${reservation_reason:-attributed and stable}, hot-reload=${hot_reload_label}, compositor-reload=${compositor_reload_label}, restore-verified=${restore_verified} (bounded-retry against a live readback, never trusting bar-visibility.sh status alone), ${manifest_res} (preserved coverage), measured via bar-visibility.sh status / bar-visibility.sh keybind toggle" "$overall_rc"
+    check "bar-reserved-zone-stability: ${reservation_reason}, hot-reload=${hot_reload_label}, compositor-reload=${compositor_reload_label}, restore-verified=${restore_verified}, ${manifest_res}" "$overall_rc"
 }
 
 # ── 18-17 Task 3 (GATE-03) — bar-surface registry, closed in both
@@ -1984,27 +1950,8 @@ _qsd_zone_is_noreserve() {  # _qsd_zone_is_noreserve <stripped-qml>
     [[ "$found" -eq 1 ]]
 }
 
-# Forward + reservation-permission closure: every registry row's file
-# must exist under the scan root, declare its own namespace value/prefix
-# exactly once, and — for every row NOT permitted to reserve — declare a
-# literal `exclusiveZone: 0` in its own source (the structural protection
-# QBAR-12's stability assertion depends on: a second surface quietly
-# starting to reserve would move the number that check asserts is stable,
-# with no way to say where the drift came from). Bar.qml (the one row
-# permitted to reserve) is exempt from the zero-literal check — its own
-# exclusiveZone is a conditional expression, not a literal, by design.
-#
-# Phase 20 Plan 04 (D-20-02/D-20-04) extends both markers with a fallback,
-# scoped so no pre-existing row's verdict can change: every row before
-# Phase 20 declares `WlrLayershell.namespace` directly in its own file
-# (direct-marker count 1) and its own `exclusiveZone: 0` literal directly
-# too, so neither fallback below is ever reached for them. `osd/Osd.qml`
-# is a `Toast{}` INSTANCE (D-20-02's promote decision) — it declares
-# neither directly; it overrides `Toast.qml`'s `layerNamespace` property
-# (the value Toast.qml itself forwards to its own single
-# `WlrLayershell.namespace` binding) and inherits Toast.qml's own
-# `exclusiveZone: 0` unchanged. Both fallbacks below recognise that
-# specific, narrow shape rather than loosening the marker for every row.
+# Check each registered window independently. A non-reserving layer must
+# declare a zero/negative zone or ignore exclusions. Osd inherits Toast.
 _qsd_assert_bar_surface_registry_forward() {
     local scan_root="$1" row r_file r_ns r_match r_level r_reserve r_life
     local missing=0 unexpected_reservation=0 rows_total=0
@@ -2016,29 +1963,37 @@ _qsd_assert_bar_surface_registry_forward() {
             missing=$((missing + 1))
             continue
         fi
-        local stripped ns_count used_instance_fallback=0
+        local stripped used_instance_fallback=0
         stripped="$(_qsd_strip_qml_comments "$path")"
-        ns_count=$(printf '%s\n' "$stripped" | grep -cF "WlrLayershell.namespace")
-        if [[ "$ns_count" -eq 0 ]]; then
-            # Fallback marker (D-20-02/D-20-04, see header above): a
-            # Toast-derived instance file declares its OWN effective
-            # namespace by overriding `layerNamespace:` with a literal,
-            # never by writing `WlrLayershell.namespace` itself — that
-            # binding lives once in toast/Toast.qml. Only reached when the
-            # direct marker count is exactly zero, so every pre-Phase-20
-            # row (direct count 1) never touches this branch.
-            ns_count=$(printf '%s\n' "$stripped" | grep -cE 'layerNamespace[[:space:]]*:')
-            used_instance_fallback=1
+        # A file may contain several PanelWindows. Keep each namespace with
+        # its own sibling zone declarations, including the two Cabinet states.
+        if [[ "$r_file" != osd/Osd.qml && "$r_file" != toast/Toast.qml ]]; then
+            stripped=$(awk -v token="\"$r_ns\"" '
+                /^[[:space:]]*WlrLayershell[.]namespace:/ && index($0, token) { hit++; line=NR; indent=match($0,/[^ ]/) }
+                { lines[NR]=$0 }
+                END {
+                    if (hit != 1) exit 1
+                    for (i=line; i>0 && (match(lines[i],/[^ ]/) == 0 || RSTART >= indent); --i)
+                        if (RSTART == indent) print lines[i]
+                    for (i=line+1; i<=NR && (match(lines[i],/[^ ]/) == 0 || RSTART >= indent); ++i)
+                        if (RSTART == indent) print lines[i]
+                }' <<<"$stripped") || { missing=$((missing + 1)); continue; }
+        else
+            if [[ "$r_file" == osd/Osd.qml ]]; then
+                used_instance_fallback=1
+                _qsd_matches "$stripped" 'layerNamespace[[:space:]]*:' || missing=$((missing + 1))
+            else
+                _qsd_matches "$stripped" 'WlrLayershell\.namespace[[:space:]]*:' || missing=$((missing + 1))
+            fi
+            _qsd_matches "$stripped" -F "$r_ns" || missing=$((missing + 1))
         fi
-        if [[ "$ns_count" -ne 1 ]]; then
-            missing=$((missing + 1))
-            continue
-        fi
-        _qsd_matches "$stripped" -F "$r_ns" || missing=$((missing + 1))
         if [[ "$r_reserve" == "noreserve" ]]; then
             local ez_ok=0
             _qsd_zone_is_noreserve "$stripped" && ez_ok=1
-            if [[ "$ez_ok" -eq 0 && "$used_instance_fallback" -eq 1 && "$r_file" != "toast/Toast.qml" ]]; then
+            if ! _qsd_matches "$stripped" 'exclusiveZone[[:space:]]*:' && _qsd_matches "$stripped" '^[[:space:]]*exclusionMode: ExclusionMode[.]Ignore$'; then
+                ez_ok=1
+            fi
+            if [[ "$ez_ok" -eq 0 && "$used_instance_fallback" -eq 1 ]] && ! _qsd_matches "$stripped" 'exclusiveZone[[:space:]]*:'; then
                 # Fallback (see header above): a Toast-derived INSTANCE row
                 # (identified by having needed the layerNamespace marker
                 # fallback just above — never a row that declares its own
@@ -2070,17 +2025,22 @@ _qsd_assert_bar_surface_registry_reverse() {
     local scan_root="$1" f base unregistered=0
     while IFS= read -r f; do
         _qsd_matches "$(_qsd_strip_qml_comments "$f")" -F "WlrLayershell.namespace" || continue
-        base="$(basename -- "$f")"
-        local known=0 row r_file r_rest
-        for row in "${QSD_BAR_SURFACE_ROWS[@]}"; do
-            r_file="${row%%|*}"
-            [[ "$(basename -- "$r_file")" == "$base" ]] && known=1
-        done
-        local kf
+        base=${f#"$scan_root/"}
+        local known=0 row kf
         for kf in "${QSD_KNOWN_NONBAR_FRAMES[@]}"; do
             [[ "$kf" == "$base" ]] && known=1
         done
-        [[ "$known" -eq 0 ]] && unregistered=$((unregistered + 1))
+        [[ "$known" -eq 1 ]] && continue
+        local binding r_file r_ns
+        while IFS= read -r binding; do
+            known=0
+            for row in "${QSD_BAR_SURFACE_ROWS[@]}"; do
+                IFS='|' read -r r_file r_ns _ <<<"$row"
+                [[ "$r_file" == "$base" ]] || continue
+                [[ "$binding" == *"\"$r_ns\""* || ( "$base" == toast/Toast.qml && "$binding" == *toastWindow.layerNamespace* ) ]] && known=1
+            done
+            [[ "$known" -eq 0 ]] && unregistered=$((unregistered + 1))
+        done < <(grep -E '^[[:space:]]*WlrLayershell\.namespace:' "$f")
     done < <(find -L "$scan_root" -type f -name '*.qml' 2>/dev/null)
     printf 'unregistered=%s' "$unregistered"
     [[ "$unregistered" -eq 0 ]]
@@ -2108,32 +2068,23 @@ _qsd_assert_bar_surface_registry_source() {
 _qsd_bar_family_layer_rows() {
     printf '%s' "$1" | jq -r '
         .[]? | .levels? // {} | to_entries[] | .key as $lvl | .value[]?
-        | select(.namespace | startswith("quickshell-bar"))
+        | select(.namespace | test("^(quickshell-bar|quickshell-taskbar-|atlas-(quest-|app-dock|dock-|spine-|home-taskbar|menubar|paper-bar|taskbar-|desktop-controls|program-cabinet|cabinet-desktop|inbox-dismiss))"))
         | [$lvl, .namespace, .pid] | @tsv
     ' 2>/dev/null
 }
 
-# Live half: for every bar-family-shaped layer surface, match it against
-# EXACTLY ONE registry row — the permanent row by an EXACT string
-# comparison (never startswith/prefix: quickshell-bar is a strict prefix
-# of quickshell-bar-hotzone, and a prefix test would double-count the
-# hot zone against the permanent bar's own strict cardinality), the
-# transient rows by an anchored pattern requiring at least one character
-# after the stored prefix. Asserts the matched row's expected level and
-# shell-PID ownership. The permanent frame's cardinality is asserted
-# strict (exactly one — the bar must always be mapped); transient frames
-# may legitimately number zero (a closed popout, a bar that is currently
-# visible so its hot zone does not exist).
+# Match exact names before prefixes, then verify layer and process ownership.
+# The output plan defines which permanent surfaces must currently be mapped.
 _qsd_assert_bar_surface_registry_live() {
     local json="$1" shell_pids="$2"
     local lvl ns pid permanent_count=0 off_level=0 wrong_pid=0 unmatched=0
-    local expected=1
-    if jq -e 'has("Virtual-1")' <<<"$json" >/dev/null; then
-        expected=$(jq '[keys[] | select(test("^Virtual-[1-4]$"))] | length' <<<"$json")
-        if ! jq -e 'all(to_entries[] | select(.key | test("^Virtual-[1-4]$"));
-            [.value.levels[][] | select(.namespace == "quickshell-bar")] | length == 1)' <<<"$json" >/dev/null; then
-            unmatched=$((unmatched + 1))
-        fi
+    local plan="${3:-}" expected
+    if [[ $# -lt 3 ]]; then
+        plan=$(jq '[to_entries[] | select(.value | type == "object") | {output:.key, panels:[["quickshell-bar","top"]]}]' <<<"$json")
+    fi
+    expected=$(jq '[.[].panels[][0] | select(. == "quickshell-bar")] | length' <<<"$plan")
+    if ! _qsd_plan_mapped "$plan" <<<"$json"; then
+        unmatched=$((unmatched + 1))
     fi
     while IFS=$'\t' read -r lvl ns pid; do
         [[ -z "$lvl" ]] && continue
@@ -2142,8 +2093,9 @@ _qsd_assert_bar_surface_registry_live() {
             IFS='|' read -r r_file r_ns r_match r_level r_reserve r_life <<<"$row"
             if [[ "$r_match" == "exact" ]]; then
                 if [[ "$ns" == "$r_ns" ]]; then
-                    matched=$((matched + 1))
+                    matched=1
                     expected_level="$r_level"
+                    break
                 fi
             else
                 case "$ns" in
@@ -2210,7 +2162,7 @@ _qsd_check_bar_surface_registry() {
 
     local shell_pids live_res live_rc
     shell_pids="$(_qsd_shell_pids | tr '\n' ' ')"
-    live_res=$(_qsd_assert_bar_surface_registry_live "$(_qsd_layers_json)" "$shell_pids"); live_rc=$?
+    live_res=$(_qsd_assert_bar_surface_registry_live "$(_qsd_layers_json)" "$shell_pids" "$(qs ipc call bar surfacePlan)"); live_rc=$?
 
     local overall_rc=0
     [[ "$src_rc" -eq 0 ]] || overall_rc=1
@@ -2797,7 +2749,21 @@ run_self_test() {
     rc=$?
     _qsd_st "poisoned-invalid-token-shortcuts.json -> reserved-array-manifest-coverage FAILS (${res}, an entry fails _qsd_valid_token and would silently fall out of the diff)" "$([[ "$rc" -ne 0 ]] && echo 0 || echo 1)"
 
-    # 18-17 (QBAR-12) — bar-reserved-zone-stability (6 fixtures). The
+    local visible hidden plan
+    visible='[{"name":"DP-1","reserved":[0,64,0,16]},{"name":"DP-2","reserved":[45,4,4,4]}]'
+    hidden='[{"name":"DP-2","reserved":[1,0,0,0]},{"name":"DP-1","reserved":[0,0,0,0]}]'
+    plan='[{"output":"DP-1","reservations":[0,64,0,16]},{"output":"DP-2","reservations":[44,4,4,4]}]'
+    _qsd_check_release "$visible" "$hidden" "$plan" >/dev/null
+    _qsd_st "Pixel Quest and Spine release each edge independently with reordered outputs" "$?"
+    ! _qsd_check_release "$visible" "$hidden" "${plan/0,64,0,16/16,64,0,0}" >/dev/null 2>&1
+    _qsd_st "Right depth on the wrong edge fails" "$?"
+    ! _qsd_check_release "$visible" "$hidden" "${plan/0,64,0,16/0,64,0,0}" >/dev/null 2>&1
+    _qsd_st "Missing secondary rail fails" "$?"
+    ! _qsd_check_release "$visible" "$hidden" '[]' >/dev/null 2>&1
+    _qsd_st "Missing bar plan fails" "$?"
+
+    # Static fixture coverage for the original single rail.
+ The
     # expected extent is parsed from compliant-bar-design.qml rather than
     # ever hardcoded here, so no host-specific pixel count appears in this
     # file at all — the pre/post pair's own delta must equal whatever that
@@ -2872,7 +2838,7 @@ run_self_test() {
     bsr_tmpdir=$(mktemp -d)
     cp -r -- "$FIXTURES_DIR/compliant-bar-qml-root/." "$bsr_tmpdir/"
     bsr_src_res=$(_qsd_assert_bar_surface_registry_source "$bsr_tmpdir")
-    _qsd_st "compliant-bar-qml-root/ alone -> bar-surface-registry source half PASSES (${bsr_src_res}, every row present, only the bar reserves, nothing unregistered)" "$([[ $? -eq 0 ]] && echo 0 || echo 1)"
+    _qsd_st "compliant-bar-qml-root/ alone -> bar-surface-registry source half PASSES (${bsr_src_res}, every row present, only designated frames reserve, nothing unregistered)" "$([[ $? -eq 0 ]] && echo 0 || echo 1)"
     rm -rf -- "$bsr_tmpdir"
 
     bsr_tmpdir=$(mktemp -d)
@@ -2893,6 +2859,16 @@ run_self_test() {
     bsr_src_res=$(_qsd_assert_bar_surface_registry_source "$bsr_tmpdir")
     _qsd_st "empty scan root -> bar-surface-registry source half FAILS rather than passing vacuously (${bsr_src_res}, every registered row's file is reported missing)" "$([[ $? -ne 0 ]] && echo 0 || echo 1)"
     rm -rf -- "$bsr_tmpdir"
+
+    bsr_tmpdir=$(mktemp -d)
+    cp -r -- "$FIXTURES_DIR/compliant-bar-qml-root/." "$bsr_tmpdir/"
+    sed -i 's/exclusiveZone: 0/exclusiveZone: 18/' "$bsr_tmpdir/bar/QuestEdgeRail.qml"
+    ! _qsd_assert_bar_surface_registry_source "$bsr_tmpdir" >/dev/null
+    _qsd_st "Quest scenery cannot borrow the rail’s reservation permission" "$?"
+    rm -rf -- "$bsr_tmpdir"
+    bsr_json=$(jq '.["DP-1"].levels["3"] += [{namespace:"quickshell-bar-hotzone",pid:2982672}]' "$FIXTURES_DIR/compliant-bar-layers.json")
+    _qsd_assert_bar_surface_registry_live "$bsr_json" 2982672 >/dev/null
+    _qsd_st "Exact hot zone wins over the section popout prefix" "$?"
 
     # check 4: permissions-enforce-readback (2 fixtures).
     local raw

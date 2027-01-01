@@ -24,9 +24,9 @@ Item {
     Rectangle {
         anchors.fill: parent
         visible: root.shape === "stepped"
-        color: root.focused ? root.ink : AppearanceStyle.questFace(Colours.surface, "#102023", 0.38)
+        color: root.focused ? root.ink : AppearanceStyle.questFace(BarRoles.surfaceColour, "#102023", 0.38)
         border.width: 1
-        border.color: root.focused ? Colours.primary : Colours.outline
+        border.color: root.focused ? BarRoles.accent : BarRoles.outlineColour
         Rectangle {
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right; margins: 1 }
             height: 3
@@ -136,7 +136,7 @@ Item {
         font.pixelSize: root.ai ? Design.barGlyphSize : Design.barBodySize
         font.weight: Design.weightBody
         color: root.focused && (root.shape === "bevel" || root.shape === "notch" || root.shape === "stepped")
-            ? (root.urgent ? Colours.onError : BarRoles.onShapeAccent)
+            ? (root.urgent ? BarRoles.onDanger : BarRoles.onShapeAccent)
             : (root.urgent || root.focused ? root.ink : BarRoles.capsuleFg)
     }
 }

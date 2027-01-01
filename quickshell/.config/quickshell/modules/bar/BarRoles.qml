@@ -1,6 +1,6 @@
 // BarRoles.qml — the bar-scoped colour role layer (Phase 18.1 Plan 01,
 // D-03/D-04/D-05). Every colour a bar capsule needs is exposed here as one
-// of seventeen named roles, each resolving through Colours.qml's live
+// of the named roles, each resolving through Colours.qml's live
 // Material You singleton — never a hex literal, never a second colour
 // pipeline. This is the ONLY colour source for modules/bar/: the
 // matugen-dynamic and static-preset pipelines both keep working by
@@ -29,6 +29,28 @@ import "../"
 
 Singleton {
     id: root
+
+    // Shared rail, desktop chrome and status roles.
+    readonly property color secondaryAccent: Colours.secondary
+    readonly property color onSecondaryAccent: Colours.onSecondary
+    readonly property color alternateAccent: Colours.tertiary
+    readonly property color onAlternateAccent: Colours.onTertiary
+    readonly property color ink: Colours.onSurface
+    readonly property color softOutline: Colours.outlineVariant
+    readonly property color raised: Colours.surfaceContainerHigh
+    readonly property color raisedHigh: Colours.surfaceContainerHighest
+    readonly property color accentContainer: Colours.primaryContainer
+    readonly property color onAccentContainer: Colours.onPrimaryContainer
+    readonly property color secondaryContainer: Colours.secondaryContainer
+    readonly property color onSecondaryContainer: Colours.onSecondaryContainer
+    readonly property color alternateContainer: Colours.tertiaryContainer
+    readonly property color onAlternateContainer: Colours.onTertiaryContainer
+    readonly property color dangerContainer: Colours.errorContainer
+    readonly property color onDangerContainer: Colours.onErrorContainer
+    readonly property color highlight: Colours.highlightWhite
+    readonly property color shadow: Colours.shadeBlack
+    readonly property color creatureShadow: Colours.creatureShadow
+    readonly property var batteryInk: Colours.batteryInk
 
     // ── Colour-typed sources for the alpha blends ────────────────────────
     // REQUIRED INDIRECTION — do not inline these back into the Qt.rgba

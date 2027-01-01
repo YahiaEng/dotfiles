@@ -24,7 +24,7 @@ PanelWindow {
     anchors { left: true; right: true; top: true }
     implicitHeight: 36
     exclusiveZone: implicitHeight
-    color: Qt.alpha(Colours.surfaceContainerHigh, AppearanceStyle.mode === "light" ? 0.49 : 0.6)
+    color: Qt.alpha(BarRoles.raised, AppearanceStyle.mode === "light" ? 0.49 : 0.6)
     WlrLayershell.namespace: "atlas-menubar"
     readonly property string activeId: ToplevelManager.activeToplevel?.appId || ""
     readonly property string activeName: activeId === "dev.noctalia.luciole" ? "Files" : activeId === "org.quickshell" ? "Atlas Shell" : activeId ? DesktopEntries.heuristicLookup(activeId)?.name || activeId : "Desktop"
@@ -56,22 +56,22 @@ PanelWindow {
         font.weight: Font.Medium
         background: Rectangle {
             radius: 6
-            color: button.down || button.hovered ? Qt.alpha(Colours.onSurface, 0.13) : "transparent"
+            color: button.down || button.hovered ? Qt.alpha(BarRoles.ink, 0.13) : "transparent"
             border.width: button.visualFocus ? 1 : 0
-            border.color: Colours.primary
+            border.color: BarRoles.accent
         }
         contentItem: Text {
             text: button.text
             font: button.font
-            color: Colours.onSurface
+            color: BarRoles.ink
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
         height: bar.implicitHeight
         font.pixelSize: 15
-        palette.buttonText: Colours.onSurface
-        palette.windowText: Colours.onSurface
+        palette.buttonText: BarRoles.ink
+        palette.windowText: BarRoles.ink
     }
     Row {
         anchors.left: parent.left
@@ -228,8 +228,8 @@ PanelWindow {
             height: bar.implicitHeight
             background: Rectangle {
                 radius: 5
-                color: parent.checked ? Colours.primaryContainer : parent.hovered ? Colours.surfaceContainerHighest : "transparent"
-                border.color: Colours.primary
+                color: parent.checked ? BarRoles.accentContainer : parent.hovered ? BarRoles.raisedHigh : "transparent"
+                border.color: BarRoles.accent
                 border.width: parent.visualFocus ? 1 : 0
             }
         }
@@ -274,11 +274,11 @@ PanelWindow {
                     Rectangle {
                         required property int index
                         width: 17; height: 6; radius: 3
-                        color: Colours.onSurface
+                        color: BarRoles.ink
                         Rectangle {
                             x: parent.index ? 12 : 1; y: 1
                             width: 4; height: 4; radius: 2
-                            color: Colours.surface
+                            color: BarRoles.surfaceColour
                         }
                     }
                 }

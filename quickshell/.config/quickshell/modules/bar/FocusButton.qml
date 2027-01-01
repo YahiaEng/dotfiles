@@ -10,12 +10,12 @@ AtlasButton {
     width: compact ? 36 : Math.max(48, label.implicitWidth + 12)
     height: 30
     Accessible.name: (FocusSession.paused ? "Focus paused · " : "Focus · ") + FocusSession.display
-    background: Rectangle { radius: AppearanceStyle.controlRadius(8); color: Colours.secondaryContainer }
+    background: Rectangle { radius: AppearanceStyle.controlRadius(8); color: BarRoles.secondaryContainer }
     contentItem: ShellText {
         id: label
         anchors.centerIn: parent
         text: FocusSession.display
-        color: Colours.onSecondaryContainer
+        color: BarRoles.onSecondaryContainer
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         font.pixelSize: button.compact ? 10 : 13

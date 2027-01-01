@@ -18,7 +18,7 @@ Shape {
     preferredRendererType: Shape.CurveRenderer
     ShapePath {
         strokeWidth: -1
-        fillColor: Colours.surface
+        fillColor: BarRoles.surfaceColour
         PathSvg {
             path: {
                 const depth = join.vertical ? join.width : join.height;

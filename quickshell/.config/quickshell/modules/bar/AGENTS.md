@@ -12,6 +12,8 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Local Contracts
 
+- Route palette references under `bar/` through `BarRoles.qml`. Keep color values typed and preserve the shared battery contrast calculation.
+
 - Use the rendered band edges in `Bar.menuPosition` and the shared `rail.js` placement calculation. Account for the exclusive zone once. Keep Folio flush and give the floating bands 8 px of clearance including their inset.
 - Reuse the animated drawer for every adaptive bar. Keep Folio’s ruled pages, Mosaic’s compact cards, Console’s segmented meters and Cove’s rounded workspace list. Leave the frame join to Spine.
 - Keep workspace selection independent of button size. Move the thin mark along the inward edge and preserve the remote monitor indicator even on compact Mosaic tiles.

@@ -65,7 +65,7 @@ AbstractButton {
             y: art.foot - 1
             width: creature.flying ? 14 : 24
             height: 2
-            color: Colours.creatureShadow
+            color: BarRoles.creatureShadow
         }
 
         Repeater {

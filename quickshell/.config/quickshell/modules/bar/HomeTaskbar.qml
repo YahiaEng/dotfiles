@@ -52,7 +52,7 @@ PanelWindow {
     WlrLayershell.layer: WlrLayer.Top
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
-    HomeBevel { anchors.fill: parent; face: Colours.surfaceVariant }
+    HomeBevel { anchors.fill: parent; face: BarRoles.surfaceVariantColour }
     MouseArea {
         anchors.fill: parent
         enabled: bar.dismissOnBar
@@ -100,7 +100,7 @@ PanelWindow {
                 id: label
                 visible: control.showText || !control.glyph
                 text: control.text
-                color: Colours.onSurface
+                color: BarRoles.ink
                 fontRole: control.fontRole
                 font.pixelSize: 15
                 Layout.fillWidth: true
@@ -238,8 +238,8 @@ PanelWindow {
                     horizontalPadding: 6
                     hoverEnabled: true
                     background: HomeBevel {
-                        face: destination.modelData.selected || destination.down ? Colours.primaryContainer
-                            : destination.hovered ? Colours.surfaceContainerHighest : Colours.surfaceContainerHigh
+                        face: destination.modelData.selected || destination.down ? BarRoles.accentContainer
+                            : destination.hovered ? BarRoles.raisedHigh : BarRoles.raised
                         inset: destination.modelData.selected || destination.down
                         focused: destination.visualFocus
                     }
@@ -254,7 +254,7 @@ PanelWindow {
                     contentItem: ShellText {
                         id: caption
                         text: destination.text
-                        color: destination.modelData.selected ? Colours.onPrimaryContainer : Colours.onSurface
+                        color: destination.modelData.selected ? BarRoles.onAccentContainer : BarRoles.ink
                         font.pixelSize: 15
                         elide: Text.ElideRight
                         horizontalAlignment: Text.AlignHCenter

@@ -147,12 +147,12 @@ PanelWindow {
         implicitHeight: hintLabel.implicitHeight + 10
         Rectangle {
             anchors.fill: parent; radius: 7
-            color: Colours.surfaceContainerHigh
-            border.color: Qt.alpha(Colours.onSurface, 0.2)
+            color: BarRoles.raised
+            border.color: Qt.alpha(BarRoles.ink, 0.2)
             ShellText {
                 id: hintLabel; anchors.centerIn: parent
                 text: dock.hintTarget?.Accessible.name ?? ""
-                font.pixelSize: 13; color: Colours.onSurface
+                font.pixelSize: 13; color: BarRoles.ink
             }
         }
     }
@@ -201,11 +201,11 @@ PanelWindow {
         anchors.fill: parent
         radius: AppearanceStyle.pixel ? 0 : dock.taskbar ? 0 : dock.glass ? 29 : 24
         PixelFrame { anchors.fill: parent; visible: AppearanceStyle.pixel }
-        color: Qt.alpha(Colours.surface, dock.glass ? (dock.taskbar ? 0.66 : 0.36) : dock.taskbar ? 0.97 : 0.90)
-        border.color: Qt.alpha(Colours.onSurface, 0.32)
+        color: Qt.alpha(BarRoles.surfaceColour, dock.glass ? (dock.taskbar ? 0.66 : 0.36) : dock.taskbar ? 0.97 : 0.90)
+        border.color: Qt.alpha(BarRoles.ink, 0.32)
         border.width: dock.taskbar || dock.glass ? 0 : 1
         GlassRim { anchors.fill: parent; visible: dock.glass && !dock.taskbar; cornerRadius: parent.radius }
-        Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Qt.alpha(Colours.onSurface, 0.22); visible: dock.taskbar }
+        Rectangle { anchors.top: parent.top; width: parent.width; height: 1; color: Qt.alpha(BarRoles.ink, 0.22); visible: dock.taskbar }
     }
     MouseArea {
         anchors.fill: parent
@@ -227,9 +227,9 @@ PanelWindow {
         onClicked: dock.overviewRequested()
         contentItem: ShellText {
             horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-            text: "filter_none"; font.family: Design.symbolFontFamily; font.pixelSize: 21; color: Colours.onSurface
+            text: "filter_none"; font.family: Design.symbolFontFamily; font.pixelSize: 21; color: BarRoles.ink
         }
-        background: Rectangle { radius: 8; color: workspaceButton.hovered ? Colours.surfaceContainerHighest : "transparent" }
+        background: Rectangle { radius: 8; color: workspaceButton.hovered ? BarRoles.raisedHigh : "transparent" }
     }
     AtlasButton {
         id: launcher
@@ -240,13 +240,13 @@ PanelWindow {
         Accessible.name: "Start"
         onClicked: dock.launcherRequested()
         onHoveredChanged: dock.updateHint(this)
-        background: Rectangle { radius: 12; color: launcher.hovered && dock.taskbar ? Colours.primaryContainer : "transparent" }
+        background: Rectangle { radius: 12; color: launcher.hovered && dock.taskbar ? BarRoles.accentContainer : "transparent" }
         contentItem: Item {
             Grid {
                 anchors.centerIn: parent; columns: 2; spacing: 2
                 Repeater {
                     model: 4
-                    Rectangle { width: 10; height: width; radius: 1; color: Colours.primary }
+                    Rectangle { width: 10; height: width; radius: 1; color: BarRoles.accent }
                 }
             }
         }
@@ -262,15 +262,15 @@ PanelWindow {
         height: 38
         background: Rectangle {
             radius: 8
-            color: aiButton.checked ? Colours.primaryContainer : aiButton.hovered ? Colours.surfaceContainerHighest : "transparent"
-            border.color: Colours.primary
+            color: aiButton.checked ? BarRoles.accentContainer : aiButton.hovered ? BarRoles.raisedHigh : "transparent"
+            border.color: BarRoles.accent
             border.width: aiButton.visualFocus ? 1 : 0
         }
     }
     Rectangle {
         visible: !dock.taskbar && !dock.collapsed
         x: status.x - 7; anchors.verticalCenter: parent.verticalCenter
-        width: 1; height: 45; color: Qt.alpha(Colours.onSurface, 0.22)
+        width: 1; height: 45; color: Qt.alpha(BarRoles.ink, 0.22)
     }
     ListView {
         id: appList
@@ -299,7 +299,7 @@ PanelWindow {
             Rectangle {
                 visible: !dock.taskbar && app.index > 0 && app.index === DockApps.pins.length + 1
                 anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter
-                width: 1; height: 26; color: Qt.alpha(Colours.onSurface, 0.24)
+                width: 1; height: 26; color: Qt.alpha(BarRoles.ink, 0.24)
             }
             Accessible.name: modelData.name
             function launch() {
@@ -345,7 +345,7 @@ PanelWindow {
             readonly property bool focused: modelData.windows.some(w => w.activated)
             background: Rectangle {
                 anchors.margins: 3; radius: 8
-                color: dock.taskbar && (app.hovered || app.focused) ? Colours.surfaceContainerHighest : "transparent"
+                color: dock.taskbar && (app.hovered || app.focused) ? BarRoles.raisedHigh : "transparent"
             }
             contentItem: Item {
                 Rectangle {
@@ -356,10 +356,10 @@ PanelWindow {
                     width: appIcon.width * 1.09
                     height: width
                     radius: width * 0.27
-                    border.color: Qt.alpha(Colours.highlightWhite, 0.62)
+                    border.color: Qt.alpha(BarRoles.highlight, 0.62)
                     gradient: Gradient {
-                        GradientStop { position: 0; color: Qt.alpha(Colours.highlightWhite, 0.90) }
-                        GradientStop { position: 1; color: Qt.alpha(Colours.highlightWhite, 0.57) }
+                        GradientStop { position: 0; color: Qt.alpha(BarRoles.highlight, 0.90) }
+                        GradientStop { position: 1; color: Qt.alpha(BarRoles.highlight, 0.57) }
                     }
                 }
                 Image {
@@ -390,26 +390,26 @@ PanelWindow {
                     transformOrigin: Item.Bottom
                     scale: app.zoom
                     visible: appIcon.status !== Image.Ready
-                    text: app.modelData.name.slice(0, 1).toUpperCase(); color: Colours.primary
+                    text: app.modelData.name.slice(0, 1).toUpperCase(); color: BarRoles.accent
                     font.weight: Font.Bold; font.pixelSize: 21
                 }
                 Rectangle {
                     visible: !!app.modelData.minimizedBar
                     anchors { right: appIcon.right; bottom: appIcon.bottom }
                     width: 19; height: 19; radius: 9.5
-                    color: Colours.primary
-                    border.color: Colours.surface
+                    color: BarRoles.accent
+                    border.color: BarRoles.surfaceColour
                     ShellText {
                         anchors.centerIn: parent
                         symbol: "open_in_new"
                         font.pixelSize: 13
-                        color: Colours.onPrimary
+                        color: BarRoles.onAccent
                     }
                 }
                 Rectangle {
                     anchors.bottom: parent.bottom; anchors.horizontalCenter: parent.horizontalCenter
                     width: dock.taskbar ? app.focused ? 17 : 7 : 4; height: dock.taskbar ? 3 : 4
-                    radius: 2; color: !dock.taskbar ? Colours.onSurface : app.focused ? Colours.primary : Colours.onSurfaceVariant
+                    radius: 2; color: !dock.taskbar ? BarRoles.ink : app.focused ? BarRoles.accent : BarRoles.capsuleFg
                     visible: app.modelData.windows.length > 0
                 }
             }
@@ -474,10 +474,10 @@ PanelWindow {
                 contentItem: TaskbarTrayGlyph { id: trayGlyph; entry: trayButton.modelData; bluetoothEnabled: dock.bluetoothEnabled }
                 background: Rectangle {
                     radius: 7
-                    color: trayButton.down ? Colours.primaryContainer : trayButton.hovered ? Colours.surfaceContainerHighest
-                        : trayGlyph.bluetooth ? "transparent" : Colours.surfaceContainerHigh
+                    color: trayButton.down ? BarRoles.accentContainer : trayButton.hovered ? BarRoles.raisedHigh
+                        : trayGlyph.bluetooth ? "transparent" : BarRoles.raised
                     border.width: trayButton.visualFocus ? 2 : 0
-                    border.color: Colours.primary
+                    border.color: BarRoles.accent
                 }
                 Accessible.name: trayGlyph.bluetooth ? "Bluetooth" : modelData.title
                 onHoveredChanged: dock.updateHint(this)
@@ -517,8 +517,8 @@ PanelWindow {
                     implicitWidth: 216
                     implicitHeight: 36
                     radius: 8
-                    color: Colours.surfaceContainerHigh
-                    border.color: Colours.outline
+                    color: BarRoles.raised
+                    border.color: BarRoles.outlineColour
                 }
                 Instantiator {
                     model: status.trayItems.slice(status.trayLimit)
@@ -539,14 +539,14 @@ PanelWindow {
                                 anchors.verticalCenter: parent.verticalCenter
                                 width: Math.max(0, parent.width - 26)
                                 text: trayEntry.text
-                                color: Colours.onSurface
+                                color: BarRoles.ink
                                 elide: Text.ElideRight
                             }
                         }
                         background: Rectangle {
                             implicitHeight: 32
                             radius: 6
-                            color: trayEntry.highlighted ? Colours.surfaceContainerHighest : "transparent"
+                            color: trayEntry.highlighted ? BarRoles.raisedHigh : "transparent"
                         }
                         onTriggered: {
                             if (!modelData.onlyMenu)
@@ -588,7 +588,7 @@ PanelWindow {
                     case "trash": Quickshell.execDetached(["luciole", "trash:///"]); break;
                     }
                 }
-                background: Rectangle { color: "transparent"; radius: 14; border.width: utility.visualFocus ? 2 : 0; border.color: Colours.primary }
+                background: Rectangle { color: "transparent"; radius: 14; border.width: utility.visualFocus ? 2 : 0; border.color: BarRoles.accent }
                 contentItem: Item {
                     DockImage {
                         artwork: utility.modelData[0]
@@ -598,14 +598,14 @@ PanelWindow {
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.height * 0.07
                             text: Qt.formatDate(clock.date, "ddd").toUpperCase()
-                            color: Colours.highlightWhite; font.bold: true; font.pixelSize: parent.width * 0.17
+                            color: BarRoles.highlight; font.bold: true; font.pixelSize: parent.width * 0.17
                         }
                         ShellText {
                             visible: parent.artwork === "calendar"
                             anchors.horizontalCenter: parent.horizontalCenter
                             y: parent.height * 0.30
                             text: Qt.formatDate(clock.date, "d")
-                            color: Colours.shadeBlack; font.weight: Font.Medium; font.pixelSize: parent.width * 0.52
+                            color: BarRoles.shadow; font.weight: Font.Medium; font.pixelSize: parent.width * 0.52
                         }
                     }
                 }
@@ -619,8 +619,8 @@ PanelWindow {
             Accessible.name: dock.taskbar ? "Quick Settings" : "Settings"
             onClicked: dock.taskbar ? dock.audioRequested(dock.width - status.x - control.x - control.width) : dock.settingsRequested()
             onHoveredChanged: dock.updateHint(this)
-            contentItem: ShellText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; symbol: dock.taskbar ? "volume_up" : "tune"; font.pixelSize: 23; color: Colours.onSurface }
-            background: Rectangle { radius: 10; color: control.hovered || !dock.taskbar ? Colours.surfaceContainerHigh : "transparent" }
+            contentItem: ShellText { horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter; symbol: dock.taskbar ? "volume_up" : "tune"; font.pixelSize: 23; color: BarRoles.ink }
+            background: Rectangle { radius: 10; color: control.hovered || !dock.taskbar ? BarRoles.raised : "transparent" }
         }
         AtlasButton {
             id: bell
@@ -636,9 +636,9 @@ PanelWindow {
             }
             contentItem: ShellText {
                 horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                text: "notifications"; font.family: Design.symbolFontFamily; font.pixelSize: 22; color: Colours.onSurface
+                text: "notifications"; font.family: Design.symbolFontFamily; font.pixelSize: 22; color: BarRoles.ink
             }
-            background: Rectangle { radius: 9; color: bell.hovered ? Colours.surfaceContainerHigh : "transparent" }
+            background: Rectangle { radius: 9; color: bell.hovered ? BarRoles.raised : "transparent" }
         }
         AtlasButton {
             id: powerButton
@@ -657,9 +657,9 @@ PanelWindow {
                 verticalAlignment: Text.AlignVCenter
                 symbol: "power_settings_new"
                 font.pixelSize: 21
-                color: Colours.onSurface
+                color: BarRoles.ink
             }
-            background: Rectangle { radius: 9; color: powerButton.hovered ? Colours.surfaceContainerHigh : "transparent" }
+            background: Rectangle { radius: 9; color: powerButton.hovered ? BarRoles.raised : "transparent" }
         }
         AtlasButton {
             id: dateButton
@@ -677,10 +677,10 @@ PanelWindow {
                 }
             }
             contentItem: Column {
-                ShellText { width: parent.width; horizontalAlignment: Text.AlignRight; text: Qt.formatTime(clock.date, "HH:mm"); font.pixelSize: 14; font.weight: Font.DemiBold; color: Colours.onSurface }
-                ShellText { id: dateLabel; width: parent.width; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; text: Qt.formatDate(clock.date, "ddd, d MMM"); font.pixelSize: 11; color: Colours.onSurfaceVariant }
+                ShellText { width: parent.width; horizontalAlignment: Text.AlignRight; text: Qt.formatTime(clock.date, "HH:mm"); font.pixelSize: 14; font.weight: Font.DemiBold; color: BarRoles.ink }
+                ShellText { id: dateLabel; width: parent.width; elide: Text.ElideRight; horizontalAlignment: Text.AlignRight; text: Qt.formatDate(clock.date, "ddd, d MMM"); font.pixelSize: 11; color: BarRoles.capsuleFg }
             }
-            background: Rectangle { radius: 7; color: dateButton.hovered ? Colours.surfaceContainerHigh : "transparent" }
+            background: Rectangle { radius: 7; color: dateButton.hovered ? BarRoles.raised : "transparent" }
         }
     }
 }

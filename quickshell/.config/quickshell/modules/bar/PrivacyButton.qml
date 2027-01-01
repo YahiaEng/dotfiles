@@ -10,13 +10,13 @@ AtlasButton {
     height: 30
     Accessible.name: "Active capture"
     onClicked: details.open()
-    background: Rectangle { color: Colours.tertiaryContainer; radius: AppearanceStyle.controlRadius(width / 2) }
+    background: Rectangle { color: BarRoles.alternateContainer; radius: AppearanceStyle.controlRadius(width / 2) }
     contentItem: ShellText {
         text: Privacy.captures.some(row => row.kind === "Screen share") ? "screen_share" :
             Privacy.captures.some(row => row.kind !== "Microphone") ? "videocam" : "mic"
         font.family: Design.symbolFontFamily
         font.pixelSize: 17
-        color: Colours.onTertiaryContainer
+        color: BarRoles.onAlternateContainer
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
@@ -28,8 +28,8 @@ AtlasButton {
         palette: AtlasPalette {}
         background: Rectangle {
             radius: AppearanceStyle.controlRadius(8)
-            color: Colours.surfaceContainerHigh
-            border.color: Colours.outlineVariant
+            color: BarRoles.raised
+            border.color: BarRoles.softOutline
         }
         Instantiator {
             model: Privacy.captures
@@ -40,7 +40,7 @@ AtlasButton {
                     text: entry.text
                     textFormat: Text.PlainText
                     wrapMode: Text.Wrap
-                    color: Colours.onSurface
+                    color: BarRoles.ink
                     font.pixelSize: 13
                 }
                 text: modelData.kind + " · " + (modelData.app || "Unknown application") +

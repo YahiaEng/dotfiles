@@ -1108,6 +1108,7 @@ ShellRoot {
 
     property var controlScreen: null
     Variants {
+        id: macMenuBars
         model: BarStyle.mac ? root.barScreens : []
         MacMenuBar {
             required property var modelData
@@ -1288,6 +1289,7 @@ ShellRoot {
         }
     }
     Variants {
+        id: paperBars
         model: AppearanceStyle.paper ? root.barScreens : []
         PaperBar {
             required property var modelData
@@ -2634,7 +2636,25 @@ ShellRoot {
             if (BarStyle.bottomBar && !AppearanceStyle.homeComputer && !fullscreen
                 && (barVisibilityState !== "hidden-hard" || fullscreenBlocking))
                 panels.push(["atlas-app-dock", "bottom"]);
-            return { output: screen.name, x: screen.x, y: screen.y,
+            // Hyprland adds the anchored margin once for a positive exclusive zone.
+            const edges = ["left", "top", "right", "bottom"];
+            const reservations = [0, 0, 0, 0];
+            for (const [name, edge] of panels) {
+                const group = { "quickshell-bar": monitorBars, "atlas-paper-bar": paperBars,
+                    "atlas-home-taskbar": homeTaskbars, "atlas-menubar": macMenuBars,
+                    "atlas-app-dock": desktopDocks }[name];
+                const surface = group ? group.instances.find(item => item.screen === screen) : questRailFor(screen);
+                if (!surface) return { output: screen.name, x: screen.x, y: screen.y,
+                    width: screen.width, height: screen.height, panels, reservations: null };
+                const axis = edges.indexOf(edge);
+                if (name === "quickshell-bar" && surface.spine)
+                    reservations.fill(surface.frameInset);
+                const depth = name === "quickshell-bar" ? surface.reservedZoneExtent
+                    : name === "atlas-quest-edge-rail" ? surface.metrics.reserved
+                    : name === "atlas-app-dock" ? surface.exclusiveZone : surface.implicitHeight;
+                reservations[axis] = depth > 0 ? depth + surface.margins[edge] : 0;
+            }
+            return { output: screen.name, x: screen.x, y: screen.y, reservations,
                 width: screen.width, height: screen.height, panels };
         });
     }

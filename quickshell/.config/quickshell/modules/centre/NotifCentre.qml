@@ -240,6 +240,7 @@ PanelWindow {
         : paperButton ? AppearanceStyle.paperPanelLeft(paperButton, implicitWidth, screen?.width ?? implicitWidth, true) : 0
     margins.bottom: railMenu || spineJoined ? 0 : AppearanceStyle.homeComputer ? HomeComputer.popoutGap
         : (recent ? 8 : WindowInset.gapBottom) + (BarStyle.bottomBar ? BarStyle.bottomGap : 0)
+    exclusiveZone: 0
     exclusionMode: AppearanceStyle.pixel ? ExclusionMode.Ignore : ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell-notif-centre"

@@ -10,3 +10,8 @@ PanelWindow {
     WlrLayershell.namespace: "quickshell-notif-centre"
     exclusiveZone: 0
 }
+
+PanelWindow {
+    WlrLayershell.namespace: "atlas-inbox-dismiss"
+    exclusiveZone: 0
+}

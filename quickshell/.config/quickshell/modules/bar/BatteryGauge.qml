@@ -4,8 +4,8 @@ import "../"
 
 Item {
     id: gauge
-    property color paper: Colours.surface
-    readonly property color ink: Colours.batteryInk(paper, BarBattery.percent, BarBattery.charging, BarBattery.plugged)
+    property color paper: BarRoles.surfaceColour
+    readonly property color ink: BarRoles.batteryInk(paper, BarBattery.percent, BarBattery.charging, BarBattery.plugged)
     implicitWidth: 24
     implicitHeight: implicitWidth * 18 / 26
     Accessible.role: Accessible.ProgressBar

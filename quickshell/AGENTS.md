@@ -12,6 +12,8 @@ Own the Atlas Shell surfaces and shared session-facing UI.
 
 ## Local Contracts
 
+- `qs ipc call bar surfacePlan` reports per-output geometry, panel names and edges for the watchdog. Its `reservations` array gives expected logical pixels in left, top, right, bottom order, including anchored margins. Return null for that field while a planned surface is unavailable.
+
 - Route menu and panel requests to the invoking output, including on Weaselway. Use keyboard focus for shortcuts and retain the chosen output while the surface is open.
 - Use original vector artwork in `.config/quickshell/assets/macos/` for the macOS desktop. Keep its theme picker previews in sync with the live Dock, Spotlight and Control Center. The macOS system cues use original synthesis.
 - In the macOS desktop, route shortcuts and page links back to the existing minimized window. Leave the Dock and menu bar reachable while Atlas windows are open.

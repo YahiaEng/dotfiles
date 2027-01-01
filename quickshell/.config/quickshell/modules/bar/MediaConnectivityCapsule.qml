@@ -1416,7 +1416,7 @@ BarCapsule {
             glyphFontFamily: styledWifi ? Design.symbolFontFamily : root.drawerGlyphFontFamily
             glyphColour: {
                 if (!styledWifi)
-                    return AppearanceStyle.pixel ? Colours.outline
+                    return AppearanceStyle.pixel ? BarRoles.outlineColour
                         : errored ? BarRoles.danger : root.contentColour;
                 const net = root.wifiCurrentNetwork ?? WindowsConnectivity.wifi;
                 const strength = net?.signalStrength;
@@ -1475,7 +1475,7 @@ BarCapsule {
             glyph: "\u{f0200}"
             questSymbol: "lan"
             glyphColour: AppearanceStyle.pixel && !root.ethernetConnected
-                ? Colours.outline : root.contentColour
+                ? BarRoles.outlineColour : root.contentColour
             glyphFontFamily: root.drawerGlyphFontFamily
             showValue: false
         }
