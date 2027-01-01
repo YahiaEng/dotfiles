@@ -16,6 +16,7 @@ Own shared launch, session, utility, and diagnosis commands.
 - Preserve literal argv, title, working directory, app ID, and hold semantics for terminal callers. Retain standalone operation for recovery paths that run while Quickshell is unavailable.
 - In Weaselway sessions rooted at `/`, open interactive terminals in `$HOME` unless the caller supplies a directory or command.
 - Keep explicit menu and Settings routes on the shell IPC path where the command already uses it.
+- `atlas-wallpaper-thumb --catalog` keeps wallpaper folders contiguous across locales. Preserve the exact relative paths for lookup and application.
 - `atlas-wallpaper-thumb --details PATH` returns the oriented dimensions or video label and up to four color swatches as JSON. Sample the 640-pixel poster on demand, leaving gallery startup and wallpaper selection independent of this work.
 - `atlas-wallpaper-thumb --batch PATH ...` flushes one file URI per input in order. A failed image emits `-` on stdout and a diagnostic on stderr so later responses stay aligned.
 - The WSL llvmpipe path in `quickshell-launch.sh` defaults to two renderer workers. Respect an explicit `LP_NUM_THREADS` and keep the saved environment list paired with Quickshell’s `AppLaunch.qml`.

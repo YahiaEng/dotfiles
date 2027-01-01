@@ -46,7 +46,7 @@ Rectangle {
                 color: Colours.onSurface
                 placeholderTextColor: Qt.alpha(color, .7)
                 background: Rectangle { radius: 6; color: Colours.surfaceContainerHighest }
-                placeholderText: "Find wallpapers or collections…"
+                placeholderText: "Find wallpapers or themes…"
                 Keys.onEscapePressed: search.picker.closeSearch()
                 Keys.onDownPressed: list.incrementCurrentIndex()
                 Keys.onUpPressed: list.decrementCurrentIndex()
@@ -56,25 +56,12 @@ Rectangle {
         }
         Row {
             spacing: 8
-            Basic.ComboBox {
+            FilmThemeFilter {
                 id: categories
                 width: body.width - reset.width - 8
                 height: reset.height
-                palette: AtlasPalette {}
-                background: Rectangle { radius: 6; color: Colours.surfaceContainerHigh }
-                contentItem: Text {
-                    leftPadding: 8
-                    rightPadding: 24
-                    text: categories.displayText
-                    color: Colours.onSurface
-                    font.pixelSize: 15
-                    verticalAlignment: Text.AlignVCenter
-                    elide: Text.ElideRight
-                }
+                compact: true
                 model: search.picker.themeOptions
-                textRole: "name"
-                valueRole: "value"
-                focusPolicy: Qt.NoFocus
                 onActivated: field.forceActiveFocus()
             }
             PressButton {

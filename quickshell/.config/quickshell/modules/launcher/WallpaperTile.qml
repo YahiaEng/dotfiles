@@ -31,12 +31,13 @@ Item {
         WallpaperLibrary.requestPoster(tile);
     }
     onPriorityChanged: if (priority && waiting) Qt.callLater(loadPoster)
-    onLargePosterChanged: Qt.callLater(loadPoster)
-    onEntryChanged: {
+    // A recycled frame's entry can change before its derived key. Read the
+    // cache only once the new key itself has been published.
+    onCacheKeyChanged: {
         failed = false;
         waiting = false;
-        poster = entry ? WallpaperLibrary.thumbnails[cacheKey] || "" : "";
-        if (!poster.toString()) Qt.callLater(loadPoster);
+        poster = WallpaperLibrary.thumbnails[cacheKey] || (largePoster ? WallpaperLibrary.thumbnails[entry] : "") || "";
+        if (cacheKey && !WallpaperLibrary.thumbnails[cacheKey]) Qt.callLater(loadPoster);
     }
     Component.onCompleted: loadPoster()
 
@@ -54,7 +55,6 @@ Item {
     Image {
         anchors.fill: parent
         source: tile.failed ? "" : tile.poster
-        retainWhileLoading: tile.largePoster
         asynchronous: true
         fillMode: Image.PreserveAspectCrop
         onStatusChanged: if (status === Image.Error) tile.failed = true

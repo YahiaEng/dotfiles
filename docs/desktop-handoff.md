@@ -2,6 +2,12 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 1, 2027 Weaselway placement and wallpaper browsing
+
+- [Display layout](../wsl/display-layout.py) and [Hyprland output rules](../hypr/.config/hypr/config/monitors.lua) now attach an eligible second rectangle to its neighbor’s live edge during mode changes. The connected pair already had correct final coordinates. Reloaded Hyprland 0.57.2 under Arch WSL2 without stopping either viewer. Virtual-2 stayed at 1920×1080, (1, 0), and Virtual-1 at 1920×1200, (0, 1080), both scale 1. Live layout, bar spans and configuration checks passed. [Simulated layouts](../verify/wsl-layout-test.py) and viewer retry tests passed. A physical reconnect and recurrence of the intermittent warning remain unverified.
+- [Super+W](../quickshell/.config/quickshell/modules/launcher/WallpaperMode.qml) shares a folder filter between the top controls and search. [Catalog ordering](../hypr/.config/hypr/scripts/atlas-wallpaper-thumb) keeps each folder together under C.UTF-8 and en_US.UTF-8. [WallpaperTile](../quickshell/.config/quickshell/modules/launcher/WallpaperTile.qml) now reads the cached image when the frame’s poster key changes. In isolated Sway, repeated arrow presses and reversals produced stale poster URLs before the change and none afterward. Checked all 98 paths across 25 folders, warm and empty caches, grid, favorites, search, comparison and a mock Apply. A 390×844 window fit the controls. On a 900×1440 secondary output the 1440×900 primary capture stayed identical.
+- On Virtual-1 the normal shortcut opened on Alien Planet, Next selected Shaded Landscape and Previous returned to Alien Planet. Escape left saved appearance and preferences byte-identical. Quickshell self-tests, color and motion checks passed.
+
 ## January 1, 2027 Kando pie menu
 
 - Installed the checksum-verified [Kando 3.0.1 Linux bundle](https://github.com/kando-menu/kando/releases/tag/v3.0.1) for the current user. [Shared setup](../kando/install.sh) and the [Atlas adapter](../kando/.local/bin/atlas-kando) provision the service, editable menu and three approved themes. Tap **left Alt** in Hyprland. Press **Ctrl+,** in the menu and choose the palette icon for **Menu Themes**. Meridian is the default. Raft and Relay are also available.

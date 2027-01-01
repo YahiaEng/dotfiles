@@ -16,8 +16,8 @@ FocusScope {
     readonly property string activePath: WallpaperLibrary.activePath
     readonly property var entries: WallpaperLibrary.entries
     readonly property var library: favoritesOnly ? entries.filter(e => favorites.includes(e)) : entries
-    readonly property var themeOptions: [{name: "All collections", value: ""}].concat(
-        Array.from(new Set(entries.map(collection))).sort().map(key => ({name: key, value: key})))
+    readonly property var themeOptions: [{name: "All themes", value: ""}].concat(
+        Array.from(new Set(entries.map(folder))).sort().map(key => ({name: folderName(key), value: key})))
     readonly property var hueNames: ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Pink", "Neutral"]
     property var hues: ({})
     property bool scanning: false
@@ -57,10 +57,22 @@ FocusScope {
         const name = entry.split("/").pop().replace(/\.[^.]+$/, "");
         return pretty(name.replace(/^\d+[-_ ]+/, "")) || name;
     }
-    function collection(entry) { return entry.includes("/") ? pretty(entry.split("/")[0]) : "Unsorted"; }
+    // Use the original directory key for filtering, even when display names coincide.
+    function folder(entry) { return entry.includes("/") ? entry.split("/")[0] : "."; }
+    function folderName(name) {
+        if (name === ".") return "Unsorted";
+        return pretty(name).replace(/^Rosepine\b/, "Rosé Pine").replace(/^Tokyonight\b/, "Tokyo Night");
+    }
+    function collection(entry) { return folderName(folder(entry)); }
+    function pickTheme(value) {
+        const path = selection;
+        themeFilter = value;
+        align(path);
+        keys.forceActiveFocus();
+    }
     function results(text, category, color) {
         const term = text.trim().toLowerCase();
-        return library.filter(e => (!category || collection(e) === category)
+        return library.filter(e => (!category || folder(e) === category)
             && (color < 0 || hues[e] === color)
             && (!term || (e + " " + title(e) + " " + collection(e)).toLowerCase().includes(term)));
     }
@@ -129,8 +141,8 @@ FocusScope {
     }
     function startAtActive() {
         if (ready || !WallpaperLibrary.loaded) return;
-        if (AppearanceStyle.paper && ["Paper", "Ink"].includes(collection(activePath)))
-            themeFilter = collection(activePath);
+        if (AppearanceStyle.paper && ["paper", "ink"].includes(folder(activePath)))
+            themeFilter = folder(activePath);
         align(activePath);
         ready = true;
         dwell.restart();
@@ -268,6 +280,7 @@ FocusScope {
         anchors.centerIn: parent
         spacing: Math.min(16, Math.round(root.height * .018))
         Tray {
+            scale: Math.min(1, (root.width - 16) / width)
             width: tabs.width + 10
             height: tabs.height + 10
             anchors.horizontalCenter: parent.horizontalCenter
@@ -277,6 +290,14 @@ FocusScope {
                 spacing: 4
                 PressButton { text: "Wallpapers"; compact: root.compact; width: root.compact ? 108 : 118; prominent: !root.favoritesOnly; onClicked: root.switchTab(false) }
                 PressButton { text: "Favorites"; compact: root.compact; width: root.compact ? 108 : 118; prominent: root.favoritesOnly; onClicked: root.switchTab(true) }
+                FilmThemeFilter {
+                    width: root.compact ? 168 : 186
+                    height: root.compact ? 35 : 42
+                    compact: root.compact
+                    model: root.themeOptions
+                    currentIndex: Math.max(0, root.themeOptions.findIndex(option => option.value === root.themeFilter))
+                    onActivated: root.pickTheme(currentValue)
+                }
             }
         }
         Item {

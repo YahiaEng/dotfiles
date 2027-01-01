@@ -11,7 +11,7 @@ Own the Hyprland configuration and shared desktop command entry points.
 ## Local Contracts
 
 - Apply the Atlas Glass opacity rule to Spotify windows. The [Spotify package](../spotify/AGENTS.md) owns client styling.
-- The native and Weaselway paths share the profile. Weaselway display geometry comes from its runtime handoff files.
+- The native and Weaselway paths share the profile. Accept logical coordinates, `auto-down` and `auto-right` from the Weaselway display handoff. Preserve the preferred viewer mode and per-output scale.
 - Keep the full package-update terminal centered, floating, and sized within the active output.
 - Keep the ComfyUI setup and model dialogs centered and floating.
 - Spine animates its opaque drawer in Quickshell. Keep the `quickshell-barspine` layer free of compositor animation and blur after the shell-wide rules.

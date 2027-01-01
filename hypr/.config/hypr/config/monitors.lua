@@ -27,11 +27,13 @@ if weaselway then
     local layout = runtime and io.open(runtime .. "/arch-hyprland-displays")
     if layout then
         for line in layout:lines() do
-            local output, position, scale = line:match("^(Virtual%-[1-4]) (%d+x%d+) ([%d.]+)$")
+            local output, position, scale = line:match("^(Virtual%-[1-4]) (%S+) ([%d.]+)$")
             if not output then
                 output, position = line:match("^(Virtual%-[1-4]) (%d+x%d+)$")
             end
-            if output then displays[output] = { position = position, scale = tonumber(scale) } end
+            if output and (position:match("^%d+x%d+$") or position == "auto-down" or position == "auto-right") then
+                displays[output] = { position = position, scale = tonumber(scale) }
+            end
         end
         layout:close()
     end

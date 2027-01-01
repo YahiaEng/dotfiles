@@ -20,6 +20,7 @@ Own Windows viewer integration, display layout, input forwarding, and software-r
 - After the Hyprland socket is ready, `launch-desktop` runs `ensure-audio-rt.py` to retry missing RTKit grants on the two PipeWire services’ data loops. Leave existing real-time threads and audio service lifetimes alone.
 - A busy Windows clipboard may drop an offer after short retries. Keep the viewer connected. On unexpected exits retry the viewer twice, resetting the budget after a minute of uptime. Respect deliberate closes and launcher handovers. Keep the current and two previous logs at `$XDG_RUNTIME_DIR/arch-hyprland-viewer.log{,.1,.2}`.
 - Keep viewer windows borderless at the selected monitor’s native size. Display and scale overrides follow Windows monitor identity.
+- For two adjacent displays, emit `auto-down` or `auto-right` only when following the neighbor’s live edge reproduces the computed logical position exactly. Keep explicit coordinates for gaps, incompatible offsets and larger layouts. Validate settled positions against the Windows snapshot.
 - Use the live Hyprland Wayland socket for the daemon. Keep the Weaselway Qt multimedia compatibility path in the shared Quickshell launcher.
 - Copy Codex text selections to the Linux clipboard for **Ctrl+V** and history. Let Weaselway share them with Windows. Match only the Codex UTF-8 text writer on a live Linux desktop socket. Pass image requests, WSLg, terminal-only sessions and all other commands to Windows PowerShell.
 - `ARCH_WSL_TERMINAL=1` keeps an interactive local WSL shell terminal-only.

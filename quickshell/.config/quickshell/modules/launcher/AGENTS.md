@@ -9,7 +9,7 @@ Own Atlas app search, the main menu, and its picker modes.
 - `MenuTree.qml` declares menu items. `Launcher.qml` mounts modes and handles keyboard navigation. `LauncherState.qml` owns shared query and route state.
 - `MenuMark.qml` uses the active theme’s symbol renderer for branded AI entries in the menu and command search.
 - `ThemeMode.qml` owns the Press switcher. `PressCard.qml` draws the fan with original prints from `assets/press/`. `PressPreview.qml` shows the selected sample and the Before comparison.
-- `WallpaperMode.qml` owns the floating Film picker. `FilmDeck.qml` advances the strip, `FilmSearch.qml` holds draft filters and `WallpaperTile.qml` loads posters and stills.
+- `WallpaperMode.qml` owns the floating Film picker. `FilmDeck.qml` advances the strip, `FilmSearch.qml` holds draft filters, `FilmThemeFilter.qml` provides the shared folder selector and `WallpaperTile.qml` loads posters and stills.
 
 ## Local Contracts
 
@@ -22,6 +22,7 @@ Own Atlas app search, the main menu, and its picker modes.
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
 - Commands that outlive the launcher use the shared detached launch path. Theme and wallpaper selections use the shared theme application paths.
 - Use cached posters for Film, grid and search. Load the original still for settled inspection, larger display sizes or poster failure. Defer color sampling until the selection settles.
+- In **Super+W**, each theme is a top-level folder in `~/Pictures/Wallpapers`. Use the exact folder key for filtering and the same display name for the film stamp, grid and search. Keep **All themes** beside Favorites. Rebind recycled frames when the poster key changes.
 - Mount search on demand. Pick the software-rendered Film namespace before mapping a direct Super+W window and keep it stable until dismissal.
 - Keep **Super+W** on the invoking output. Advance the picture, sprockets, collection and frame number together inside a fixed opening. Reverse from the current position, wrap by one frame and skip travel when motion is disabled.
 - Accumulate partial wheel steps over the full deck, including the center. Preserve the single-step film advance and shorten travel from the current position on repeated input.

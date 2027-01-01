@@ -19,6 +19,7 @@ Provide isolated gates for installing, stowing, and exercising the desktop.
 - `zen-first-run-test.sh` uses a disposable home and the installed Zen binary to verify a normal launch after fresh profile setup.
 - `atlas-wsl-profile.py --live` measures the running Weaselway Hyprland session. It needs Python evdev and writable uinput. Leave the unlocked desktop idle while it opens Overview and the wallpaper gallery using shortcuts and dismisses them through IPC.
 - `wsl-viewer-test.sh` exercises the viewer launcher's retry limit, log rotation, cancellation and switch lock with stand-ins for both desktops.
+- `python verify/wsl-layout-test.py` checks Weaselway placement during simulated mode changes, including a one-pixel Windows offset, fractional scaling and fixed layouts.
 - `wsl-audio.py` checks real-time scheduling and 1,000 PipeWire cycles by default with the viewer connected. Use `--cycles` for longer workloads and `--stream` with the exact node name from `pw-top` to include a continuous playback client. It does not record sound or change playback.
 
 ## Local Contracts

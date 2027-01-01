@@ -32,6 +32,9 @@ def catalog():
         return {"entries": [], "active": "", "thumbs": {}}
     picker = Path.home() / ".config/hypr/scripts/wallpaper-picker.sh"
     active, *entries = subprocess.check_output([picker, "--gallery"], text=True).splitlines()
+    # Sorting entire paths under a desktop locale can interleave catppuccin
+    # and catppuccin-latte. Keep each folder together across locales.
+    entries.sort(key=lambda path: (path.split("/", 1)[0] if "/" in path else "", path.casefold(), path))
     thumbs = {}
     for entry in entries:
         try:

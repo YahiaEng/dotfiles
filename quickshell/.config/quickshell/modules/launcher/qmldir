@@ -91,6 +91,7 @@ CommandMode 1.0 CommandMode.qml
 WallpaperTile 1.0 WallpaperTile.qml
 FilmDeck 1.0 FilmDeck.qml
 FilmShadow 1.0 FilmShadow.qml
+FilmThemeFilter 1.0 FilmThemeFilter.qml
 FilmSearch 1.0 FilmSearch.qml
 
 AppGrid 1.0 AppGrid.qml

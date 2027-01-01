@@ -106,6 +106,23 @@ def logical_layout(displays):
     return [(positions[i][0] - left, positions[i][1] - top) for i in range(len(displays))]
 
 
+def monitor_positions(displays, positions):
+    """Follow a resizing neighbor only when its edge reproduces the Windows layout."""
+    rules = [f"{x}x{y}" for x, y in positions]
+    if len(displays) == 2:
+        # Hyprland places auto-down at x=0 and auto-right at y=0. Keep
+        # the other monitor's explicit offset, even a single pixel.
+        for i, (x, y) in enumerate(positions):
+            j = 1 - i
+            if x == 0 and y == positions[j][1] + displays[j].logical_height:
+                rules[i] = "auto-down"
+                break
+            if y == 0 and x == positions[j][0] + displays[j].logical_width:
+                rules[i] = "auto-right"
+                break
+    return rules
+
+
 def read_outputs(overrides):
     outputs = []
     for line in sys.stdin:
@@ -232,8 +249,8 @@ def main():
                                             for name, margins in spans.items())
         sys.exit(0 if healthy else 1)
 
-    for index, ((x, y), display) in enumerate(zip(positions, displays), 1):
-        print(f"Virtual-{index} {x}x{y} {display.scale / SCALE_UNITS:.8f}")
+    for index, (rule, display) in enumerate(zip(monitor_positions(displays, positions), displays), 1):
+        print(f"Virtual-{index} {rule} {display.scale / SCALE_UNITS:.8f}")
 
 
 if __name__ == "__main__":
