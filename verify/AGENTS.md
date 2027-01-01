@@ -15,7 +15,7 @@ Provide isolated gates for installing, stowing, and exercising the desktop.
 - `sddm-themes-test.py` checks the login theme and session catalogs, SDDM configuration precedence, graphical authorization handoff, publication, and failure recovery with a disposable filesystem.
 - `checkpoint-updates-test.py` uses a disposable system tree to check checkpoint reuse within a full Paru update, independent transactions, and replacement of an unusable checkpoint.
 - `spotify-test.py` checks fresh Spicetify application, cache reuse, package replacement and fallback in a disposable home.
-- `kando-test.py` checks pie menu setup, Atlas actions, theme reload and preservation of local edits in a disposable home.
+- `kando-test.py` checks pie menu setup, legacy theme migration, design selection, Atlas actions, palette and motion reloads and preservation of local edits in a disposable home.
 - `zen-first-run-test.sh` uses a disposable home and the installed Zen binary to verify a normal launch after fresh profile setup.
 - `atlas-wsl-profile.py --live` measures the running Weaselway Hyprland session. It needs Python evdev and writable uinput. Leave the unlocked desktop idle while it opens Overview and the wallpaper gallery using shortcuts and dismisses them through IPC.
 - `wsl-viewer-test.sh` exercises the viewer launcher's retry limit, log rotation, cancellation and switch lock with stand-ins for both desktops.

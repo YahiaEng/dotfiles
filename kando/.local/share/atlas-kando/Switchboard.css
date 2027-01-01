@@ -1,0 +1,175 @@
+.menu-node {
+  --r: 150px;
+  --cap: var(--tone);
+  --shade: color-mix(in srgb, var(--cap) 62%, var(--ink));
+  font:
+    700 14px/18px var(--atlas-mono),
+    monospace;
+  letter-spacing: -0.5px;
+}
+.child:nth-child(even) {
+  --cap: var(--s);
+  --ink: var(--atlas-on-second);
+}
+.child:nth-child(4n) {
+  --cap: var(--t);
+  --ink: var(--atlas-on-third);
+}
+.child {
+  translate: calc(26px * var(--dir-x) * abs(var(--dir-y)))
+    calc(12px * var(--dir-y) * abs(var(--dir-x)));
+  animation: popKey 0.49s var(--snap) backwards;
+  animation-delay: calc(0.56ms * (var(--angle) / 1deg));
+}
+.child > .face,
+.active > .face {
+  width: 114px;
+  height: 88px;
+  border-radius: 18px;
+  background: var(--cap);
+  border: 3px solid var(--dark);
+  box-shadow:
+    inset 0 4px 0 #fff4,
+    inset 0 -4px 0 #0002,
+    0 8px 0 -3px var(--shade),
+    0 9px 0 var(--dark),
+    0 14px 12px #0005;
+  transition:
+    box-shadow 0.14s,
+    background 0.19s,
+    top 0.19s var(--snap);
+  top: 0;
+}
+.child > .title,
+.active > .title {
+  color: var(--ink);
+  top: 20px;
+}
+.child > .mark,
+.active > .mark {
+  color: var(--ink);
+  top: -12px;
+  width: 35px;
+  height: 35px;
+}
+.child > .rim,
+.active > .rim {
+  width: 18px;
+  height: 6px;
+  top: -30px;
+  left: -32px;
+  border-radius: 6px;
+  z-index: 2;
+  background: var(--shade);
+  box-shadow: 0 1px 0 #fff6;
+}
+.child.hovered > .face {
+  top: 7px;
+  background: var(--ink);
+  box-shadow:
+    inset 0 0 0 3px var(--cap),
+    0 2px 0 var(--dark),
+    0 4px 5px #0006;
+}
+.child.hovered > .mark {
+  top: -6px;
+  color: var(--cap);
+  animation: hop 0.32s ease;
+}
+.child.hovered > .title {
+  top: 27px;
+  color: var(--cap);
+}
+.child.hovered > .rim {
+  top: -23px;
+  background: var(--cap);
+  box-shadow: 0 0 7px var(--cap);
+}
+.menu-node.active > .face {
+  width: 138px;
+  height: 112px;
+  border-radius: 21px;
+  background: var(--base);
+  border: 4px solid var(--dark);
+  box-shadow:
+    inset 0 0 0 2px var(--edge),
+    0 7px 0 var(--dark),
+    0 10px 16px #0005;
+}
+.menu-node.active > .title {
+  font-size: 17px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--fg);
+  top: 29px;
+}
+.menu-node.active > .mark {
+  top: -11px;
+  width: 46px;
+  height: 46px;
+  color: var(--tone);
+}
+.active > .rim {
+  top: -37px;
+  left: -46px;
+  width: 8px;
+  height: 8px;
+  background: var(--t);
+  box-shadow:
+    14px 0 0 var(--s),
+    28px 0 0 var(--tone);
+  animation: led 2.2s ease-in-out infinite alternate;
+}
+@keyframes hop {
+  50% {
+    scale: 1.19;
+    rotate: -12deg;
+  }
+}
+@keyframes popKey {
+  0% {
+    scale: 0.2;
+    opacity: 0;
+    rotate: 16deg;
+  }
+  60% {
+    scale: 1.1;
+    rotate: -4deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@keyframes led {
+  to {
+    opacity: 0.5;
+  }
+}
+.child > .needle {
+  height: 105px;
+  width: 22px;
+  top: calc(-80px * var(--dir-y));
+  left: calc(-80px * var(--dir-x));
+  rotate: var(--angle);
+  background: linear-gradient(
+    90deg,
+    var(--dark) 30%,
+    var(--edge) 30% 40%,
+    var(--dark) 40% 60%,
+    var(--edge) 60% 70%,
+    var(--dark) 70%
+  );
+}
+.child.hovered > .needle:after {
+  content: "";
+  position: absolute;
+  inset: 0 7px;
+  background: repeating-linear-gradient(var(--cap) 0 9px, transparent 9px 14px);
+  animation: signal 0.6s linear infinite;
+}
+@keyframes signal {
+  to {
+    background-position-y: -28px;
+  }
+}

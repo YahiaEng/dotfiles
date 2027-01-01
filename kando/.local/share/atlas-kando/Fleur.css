@@ -1,0 +1,149 @@
+.menu-node {
+  --r: 137px;
+  --petal: color-mix(in srgb, var(--tone) 17%, var(--base));
+  --thread: color-mix(in srgb, var(--tone) 75%, var(--bg));
+  font:
+    600 15px/18px var(--atlas-font),
+    sans-serif;
+}
+.menu-node.child:nth-child(even) {
+  --tone: var(--s);
+  --ink: var(--atlas-on-second);
+}
+.menu-node.child:nth-child(4n) {
+  --tone: var(--t);
+  --ink: var(--atlas-on-third);
+}
+.child > .face,
+.child > .rim {
+  width: 132px;
+  aspect-ratio: 1;
+  rotate: calc(var(--angle) + 45deg);
+  border-radius: 9% 86% 9% 86%;
+  border: 1.5px solid var(--thread);
+  background: linear-gradient(
+    135deg,
+    var(--thread) -35%,
+    var(--petal) 32%,
+    var(--base) 83%
+  );
+  box-shadow: 0 5px 13px #0004;
+}
+.child > .rim {
+  width: 120px;
+  z-index: 2;
+  border-color: color-mix(in srgb, var(--thread), transparent 50%);
+  background: transparent;
+  box-shadow: inset 0 0 18px color-mix(in srgb, var(--tone) 12%, transparent);
+  border-width: 1px;
+}
+.child > .rim:before,
+.child > .rim:after {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  top: 10px;
+  left: 10px;
+  background: var(--tone);
+  border: 2px solid var(--bg);
+  box-shadow: 0 0 0 1px var(--tone);
+  border-radius: 0 65%;
+}
+.child > .rim:after {
+  top: auto;
+  left: auto;
+  bottom: 8px;
+  right: 8px;
+  width: 3px;
+  height: 3px;
+}
+.child > .mark {
+  top: -12px;
+}
+.child > .title {
+  top: 16px;
+}
+.child {
+  animation: openFlower 0.52s var(--snap) backwards;
+  animation-delay: calc(0.5ms * (var(--angle) / 1deg));
+  transition: translate 0.28s var(--snap);
+}
+.child.hovered {
+  translate: calc(10px * var(--dir-x)) calc(10px * var(--dir-y));
+  z-index: 6;
+}
+.child.hovered > .face {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--tone) 64%, var(--fg)),
+    var(--tone)
+  );
+  box-shadow: 0 0 30px color-mix(in srgb, var(--tone), transparent 45%);
+  scale: 1.08;
+}
+.child.hovered > .rim {
+  border-color: var(--ink);
+  scale: 1.07;
+}
+.child.hovered > :is(.mark, .title) {
+  color: var(--ink);
+}
+.child.hovered > .mark {
+  scale: 1.19;
+  top: -14px;
+}
+.active > .halo {
+  width: 245px;
+  aspect-ratio: 1;
+  border: 1px solid var(--tone);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5px var(--base),
+    0 0 0 6px var(--tone);
+  background: var(--base);
+}
+.menu-node.active > .face {
+  width: 102px;
+  height: 102px;
+  background: radial-gradient(var(--lift), var(--base));
+  border: 1px solid var(--tone);
+  z-index: 5;
+  box-shadow:
+    0 0 0 4px var(--bg),
+    0 0 0 5px var(--tone);
+}
+.active > .title,
+.active > .mark {
+  z-index: 6;
+}
+.active > .title {
+  font:
+    italic 700 18px/21px "Liberation Serif",
+    serif;
+}
+.active > .rim {
+  height: 126px;
+  aspect-ratio: 1;
+  background: repeating-conic-gradient(
+    var(--tone) 0deg 2deg,
+    transparent 2deg 8deg
+  );
+  mask: radial-gradient(closest-side, transparent 92%, black 94%);
+  z-index: 5;
+  border-radius: 50%;
+  animation: turn 44s linear infinite;
+}
+@keyframes openFlower {
+  from {
+    scale: 0.1;
+    opacity: 0;
+    translate: calc(-96px * var(--dir-x)) calc(-96px * var(--dir-y));
+    rotate: -52deg;
+  }
+}
+@keyframes turn {
+  to {
+    rotate: 360deg;
+  }
+}

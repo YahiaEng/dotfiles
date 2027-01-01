@@ -52,6 +52,7 @@ Singleton {
         { pageIdx: 0, section: "Theme", label: "Paper stock", keywords: "paper ink light dark", desktop: "paper" },
         { pageIdx: 0, section: "Theme", label: "Display font", keywords: "home computer cozette bitmap typeface", desktop: "home-computer" },
         { pageIdx: 0, section: "Theme", label: "Color palettes", keywords: "theme palette colour color scheme dracula matugen" },
+        { pageIdx: 0, section: "Theme", label: "Kando theme", keywords: "pie menu radial left alt parallax fleur switchboard", hyprland: true },
         { pageIdx: 0, section: "Theme", label: "Where palette colors appear", keywords: "theme scope border terminal gtk" },
         { pageIdx: 0, section: "Login screen", label: "Login theme", keywords: "sddm login greeter switch wallpaper", native: true },
         { pageIdx: 0, section: "Personalization", label: "Icon theme", keywords: "icon theme symbols" },
@@ -375,6 +376,8 @@ Singleton {
         for (var i = 0; i < rows.length; i++) {
             var row = rows[i];
             if (row.native && Compositor.isWeaselway)
+                continue;
+            if (row.hyprland && Compositor.externalWorkspaces)
                 continue;
             if (row.desktop !== undefined && row.desktop !== AppearanceStyle.desktop)
                 continue;

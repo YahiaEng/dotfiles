@@ -13,12 +13,16 @@ DATA = Path(__file__).resolve().parents[1] / "share/atlas-kando"
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "kando"
 STATE = HOME / ".local/state/theme"
 BINARY = HOME / ".local/bin/kando"
-THEMES = ("Meridian", "Raft", "Relay")
+THEMES = ("Parallax", "Fleur", "Switchboard")
+REPLACEMENTS = {"atlas-Meridian": "atlas-Parallax", "atlas-Raft": "atlas-Fleur",
+                "atlas-Relay": "atlas-Switchboard"}
 VERSION = "3.0.1"
 ROLES = {
     "fg": "onSurface", "bg": "surface", "accent": "primary", "ink": "onPrimary",
     "lift": "surfaceContainerHigh", "line": "outlineVariant", "edge": "outline",
     "base": "surfaceContainerLowest",
+    "second": "secondary", "on-second": "onSecondary",
+    "third": "tertiary", "on-third": "onTertiary",
 }
 
 
@@ -55,7 +59,23 @@ def seed_menu():
     publish(path, menus)
 
 
-def sync(setup=False):
+def retire_themes():
+    """Keep a reversible copy of generated themes outside Kando's gallery."""
+    for slug in REPLACEMENTS:
+        directory = CONFIG / "menu-themes" / slug
+        archive = CONFIG / ".atlas-retired" / slug
+        if directory.is_symlink() or archive.exists():
+            continue
+        try:
+            theme = read(directory / "theme.json5", {})
+        except json.JSONDecodeError:
+            continue
+        if theme.get("author") == "Atlas" and theme.get("license") == "LicenseRef-Atlas":
+            archive.parent.mkdir(exist_ok=True)
+            directory.rename(archive)
+
+
+def sync(setup=False, selection=None):
     if not setup and not (CONFIG / "config.json").exists():
         return
     CONFIG.mkdir(parents=True, exist_ok=True)
@@ -64,43 +84,61 @@ def sync(setup=False):
         if setup:
             seed_menu()
         settings = read(CONFIG / "config.json", {
-            "version": VERSION, "menuTheme": "atlas-Meridian", "showIntroductionDialog": False,
+            "version": VERSION, "menuTheme": "atlas-Parallax", "showIntroductionDialog": False,
             "hideSettingsButton": True, "trayIconFlavor": "none", "enableGamepad": False,
             "enableAchievementNotifications": False, "underlineQuickSelectKey": False,
             "centerDeadZone": 42, "minParentDistance": 212,
         })
         if not settings.get("version", VERSION).startswith("3."):
             raise ValueError("Atlas requires Kando 3 settings")
+        for key in ("menuTheme", "darkMenuTheme"):
+            if settings.get(key) in REPLACEMENTS:
+                settings[key] = REPLACEMENTS[settings[key]]
+        if selection:
+            settings["menuTheme"] = "atlas-" + selection
+            if settings.get("enableDarkModeForMenuThemes"):
+                settings["darkMenuTheme"] = settings["menuTheme"]
+        for key in ("menuThemeColors", "darkMenuThemeColors"):
+            for slug in REPLACEMENTS:
+                settings.get(key, {}).pop(slug, None)
         # Stow may seed the menu before the very first theme publication.
         palette = read(STATE / "palette.json", None) or read(DATA / "fallback.json", {})
         colors = {"atlas-" + name: palette[role] for name, role in ROLES.items()}
         motion = read(STATE / "motion.json", {}).get("motion_enabled", True)
-        css = (DATA / "shared.css").read_text()
+        shared = (DATA / "shared.css").read_text()
+        if not motion:
+            shared = shared.replace("@media (prefers-reduced-motion: reduce)", "@media all")
+        fonts = {}
         for token, filename, fallback in [("font", "ui-font", "Adwaita Sans"),
                                           ("mono", "mono-font", "IBM Plex Mono")]:
             path = STATE / filename
             family = path.read_text().strip() if path.exists() else fallback
-            css = css.replace(f"var(--atlas-{token})", json.dumps(family, ensure_ascii=False))
+            fonts[f"var(--atlas-{token})"] = json.dumps(family, ensure_ascii=False)
         styles_changed = False
         for name in THEMES:
             slug = "atlas-" + name
             directory = CONFIG / "menu-themes" / slug
             description = dict(
                 name="Atlas " + name, author="Atlas", license="LicenseRef-Atlas", themeVersion="1.0",
-                engineVersion=1, maxMenuRadius=234, centerTextWrapWidth=90,
+                engineVersion=1, maxMenuRadius=244, centerTextWrapWidth=90,
                 drawChildrenBelow=False, drawCenterText=False, colors=colors,
                 layers=[{"class": key, "content": value} for key, value in
-                        [("mark", "icon"), ("title", "name"), ("face", "none")]],
+                        [("mark", "icon"), ("title", "name"), ("face", "none"),
+                         ("rim", "none"), ("needle", "none"), ("halo", "none")]],
             )
             publish(directory / "theme.json5", description)
-            styles_changed |= publish(directory / "theme.css", css + (DATA / f"{name}.css").read_text())
+            css = shared + (DATA / f"{name}.css").read_text()
+            for token, family in fonts.items():
+                css = css.replace(token, family)
+            styles_changed |= publish(directory / "theme.css", css)
             publish(directory / "preview.jpg", (DATA / f"{name}.jpg").read_bytes())
             for key in ["menuThemeColors", "darkMenuThemeColors"]:
                 settings.setdefault(key, {})[slug] = colors
-        if settings.get("menuTheme", "").startswith("atlas-"):
+        if settings.get("menuTheme") in {"atlas-" + name for name in THEMES}:
             settings.update(enableMenuAnimations=motion, fadeInDuration=65 if motion else 0,
                             fadeOutDuration=85 if motion else 0)
         changed = publish(CONFIG / "config.json", settings)
+        retire_themes()
         # Color changes reload the theme through Kando's own settings watcher.
         if styles_changed and not changed and not setup and subprocess.run(
             ["systemctl", "--user", "is-active", "--quiet", "atlas-kando.service"]
@@ -110,13 +148,17 @@ def sync(setup=False):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["setup", "sync", "start", "settings", "open"])
-    action = parser.parse_args().action
+    parser.add_argument("action", choices=["setup", "sync", "start", "settings", "open", "set-theme"])
+    parser.add_argument("theme", nargs="?", choices=THEMES)
+    options = parser.parse_args()
+    action = options.action
+    if (action == "set-theme") != bool(options.theme):
+        parser.error("provide a theme only with set-theme")
     if action == "sync":
         sync()
         return
-    sync(setup=True)
-    if action == "setup":
+    sync(setup=True, selection=options.theme)
+    if action in ("setup", "set-theme"):
         return
     args = [str(BINARY)]
     if os.environ.get("WAYLAND_DISPLAY"):

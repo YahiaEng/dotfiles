@@ -12,9 +12,10 @@ Add a pointer-centered gesture menu to Atlas on Hyprland.
 
 ## Local Contracts
 
-- Keep Meridian as the first-run default with Raft and Relay selectable. Preserve the user's menu edits, chosen design and unrelated Kando settings on subsequent syncs.
+- Keep Parallax as the first-run default with Fleur and Switchboard selectable. Migrate Meridian, Raft and Relay in that order and keep the retired generated folders under `~/.config/kando/.atlas-retired/`. Preserve menu edits, chosen design and unrelated settings on sync.
+- `atlas-kando set-theme NAME` changes the design for Atlas Settings. Kando's config owns the selection. Apply the committed palette, UI and mono fonts and reduced motion to the generated CSS as well as Kando's own animation settings.
 - Keep generated Kando state outside Stow. Reuse Atlas launch helpers and IPC routes. Dismiss Kando before opening another surface.
-- Tap left Alt to summon the menu. Use Ctrl+, in Kando to select a theme or edit actions. Keep the `atlas` shortcut ID for the portal.
+- Tap left Alt to summon the menu. Use **Super+, → Appearance → Kando theme** to switch designs and **Ctrl+,** in Kando to edit actions. Keep the `atlas` shortcut ID for the portal.
 
 ## Work Guidance
 

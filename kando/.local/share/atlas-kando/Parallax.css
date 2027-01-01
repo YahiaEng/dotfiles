@@ -1,0 +1,181 @@
+.menu-node {
+  --r: 149px;
+  --glow: color-mix(in srgb, var(--s), transparent 48%);
+  font:
+    600 13px/19px var(--atlas-mono),
+    monospace;
+}
+.active > .halo {
+  width: 406px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid var(--s);
+  background: radial-gradient(
+    circle,
+    var(--base) 28%,
+    color-mix(in srgb, var(--base), transparent 8%) 56%,
+    var(--base) 71%
+  );
+  box-shadow:
+    0 10px 30px #0008,
+    inset 0 0 23px var(--glow);
+  animation: scan 0.4s var(--snap);
+}
+.active > .halo:before,
+.active > .halo:after,
+.active > .rim:before,
+.active > .rim:after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  background: repeating-conic-gradient(
+    var(--s) 0deg 0.32deg,
+    transparent 0.32deg 3deg
+  );
+  mask: radial-gradient(closest-side, transparent 97%, black 98%);
+  border-radius: 50%;
+}
+.active > .halo:after {
+  inset: -6px;
+  background: repeating-conic-gradient(
+    from 4deg,
+    var(--s) 0deg 13deg,
+    transparent 13deg 45deg
+  );
+  mask: radial-gradient(closest-side, transparent 98%, black 98%);
+  animation: spin 38s linear infinite;
+}
+.active > .rim {
+  width: 202px;
+  aspect-ratio: 1;
+  border: 1px dashed var(--edge);
+  border-radius: 50%;
+  z-index: 1;
+}
+.active > .rim:before {
+  background: repeating-conic-gradient(
+    from 24deg,
+    var(--tone) 0deg 52deg,
+    transparent 52deg 68deg,
+    var(--s) 68deg 74deg,
+    transparent 74deg 120deg
+  );
+  inset: 15px;
+  mask: radial-gradient(closest-side, transparent 96%, black 97%);
+  animation: spin 14s linear infinite reverse;
+}
+.active > .rim:after {
+  inset: 24px;
+  background: repeating-conic-gradient(
+    var(--s) 0deg 1deg,
+    transparent 1deg 6deg
+  );
+  mask: radial-gradient(closest-side, transparent 94%, black 95%);
+  animation: spin 26s linear infinite;
+}
+.active > .face {
+  border: 1px solid var(--tone);
+  box-shadow:
+    0 0 17px var(--glow),
+    inset 0 0 12px var(--glow);
+  z-index: 2;
+}
+.active > .title {
+  color: var(--tone);
+  text-transform: uppercase;
+  letter-spacing: 1.3px;
+}
+.menu-node.active > .needle {
+  width: 395px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  z-index: 1;
+  opacity: 0;
+  transform: rotate(var(--hovered-child-angle, 0deg));
+  transition:
+    transform 0.195s cubic-bezier(0.17, 0.88, 0.15, 1),
+    opacity 0.19s;
+  background: conic-gradient(
+    from -21deg,
+    transparent,
+    color-mix(in srgb, var(--s), transparent 54%) 21deg,
+    transparent 42deg
+  );
+  mask: radial-gradient(closest-side, transparent 25%, black 34%);
+}
+.active:has(> .child.hovered) > .needle {
+  opacity: 1;
+}
+.active > .needle:before {
+  content: "";
+  position: absolute;
+  top: 23%;
+  left: 50%;
+  translate: -50%;
+  border: 7px solid transparent;
+  border-top: 0;
+  border-bottom: 8px solid var(--s);
+}
+.child {
+  z-index: 3;
+  animation: deploy 0.42s var(--snap) backwards;
+  animation-delay: calc(0.32ms * (var(--angle) / 1deg));
+}
+.child > .mark {
+  top: -12px;
+  color: var(--fg);
+}
+.child > .title {
+  top: 17px;
+}
+.child.hovered > .mark {
+  scale: 1.29;
+  top: -16px;
+}
+@keyframes deploy {
+  from {
+    opacity: 0;
+    translate: calc(-54px * var(--dir-x)) calc(-54px * var(--dir-y));
+    rotate: -28deg;
+  }
+}
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+@keyframes scan {
+  from {
+    scale: 0.2;
+    opacity: 0;
+  }
+}
+.child > .face {
+  height: 83px;
+  width: 91px;
+  border: 1px solid var(--s);
+  border-radius: 50%;
+  box-shadow:
+    0 0 25px var(--glow),
+    inset 0 0 21px var(--glow);
+  opacity: 0;
+  scale: 0.5;
+}
+.active > .needle {
+  filter: drop-shadow(0 0 5px var(--s));
+}
+.child.hovered > .title {
+  top: 21px;
+  background: var(--s);
+  color: var(--atlas-on-second);
+  padding: 0 7px;
+  border-radius: 3px;
+}
+.child.hovered > .face {
+  opacity: 1;
+  scale: 1;
+  background: var(--base);
+  box-shadow:
+    0 0 17px var(--glow),
+    inset 0 0 14px var(--glow);
+}

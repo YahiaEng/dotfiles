@@ -13,6 +13,7 @@
 // (this same directory) DOES call into this type at construction time via
 // Component.onCompleted.
 import QtQuick
+import Quickshell.Wayland
 import "../"
 
 QtObject {
@@ -224,6 +225,10 @@ QtObject {
     // automatically if the page is destroyed mid-action.
     property bool externalDialogOpen: false
     property bool fileChooserOpen: false
-    readonly property bool suspendFocusGrab: externalDialogOpen || fileChooserOpen || LoginThemeBackend.authorizing
+    // The pie menu opens above Settings. Let it receive the pointer and
+    // Escape until Kando unmaps it, then resume the existing settings grab.
+    readonly property bool kandoOpen: !Compositor.externalWorkspaces && ToplevelManager.toplevels.values.some(
+        window => window.appId === "menu.kando.Kando" && window.title === "Kando Menu")
+    readonly property bool suspendFocusGrab: externalDialogOpen || fileChooserOpen || LoginThemeBackend.authorizing || kandoOpen
 
 }

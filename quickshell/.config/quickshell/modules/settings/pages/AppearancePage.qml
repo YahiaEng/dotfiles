@@ -125,6 +125,47 @@ PageBase {
             currentValue: root.currentThemeName
             onSelected: (value) => root.applyTheme(value)
         }
+        SelectRow {
+            id: kandoTheme
+            visible: !Compositor.externalWorkspaces
+            icon: "pie_chart"
+            label: "Kando theme"
+            subtext: failed ? "Couldn’t switch Kando themes. Try again." : "Tap left Alt to open the pie menu"
+            helpText: "The menu follows your Atlas colors. Press Ctrl+, in Kando to edit its actions."
+            model: ["Parallax", "Fleur", "Switchboard"].map(name => ({value: name, display: name}))
+            currentValue: {
+                try {
+                    const settings = JSON.parse(kandoConfig.text());
+                    const dark = settings.enableDarkModeForMenuThemes && Qt.styleHints.colorScheme === Qt.Dark;
+                    const name = dark ? settings.darkMenuTheme : settings.menuTheme;
+                    return name?.replace(/^atlas-/, "") || "Default";
+                } catch (_) { return "Unavailable"; }
+            }
+            property bool failed: false
+            busy: kandoApply.running
+            enabled: !busy
+            preferredChoiceWidth: 184
+            onSelected: value => {
+                failed = false;
+                kandoApply.command = [Quickshell.env("HOME") + "/.local/bin/atlas-kando", "set-theme", value];
+                kandoApply.running = true;
+            }
+            FileView {
+                id: kandoConfig
+                path: Compositor.externalWorkspaces ? "" :
+                    (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/kando/config.json"
+                watchChanges: true
+                printErrors: false
+                onFileChanged: reload()
+            }
+            Process {
+                id: kandoApply
+                onExited: code => {
+                    kandoTheme.failed = code !== 0;
+                    kandoConfig.reload();
+                }
+            }
+        }
         ToggleRow {
             label: "Static artwork"
             subtext: "Pause decorative motion"
