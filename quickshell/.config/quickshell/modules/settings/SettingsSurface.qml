@@ -12,28 +12,37 @@ Item {
     readonly property bool desk: layout === "workbench"
     readonly property bool dial: layout === "orrery"
     readonly property bool records: !desk && !dial
-    readonly property bool tight: width < 760 || height < 495
-    readonly property bool radial: dial && width >= 880 && height >= 630
-    readonly property int collection: PageRegistry.collectionFor(sState.currentPageIdx)
+    readonly property bool radial: dial && width >= 700 && height >= 540
+    readonly property bool trackPage: ["appearance", "bar", "audio", "display", "input", "window-manager",
+        "notifications", "apps", "session"].includes(PageRegistry.pages[sState.displayedPageIdx].slug)
+    readonly property int collection: PageRegistry.collectionFor(sState.displayedPageIdx)
     readonly property var group: PageRegistry.collections[collection]
     readonly property var destinations: group.pages.map(slug => PageRegistry.indexOfSlug(slug))
-    readonly property bool showShelf: records && height >= 470
-    readonly property bool split: !tight && !dial
+    readonly property bool showShelf: records && height >= 350
+    readonly property bool split: width >= 648 && height >= 445 &&
+        (desk || (records && trackPage && !sState.subPageIdxStack.length && pages.tracks.length > 0))
     readonly property bool simpleNav: dial ? !radial : desk ? !split : !showShelf
+    readonly property bool legend: records && height >= 580 && width >= 630
     property int draggedWidth: 0
     property bool indexOpen: false
 
     Binding {
         target: root.sState
         property: "track"
-        value: root.records && root.split && pages.height >= 284 && !root.sState.subPageIdxStack.length
-            && ["appearance", "bar", "audio", "display", "input", "window-manager", "notifications", "apps", "session"].includes(PageRegistry.pages[root.sState.currentPageIdx].slug)
-            ? pages.selectedTrack : null
+        value: root.records && root.split && pages.height >= 240 ? pages.selectedTrack : null
+    }
+
+    Binding {
+        target: root.sState
+        property: "headerPages"
+        value: AppearanceStyle.desktop === "atlas" && (!root.records || !root.split)
+            && !root.sState.subPageIdxStack.length ? root.destinations : []
     }
 
     function sideWidth(proposed) {
-        const minimum = desk ? Math.min(380, stage.width - 450) : 192;
-        return Math.max(minimum, Math.min(proposed, stage.width - 450, desk ? 600 : 460));
+        const minimum = desk ? Math.min(380, Math.max(225, stage.width - 425)) : 192;
+        const reserve = Math.min(450, Math.max(365, stage.width * 0.55));
+        return Math.round(Math.max(minimum, Math.min(proposed, stage.width - reserve, desk ? 600 : 460)));
     }
     function selectPage(pageIdx) {
         sState.selectSearchResult({destination: true, pageIdx});
@@ -86,27 +95,27 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: Qt.alpha(Colours.surface, AppearanceStyle.mac ? 1 : 0.88)
+        color: Colours.surface
         visible: AppearanceStyle.desktop === "atlas" || AppearanceStyle.mac
     }
     Rectangle {
-        visible: root.records
+        visible: root.records && AppearanceStyle.desktop === "atlas"
         width: parent.width
         height: top.height + shelf.height
         gradient: Gradient {
-            GradientStop { position: 0; color: Qt.alpha(Colours.primary, 0.13) }
-            GradientStop { position: 1; color: Qt.alpha(Colours.primary, 0.04) }
+            GradientStop { position: 0; color: Qt.alpha(Colours.primary, 0.14) }
+            GradientStop { position: 1; color: Qt.alpha(Colours.primary, 0.025) }
         }
     }
 
     Item {
         id: top
         width: parent.width
-        height: root.width < 540 ? 48 : 65
+        height: root.width < 540 || root.height < 540 ? 48 : 64
 
         ShellText {
             anchors { left: parent.left; leftMargin: 22; verticalCenter: parent.verticalCenter }
-            visible: root.width >= 780 && AppearanceStyle.desktop === "atlas"
+            visible: root.width >= 640 && AppearanceStyle.desktop === "atlas"
             text: root.records ? "◉   Settings" : root.dial ? "✧   Settings" : "Settings"
             fontRole: "heading"
             font.pixelSize: 27
@@ -126,15 +135,47 @@ Item {
             }
             AtlasButton {
                 height: 35
-                text: root.width < 540 ? "search" : "Search    Ctrl+F"
-                font.family: root.width < 540 ? Design.symbolFontFamily : AppearanceStyle.bodyFamily
+                id: search
+                width: root.width < 540 ? 34 : root.width < 800 ? 134 : Math.min(290, root.width * 0.23)
+                text: "Search settings"
+                contentItem: Row {
+                    spacing: 7
+                    ShellText {
+                        anchors.verticalCenter: parent.verticalCenter
+                        symbol: "search"
+                        font.pixelSize: 17
+                        color: Colours.onSurface
+                    }
+                    ShellText {
+                        visible: root.width >= 540
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.width < 800 ? "Search" : "Find a setting"
+                        width: search.availableWidth - 24 - shortcut.width - 7
+                        font.pixelSize: 13
+                        color: Colours.onSurface
+                    }
+                    ShellText {
+                        id: shortcut
+                        visible: root.width >= 540
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Ctrl+F"
+                        color: Colours.onSurfaceVariant
+                        font.pixelSize: 12
+                    }
+                }
+                background: Rectangle {
+                    radius: AppearanceStyle.controlRadius(17)
+                    color: search.hovered ? Colours.surfaceContainerHigh : Colours.surfaceContainerLow
+                    border.width: 1
+                    border.color: search.visualFocus ? Colours.primary : Colours.outline
+                }
                 Accessible.name: "Search settings"
                 onClicked: root.openIndex(true)
             }
             AtlasButton {
                 id: switcher
                 height: 35
-                width: Math.min(171, root.width - 153)
+                width: Math.min(155, root.width - 160)
                 text: (PageRegistry.layouts.find(item => item.value === root.layout)?.display || "B-Side") + "   ▾"
                 Accessible.name: "Settings layout, " + text
                 onClicked: layouts.open()
@@ -167,7 +208,7 @@ Item {
         anchors { top: top.bottom; horizontalCenter: parent.horizontalCenter }
         active: root.showShelf
         width: root.width - 32
-        height: active ? Math.min(252, root.height * 0.32, width * 0.2 + 32) : 0
+        height: active ? Math.floor(Math.min(212, root.height * (root.height < 440 ? 0.20 : 0.27), width * 0.19 + 32)) : 0
         sourceComponent: RecordShelf {
             collection: root.collection
             onChosen: index => root.openGroup(index)
@@ -176,9 +217,9 @@ Item {
 
     Item {
         id: stage
-        anchors { top: shelf.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
+        anchors { top: shelf.bottom; left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8; bottomMargin: root.legend ? 36 : 8 }
         readonly property int side: root.split ? root.sideWidth(root.draggedWidth || Prefs.getValue("settings.sidebarWidth")
-            || Math.round(width * (root.desk ? 0.46 : 0.34))) : 0
+            || Math.round(width * (root.desk ? 0.46 : 0.36))) : 0
 
         Loader {
             id: sidebar
@@ -199,7 +240,6 @@ Item {
                     host: pages
                     collection: root.collection
                     onChosen: row => {
-                        root.sState.fullPage = false;
                         pages.focusTrack(row);
                         keys.forceActiveFocus();
                     }
@@ -236,8 +276,8 @@ Item {
         }
         Item {
             id: panel
-            width: root.radial ? Math.floor((orbit.item?.diameter ?? 0) * 0.655) : stage.width - stage.side - grip.width
-            height: root.radial ? Math.floor((orbit.item?.elevation ?? 0) * 0.665) : stage.height
+            width: root.radial ? Math.floor((orbit.item?.diameter ?? 0) * 0.66) : stage.width - stage.side - grip.width
+            height: root.radial ? Math.floor((orbit.item?.diameter ?? 0) * 0.61) : stage.height
             x: root.radial ? Math.round((stage.width - width) / 2) : stage.side + grip.width
             y: Math.round((stage.height - height) / 2)
 
@@ -257,17 +297,22 @@ Item {
                         height: 38
                         background: Rectangle {
                             anchors.horizontalCenter: parent.horizontalCenter
-                            width: root.dial && quick.width < 660 ? 38 : parent.width
+                            width: root.dial ? 38 : parent.width
                             height: parent.height
                             radius: root.dial ? 19 : 6
                             color: compactButton.checked ? Colours.primaryContainer : Colours.surfaceContainer
                             border.width: compactButton.hovered || compactButton.visualFocus || root.dial ? 1 : 0
-                            border.color: root.dial ? Colours.brassGold : Colours.primary
+                            border.color: root.dial ? SettingsInk.metal : Colours.primary
                         }
-                        text: quick.width < 660 ? modelData.icon : ["Looks", "Bars", "Display", "Sound", "Alerts", "System"][index]
-                        font.family: quick.width < 660 ? Design.symbolFontFamily : AppearanceStyle.bodyFamily
+                        text: quick.width < 590 || root.dial ? modelData.icon : PageRegistry.shortNames[index]
+                        font.family: quick.width < 590 || root.dial ? Design.symbolFontFamily : AppearanceStyle.bodyFamily
                         Accessible.name: modelData.title
+                        font.pixelSize: quick.width < 590 || root.dial ? 18 : 13
                         checked: index === root.collection
+                        ThemedToolTip {
+                            visible: compactButton.hovered || compactButton.visualFocus
+                            text: compactButton.modelData.title
+                        }
                         onClicked: root.openGroup(index)
                     }
                 }
@@ -276,15 +321,15 @@ Item {
                 id: tabs
                 anchors { top: quick.bottom; horizontalCenter: parent.horizontalCenter }
                 readonly property bool overflow: root.destinations.length > 3 || panel.width < 440
-                visible: root.destinations.length > 1
-                height: visible ? 41 : 0
+                visible: root.destinations.length > 1 && !root.sState.headerPages.length && !root.sState.subPageIdxStack.length
+                height: visible ? 40 : 0
                 spacing: 6
                 Repeater {
                     model: !tabs.overflow ? root.destinations : []
                     AtlasButton {
                         required property int modelData
                         text: PageRegistry.pages[modelData].label
-                        checked: root.sState.currentPageIdx === modelData
+                        checked: root.sState.displayedPageIdx === modelData
                         width: Math.min(174, (panel.width - 16) / root.destinations.length)
                         height: 34
                         onClicked: root.selectPage(modelData)
@@ -295,14 +340,14 @@ Item {
                     visible: tabs.overflow
                     width: Math.min(280, panel.width - 10)
                     height: 34
-                    text: root.group.title + "   ▾"
+                    text: PageRegistry.pages[root.sState.displayedPageIdx].label + "   ▾"
                     Accessible.name: "Choose a page in " + root.group.title
                     onClicked: more.open()
                     SettingsPicker {
                         id: more
                         width: browse.width
                         choices: root.destinations.map(idx => ({value: idx, display: PageRegistry.pages[idx].label}))
-                        current: root.sState.currentPageIdx
+                        current: root.sState.displayedPageIdx
                         onChosen: value => root.selectPage(value)
                     }
                 }
@@ -335,6 +380,14 @@ Item {
                 onDismissed: root.closeIndex()
             }
         }
+    }
+    ShellText {
+        visible: root.legend
+        anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 11 }
+        text: root.split ? "←  →    Browse sleeves            ↑  ↓    Choose a setting            Enter    Open"
+                         : "←  →    Browse sleeves            Ctrl+F    Find a setting"
+        font.pixelSize: 13
+        color: Colours.onSurfaceVariant
     }
     Shortcut {
         sequence: "Alt+Left"

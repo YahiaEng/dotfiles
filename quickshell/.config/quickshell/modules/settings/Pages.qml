@@ -110,8 +110,10 @@ Item {
     // nudges `contentY` only as far as needed to bring the row fully
     // into view — never re-centers, so a row already visible does not
     // cause an unnecessary jump.
+    onHeightChanged: Qt.callLater(root._scrollRowIntoView)
+    onWidthChanged: Qt.callLater(root._scrollRowIntoView)
     function _scrollRowIntoView() {
-        if (root.sState.track && !root.sState.fullPage) return;
+        if (root.currentItem?.flickable?.interactive === false) return;
         if (!root.contentFocused || root.contentRowIdx < 0 || root.contentRowIdx >= root._focusableRows.length)
             return;
         if (!root.currentItem || !root.currentItem.flickable)
@@ -407,9 +409,12 @@ Item {
             return;
         }
         if (root.currentItem) {
+            // destroy() is deferred. Retire the old scene before mounting its replacement.
+            root.currentItem.visible = false;
             root.currentItem.destroy();
             root.currentItem = null;
         }
+        root.sState.displayedPageIdx = idx;
         const page = PageRegistry.pages[idx];
         const niriConfig = Compositor.externalWorkspaces && ["display", "input", "window-manager"].includes(page.slug);
         const comp = niriConfig ? PageCompRegistry.niriConfigComp : PageCompRegistry.comps[idx];
@@ -491,6 +496,9 @@ Item {
 
     Connections {
         target: root.sState
+        function onFullPageChanged() {
+            if (root.sState.fullPage) Qt.callLater(root._scrollRowIntoView);
+        }
         function onCurrentPageIdxChanged() {
             Qt.callLater(root.showSelection);
         }

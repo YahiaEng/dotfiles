@@ -6,62 +6,76 @@ import "../../dashboard"
 Item {
     id: row
     required property string label
+    property bool expanded: false
     readonly property bool focusable: true
     property bool rowFocused: false
     readonly property string material: Prefs.getValue("appearance.windowMaterial")
-    function activated() { Prefs.setValue("appearance.windowMaterial", material === "blur" ? "liquid-glass" : "blur"); }
+    readonly property var choices: [{ name: "Blur", value: "blur" }, { name: "Liquid Glass", value: "liquid-glass" }]
+        .filter(option => !AppearanceStyle.manifest.materials || AppearanceStyle.manifest.materials.includes(option.value))
+    readonly property string currentDisplay: choices.find(item => item.value === material)?.name ?? choices[0]?.name ?? ""
+    readonly property bool stacked: expanded || width < 410
+    function activated() {
+        if (choices.length > 1)
+            Prefs.setValue("appearance.windowMaterial", choices.find(item => item.value !== material).value)
+    }
     width: parent.width
-    height: 118
-
+    height: expanded ? 122 : stacked ? 78 : 54
+    RowSurface { anchors.fill: parent; focused: row.rowFocused }
     SettingsLabel {
-        x: 4
-        width: row.width - x
+        x: Design.spacingMd
+        y: row.stacked ? 4 : (row.height - height) / 2
+        width: row.stacked ? row.width - 2 * x : controls.x - x - 5
         text: row.label
-        helpText: "Blur gives windows a soft frosted background. Liquid Glass uses more transparency and a highlighted rim. Available materials depend on the desktop theme."
+        helpText: "Blur softens the background. Liquid Glass adds transparency and a highlighted rim."
     }
     Row {
-        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; top: parent.top; topMargin: 24 }
-        spacing: 8
+        id: controls
+        anchors { right: parent.right; rightMargin: Design.spacingMd; bottom: parent.bottom; bottomMargin: row.stacked ? 6 : 10 }
+        spacing: 5
+        width: row.stacked ? row.width - 2 * Design.spacingMd : Math.min(230, row.width * 0.52)
         Repeater {
-            model: [{ name: "Blur", value: "blur" }, { name: "Liquid Glass", value: "liquid-glass" }].filter(option => !AppearanceStyle.manifest.materials || AppearanceStyle.manifest.materials.includes(option.value))
-            Rectangle {
-                id: card
+            model: row.choices
+            AtlasButton {
+                id: option
                 required property var modelData
-                readonly property bool selected: row.material === modelData.value
-                width: (row.width - 8) / 2; height: row.height - 24; radius: AppearanceStyle.controlRadius(9)
-                color: Colours.surfaceContainerHigh
-                border.width: selected || row.rowFocused ? 2 : 1
-                border.color: selected ? Colours.primary : Colours.outlineVariant
-                Accessible.role: Accessible.RadioButton; Accessible.name: modelData.name; Accessible.checked: selected
-                Accessible.onPressAction: Prefs.setValue("appearance.windowMaterial", modelData.value)
-                Item {
-                    anchors { fill: parent; margins: 4; bottomMargin: 27 }
-                    clip: true
+                width: (controls.width - controls.spacing * (row.choices.length - 1)) / row.choices.length
+                height: row.expanded ? 86 : 34
+                checked: modelData.name === row.currentDisplay
+                text: modelData.name
+                Accessible.role: Accessible.RadioButton
+                onClicked: Prefs.setValue("appearance.windowMaterial", modelData.value)
+                contentItem: Item {
                     Image {
-                        anchors.fill: parent
-                        source: "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg"
-                        sourceSize.width: 380; fillMode: Image.PreserveAspectCrop; asynchronous: true
+                        anchors { top: parent.top; left: parent.left; right: parent.right; bottom: parent.bottom; bottomMargin: 23 }
+                        visible: row.expanded
+                        source: visible ? "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg" : ""
+                        sourceSize.width: 380
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        clip: true
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width * 0.55
+                            height: parent.height * 0.75
+                            radius: AppearanceStyle.controlRadius(7)
+                            color: Qt.alpha(Colours.surface, option.modelData.value === "blur" ? 0.85 : 0.34)
+                            border.color: Qt.alpha(Colours.onSurface, option.modelData.value === "blur" ? 0.22 : 0.86)
+                            GlassRim {
+                                anchors.fill: parent
+                                visible: option.modelData.value === "liquid-glass"
+                                cornerRadius: parent.radius
+                            }
+                        }
                     }
-                    Rectangle {
-                        anchors.centerIn: parent; width: parent.width * 0.52; height: parent.height * 0.73; radius: AppearanceStyle.controlRadius(7)
-                        color: Qt.alpha(Colours.surface, card.modelData.value === "blur" ? 0.83 : 0.34)
-                        border.color: Qt.alpha(Colours.onSurface, card.modelData.value === "blur" ? 0.22 : 0.86)
-                        GlassRim {
-                            anchors.fill: parent
-                            visible: card.modelData.value === "liquid-glass"
-                            cornerRadius: parent.radius
-                        }
-                        Column {
-                            anchors { left: parent.left; leftMargin: 8; verticalCenter: parent.verticalCenter }
-                            spacing: 5
-                            Rectangle { width: 34; height: 4; radius: AppearanceStyle.controlRadius(2); color: Colours.onSurface }
-                            Rectangle { width: 53; height: 2; radius: AppearanceStyle.controlRadius(1); color: Colours.onSurfaceVariant }
-                        }
+                    ShellText {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        y: row.expanded ? parent.height - height : (parent.height - height) / 2
+                        text: option.text
+                        font.pixelSize: 13
+                        font.weight: option.checked ? Font.Bold : Font.Normal
+                        color: Colours.onSurface
                     }
                 }
-                ShellText { x: 10; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; text: card.modelData.name; color: Colours.onSurface; font.pixelSize: 13 }
-                ShellText { anchors { right: parent.right; bottom: parent.bottom; rightMargin: 9; bottomMargin: 4 } symbol: card.selected ? "check_circle" : "radio_button_unchecked"; font.pixelSize: 17; color: card.selected ? Colours.primary : Colours.onSurfaceVariant }
-                TapHandler { onTapped: Prefs.setValue("appearance.windowMaterial", card.modelData.value) }
             }
         }
     }

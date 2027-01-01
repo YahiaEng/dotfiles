@@ -34,6 +34,9 @@ QtObject {
     // registers it the same way. ALWAYS REASSIGN, never push/splice: this is
     // a `property var` holding a plain JS array, and an in-place mutation
     // emits no change signal, so the grab's binding would never re-evaluate.
+    // Keep navigation and illustrations on the mounted page until a queued swap runs.
+    property int displayedPageIdx: currentPageIdx
+    property var headerPages: []
     property Item track: null
     property bool fullPage: false
     property var extraGrabWindows: []

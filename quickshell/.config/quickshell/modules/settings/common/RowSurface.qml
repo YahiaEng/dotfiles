@@ -71,7 +71,14 @@ Rectangle {
             : AppearanceStyle.questHeader
         accent: root.focused || root.hovered ? root.accent : AppearanceStyle.questSeam
     }
+    Rectangle {
+        visible: AppearanceStyle.desktop === "atlas" && !root.focused && !root.hovered
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
+        height: 1
+        color: Qt.alpha(Colours.onSurface, 0.11)
+    }
     color: AppearanceStyle.pixel ? "transparent" : root.pressed ? Qt.alpha(Colours.onSurface, 0.13)
+        : AppearanceStyle.desktop === "atlas" ? Qt.alpha(Colours.primary, focused ? 0.10 : hovered ? 0.06 : 0)
         : Qt.alpha(Colours.surfaceContainerHigh, Prefs.getValue("appearance.windowMaterial") === "liquid-glass" ? 0.73 : 1)
     // No `Behavior on color` — press must be instantaneous, not a fade.
 

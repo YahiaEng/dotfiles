@@ -70,7 +70,7 @@ Control {
     property bool rowFocused: false
 
     implicitWidth: parent ? parent.width : 400
-    implicitHeight: 56
+    implicitHeight: Math.max(54, rowContent.implicitHeight + 16)
     padding: Design.spacingMd
 
     // ── Row hover fix (operator burst-screenshot + PIL pixel-sample,
@@ -151,12 +151,15 @@ Control {
 
             SettingsLabel {
                 text: root.label
+                wrapMode: Text.WordWrap
                 helpText: root.helpText
                 width: parent.width
             }
             ShellText {
                 visible: root.subtext.length > 0
                 text: root.subtext
+                wrapMode: Text.WordWrap
+                maximumLineCount: 3
                 font.pixelSize: Design.settingsFontSub
                 color: Colours.onSurfaceVariant
                 elide: Text.ElideRight
@@ -228,11 +231,11 @@ Control {
                 ShellText {
                     id: valueText
                     anchors.verticalCenter: parent.verticalCenter
-                    width: dropdownPill.width - Design.spacingLg * 2 - (root.busy ? Design.iconSizeMd + Design.spacingXs : 0)
+                    width: dropdownPill.width - 12 - (root.busy ? Design.iconSizeMd + Design.spacingXs : 0)
                     horizontalAlignment: Text.AlignHCenter
                     elide: Text.ElideRight
                     text: root.busy ? "Applying…" : root.currentDisplay
-                    font.pixelSize: Design.settingsFontRow
+                    font.pixelSize: dropdownPill.width < 120 ? 13 : Design.settingsFontRow
                     color: Colours.onSurfaceVariant
                 }
             }

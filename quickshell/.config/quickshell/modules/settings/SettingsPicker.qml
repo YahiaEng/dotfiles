@@ -30,14 +30,14 @@ AtlasMenu {
             onTriggered: picker.chosen(modelData.value)
             contentItem: ShellText {
                 text: option.text
-                color: option.checked ? Colours.primary : Colours.onSurface
+                color: option.highlighted ? Colours.onSecondaryContainer : option.checked ? SettingsInk.selectedText : Colours.onSurface
                 verticalAlignment: Text.AlignVCenter
                 elide: Text.ElideRight
             }
             background: Rectangle {
                 radius: AppearanceStyle.controlRadius(6)
                 color: option.highlighted ? Colours.secondaryContainer
-                     : option.checked ? Qt.alpha(Colours.primary, 0.09) : "transparent"
+                     : option.checked ? SettingsInk.selection : "transparent"
             }
         }
     }

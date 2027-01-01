@@ -229,6 +229,7 @@ Singleton {
 
     // The six visual destinations share the same page slugs as IPC and search.
     // The index retains its detailed categories and independently folded groups.
+    readonly property var shortNames: ["Looks", "Bars", "Display", "Sound", "Alerts", "System"]
     readonly property var collections: [
         { title: "Appearance", hint: "Themes, colors, Kando", icon: "palette", pages: ["appearance", "wallpaper"] },
         { title: "Bars & windows", hint: "Placement, gaps", icon: "web", pages: ["bar", "window-manager"] },

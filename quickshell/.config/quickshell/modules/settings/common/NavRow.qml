@@ -41,7 +41,10 @@ Control {
     property bool rowFocused: false
 
     implicitWidth: parent ? parent.width : 400
-    implicitHeight: 56
+    property bool valueOnRight: false
+    readonly property bool inlineValue: valueOnRight && width >= (AppearanceStyle.pixel || AppearanceStyle.homeComputer ? 450 : 360)
+    readonly property string currentDisplay: valueOnRight ? subtext : ""
+    implicitHeight: Math.max(54, labelCol.implicitHeight + 16)
     padding: Design.spacingMd
 
     contentItem: Item {
@@ -73,18 +76,21 @@ Control {
             id: labelCol
             anchors.left: root.icon.length > 0 ? iconGlyph.right : parent.left
             anchors.leftMargin: root.icon.length > 0 ? Design.spacingSm : 0
-            anchors.right: chevron.left
+            anchors.right: root.inlineValue ? value.left : chevron.left
             anchors.rightMargin: Design.spacingMd
             anchors.verticalCenter: parent.verticalCenter
             spacing: 2
 
             SettingsLabel {
                 text: root.label
+                wrapMode: Text.WordWrap
                 helpText: root.helpText
                 width: parent.width
             }
             ShellText {
-                visible: root.subtext.length > 0
+                visible: !root.inlineValue && root.subtext.length > 0
+                wrapMode: Text.WordWrap
+                maximumLineCount: 3
                 text: root.subtext
                 font.pixelSize: Design.settingsFontSub
                 color: Colours.onSurfaceVariant
@@ -93,6 +99,18 @@ Control {
             }
         }
 
+        ShellText {
+            id: value
+            anchors { right: chevron.left; verticalCenter: parent.verticalCenter }
+            visible: root.inlineValue
+            width: Math.min(root.width * 0.46, 195) - chevron.width
+            leftPadding: chevron.width
+            text: root.subtext
+            color: Colours.onSurface
+            font.pixelSize: Design.settingsFontRow
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
+        }
         ShellText {
             id: chevron
             anchors.right: parent.right

@@ -71,11 +71,26 @@ Item {
     // Row rather than the old bare Column so a sub-page's back affordance
     // sits beside the title without a second anchored block (which would
     // need its own contentInset math to stay aligned with the rows below).
-    readonly property var page: PageRegistry.pages[sState.currentPageIdx]
+    readonly property var page: PageRegistry.pages[sState.displayedPageIdx]
     // B-Side frames the actual row in the existing flickable. Keeping the
     // object in place preserves provider bindings, menus and activation.
     readonly property Item track: sState.track
-    readonly property bool solo: !!track && !sState.fullPage && height >= 284 && track.height <= height - 152
+    readonly property real trackHeight: track?.height ?? 0
+    readonly property bool fitsTrack: !!track && height >= 240 && trackHeight <= height - 110
+    readonly property bool solo: fitsTrack && !sState.fullPage
+    readonly property bool album: solo && plainHeader
+    readonly property string featureTitle: {
+        if (!track || page.slug !== "appearance") return title;
+        switch (track.label) {
+        case "Desktop theme": return "Themes";
+        case "Color palettes": return "Colors";
+        case "Interface font": return "Typography";
+        case "Settings layout": return "Browse Settings";
+        case "Kando theme": return "Pie menu";
+        case "Window material": return "Window finish";
+        default: return title;
+        }
+    }
     readonly property real trackY: {
         let node = track;
         let offset = 0;
@@ -85,6 +100,8 @@ Item {
         }
         return node ? offset : 0;
     }
+    readonly property bool pageMenu: !isSubPage && sState.headerPages.length > 1
+    readonly property bool centered: plainHeader && !root.isSubPage && Prefs.getValue("settings.layout") === "orrery"
     readonly property bool plainHeader: AppearanceStyle.desktop === "atlas"
     readonly property bool showWallpaper: AppearanceStyle.windows && wallpaper.status === Image.Ready
 
@@ -191,16 +208,38 @@ Item {
                 - (pageIcon.visible ? pageIcon.width + headerColumn.spacing : 0)
                 - (viewButton.visible ? viewButton.width + headerColumn.spacing : 0)
                 - (sectionButton.visible ? sectionButton.width + headerColumn.spacing : 0))
-            elide: Text.ElideRight
-            text: root.title
+            elide: root.pageMenu ? Text.ElideMiddle : Text.ElideRight
+            text: (root.album ? root.featureTitle : root.title) + (root.pageMenu ? "  ▾" : "")
+            horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
+            leftPadding: root.centered && sectionButton.visible && root.width >= 440 ? sectionButton.width + headerColumn.spacing : 0
+            AtlasButton {
+                id: titleButton
+                visible: root.pageMenu
+                anchors.fill: parent
+                Accessible.name: root.title + ", choose page"
+                background: Rectangle {
+                    radius: AppearanceStyle.controlRadius(6)
+                    color: titleButton.hovered ? Qt.alpha(Colours.primary, 0.08) : "transparent"
+                    border.color: titleButton.visualFocus ? SettingsInk.accent : "transparent"
+                }
+                onClicked: pagesMenu.open()
+                SettingsPicker {
+                    id: pagesMenu
+                    width: Math.min(274, root.cappedWidth)
+                    x: root.centered ? (titleButton.width - width) / 2 : 0
+                    choices: root.sState.headerPages.map(idx => ({ value: idx, display: PageRegistry.pages[idx].label }))
+                    current: root.sState.displayedPageIdx
+                    onChosen: value => root.sState.selectSearchResult({ destination: true, pageIdx: value })
+                }
+            }
             fontRole: "heading"
-            font.pixelSize: root.plainHeader ? 23 : AppearanceStyle.paper ? 37 : AppearanceStyle.homeComputer ? 25 : 28
+            font.pixelSize: root.album ? 28 : root.plainHeader ? (root.width < 400 ? 18 : root.centered ? 26 : 23) : AppearanceStyle.paper ? 37 : AppearanceStyle.homeComputer ? 25 : 28
             font.weight: Design.weightEmphasis
             color: root.showWallpaper ? "#ffffff" : Colours.onSurface
         }
         AtlasButton {
             id: viewButton
-            visible: !!root.track && root.height >= 284
+            visible: root.fitsTrack
             anchors.verticalCenter: parent.verticalCenter
             text: root.solo ? "Full page" : "Single setting"
             onClicked: root.sState.fullPage = !root.sState.fullPage
@@ -209,7 +248,7 @@ Item {
             id: sectionButton
             anchors.verticalCenter: parent.verticalCenter
             visible: !root.solo && root.sections.length >= 2 && bodyFlick.contentHeight > bodyFlick.height
-            text: root.width >= 480 ? "Sections" : ""
+            text: root.width >= 480 && !root.centered ? "Sections" : ""
             Accessible.name: "Jump to section"
             implicitWidth: Math.max(36, implicitContentWidth + leftPadding + rightPadding)
             implicitHeight: Math.max(32, implicitContentHeight + topPadding + bottomPadding)
@@ -285,14 +324,22 @@ Item {
 
     Loader {
         id: illustration
-        active: root.solo
+        active: root.solo && root.height - banner.height - root.trackHeight >= 130
         anchors { top: banner.bottom; horizontalCenter: parent.horizontalCenter }
         width: root.cappedWidth
-        height: active ? Math.max(78, Math.min(182, root.height - banner.height - root.track.height - 84)) : 0
+        height: active ? Math.min(146, root.height - banner.height - root.trackHeight - 64) : 0
         sourceComponent: TrackArtwork {
             slug: root.page.slug
             label: root.track?.label ?? ""
+            value: root.track?.currentDisplay ?? ""
         }
+    }
+
+    // Restore the previous full-page position when the isolated row is released.
+    property real savedScroll: 0
+    onSoloChanged: {
+        if (solo) savedScroll = bodyFlick.contentY;
+        else bodyFlick.contentY = savedScroll;
     }
 
     Binding {
@@ -306,7 +353,12 @@ Item {
         visible: root.solo && height + 12 <= root.height - y
         anchors { top: bodyFlick.bottom; topMargin: 12; horizontalCenter: parent.horizontalCenter }
         width: root.cappedWidth - 24
-        text: root.track?.helpText || ""
+        text: root.track?.helpText || ({
+            "Desktop theme": "Choose the look of your desktop and apps. Super+T opens Themes and Colors.",
+            "Settings layout": "Switch between record sleeves, the illustrated desk and the orbital dial.",
+            "Interface font": "The desktop theme supplies the typeface used for menus and labels.",
+            "Icon theme": "Choose the icons used for applications, folders and files."
+        })[root.track?.label] || ""
         color: Colours.onSurfaceVariant
         wrapMode: Text.WordWrap
         font.pixelSize: 14
@@ -331,7 +383,7 @@ Item {
         anchors.topMargin: root.plainHeader ? Design.spacingSm : Design.spacingLg
         anchors.left: parent.left
         anchors.right: parent.right
-        height: root.solo ? root.track.height : Math.max(0, root.height - y - Design.panelPadding)
+        height: root.solo ? root.trackHeight : Math.max(0, root.height - y - Design.panelPadding)
         anchors.margins: Design.panelPadding
         clip: true
         contentHeight: bodyColumn.implicitHeight
@@ -361,6 +413,18 @@ Item {
             x: root.contentInset
             width: Math.max(0, Math.min(root.cappedWidth, bodyFlick.width))
             spacing: Design.spacingLg
+        }
+    }
+
+    // Let a partially visible row recede into the page instead of cutting
+    // through its text. Keep the scrollbar and every resting row clear.
+    Rectangle {
+        anchors { left: bodyFlick.left; right: bodyFlick.right; bottom: bodyFlick.bottom; rightMargin: 6 }
+        height: bodyFlick ? Math.min(28, Math.max(0, bodyFlick.contentHeight - bodyFlick.contentY - bodyFlick.height)) : 0
+        visible: root.plainHeader && !root.solo && height > 0
+        gradient: Gradient {
+            GradientStop { position: 0; color: Qt.alpha(Colours.surface, 0) }
+            GradientStop { position: 1; color: Colours.surface }
         }
     }
 }

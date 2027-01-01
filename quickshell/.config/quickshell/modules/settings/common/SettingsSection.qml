@@ -49,12 +49,14 @@ Column {
         visible: !AppearanceStyle.homeComputer && root.title.length > 0
 
         ShellText {
+            anchors.verticalCenter: parent.verticalCenter
             visible: root.icon.length > 0
             font.pixelSize: Design.iconSizeMd
             symbol: root.icon
             color: Colours.onSurfaceVariant
         }
         ShellText {
+            anchors.verticalCenter: parent.verticalCenter
             text: root.title
             fontRole: "heading"
             font.pixelSize: Design.settingsFontRow
@@ -66,6 +68,6 @@ Column {
     Column {
         id: contentColumn
         width: root.width
-        spacing: 1
+        spacing: AppearanceStyle.desktop === "atlas" ? 4 : 2
     }
 }

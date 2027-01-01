@@ -11,8 +11,8 @@ Item {
     ShellText {
         id: heading
         anchors { top: parent.top; topMargin: 16; left: parent.left; leftMargin: 18; right: parent.right; rightMargin: 6 }
-        text: "SIDE " + "ABCDEF"[list.collection] + "   /   " + PageRegistry.pages[list.host.sState.currentPageIdx].label.toUpperCase()
-        color: Colours.primary
+        text: "SIDE " + "ABCDEF"[list.collection] + "   /   " + list.host.tracks.length + (list.host.tracks.length === 1 ? " TRACK" : " TRACKS")
+        color: SettingsInk.accent
         font.pixelSize: 13
         font.letterSpacing: 1.2
         font.weight: Font.DemiBold
@@ -29,18 +29,20 @@ Item {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         spacing: 2
+        readonly property int countVisible: Math.max(1, Math.round(height / (list.width < 300 ? 41 : 45)))
+        snapMode: ListView.SnapToItem
         delegate: AtlasButton {
             id: track
             required property int index
             required property var modelData
             readonly property bool selected: ListView.isCurrentItem
             width: ListView.view.width
-            height: 43
+            height: Math.max(34, tracks.height / tracks.countVisible - tracks.spacing)
             text: modelData?.label ?? ""
             onClicked: list.chosen(modelData)
             background: Rectangle {
                 radius: 7
-                color: Qt.alpha(Colours.primary, track.selected ? 0.15 : track.hovered ? 0.09 : 0)
+                color: track.selected ? SettingsInk.selection : Qt.alpha(Colours.primary, track.hovered ? 0.07 : 0)
                 border.color: track.visualFocus ? Colours.primary : "transparent"
             }
             contentItem: Row {
@@ -51,21 +53,27 @@ Item {
                     text: track.selected ? (pixelGlyph || symbol) : String(track.index + 1).padStart(2, "0")
                     symbol: track.selected ? "equalizer" : ""
                     font.pixelSize: track.selected ? 20 : 13
-                    color: track.selected ? Colours.primary : Colours.onSurfaceVariant
+                    color: track.selected ? SettingsInk.selectedText : Colours.onSurfaceVariant
                 }
                 ShellText {
                     anchors.verticalCenter: parent.verticalCenter
                     text: track.text
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
                     width: Math.max(0, parent.width - 38 - value.width)
-                    font.pixelSize: 15
+                    font.pixelSize: list.width < 300 ? 13 : 15
                     elide: Text.ElideRight
-                    color: track.selected ? Colours.primary : Colours.onSurface
+                    color: track.selected ? SettingsInk.selectedText : Colours.onSurface
                 }
                 ShellText {
                     id: value
                     anchors.verticalCenter: parent.verticalCenter
-                    text: track.modelData?.currentDisplay || ""
-                    width: list.width > 290 ? Math.min(implicitWidth, list.width * 0.32) : 0
+                    text: track.modelData?.currentDisplay || (typeof track.modelData?.checked === "boolean" ? (track.modelData.checked ? "On" : "Off") : "")
+                    width: list.width > 290 ? Math.min(implicitWidth, list.width * 0.36) : 0
+                    visible: width > 0
+                    horizontalAlignment: Text.AlignRight
+                    wrapMode: Text.WordWrap
+                    maximumLineCount: 2
                     elide: Text.ElideRight
                     font.pixelSize: 13
                     color: Colours.onSurfaceVariant

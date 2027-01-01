@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "../"
 import "../dashboard"
 
@@ -8,8 +9,8 @@ Item {
     signal chosen(int index)
 
     readonly property int size: Math.floor(Math.min((width - 54) / 6, (height - (captions ? 59 : 34)) / 1.25, 152))
-    readonly property bool captions: height > 165 && !tiny
-    readonly property bool tiny: width < 670
+    readonly property bool captions: height >= 166 && width >= 988 && !AppearanceStyle.pixel
+    readonly property bool tiny: width < 896
     readonly property var colors: [Colours.primary, Colours.brassGold, Colours.secondary,
         Colours.tertiary, Colours.primary, Colours.secondary]
 
@@ -28,7 +29,8 @@ Item {
 
                 width: shelf.width / 6
                 height: shelf.height
-                padding: 0
+                horizontalPadding: 0
+                verticalPadding: 0
                 text: modelData.title
                 Accessible.description: modelData.hint
                 onClicked: shelf.chosen(index)
@@ -69,6 +71,12 @@ Item {
                             anchors.fill: parent
                             source: "../../assets/settings/sleeve-" + slot.index + ".webp"
                             mipmap: true
+                            layer.enabled: true
+                            layer.textureSize: Qt.size(320, 320)
+                            layer.effect: MultiEffect {
+                                colorization: slot.selected || slot.hovered ? 0.1 : 0.32
+                                colorizationColor: slot.accent
+                            }
                             rotation: slot.selected ? 4 : slot.hovered ? -1 : -4
                             scale: slot.hovered ? 1.035 : 1
                             Behavior on rotation { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.spatialInDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialInEasing } }
@@ -80,9 +88,10 @@ Item {
                         anchors { top: sleeve.bottom; topMargin: shelf.captions ? 12 : 8; horizontalCenter: parent.horizontalCenter }
                         width: parent.width - 4
                         horizontalAlignment: Text.AlignHCenter
-                        text: shelf.tiny ? ["Looks", "Bars", "Input", "Audio", "Alerts", "Apps"][slot.index] : slot.text
-                        color: slot.selected || slot.hovered ? Colours.primary : Colours.onSurface
-                        font.pixelSize: slot.width > 165 ? 17 : slot.width > 131 ? 15 : slot.width < 78 ? 10 : 13
+                        text: slot.width < 64 && slot.index === 2 ? "Input" : shelf.tiny ? PageRegistry.shortNames[slot.index] : slot.text
+                        color: slot.selected ? SettingsInk.accent : Colours.onSurface
+                        font.underline: slot.hovered || slot.visualFocus
+                        font.pixelSize: slot.width > 165 ? 17 : slot.width > 131 ? 15 : slot.width < 78 ? 11 : 13
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }

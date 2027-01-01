@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import Quickshell
 import "../"
 import "../bar"
@@ -8,6 +9,9 @@ Item {
     id: art
     required property string slug
     required property string label
+    required property string value
+    readonly property bool paletteArt: slug === "appearance" && ["Desktop theme", "Color palettes", "Where palette colors appear"].includes(label)
+    readonly property bool fontSample: label.toLowerCase().includes("font")
     readonly property bool monitors: ["bar", "display", "window-manager"].includes(slug)
     readonly property url wallpaper: "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg"
     readonly property var outputs: Quickshell.screens.filter(screen => screen.name && screen.name !== "FALLBACK")
@@ -37,6 +41,8 @@ Item {
                 height: parent.height
                 width: height
                 source: "../../assets/settings/sleeve-" + PageRegistry.collectionFor(parent.page) + ".webp"
+                layer.enabled: true
+                layer.effect: MultiEffect { colorization: 0.22; colorizationColor: Colours.primary }
                 rotation: -5
                 mipmap: true
             }
@@ -60,7 +66,7 @@ Item {
 
                 Rectangle {
                     width: display.width
-                    height: width * 0.58
+                    height: Math.max(38, Math.min(width * 0.58, art.height - 28))
                     color: Colours.surfaceContainerHighest
                     radius: 8
                     border.width: 2
@@ -69,7 +75,7 @@ Item {
                         anchors { fill: parent; margins: 5 }
                         source: art.wallpaper
                         sourceSize.width: 400
-                        asynchronous: true
+                        asynchronous: false
                         fillMode: Image.PreserveAspectCrop
                         Rectangle {
                             x: display.orientation === "vertical-right" ? parent.width - width : 0
@@ -102,7 +108,7 @@ Item {
     }
 
     Item {
-        visible: art.slug === "appearance"
+        visible: art.paletteArt
         anchors.centerIn: parent
         width: height * 2.55
         height: Math.min(parent.height - 18, 146, parent.width / 2.55)
@@ -116,7 +122,7 @@ Item {
                 anchors { fill: parent; margins: 6 }
                 source: art.wallpaper
                 sourceSize.width: 340
-                asynchronous: true
+                asynchronous: false
                 fillMode: Image.PreserveAspectCrop
             }
         }
@@ -158,6 +164,71 @@ Item {
                 }
             }
             ShellText { anchors.centerIn: parent; symbol: "palette"; font.pixelSize: parent.height * 0.27; color: Colours.primary }
+        }
+    }
+
+    Loader {
+        anchors.centerIn: parent
+        height: Math.min(118, parent.height - 8)
+        width: Math.min(parent.width, height * 2.8)
+        active: art.slug === "appearance" && !art.paletteArt
+        sourceComponent: Item {
+            ShellText {
+                anchors.centerIn: parent
+                visible: art.fontSample
+                text: "Aa  012"
+                font.family: art.label === "Interface font" ? AppearanceStyle.bodyFamily : AppearanceStyle.fonts.mono
+                font.pixelSize: Math.min(parent.height * 0.76, parent.width / 4.5)
+                color: SettingsInk.accent
+            }
+            Row {
+                anchors.centerIn: parent
+                visible: art.label === "Settings layout"
+                spacing: 18
+                Repeater {
+                    model: PageRegistry.layouts
+                    Rectangle {
+                        required property var modelData
+                        required property int index
+                        width: (parent.parent.width - 36) / 3
+                        height: width * 0.76
+                        radius: 8
+                        color: Colours.surfaceContainerHigh
+                        border.color: modelData.display === art.value ? SettingsInk.accent : Colours.outline
+                        border.width: modelData.display === art.value ? 2 : 1
+                        ShellText {
+                            anchors.centerIn: parent
+                            symbol: ["album", "desktop_windows", "orbit"][parent.index]
+                            color: parent.modelData.display === art.value ? SettingsInk.accent : Colours.onSurface
+                            font.pixelSize: parent.height * 0.58
+                        }
+                    }
+                }
+            }
+            Item {
+                anchors.centerIn: parent
+                height: parent.height
+                width: height
+                visible: !art.fontSample && art.label !== "Settings layout"
+                Repeater {
+                    model: 8
+                    Rectangle {
+                        required property int index
+                        width: parent.width * 0.19
+                        height: width
+                        radius: art.label === "Kando theme" ? width / 2 : 4
+                        x: (parent.width - width) / 2 + Math.cos(index * Math.PI / 4) * parent.width * 0.395
+                        y: (parent.height - height) / 2 + Math.sin(index * Math.PI / 4) * parent.height * 0.395
+                        color: [Colours.primary, Colours.secondary, Colours.tertiary][index % 3]
+                    }
+                }
+                ShellText {
+                    anchors.centerIn: parent
+                    symbol: art.label === "Kando theme" ? "pie_chart" : art.label === "Window material" ? "layers" : "apps"
+                    font.pixelSize: parent.height * 0.32
+                    color: SettingsInk.accent
+                }
+            }
         }
     }
 }

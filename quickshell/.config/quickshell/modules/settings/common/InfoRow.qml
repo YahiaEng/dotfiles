@@ -38,11 +38,15 @@ Item {
     property string icon: "info"
 
     property bool compact: false
+    property bool valueOnRight: false
+    readonly property bool inlineValue: valueOnRight && width >= (AppearanceStyle.pixel || AppearanceStyle.homeComputer ? 450 : 360)
+    readonly property string currentDisplay: valueOnRight ? subtext : ""
     readonly property bool focusable: true
     property bool rowFocused: false
 
     implicitWidth: parent ? parent.width : 400
-    implicitHeight: contentCol.implicitHeight + (compact ? 10 : Design.spacingMd * 2)
+    implicitHeight: inlineValue ? Math.max(48, value.implicitHeight + 16, contentCol.implicitHeight + 16)
+        : contentCol.implicitHeight + (compact ? 10 : Design.spacingMd * 2)
     width: parent ? parent.width : 400
 
     // No `pressed:` wire — this row is explicitly non-interactive (see
@@ -53,10 +57,22 @@ Item {
         focused: root.rowFocused
     }
 
+    ShellText {
+        id: value
+        visible: root.inlineValue
+        anchors { right: parent.right; rightMargin: Design.spacingMd; verticalCenter: parent.verticalCenter }
+        width: Math.min(root.width * 0.46, 195)
+        horizontalAlignment: Text.AlignHCenter
+        text: root.subtext
+        font.pixelSize: Design.settingsFontRow
+        color: Colours.onSurfaceVariant
+        wrapMode: Text.WordWrap
+    }
+
     Column {
         id: contentCol
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: root.inlineValue ? value.left : parent.right
         anchors.verticalCenter: parent.verticalCenter
         anchors.margins: Design.spacingMd
         spacing: 2
@@ -67,18 +83,20 @@ Item {
 
             ShellText {
                 font.pixelSize: Design.iconSizeMd
+                anchors.verticalCenter: parent.verticalCenter
                 symbol: root.icon
                 color: Colours.onSurfaceVariant
             }
             SettingsLabel {
                 width: parent.width - Design.iconSizeMd - Design.spacingXs
+                anchors.verticalCenter: parent.verticalCenter
                 text: root.label
                 helpText: root.helpText
                 wrapMode: Text.WordWrap
             }
         }
         ShellText {
-            visible: root.subtext.length > 0
+            visible: !root.inlineValue && root.subtext.length > 0
             // The whole point of this row is to carry a sentence — it
             // must WRAP rather than elide, unlike every other row's
             // subtext (NavRow/ToggleRow/SliderRow/SelectRow all elide,

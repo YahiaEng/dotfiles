@@ -84,12 +84,14 @@ PageBase {
 
         NavRow {
             label: "Desktop theme"
+            valueOnRight: true
             subtext: AppearanceStyle.manifest.name || "Atlas"
             icon: "collections"
             onActivated: AppearanceBackend.openAtelier("desktop")
         }
         SelectRow {
             label: "Settings layout"
+            preferredChoiceWidth: 195
             subtext: "Choose how to browse Settings"
             model: PageRegistry.layouts
             currentValue: Prefs.getValue("settings.layout")
@@ -97,6 +99,7 @@ PageBase {
         }
         InfoRow {
             compact: true
+            valueOnRight: true
             label: "Interface font"
             subtext: AppearanceStyle.bodyFamily !== AppearanceStyle.fonts.ui
                 ? AppearanceStyle.describeFont("body") + " (shell) · " + AppearanceStyle.describeFont("ui") + " (apps)"
@@ -105,6 +108,7 @@ PageBase {
         InfoRow {
             visible: AppearanceStyle.desktop !== "atlas"
             compact: true
+            valueOnRight: true
             label: "Terminal font"
             subtext: AppearanceStyle.describeFont("mono")
         }
@@ -118,11 +122,13 @@ PageBase {
         InfoRow {
             visible: AppearanceStyle.homeComputer || AppearanceStyle.paper
             compact: true
+            valueOnRight: true
             label: "Display font"
             subtext: AppearanceStyle.describeFont("heading")
         }
         MaterialRow {
             label: "Window material"
+            expanded: root.track === this && !root.sState.fullPage && root.height >= 250
         }
         SelectRow {
             label: "Color palettes"
