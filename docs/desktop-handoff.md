@@ -2,6 +2,13 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 1, 2027 native Arch sync through f384fd81
+
+- On Hyprland 0.57.2, DP-1 at 2560×1440, 165 Hz and scale 1, the initial hot reload rejected PosterWorker. Restarting the Quickshell user service loaded the configuration. Hyprland reported no configuration errors.
+- Installed the checksum-verified Kando 3.0.1 bundle and stowed its integration. Inspected live Pixel Quest captures of Records Settings (Super+,), Press (Super+T), Film (Super+W) and Parallax (left Alt). Escape dismissed each. The theme resume kept the wallpaper and refreshed the cursor and VSCodium settings. Restoring the missing X1 path to the current session’s X1_ socket let xrdb read back the generated cursor and size.
+- [Keybind doctor](../hypr/.config/hypr/scripts/keybind-doctor) passed all 13 checks. Simulating the Weaselway environment against native bindings correctly reported Show Windows missing. The rail, watchdog, Settings index, sound packs, Kando, preview cache, theme publication, 2241 theme parity checks and 62 shell self-tests passed.
+- The live Quickshell doctor passed 24 checks and failed four. Panel counts matched during and after each action, but the namespace source scan flagged two entries. The surface registry and bar palette scans still flag source mismatches. The reservation check could not derive a fixed bottom extent. DP-1 returned to 64 px above and 16 px below. Other compositors and physical multi-monitor use remain unchecked.
+
 ## January 1, 2027 Settings layouts
 
 - **Records and search.** Records retains the saved `b-side` value. [SettingsTracks](../quickshell/.config/quickshell/modules/settings/SettingsTracks.qml) animates three bars beside the selected track without sampling audio. The gap beneath the sleeve captions is 24 px at 1200×800. [NavRail](../quickshell/.config/quickshell/modules/settings/NavRail.qml) sizes search to its results and keeps the query in place.

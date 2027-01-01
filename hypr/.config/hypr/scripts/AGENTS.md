@@ -33,6 +33,7 @@ Own shared launch, session, utility, and diagnosis commands.
 
 ## Verification
 
+- `keybind-doctor` checks the flat `AQ_DRM_DEVICES` block in `keybinds.lua` against the selected compositor’s environment. Only Weaselway should register Show Windows.
 - `settings-index-check` verifies page and search registrations, subpages and exact coverage of all registered pages by the six visual collections.
 - Use `keybind-doctor`, `quickshell-doctor`, `settings-index-check`, and `motion-lint` as appropriate.
 - `hypr-equivalence-check` reads the selected compositor's environment to identify Weaselway. Keep its display and game input checks specific to that session. Resolve relative Stow links through their physical parent directories.

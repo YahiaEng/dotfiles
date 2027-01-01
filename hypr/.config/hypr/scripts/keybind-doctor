@@ -115,7 +115,13 @@ _kbd_modmask() {
 # discipline as the plain-text bind-block parser below.
 _kbd_parse_lua_binds() {
     local path="$1" mainmod="$2"
-    python3 - "$path" "$mainmod" <<'PYEOF'
+    # Match the running compositor even when the caller has a different environment.
+    local pid device="${AQ_DRM_DEVICES:-}"
+    pid=$(hyprctl instances -j 2>/dev/null | jq -r --arg sig "${HYPRLAND_INSTANCE_SIGNATURE:-}" '.[] | select(.instance == $sig) | .pid') || pid=
+    if [[ $pid =~ ^[0-9]+$ && -r /proc/$pid/environ ]]; then
+        device=$(grep -azm1 '^AQ_DRM_DEVICES=' "/proc/$pid/environ" | tr -d '\0' | cut -d= -f2-) || device=
+    fi
+    python3 - "$path" "$mainmod" "$device" <<'PYEOF'
 import re
 import sys
 
@@ -176,9 +182,18 @@ def scan_call(text):
     return None  # never closed at depth 0 -- unbalanced
 
 
+# The flat Weaselway-only block in config/keybinds.lua has no nested statements.
+skip_weaselway = False
 for lineno, raw in enumerate(lines, 1):
     stripped = raw.rstrip("\n")
     lead = stripped.strip()
+    if skip_weaselway:
+        skip_weaselway = lead != "end"
+        continue
+    guard = re.fullmatch(r'if os.getenv\("AQ_DRM_DEVICES"\) == "([^"]+)" then', lead)
+    if guard:
+        skip_weaselway = sys.argv[3] != guard[1]
+        continue
     if not lead.startswith("hl.bind("):
         continue
 
