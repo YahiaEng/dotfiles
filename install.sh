@@ -1422,6 +1422,7 @@ if "$PLAN_ONLY"; then
     fi
     if ! "$GAMING_ONLY"; then
         echo "Checkpoints: create a protected baseline and enable pre-transaction snapshots and daily cleanup."
+        echo "Install the verified Kando pie menu in ~/.local/opt."
     fi
     if ! "$CORE_ONLY" && ! "$GAMING_ONLY"; then
         echo "Build the pinned Hyprland Atlas session alongside the stock recovery session."
@@ -1477,6 +1478,7 @@ if "$GAMING_ONLY"; then
     fi
 else
     section_core_rice
+    "$REPO_DIR/kando/install.sh"
     section_security
     if [[ "$PLATFORM" == native ]]; then
         "$REPO_DIR/system/install-atlas-greeter" --setup-graphical

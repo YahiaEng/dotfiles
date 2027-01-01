@@ -117,6 +117,31 @@ hl.window_rule({
     move = "(monitor_w-490) (monitor_h-280)",
 })
 
+-- Limit the transparent pointer surface to the menu.
+hl.window_rule({
+    name = "atlas-kando",
+    match = { class = [[^menu\.kando\.Kando$]], title = "^Kando Menu$" },
+    float = true, pin = true, no_anim = true, no_blur = true, no_shadow = true,
+    border_size = 0, rounding = 0,
+    move = "0 0", size = "100% 100%",
+})
+-- Hyprland clamps the initial float against reserved bar insets. Kando
+-- calculates gesture directions in coordinates relative to the whole output.
+hl.on("window.open", function(window)
+    if window.class == "menu.kando.Kando" and window.title == "Kando Menu" and window.monitor then
+        local output = window.monitor
+        hl.dispatch(hl.dsp.window.move({ window = window, x = output.x, y = output.y, relative = false }))
+    end
+end)
+
+-- A half-width tile clips the editor's shortcut and action controls.
+hl.window_rule({
+    name = "atlas-kando-settings",
+    match = { class = [[^menu\.kando\.Kando$]], title = "^Kando Settings$" },
+    float = true, center = true,
+    size = { "min(monitor_w * 0.94, 1200)", "min(monitor_h * 0.86, 800)" },
+})
+
 -- ── Wallpaper picker (floating kitty) ────────────────
 
 hl.window_rule({

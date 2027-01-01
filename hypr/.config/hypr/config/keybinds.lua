@@ -109,6 +109,14 @@ hl.bind(mainMod .. " + SHIFT + P", hl.dsp.window.pseudo()) -- Toggle pseudotilin
 hl.bind(mainMod .. " + SPACE", hl.dsp.global("quickshell:launcher")) -- Open app launcher
 hl.bind(mainMod .. " + R", hl.dsp.global("quickshell:launcher")) -- Open app runner
 hl.bind(mainMod .. " + SUPER_L", hl.dsp.global("quickshell:launcher-menu"), { release = true }) -- Open main menu (Super tap)
+-- Kando listens for portal activation. Send a fresh press after a solo
+-- left Alt release. Pass the modifier through for normal Alt combinations.
+local function openKando()
+    hl.timer(function()
+        hl.dispatch(hl.dsp.global("menu.kando.Kando:atlas"))
+    end, { timeout = 1, type = "oneshot" })
+end
+hl.bind("ALT + code:64", openKando, { release = true, non_consuming = true }) -- Atlas pie menu (left Alt tap)
 
 -- ── Escape hatch (D-03) ──────────────────────────────
 -- Reserved, never-shadowed kill-bind. This exists so a future Super-bind

@@ -2,6 +2,13 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 1, 2027 Kando pie menu
+
+- Installed the checksum-verified [Kando 3.0.1 Linux bundle](https://github.com/kando-menu/kando/releases/tag/v3.0.1) for the current user. [Shared setup](../kando/install.sh) and the [Atlas adapter](../kando/.local/bin/atlas-kando) provision the service, editable menu and three approved themes. Tap **left Alt** in Hyprland. Press **Ctrl+,** in the menu and choose the palette icon for **Menu Themes**. Meridian is the default. Raft and Relay are also available.
+- The [menu](../kando/.local/share/atlas-kando/menu.json) launches Zen, VSCodium, Luciole and the preferred terminal directly. AI, Media, Desktop and Tools open submenus. The [reload hook](../theme-engine/.config/theme-engine/lib/reload.sh) syncs the committed palette, fonts and motion settings. The theme thumbnails are isolated Kando captures with the Gruvbox Pixels wallpaper.
+- Tested on Arch WSL2 through Weaselway, Hyprland 0.57.2, Virtual-1 at 1920×1200 and scale 1. Confirmed the portal ID, left Alt, Alt+A in Foot, Alt+Shift, Escape, Desktop → Themes and the three choices in the editor. Corrected an eight-pixel Spine inset and clipped editor controls. One simulated tap did not map the menu during editor testing. Five consecutive retries and the final editor checks passed. Kando reported that its optional URL handler was unavailable. Atlas uses the Hyprland portal.
+- Captured real menus in isolated X11 sessions with Gruvbox and Catppuccin Latte, including a running palette update. Checked all 20 commands with stand-ins and ran the installer twice against the verified archive in a disposable home. [Kando tests](../verify/kando-test.py), install planning, desktop entry validation, Hyprland config checks, keybind diagnostics, Quickshell self-tests, theme publication and parity passed. Fresh login, physical Alt input and simultaneous displays remain open.
+
 ## January 1, 2027 Film and brass widgets
 
 - Improved Super+W startup and scrolling. [WallpaperLibrary](../quickshell/.config/quickshell/modules/WallpaperLibrary.qml) warms existing posters around the active wallpaper and prioritizes selected images on cache misses. Film shares shadow and edge textures, counts partial wheel steps and shortens interrupted advances. Direct software-rendered openings keep a stable `quickshell-film` layer without compositor blur or animation.

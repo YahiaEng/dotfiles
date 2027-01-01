@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""Seed Kando once and follow Atlas's published palette without rebuilding user menus."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+HOME = Path.home()
+DATA = Path(__file__).resolve().parents[1] / "share/atlas-kando"
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME", HOME / ".config")) / "kando"
+STATE = HOME / ".local/state/theme"
+BINARY = HOME / ".local/bin/kando"
+THEMES = ("Meridian", "Raft", "Relay")
+VERSION = "3.0.1"
+ROLES = {
+    "fg": "onSurface", "bg": "surface", "accent": "primary", "ink": "onPrimary",
+    "lift": "surfaceContainerHigh", "line": "outlineVariant", "edge": "outline",
+    "base": "surfaceContainerLowest",
+}
+
+
+def read(path, default):
+    return json.loads(path.read_text()) if path.exists() else default
+
+
+def publish(path, content):
+    """Replace a complete file so the Kando watcher never reads partial JSON."""
+    if not isinstance(content, bytes):
+        if not isinstance(content, str):
+            content = json.dumps(content, indent=2, ensure_ascii=False) + "\n"
+        content = content.encode()
+    if path.exists() and path.read_bytes() == content:
+        return False
+    if path.is_symlink():
+        raise ValueError(f"Refusing to replace linked Kando file {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as stream:
+        stream.write(content)
+    os.replace(stream.name, path)
+    return True
+
+
+def seed_menu():
+    path = CONFIG / "menus.json"
+    menus = read(path, {"version": VERSION, "menus": []})
+    if any(entry.get("shortcutID") == "atlas" or entry["root"]["name"] == "Atlas"
+           for entry in menus["menus"]):
+        return
+    if not menus["version"].startswith("3."):
+        raise ValueError("Migrate existing menus with Kando 3 before Atlas setup")
+    menus["menus"].append(json.loads((DATA / "menu.json").read_text()))
+    publish(path, menus)
+
+
+def sync(setup=False):
+    if not setup and not (CONFIG / "config.json").exists():
+        return
+    CONFIG.mkdir(parents=True, exist_ok=True)
+    with (CONFIG / ".atlas.lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if setup:
+            seed_menu()
+        settings = read(CONFIG / "config.json", {
+            "version": VERSION, "menuTheme": "atlas-Meridian", "showIntroductionDialog": False,
+            "hideSettingsButton": True, "trayIconFlavor": "none", "enableGamepad": False,
+            "enableAchievementNotifications": False, "underlineQuickSelectKey": False,
+            "centerDeadZone": 42, "minParentDistance": 212,
+        })
+        if not settings.get("version", VERSION).startswith("3."):
+            raise ValueError("Atlas requires Kando 3 settings")
+        # Stow may seed the menu before the very first theme publication.
+        palette = read(STATE / "palette.json", None) or read(DATA / "fallback.json", {})
+        colors = {"atlas-" + name: palette[role] for name, role in ROLES.items()}
+        motion = read(STATE / "motion.json", {}).get("motion_enabled", True)
+        css = (DATA / "shared.css").read_text()
+        for token, filename, fallback in [("font", "ui-font", "Adwaita Sans"),
+                                          ("mono", "mono-font", "IBM Plex Mono")]:
+            path = STATE / filename
+            family = path.read_text().strip() if path.exists() else fallback
+            css = css.replace(f"var(--atlas-{token})", json.dumps(family, ensure_ascii=False))
+        styles_changed = False
+        for name in THEMES:
+            slug = "atlas-" + name
+            directory = CONFIG / "menu-themes" / slug
+            description = dict(
+                name="Atlas " + name, author="Atlas", license="LicenseRef-Atlas", themeVersion="1.0",
+                engineVersion=1, maxMenuRadius=234, centerTextWrapWidth=90,
+                drawChildrenBelow=False, drawCenterText=False, colors=colors,
+                layers=[{"class": key, "content": value} for key, value in
+                        [("mark", "icon"), ("title", "name"), ("face", "none")]],
+            )
+            publish(directory / "theme.json5", description)
+            styles_changed |= publish(directory / "theme.css", css + (DATA / f"{name}.css").read_text())
+            publish(directory / "preview.jpg", (DATA / f"{name}.jpg").read_bytes())
+            for key in ["menuThemeColors", "darkMenuThemeColors"]:
+                settings.setdefault(key, {})[slug] = colors
+        if settings.get("menuTheme", "").startswith("atlas-"):
+            settings.update(enableMenuAnimations=motion, fadeInDuration=65 if motion else 0,
+                            fadeOutDuration=85 if motion else 0)
+        changed = publish(CONFIG / "config.json", settings)
+        # Color changes reload the theme through Kando's own settings watcher.
+        if styles_changed and not changed and not setup and subprocess.run(
+            ["systemctl", "--user", "is-active", "--quiet", "atlas-kando.service"]
+        ).returncode == 0:
+            subprocess.run([BINARY, "--reload-menu-theme"], check=True, timeout=5)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["setup", "sync", "start", "settings", "open"])
+    action = parser.parse_args().action
+    if action == "sync":
+        sync()
+        return
+    sync(setup=True)
+    if action == "setup":
+        return
+    args = [str(BINARY)]
+    if os.environ.get("WAYLAND_DISPLAY"):
+        args += ["--ozone-platform=wayland", "--class=menu.kando.Kando"]
+    if "microsoft" in os.uname().release.lower():
+        args.append("--disable-gpu")
+    if action == "open":
+        args += ["--menu", "Atlas"]
+    elif action == "settings":
+        args += ["--settings"]
+    os.execv(BINARY, args)
+
+
+if __name__ == "__main__":
+    main()

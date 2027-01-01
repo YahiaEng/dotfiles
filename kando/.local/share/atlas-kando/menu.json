@@ -1,0 +1,467 @@
+{
+  "root": {
+    "name": "Atlas",
+    "icon": "explore",
+    "iconTheme": "material-symbols-rounded",
+    "type": "root",
+    "children": [
+      {
+        "name": "Zen",
+        "icon": "language",
+        "iconTheme": "material-symbols-rounded",
+        "type": "button",
+        "selectWorkflow": {
+          "quickSelectKey": "Z",
+          "actions": [
+            {
+              "type": "close-menu"
+            },
+            {
+              "type": "execute-command",
+              "command": "\"$HOME/.config/hypr/scripts/app-launch\" zen.desktop"
+            }
+          ]
+        },
+        "angle": 0
+      },
+      {
+        "name": "AI",
+        "icon": "auto_awesome",
+        "iconTheme": "material-symbols-rounded",
+        "type": "submenu",
+        "children": [
+          {
+            "name": "ChatGPT",
+            "icon": "chat",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "C",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "\"$HOME/.config/hypr/scripts/ai-webapp-launch.sh\" https://chatgpt.com"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Claude",
+            "icon": "neurology",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "L",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "\"$HOME/.config/hypr/scripts/ai-webapp-launch.sh\" https://claude.ai"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Gemini",
+            "icon": "star_shine",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "G",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "\"$HOME/.config/hypr/scripts/ai-webapp-launch.sh\" https://gemini.google.com"
+                }
+              ]
+            }
+          },
+          {
+            "name": "ComfyUI",
+            "icon": "draw",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "U",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "\"$HOME/.config/hypr/scripts/atlas-comfyui\" open"
+                }
+              ]
+            }
+          }
+        ],
+        "openWorkflow": {
+          "quickSelectKey": "A",
+          "actions": []
+        },
+        "activateWorkflow": {
+          "quickSelectKey": "Backspace",
+          "actions": [
+            {
+              "type": "close-submenu"
+            }
+          ]
+        },
+        "angle": 45
+      },
+      {
+        "name": "VSCodium",
+        "icon": "code",
+        "iconTheme": "material-symbols-rounded",
+        "type": "button",
+        "selectWorkflow": {
+          "quickSelectKey": "V",
+          "actions": [
+            {
+              "type": "close-menu"
+            },
+            {
+              "type": "execute-command",
+              "command": "\"$HOME/.config/hypr/scripts/app-launch\" codium.desktop --enable-features=UseOzonePlatform --ozone-platform=wayland"
+            }
+          ]
+        },
+        "angle": 90
+      },
+      {
+        "name": "Media",
+        "icon": "headphones",
+        "iconTheme": "material-symbols-rounded",
+        "type": "submenu",
+        "children": [
+          {
+            "name": "Spotify",
+            "icon": "music_note",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "S",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "\"$HOME/.config/hypr/scripts/app-launch\" spotify.desktop"
+                }
+              ]
+            }
+          },
+          {
+            "name": "YouTube",
+            "icon": "smart_display",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "Y",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "\"$HOME/.config/hypr/scripts/atlas-web-app\" youtube"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Playback",
+            "icon": "play_circle",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "P",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call dashboard toggleMedia"
+                }
+              ]
+            }
+          }
+        ],
+        "openWorkflow": {
+          "quickSelectKey": "M",
+          "actions": []
+        },
+        "activateWorkflow": {
+          "quickSelectKey": "Backspace",
+          "actions": [
+            {
+              "type": "close-submenu"
+            }
+          ]
+        },
+        "angle": 135
+      },
+      {
+        "name": "Desktop",
+        "icon": "tune",
+        "iconTheme": "material-symbols-rounded",
+        "type": "submenu",
+        "children": [
+          {
+            "name": "Themes",
+            "icon": "palette",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "T",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call launcher open theme"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Colors",
+            "icon": "colors",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "C",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call launcher open palette"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Wallpaper",
+            "icon": "wallpaper",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "W",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call launcher open wallpaper"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Bar",
+            "icon": "dock_to_bottom",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "B",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call launcher open barorientation"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Settings",
+            "icon": "settings",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "S",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call settings open"
+                }
+              ]
+            }
+          }
+        ],
+        "openWorkflow": {
+          "quickSelectKey": "D",
+          "actions": []
+        },
+        "activateWorkflow": {
+          "quickSelectKey": "Backspace",
+          "actions": [
+            {
+              "type": "close-submenu"
+            }
+          ]
+        },
+        "angle": 180
+      },
+      {
+        "name": "Tools",
+        "icon": "construction",
+        "iconTheme": "material-symbols-rounded",
+        "type": "submenu",
+        "children": [
+          {
+            "name": "Clipboard",
+            "icon": "content_paste",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "C",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call launcher open clipboard"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Screenshot",
+            "icon": "screenshot_region",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "S",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call launcher open capture"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Emoji",
+            "icon": "mood",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "E",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "qs ipc call launcher open symbols"
+                }
+              ]
+            }
+          },
+          {
+            "name": "Yazi",
+            "icon": "folder_open",
+            "iconTheme": "material-symbols-rounded",
+            "type": "button",
+            "selectWorkflow": {
+              "quickSelectKey": "Y",
+              "actions": [
+                {
+                  "type": "close-menu"
+                },
+                {
+                  "type": "execute-command",
+                  "command": "atlas-terminal --app-id yazi-fm --title Yazi -- yazi"
+                }
+              ]
+            }
+          }
+        ],
+        "openWorkflow": {
+          "quickSelectKey": "O",
+          "actions": []
+        },
+        "activateWorkflow": {
+          "quickSelectKey": "Backspace",
+          "actions": [
+            {
+              "type": "close-submenu"
+            }
+          ]
+        },
+        "angle": 225
+      },
+      {
+        "name": "Luciole",
+        "icon": "folder",
+        "iconTheme": "material-symbols-rounded",
+        "type": "button",
+        "selectWorkflow": {
+          "quickSelectKey": "L",
+          "actions": [
+            {
+              "type": "close-menu"
+            },
+            {
+              "type": "execute-command",
+              "command": "\"$HOME/.config/hypr/scripts/app-launch\" dev.noctalia.luciole.desktop"
+            }
+          ]
+        },
+        "angle": 270
+      },
+      {
+        "name": "Terminal",
+        "icon": "terminal",
+        "iconTheme": "material-symbols-rounded",
+        "type": "button",
+        "selectWorkflow": {
+          "quickSelectKey": "T",
+          "actions": [
+            {
+              "type": "close-menu"
+            },
+            {
+              "type": "execute-command",
+              "command": "atlas-terminal"
+            }
+          ]
+        },
+        "angle": 315
+      }
+    ],
+    "activateWorkflow": {
+      "quickSelectKey": "Backspace",
+      "actions": [
+        {
+          "type": "close-menu"
+        }
+      ]
+    }
+  },
+  "shortcutID": "atlas"
+}

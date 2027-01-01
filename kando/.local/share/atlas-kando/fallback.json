@@ -1,0 +1,10 @@
+{
+  "onSurface": "#ebdbb2",
+  "surface": "#282828",
+  "primary": "#d79921",
+  "onPrimary": "#282828",
+  "surfaceContainerHigh": "#3d3b37",
+  "outlineVariant": "#383534",
+  "outline": "#504945",
+  "surfaceContainerLowest": "#232324"
+}

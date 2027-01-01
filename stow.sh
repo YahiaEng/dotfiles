@@ -23,6 +23,7 @@ PACKAGES=(
     gaming
     gtk
     hypr
+    kando
     kitty
     foot
     matugen
@@ -752,6 +753,10 @@ fi
 # Seed new profiles and fill in generated files added by an upgrade.
 echo ""
 first_run_ready=true
+if [[ -x "$HOME/.local/bin/kando" ]] && ! "$HOME/.local/bin/atlas-kando" setup; then
+    echo "  ⚠ Kando menu setup failed. Rerun stow.sh to retry." >&2
+    first_run_ready=false
+fi
 if command -v zen-browser >/dev/null 2>&1; then
     "$HOME/.config/theme-engine/zen-first-run" || {
         echo "  ⚠ Zen profile setup failed. Rerun stow.sh to retry." >&2

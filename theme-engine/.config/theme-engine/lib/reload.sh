@@ -101,6 +101,9 @@ theme_engine_reload() {
     fi
 
     if theme_engine_changed appearance.json; then theme_engine_reload_buttons; fi
+    if theme_engine_changed palette.json motion.json ui-font mono-font && [[ -x "$HOME/.local/bin/atlas-kando" ]]; then
+        "$HOME/.local/bin/atlas-kando" sync || echo "Kando appearance update failed" >&2
+    fi
     if theme_engine_changed kitty.conf kitty-font.conf; then
         python3 "$LIB_DIR/reload-kitty.py" || true
     fi

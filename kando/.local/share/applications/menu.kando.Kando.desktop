@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=Kando
+GenericName=Atlas pie menu
+Comment=Open the Atlas pie menu at the pointer
+Exec=atlas-kando open
+Icon=menu.kando.Kando
+StartupWMClass=menu.kando.Kando
+Categories=Utility;
+Actions=Settings;
+
+[Desktop Action Settings]
+Name=Edit pie menus
+Exec=atlas-kando settings

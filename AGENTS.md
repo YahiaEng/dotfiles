@@ -80,6 +80,7 @@ Default section order:
 - Inspect `git status --short` first and preserve existing edits. Scope commits to the requested changes.
 - `install.sh` and `stow.sh` own shared onboarding. Run `./install.sh --plan` to inspect platform selection without sudo. Edit configuration in its Stow package and keep generated and host-local state outside Git.
 - Stow initializes the first Zen profile when Zen is installed and configures the Atlas notification hook for Codex. Existing Zen profiles and explicit Codex notification commands take precedence.
+- Shared setup installs Kando in the user account. Stow seeds its editable Atlas pie menu. Keep the left Alt tap separate from the existing Super menu and modifier combinations.
 - Full WSL setup installs the desktop session command, Codex clipboard adapter, RTKit, PipeWire buffer settings and user service scheduling rules. Keep these integrations out of native, core-only and gaming-only installs.
 - Let the full system upgrade handle installed Quickshell builds to preserve newer local Qt rebuilds. Keep the D-Bus services directory user-owned so Luciole can publish its file manager service alongside the stowed notification service.
 - Shared onboarding provides Python, uv, Zenity, and WebKitGTK for the AI tools. ComfyUI and its model weights install on demand under the user's data directory.
@@ -106,6 +107,7 @@ The root owns installation and workflow decisions that span several packages. Ea
 - [`fish/`](fish/AGENTS.md) — Interactive shell startup, integration, and the Starship base.
 - [`foot/`](foot/AGENTS.md) — Default terminal configuration.
 - [`hypr/`](hypr/AGENTS.md) — Hyprland Lua profile, shared desktop commands, and their tests.
+- [`kando/`](kando/AGENTS.md) — Kando installation, Atlas pie menu, appearance adapter and user service.
 - [`kitty/`](kitty/AGENTS.md) — Optional terminal configuration and Kitty-specific integrations.
 - [`mango/`](mango/AGENTS.md) — Native Mango configuration and session wiring.
 - [`matugen/`](matugen/AGENTS.md) — Templates for generated theme files.

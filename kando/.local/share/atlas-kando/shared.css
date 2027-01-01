@@ -1,0 +1,87 @@
+.menu-node {
+  --fg: var(--atlas-fg);
+  --bg: var(--atlas-bg);
+  --line: var(--atlas-line);
+  --tone: var(--atlas-accent);
+  --lift: var(--atlas-lift);
+  --ink: var(--atlas-ink);
+  --edge: var(--atlas-edge);
+  --base: var(--atlas-base);
+  font-family: var(--atlas-font), sans-serif;
+  transition: transform 150ms cubic-bezier(0.15, 0.83, 0.26, 1.08);
+}
+.menu-node.child {
+  transform: translate(
+    calc(var(--r) * var(--dir-x)),
+    calc(var(--r) * var(--dir-y))
+  );
+}
+.mark,
+.title,
+.face {
+  position: absolute;
+  opacity: 0;
+  box-sizing: border-box;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  transition:
+    opacity 100ms,
+    color 100ms,
+    background-color 110ms;
+}
+.mark {
+  width: 32px;
+  height: 32px;
+  color: var(--tone);
+  z-index: 3;
+}
+.title {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 650;
+  color: var(--fg);
+  z-index: 2;
+}
+.face {
+  z-index: 1;
+}
+.menu-node:is(.child, .active, .parent) > :is(.title, .face, .mark) {
+  opacity: 1;
+}
+.menu-node.grandchild,
+.menu-node:not(.active, .child, .parent, .grandchild) {
+  opacity: 0;
+}
+.menu-node.child.hovered > .face {
+  background: var(--tone);
+}
+.menu-node.child.hovered > :is(.mark, .title) {
+  color: var(--ink);
+}
+.child.type-submenu > .title::after {
+  content: "›";
+  margin-left: 4px;
+  font-weight: 900;
+}
+.menu-node.dragged {
+  transition: none;
+}
+.menu-node.parent > .title {
+  display: none;
+}
+.menu-node.parent > .mark {
+  top: 0;
+}
+.menu-node.parent > .face {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--lift);
+  border: 1px solid var(--tone);
+}
+.menu-node.parent.hovered > .face {
+  background: var(--tone);
+}
+.menu-node.parent.hovered > .mark {
+  color: var(--ink);
+}

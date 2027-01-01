@@ -1,18 +1,5 @@
--- hypr/.config/hypr/config/autostart.lua — Lua port of config/autostart.conf
--- (Phase 13.1, plan 13.1-03 Task 2). All 17 exec-once lines are ported as
--- one call each (see below) inside a single hl.on("hyprland.start",
--- function() ... end) handler, in the identical top-to-bottom order, each
--- command string byte-identical to the hyprlang original. hl.on's event
--- name ("hyprland.start") is HL.EventName (hl.meta.lua); the top-level
--- exec_cmd helper (HL.API.exec_cmd) is used here, NOT the dsp-namespaced
--- dispatcher form used inside hl.bind — this repo has no bracket-rule
--- autostart entries, so the optional second argument is not needed
--- anywhere below.
---
--- Ordering is load-bearing (preserved from autostart.conf's own comments,
--- CONTEXT.md prohibition — no entry added, removed or reordered):
--- environment import before the uwsm app launches, gaming-mode reset
--- early.
+-- Start session services once per Hyprland session. Keep environment
+-- imports before app launches and reset gaming mode early.
 
 hl.on("hyprland.start", function()
     -- ── Export env to dbus AND systemd user session FIRST ─
@@ -105,6 +92,7 @@ hl.on("hyprland.start", function()
     -- path, and blocking means a unit that fails to load surfaces its
     -- error here rather than nowhere at all.
     hl.exec_cmd("systemctl --user start quickshell.service")
+    hl.exec_cmd("systemctl --user start atlas-kando.service")
 
     -- Verify the bar's layer placement on wake or hotplug. Repair the
     -- affected output in place while preserving Quickshell's secure lock.
