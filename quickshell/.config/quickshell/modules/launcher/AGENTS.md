@@ -19,6 +19,7 @@ Own Atlas app search, the main menu, and its picker modes.
 - Clicking the selected card or pressing Space opens its preview. Hold Before or B to compare. Search selects a card. Only Apply or Enter outside search may submit the selection to the theme engine.
 - **Super+B** uses the same labels and values as Settings from `BarEntryModel.orientations`. Preselect the saved default and preserve per-display overrides.
 - The macOS application search uses centered Spotlight geometry and the Dock artwork. Preserve keyboard navigation and the shared query and result model.
+- On adaptive bars outside Spine, give the Super tap main menu and Super+Space app search the same bar anchor. Keep Press and Film outside this placement path.
 - Keep the in-process QML launcher and shared picker routing. The active compositor’s shortcut catalogue drives **Learn → Keybinds**.
 - Commands that outlive the launcher use the shared detached launch path. Theme and wallpaper selections use the shared theme application paths.
 - Use cached posters for Film, grid and search. Load the original still for settled inspection, larger display sizes or poster failure. Defer color sampling until the selection settles.

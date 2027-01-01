@@ -899,6 +899,14 @@ ShellRoot {
         // Holds the swell for as long as the surface it summoned is up, so
         // the bulge does not collapse under the dashboard the moment the
         // pointer leaves it and enters the panel.
+        openRailMenu: {
+            if (!railMenus) return "";
+            if (dashboardOpen) return "clock";
+            if (NotifServer.centreOpen && notifCentreInstance.screen === outputBar.screen) return "notifications";
+            if (launcherLoader.active && root.launcherScreen === outputBar.screen
+                    && [LauncherState.modeApps, LauncherState.modeMenu].includes(LauncherState.mode)) return "launcher";
+            return "";
+        }
         dashboardOpen: dashboardLoader.active && (root.dashboardScreen || root.primaryBarScreen) === outputBar.screen
         audioBackend: audioBackendInstance
         mediaBackend: mediaBackendInstance

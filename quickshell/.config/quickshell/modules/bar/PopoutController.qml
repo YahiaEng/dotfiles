@@ -133,10 +133,10 @@ Singleton {
     }
 
     function pin(sectionId) {
-        if (root.activeBar?.spine) {
+        if (root.activeBar?.adaptive) {
             dwellTimer.stop();
             graceTimer.stop();
-            spineTarget = "";
+            drawerTarget = "";
             hoveredSection = "";
         }
         if (!root.open(sectionId))
@@ -190,13 +190,13 @@ Singleton {
     // with motion off still lands here immediately: `requestDismiss()`
     // emits `dismissFinished` straight away in that case.
     function closeNow() {
-        if (root.activeBar?.spine) {
+        if (root.activeBar?.adaptive) {
             dwellTimer.stop();
             graceTimer.stop();
             hoveredSection = "";
             lastEntry = 0;
         }
-        spineTarget = "";
+        drawerTarget = "";
         if (!root.openSection && !root.pinnedSection)
             return;
         root.pinnedSection = "";
@@ -293,7 +293,7 @@ Singleton {
     //    dismissed state and a resting cost added here is permanent. ────
     Timer {
         id: dwellTimer
-        interval: root.activeBar?.spine ? root.spineDelay : Design.popoutDwellMs
+        interval: root.activeBar?.adaptive ? root.drawerDelay : Design.popoutDwellMs
         repeat: false
         running: false
         onTriggered: {
@@ -308,7 +308,7 @@ Singleton {
 
     Timer {
         id: graceTimer
-        interval: root.activeBar?.spine ? 175 : Design.popoutDismissGraceMs
+        interval: root.activeBar?.adaptive ? 175 : Design.popoutDismissGraceMs
         repeat: false
         running: false
         onTriggered: {
@@ -326,9 +326,9 @@ Singleton {
     //    geometric rectangle. ────────────────────────────────────────────
     // The drawer follows hoveredSection immediately. Commit its text only
     // after a stop, so a sweep across the rail skips intermediate pages.
-    property string spineTarget: ""
+    property string drawerTarget: ""
     property double lastEntry: 0
-    property int spineDelay: 1
+    property int drawerDelay: 1
     property string hoveredSection: ""
     property bool popoutHovered: false
 
@@ -347,13 +347,13 @@ Singleton {
         if (root.pinnedSection !== "")
             return;
         graceTimer.stop();
-        if (root.activeBar?.spine) {
-            spineTarget = sectionId;
+        if (root.activeBar?.adaptive) {
+            drawerTarget = sectionId;
             const now = Date.now();
             // Only filter flyovers. A deliberate stop should start a
             // handoff within two frames, even on a software-rendered bar.
             const sweeping = now - lastEntry < 195;
-            spineDelay = sweeping ? 132 : root.anyOpen ? 26 : 1;
+            drawerDelay = sweeping ? 132 : root.anyOpen ? 26 : 1;
             lastEntry = now;
         }
         root.hoveredSection = sectionId;
@@ -386,9 +386,9 @@ Singleton {
 
     function popoutEntered() {
         // A direct crossing into the drawer can beat the text dwell.
-        if (spineTarget && !pinnedSection && Date.now()-lastEntry >= 35)
-            open(spineTarget);
-        spineTarget = "";
+        if (drawerTarget && !pinnedSection && Date.now()-lastEntry >= 35)
+            open(drawerTarget);
+        drawerTarget = "";
         root.popoutHovered = true;
         graceTimer.stop();
     }

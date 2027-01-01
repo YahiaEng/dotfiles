@@ -2,6 +2,14 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 1, 2027 Atlas rail drawers and shortcut placement
+
+- Folio, Mosaic, Console and Cove use the [animated drawer](../quickshell/.config/quickshell/modules/bar/SpineDrawer.qml) with [section layouts](../quickshell/.config/quickshell/modules/bar/SpinePage.qml) and a traveling workspace mark. Folio uses paper and ink, Console has segmented meters, Mosaic pairs compact controls and Cove lists workspaces. The remote screen indicator fits inside Mosaic’s miniature window.
+- [Menu placement](../quickshell/.config/quickshell/modules/bar/rail.js) uses each output’s painted bands. Super tap and Super+Space align to the start, Super+D and Super+N to the end. Cove centers all four. Super+Tab retains its independent overview.
+- The [rail suite](../hypr/.config/hypr/scripts/tests/atlas-rail-test.mjs) covers 7,560 layouts plus menu bounds, reserved and unreserved edges, adaptive sizing, hover and interrupted motion. In isolated software-rendered Sway with sample workspaces, checked 64 shortcut captures at 1440×900 and 900×1440 against the expected edges and centers within one logical pixel. Checked the System drawer on both outputs with opposite vertical placements for all four designs.
+- Live on Arch WSL2 with Weaselway and Hyprland 0.57.2, horizontal Mosaic on Virtual-1 (1920×1200) below Virtual-2 (1920×1080), both scale 1. Synthetic keyboard and pointer events exercised all four shortcuts on each output, rapid hover reversals, entry, crossing, pin, Escape and re-entry. Recorded idle hide, reveal and motion on Virtual-1. The bottom reservations remained 48 and 47 px. Mixed scale and physical input remain untested.
+- Qt 6 parsing, motion and color lint, shape and edge tests, keybind checks and all 62 shell doctor self-tests passed. The separate live doctor reported 23 passes and five failures. Its panel namespace, surface registry and palette scans returned the same failure counts on the unmodified base. The output removal check expects DP-1 and the extent check returned no fixed bottom extent. Both Virtual outputs created probe surfaces after test output removal. The session PID stayed unchanged and the live reservations matched the adaptive metrics.
+
 ## January 1, 2027 Kando themes in Atlas Settings
 
 - **Super+, → Appearance → Kando theme** selects Parallax, Fleur or Switchboard. The [Settings row](../quickshell/.config/quickshell/modules/settings/pages/AppearancePage.qml) follows Kando’s own config. The [adapter](../kando/.local/bin/atlas-kando) migrates Meridian to Parallax, Raft to Fleur and Relay to Switchboard, moving old generated folders outside the gallery. Existing menu actions were byte-identical after the migration. New installs start on Parallax.

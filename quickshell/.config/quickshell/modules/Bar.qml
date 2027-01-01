@@ -55,6 +55,22 @@ PanelWindow {
     readonly property bool onLeft: placement === "vertical-left"
     readonly property bool bottom: !vertical && BarStyle.shape === "mosaic"
     readonly property bool adaptive: BarStyle.adaptive
+    readonly property bool railMenus: adaptive && !spine && barRendered
+    property string openRailMenu: ""
+
+    // Use the same resting bands as the input mask. The panel's parent
+    // already excludes the reserved strip, including on secondary outputs.
+    function menuPosition(launcher, w, h, areaWidth, areaHeight) {
+        const rail = adaptiveRail.item;
+        const first = rail?.firstBand;
+        const last = rail?.lastBand ?? first;
+        if (!railMenus || !first) return null;
+        return Rail.menuPosition(BarStyle.shape, vertical, onLeft, launcher,
+            vertical ? first.y : first.x,
+            vertical ? last.y + last.height : last.x + last.width,
+            vertical ? first.x : first.y, zoneReserved ? 0 : reservedZoneExtent,
+            w, h, areaWidth, areaHeight);
+    }
     readonly property bool spine: BarStyle.shape === "spine"
     readonly property var dimensions: Rail.metrics(BarStyle.shape, vertical, screen?.width ?? 0,
         screen?.height ?? 0, Prefs.getValue("bar.spineFrame"))

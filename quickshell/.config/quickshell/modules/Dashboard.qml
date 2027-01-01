@@ -323,7 +323,7 @@ PanelWindow {
         exclusionMode === ExclusionMode.Ignore ? 0 : (questRail?.exclusiveZone ?? 0))
         : BarStyle.bottomBar ? BarStyle.bottomGap : 0
     margins.right: BarStyle.windows ? 10 : 0
-    margins.top: spineJoined ? 0 : paperButton ? 0 : shortQuest ? (hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8 : 8)
+    margins.top: hostBar?.railMenus || spineJoined ? 0 : paperButton ? 0 : shortQuest ? (hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8 : 8)
         : AppearanceStyle.pixel ? 12 : BarStyle.bottomBar ? 0 : BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : (pacmanAttached ? 0 : 10)
 
     // ── Dynamic per-tab geometry (D-02/D-04 SUPERSEDED, render-gate
@@ -666,10 +666,12 @@ PanelWindow {
     PaperScroll {
         id: panel
         edge: dashboardWindow.fromBottom ? Qt.BottomEdge : Qt.TopEdge
-        width: dashboardWindow.drawerWidth
+        width: dashboardWindow.hostBar?.railMenus && parent.width > 0
+            ? Math.min(dashboardWindow.drawerWidth, parent.width - 8) : dashboardWindow.drawerWidth
         height: dashboardWindow.height > 0
             ? Math.min(dashboardWindow.drawerHeight, dashboardWindow.height - 8) : dashboardWindow.drawerHeight
-        anchors.horizontalCenter: dashboardWindow.sideSpine || dashboardWindow.paperButton || BarStyle.windows ? undefined : parent.horizontalCenter
+        readonly property var placement: dashboardWindow.hostBar?.menuPosition(false, width, height, parent.width, parent.height) ?? null
+        anchors.horizontalCenter: placement || dashboardWindow.sideSpine || dashboardWindow.paperButton || BarStyle.windows ? undefined : parent.horizontalCenter
         anchors.left: dashboardWindow.paperButton ? parent.left : undefined
         anchors.leftMargin: dashboardWindow.paperButton
             ? AppearanceStyle.paperPanelLeft(dashboardWindow.paperButton, width, parent.width) : 0
@@ -719,9 +721,11 @@ PanelWindow {
 
         readonly property real slideOffset: scrollEnabled ? 0 : Motion.panelOffset(displayedProgress, dashboardWindow.fromBottom ? 1 : -1)
         anchors.bottomMargin: dashboardWindow.fromBottom ? -slideOffset : 0
-        x: dashboardWindow.sideSpine ? (dashboardWindow.hostBar.onLeft ? -width * (1 - displayedProgress)
+        x: placement ? placement.x + (dashboardWindow.hostBar.vertical ? slideOffset * (dashboardWindow.hostBar.onLeft ? 1 : -1) : 0)
+            : dashboardWindow.sideSpine ? (dashboardWindow.hostBar.onLeft ? -width * (1 - displayedProgress)
             : parent.width - width * displayedProgress) : 0
-        y: dashboardWindow.sideSpine ? parent.height - height : dashboardWindow.spineJoined ? -height * (1 - displayedProgress)
+        y: placement ? placement.y + (!dashboardWindow.hostBar.vertical ? slideOffset * (dashboardWindow.hostBar.bottom ? -1 : 1) : 0)
+            : dashboardWindow.sideSpine ? parent.height - height : dashboardWindow.spineJoined ? -height * (1 - displayedProgress)
             : dashboardWindow.fromBottom ? 0 : slideOffset
         Component.onCompleted: {
             dashboardWindow._commitResizeOrigin();
@@ -770,6 +774,7 @@ PanelWindow {
         anchors.fill: parent
         active: BarStyle.styled && !dashboardWindow.spineJoined && !AppearanceStyle.pixel
         sourceComponent: BarPlate {
+            railMenu: !!panel.placement
             openEdge: dashboardWindow.spineJoined
         }
     }

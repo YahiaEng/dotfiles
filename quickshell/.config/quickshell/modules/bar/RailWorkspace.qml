@@ -16,16 +16,18 @@ Item {
     readonly property string away: owner.remote(space)
     readonly property bool urgent: space?.urgent ?? space?.is_urgent ?? false
     readonly property bool spine: owner.spine
-    readonly property bool marked: spine && selected
     readonly property bool consoleKey: owner.consoleBar
     readonly property bool tab: owner.folio && !ai
     readonly property bool picture: owner.mosaic && !ai
+    readonly property bool miniature: picture && count > 0 && (vertical ? slot.size >= 45 : slot.size >= 48)
+    // A second icon beside a Mosaic label overflows the 98 px tile.
+    readonly property bool remoteMiniature: miniature && !!away && !vertical
     readonly property bool label: !spine && !ai && !consoleKey && (tab || selected || picture) && (count > 0 || selected)
         && (vertical ? slot.size >= (tab ? 50 : 74) : slot.size >= 88)
     readonly property bool icon: !ai && !consoleKey && !picture && (count || away || selected)
         && (vertical ? slot.size >= 43 : slot.size >= 47)
-    readonly property color ink: marked ? Qt.tint(owner.ink, Qt.alpha(Colours.primary, 0.80))
-        : selected ? Colours.onPrimary : urgent ? Colours.error : owner.ink
+    readonly property color ink: !selected ? (urgent ? Colours.error : owner.ink)
+        : owner.folio ? Colours.onPrimary : consoleKey ? Colours.tertiary : Qt.tint(owner.ink, Qt.alpha(Colours.primary, 0.80))
     readonly property string description: (ai ? Compositor.aiWorkspaceLabel : "Workspace " + number + " · " + app.name)
         + (away ? " · " + away : "") + (count ? " · " + count + (count === 1 ? " window" : " windows") : "")
     x: vertical ? 0 : slot.at
@@ -49,13 +51,13 @@ Item {
     Rectangle {
         id: face
         anchors.centerIn: parent
-        anchors.horizontalCenterOffset: tile.tab && tile.vertical && tile.selected ? (tile.owner.leftSide ? 3 : -3) : 0
-        width: tile.vertical ? tile.tab ? parent.width - (tile.selected ? 6 : 0)
+        width: tile.vertical ? tile.tab ? parent.width
             : Math.min(tile.picture ? 50 : tile.consoleKey ? 42 : 40, parent.width - 6) : parent.width
         height: tile.vertical ? parent.height : tile.tab ? parent.height : Math.min(tile.consoleKey ? 32 : 36, parent.height - 8)
         radius: tile.tab ? 0 : tile.picture ? 8 : tile.consoleKey ? 5 : Math.min(width, height) / 2
+        Behavior on color { enabled: !tile.spine && Motion.motionEnabled; ColorAnimation { duration: Motion.leafShort2Duration } }
         color: {
-            if (tile.selected) return tile.spine ? tile.owner.paper : Colours.primary;
+            if (tile.selected) return tile.spine ? tile.owner.paper : Qt.tint(tile.owner.paper, Qt.alpha(tile.ink,tile.tab ? 0.10 : 0.08));
             if (area.containsMouse) return Qt.tint(tile.owner.paper, Qt.alpha(tile.owner.ink, 0.17));
             return tile.consoleKey || tile.picture ? Colours.surfaceContainerHigh : tile.owner.paper;
         }
@@ -78,10 +80,10 @@ Item {
             color: Qt.alpha(Colours.shadeBlack, 0.32)
         }
         Rectangle {
-            visible: tile.consoleKey && (tile.count || tile.selected || tile.ai)
+            visible: tile.consoleKey && !tile.selected && (tile.count || tile.ai)
             anchors.horizontalCenter: parent.horizontalCenter
-            y: 3; width: 12; height: 2; radius: 1
-            color: tile.selected ? tile.ink : Colours.tertiary
+            y: 4; width: 4; height: 2; radius: 1
+            color: Qt.alpha(tile.ink,0.42)
         }
         Grid {
             anchors.centerIn: parent
@@ -105,7 +107,7 @@ Item {
                 }
                 ShellText {
                     anchors.verticalCenter: parent.verticalCenter
-                    visible: tile.ai || !tile.spine && tile.away && (tile.vertical ? face.width >= 32 : tile.slot.size >= 35)
+                    visible: tile.ai || !tile.spine && tile.away && !tile.remoteMiniature && (tile.vertical ? face.width >= 32 : tile.slot.size >= 35)
                     symbol: tile.ai ? Compositor.aiWorkspaceGlyph : "monitor"
                     color: tile.spine ? Colours.primary : tile.selected || tile.owner.folio ? tile.ink
                         : tile.away ? Colours.tertiary : Colours.primary
@@ -131,14 +133,14 @@ Item {
                 color: tile.ink
             }
             ShellText {
-                visible: tile.tab && !tile.vertical && tile.slot.size >= 106 && tile.count && !tile.away
-                text: String(tile.count)
+                visible: tile.tab && !tile.vertical && tile.slot.size >= 118 && tile.count > 1 && !tile.away
+                text: "×"+tile.count
                 font.pixelSize: 12
                 color: tile.ink
             }
             Item {
-                visible: tile.picture && (tile.vertical ? tile.slot.size >= 45 : tile.slot.size >= 48)
-                width: tile.vertical ? 36 : Math.min(36, tile.slot.size - (tile.label ? 66 : 30))
+                visible: tile.miniature
+                width: tile.vertical ? 36 : Math.min(36, tile.slot.size - (tile.label && tile.slot.size >= 98 ? 66 : 30))
                 height: tile.vertical ? Math.min(29, tile.slot.size - 24) : 24
                 Repeater {
                     model: tile.picture ? Math.min(tile.count, 3) : 0
@@ -149,16 +151,16 @@ Item {
                         width: index ? parent.width - x : tile.count > 1 ? Math.floor(parent.width / 2) : parent.width
                         height: index && tile.count > 2 ? Math.floor(parent.height / 2) - 1 : parent.height
                         radius: 3
-                        color: Qt.alpha(tile.ink, 0.15)
-                        border.color: Qt.alpha(tile.ink, 0.68)
+                        color: Qt.alpha(tile.ink, 0.08)
+                        border.color: Qt.alpha(tile.ink, 0.40)
                     }
                 }
                 ShellText {
-                    visible: !tile.count || parent.width >= 24
+                    visible: tile.remoteMiniature || parent.width >= 24
                     anchors.verticalCenter: parent.verticalCenter
                     x: tile.count > 1 ? 1 : (parent.width-width)/2
-                    symbol: tile.app.icon
-                    color: tile.ink
+                    symbol: tile.remoteMiniature ? "monitor" : tile.app.icon
+                    color: tile.remoteMiniature ? Colours.tertiary : tile.ink
                     font.pixelSize: tile.count > 1 ? 12 : 15
                 }
             }

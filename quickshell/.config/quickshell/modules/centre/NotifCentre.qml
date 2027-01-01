@@ -214,25 +214,31 @@ PanelWindow {
     readonly property bool sideSpine: spineJoined && hostBar.vertical
     readonly property bool leftSpine: sideSpine && hostBar.onLeft
     readonly property int joinRadius: spineJoined ? hostBar.dimensions.radius : 0
+    readonly property bool railMenu: !!hostBar?.railMenus && !recent
+    readonly property var placement: railMenu ? hostBar.menuPosition(false, implicitWidth, implicitHeight,
+        screen.width - (hostBar.vertical ? hostBar.exclusiveZone : 0),
+        screen.height - (hostBar.vertical ? 0 : hostBar.exclusiveZone)) : null
     anchors {
-        top: spineJoined ? !sideSpine : AppearanceStyle.pixel || (!centreWindow.recent && !AppearanceStyle.homeComputer && !AppearanceStyle.windows)
-        bottom: spineJoined ? sideSpine : !centreWindow.paperButton && !AppearanceStyle.pixel && (centreWindow.recent || !AppearanceStyle.mac)
-        right: !centreWindow.leftSpine && !centreWindow.paperButton && !AppearanceStyle.homeComputer
-        left: centreWindow.leftSpine || !!centreWindow.paperButton || AppearanceStyle.homeComputer
+        top: railMenu ? true : spineJoined ? !sideSpine : AppearanceStyle.pixel || (!centreWindow.recent && !AppearanceStyle.homeComputer && !AppearanceStyle.windows)
+        bottom: railMenu ? false : spineJoined ? sideSpine : !centreWindow.paperButton && !AppearanceStyle.pixel && (centreWindow.recent || !AppearanceStyle.mac)
+        right: !railMenu && !centreWindow.leftSpine && !centreWindow.paperButton && !AppearanceStyle.homeComputer
+        left: railMenu || centreWindow.leftSpine || !!centreWindow.paperButton || AppearanceStyle.homeComputer
     }
-    implicitWidth: joinRadius + Math.min(AppearanceStyle.pixel ? 385 : recent ? 352 : AppearanceStyle.homeComputer ? 640
+    implicitWidth: railMenu ? Math.min(Design.notifSurfaceWidth,
+        Math.max(1, screen.width - (hostBar.vertical ? hostBar.reservedZoneExtent : 0) - 8)) : joinRadius + Math.min(AppearanceStyle.pixel ? 385 : recent ? 352 : AppearanceStyle.homeComputer ? 640
         : AppearanceStyle.windows ? 404 : AppearanceStyle.mac ? 382 : Design.notifSurfaceWidth, Math.max(1,
         (screen?.width ?? Design.notifSurfaceWidth) - WindowInset.gapLeft - WindowInset.gapRight - (sideSpine ? hostBar.reservedZoneExtent + hostBar.frameInset : 0) - joinRadius))
-    implicitHeight: spineJoined ? Math.min(610 + joinRadius, (screen?.height ?? 720) - (sideSpine ? 55 : hostBar.reservedZoneExtent + 35)) : AppearanceStyle.pixel ? Math.max(1, Math.min(375, (screen?.height ?? 600) - margins.top - 55))
+    implicitHeight: railMenu ? Math.max(1, Math.min(610,
+        screen.height - (hostBar.vertical ? 0 : hostBar.reservedZoneExtent) - 16)) : spineJoined ? Math.min(610 + joinRadius, (screen?.height ?? 720) - (sideSpine ? 55 : hostBar.reservedZoneExtent + 35)) : AppearanceStyle.pixel ? Math.max(1, Math.min(375, (screen?.height ?? 600) - margins.top - 55))
         : recent ? Math.min(recentContent.implicitHeight + 32, Math.max(1, (screen?.height ?? 600) - margins.bottom - WindowInset.gapTop))
         : AppearanceStyle.mac ? Math.max(1, Math.min(610, (screen?.height ?? 720) - margins.top - 105))
         : Math.max(1, Math.min(AppearanceStyle.windows ? 644 : 610, (screen?.height ?? 720) - margins.bottom - 56))
-    margins.top: spineJoined ? 0 : AppearanceStyle.pixel ? ((screen?.width ?? 800) < 800 ? 120 : 76) : recent || paperButton ? 0 : WindowInset.gapTop
-    margins.right: spineJoined || paperButton ? 0 : AppearanceStyle.pixel ? 12 : recent ? Math.max(0, Math.min(bellInset, (screen?.width ?? implicitWidth) - implicitWidth)) : WindowInset.gapRight
-    margins.left: AppearanceStyle.homeComputer
+    margins.top: placement ? placement.y : spineJoined ? 0 : AppearanceStyle.pixel ? ((screen?.width ?? 800) < 800 ? 120 : 76) : recent || paperButton ? 0 : WindowInset.gapTop
+    margins.right: railMenu || spineJoined || paperButton ? 0 : AppearanceStyle.pixel ? 12 : recent ? Math.max(0, Math.min(bellInset, (screen?.width ?? implicitWidth) - implicitWidth)) : WindowInset.gapRight
+    margins.left: placement ? placement.x : AppearanceStyle.homeComputer
         ? HomeComputer.popoutLeft(homeAnchorX, implicitWidth, screen?.width ?? implicitWidth)
         : paperButton ? AppearanceStyle.paperPanelLeft(paperButton, implicitWidth, screen?.width ?? implicitWidth, true) : 0
-    margins.bottom: spineJoined ? 0 : AppearanceStyle.homeComputer ? HomeComputer.popoutGap
+    margins.bottom: railMenu || spineJoined ? 0 : AppearanceStyle.homeComputer ? HomeComputer.popoutGap
         : (recent ? 8 : WindowInset.gapBottom) + (BarStyle.bottomBar ? BarStyle.bottomGap : 0)
     exclusionMode: AppearanceStyle.pixel ? ExclusionMode.Ignore : ExclusionMode.Normal
     WlrLayershell.layer: WlrLayer.Overlay
@@ -299,10 +305,12 @@ PanelWindow {
             progress: 1 - travel
             edge: centreWindow.paperButton ? Qt.TopEdge : Qt.RightEdge
             readonly property real homeProgress: Motion.panelProgress(1 - travel)
-            y: centreWindow.spineJoined ? (centreWindow.sideSpine ? centreWindow.joinRadius : -height * travel)
+            y: centreWindow.railMenu ? (centreWindow.hostBar.vertical ? 0 : (centreWindow.hostBar.bottom ? 1 : -1) * height * travel)
+                : centreWindow.spineJoined ? (centreWindow.sideSpine ? centreWindow.joinRadius : -height * travel)
                 : AppearanceStyle.homeComputer ? Motion.panelOffset(homeProgress, 1) : AppearanceStyle.paper ? 0
                 : centreWindow.recent || AppearanceStyle.windows ? height * travel : 0
-            x: centreWindow.spineJoined ? (centreWindow.leftSpine ? -width * travel : centreWindow.joinRadius + (centreWindow.sideSpine ? width * travel : 0))
+            x: centreWindow.railMenu ? (centreWindow.hostBar.vertical ? (centreWindow.hostBar.onLeft ? -1 : 1) * width * travel : 0)
+                : centreWindow.spineJoined ? (centreWindow.leftSpine ? -width * travel : centreWindow.joinRadius + (centreWindow.sideSpine ? width * travel : 0))
                 : AppearanceStyle.homeComputer || AppearanceStyle.paper || centreWindow.recent || AppearanceStyle.windows
                 ? 0 : (AppearanceStyle.pixel || AppearanceStyle.mac ? 12 : width) * travel
             opacity: AppearanceStyle.homeComputer ? homeProgress
@@ -355,6 +363,7 @@ PanelWindow {
         anchors.fill: parent
         active: centreWindow.visible && !centreWindow.spineJoined && BarStyle.styled && !AppearanceStyle.pixel && !AppearanceStyle.homeComputer
         sourceComponent: BarPlate {
+            railMenu: centreWindow.railMenu
             vertical: true
             part: "end"
         }

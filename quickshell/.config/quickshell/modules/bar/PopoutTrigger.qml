@@ -189,7 +189,7 @@ Item {
     // directly.
     LazyLoader {
         id: popoutLoader
-        active: !triggerRoot.hostBar?.spine && triggerRoot.available && triggerRoot.ownsPopout && PopoutController.openSection === triggerRoot.sectionId
+        active: !triggerRoot.hostBar?.adaptive && triggerRoot.available && triggerRoot.ownsPopout && PopoutController.openSection === triggerRoot.sectionId
         component: triggerRoot.popoutComponent
 
         onItemChanged: {

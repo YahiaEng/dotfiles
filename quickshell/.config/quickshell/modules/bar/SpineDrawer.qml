@@ -13,7 +13,9 @@ PanelWindow {
     readonly property var host: rail.host
     readonly property bool vertical: rail.vertical
     readonly property bool left: vertical && rail.leftSide
-    readonly property int rim: host.frameInset
+    readonly property bool bottom: host.bottom
+    readonly property int gap: rail.spine ? 0 : rail.cove ? 8 : rail.folio ? 5 : 6
+    readonly property int rim: rail.spine ? host.frameInset : 10
     readonly property int length: vertical ? screen.height : screen.width
     readonly property int inset: host.dimensions.depth
     readonly property int maxPageWidth: Math.min(410, screen.width - (vertical ? inset : rim) - rim - 8)
@@ -22,8 +24,9 @@ PanelWindow {
     readonly property string section: PopoutController.openSection
     readonly property real anchor: rail.hoverCenter + host.alongOrigin
     screen: host.screen
-    anchors { top: true; left: !vertical || drawer.left; right: vertical && !drawer.left }
-    margins.top: vertical ? 0 : inset
+    anchors { top: !drawer.bottom; bottom: drawer.bottom; left: !vertical || drawer.left; right: vertical && !drawer.left }
+    margins.top: vertical || bottom ? 0 : inset
+    margins.bottom: bottom ? inset : 0
     margins.left: left ? inset : 0
     margins.right: vertical && !left ? inset : 0
     implicitWidth: vertical ? Math.min(screen.width-inset, maxPageWidth+40) : screen.width
@@ -182,7 +185,30 @@ PanelWindow {
     Binding { target: PopoutController; property: "openTop"; value: drawer.pos; restoreMode: Binding.RestoreNone }
     Binding { target: PopoutController; property: "openExtent"; value: drawer.run; restoreMode: Binding.RestoreNone }
 
+    Rectangle {
+        visible: !drawer.rail.spine
+        x: viewport.x; y: viewport.y
+        width: viewport.width; height: viewport.height
+        radius: Math.min(width/2,height/2,drawer.rail.cove ? 30 : drawer.rail.mosaic ? 20 : drawer.rail.folio ? 5 : 11)
+        color: drawer.rail.paper
+        border.color: Qt.alpha(drawer.rail.ink,0.24)
+        Rectangle {
+            visible: drawer.rail.folio && parent.height > 12 && parent.width > 12
+            anchors.fill: parent; anchors.margins: 6
+            radius: 1; color:"transparent"; border.color: Qt.alpha(drawer.rail.ink,0.32)
+        }
+        Row {
+            visible: drawer.rail.consoleBar && parent.height > 20
+            anchors.horizontalCenter: parent.horizontalCenter
+            y: 6; spacing: 4
+            Repeater {
+                model: drawer.rail.consoleBar ? 8 : 0
+                Rectangle { width: 14; height: 2; radius: 1; color: Qt.alpha(Colours.tertiary,0.52) }
+            }
+        }
+    }
     SpineJoin {
+        visible: drawer.rail.spine
         x: viewport.x; y: viewport.y
         width: viewport.width; height: viewport.height
         vertical: drawer.vertical
@@ -198,8 +224,8 @@ PanelWindow {
     Item {
         id: viewport
         clip: true
-        x: !drawer.vertical ? drawer.pos : drawer.left ? 0 : drawer.width-width
-        y: drawer.vertical ? drawer.pos : 0
+        x: !drawer.vertical ? drawer.pos : drawer.left ? drawer.gap : drawer.width-width-drawer.gap
+        y: drawer.vertical ? drawer.pos : drawer.bottom ? drawer.height-height-drawer.gap : drawer.gap
         width: drawer.vertical ? drawer.extent : drawer.run
         height: drawer.vertical ? drawer.run : drawer.extent
         focus: true
@@ -227,7 +253,7 @@ PanelWindow {
         readonly property real shift: (drawer.progress-1)*(drawer.depthAxis.value/2+5)
         function centered(space,size) { return drawer.progress<0.999 ? (space-size)/2 : Math.max(-10,(space-size)/2); }
         x: centered(viewport.width,width)+(drawer.vertical ? (drawer.left ? shift : -shift) : 0)
-        y: centered(viewport.height,height)+(drawer.vertical ? 0 : shift)
+        y: centered(viewport.height,height)+(drawer.vertical ? 0 : drawer.bottom ? -shift : shift)
         opacity: Math.min(1,drawer.progress*1.6)*(drawer.front === this ? drawer.blend : 1-drawer.blend)
         transform: Matrix4x4 {
             readonly property real k: drawer.vertical && !drawer.left ? -drawer.shear : drawer.shear

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 
 const source = new URL("../../../../../quickshell/.config/quickshell/modules/bar/rail.js", import.meta.url);
-const { layout, metrics, leadingInset } = runInNewContext(readFileSync(source, "utf8") + "\n;({ layout, metrics, leadingInset })");
+const { layout, metrics, leadingInset, menuPosition } = runInNewContext(readFileSync(source, "utf8") + "\n;({ layout, metrics, leadingInset, menuPosition })");
 const enabled = ["launcher", "readout", "handle", "ai", "controls", "clock", "audio", "wifi", "notifications", "bluetooth", "tray", "media", "resources", "battery"];
 // All targets keep their positions when selection changes. On a short
 // bar, a visible slot can represent a different workspace to keep focus in view.
@@ -77,6 +77,38 @@ for (const shape of ["spine","folio","mosaic","cove","console"]) {
                 }
             }
             assert.ok(depths.size >= 3, shape + " must have intermediate thicknesses");
+        }
+    }
+}
+// Super tap and app search share the leading edge. Dashboard and
+// inbox share the trailing edge, regardless of their different extents.
+for (const shape of ["mosaic", "folio", "console", "cove"]) {
+    for (const edge of ["horizontal", "left", "right"]) {
+        const vertical = edge !== "horizontal";
+        for (const [width, height] of [[1440,900], [900,1440], [640,480]]) {
+            const length = vertical ? height : width;
+            const plan = layout(shape,vertical,length,workspaces.slice(0,6),2,enabled,true);
+            const inset = ["mosaic","console"].includes(shape) ? 4 : 0;
+            const start = shape === "folio" ? 0 : plan.start - (shape === "cove" ? 12 : 5);
+            const end = shape === "folio" ? length : plan.last + (shape === "cove" ? 12 : 5);
+            const {depth} = metrics(shape,vertical,width,height);
+            const gap = shape === "folio" ? 0 : 8 - inset;
+            for (const reserved of [true,false]) {
+                const aw = width - (reserved && vertical ? depth : 0);
+                const ah = height - (reserved && !vertical ? depth : 0);
+                for (const [launcher, pw, ph] of [[true,640,444],[true,640,360],[false,808,738],[false,430,610]]) {
+                    const w = Math.min(pw,aw-8), h = Math.min(ph,ah-8);
+                    const {x,y} = menuPosition(shape,vertical,edge==="left",launcher,start,end,inset,
+                        reserved ? 0 : depth,w,h,aw,ah);
+                    assert.ok(x >= 0 && y >= 0 && x+w <= aw && y+h <= ah);
+                    const at = vertical ? y : x;
+                    const size = vertical ? h : w;
+                    if (shape === "cove") assert.ok(Math.abs(at+size/2-length/2) <= 1);
+                    else if (size <= end-start) assert.equal(launcher ? at : at+size, launcher ? start : end);
+                    const distance = vertical ? (edge==="left" ? x : aw-x-w) : (shape==="mosaic" ? ah-y-h : y);
+                    assert.equal(distance, Math.min(vertical ? aw-w : ah-h, gap + (reserved ? 0 : depth)));
+                }
+            }
         }
     }
 }
@@ -159,4 +191,4 @@ for (const fps of [30,60,144]) {
     assert.equal(axis.value,400);
     assert.equal(axis.speed,0);
 }
-console.log("Atlas bar layouts checked", checks, "plus sizing, hover and interrupted drawer motion");
+console.log("Atlas bar layouts checked", checks, "plus sizing, menu placement, hover and interrupted drawer motion");

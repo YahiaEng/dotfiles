@@ -161,7 +161,6 @@ SpineJoin 1.0 SpineJoin.qml
 SpineFrame 1.0 SpineFrame.qml
 AtlasRail 1.0 AtlasRail.qml
 RailWorkspace 1.0 RailWorkspace.qml
-RailMenu 1.0 RailMenu.qml
 SegmentClock 1.0 SegmentClock.qml
 singleton BarBattery 1.0 BarBattery.qml
 BatteryGauge 1.0 BatteryGauge.qml

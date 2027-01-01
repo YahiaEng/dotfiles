@@ -9,6 +9,9 @@ import "../packages"
 // Only the current page and the outgoing page exist during a transition.
 Flickable {
     id: view
+    readonly property color mutedInk: rail.folio ? Qt.alpha(rail.ink, 0.78) : Colours.onSurfaceVariant
+    readonly property color onAccent: rail.folio ? rail.paper : rail.consoleBar ? Colours.onTertiary : Colours.onPrimary
+    readonly property color accent: rail.selectionInk
     required property var rail
     required property string section
     readonly property var host: rail.host
@@ -26,7 +29,7 @@ Flickable {
     readonly property var devices: windowsBt ? WindowsConnectivity.bluetooth?.devices ?? []
         : (bt?.connectedDevices ?? []).concat(bt?.pairedDevices ?? [])
     readonly property int preferredWidth: ({
-        workspaces:402, launcher:345, battery:292, audio:376, media:356, tray:296,
+        workspaces:rail.spine ? 402 : rail.cove ? 303 : 340, launcher:345, battery:292, audio:376, media:356, tray:296,
         bluetooth:348, notifications:370, wifi:346, clock:328, ethernet:326
     })[section] ?? 362
     readonly property int padding: width < 310 ? 12 : 21
@@ -62,7 +65,7 @@ Flickable {
                 width: parent.width - topAction.width - 6
                 anchors.verticalCenter: parent.verticalCenter
                 text: view.rail.titles[view.section] ?? ""
-                font { pixelSize: 20; weight: Font.DemiBold }
+                font { pixelSize: view.rail.folio ? 24 : 20; weight: Font.DemiBold; capitalization: view.rail.consoleBar ? Font.AllUppercase : Font.MixedCase }
             }
             Row {
                 id: topAction
@@ -88,7 +91,7 @@ Flickable {
                     onClicked: view.rail.action("power")
                 }
                 Caption {
-                    visible: ["battery","workspaces","resources"].includes(view.section)
+                    visible: view.section === "workspaces" ? view.rail.spine || Quickshell.screens.length > 1 : ["battery","resources"].includes(view.section)
                     width: visible ? Math.min(115,implicitWidth) : 0
                     height: 32
                     text: view.section === "battery" ? (BarBattery.plugged ? "AC power" : "Unplugged")
@@ -99,7 +102,7 @@ Flickable {
         Loader {
             width: parent.width
             sourceComponent: ({
-                battery: batteryPage, workspaces: spacesPage, launcher: appsPage,
+                battery: batteryPage, workspaces: view.rail.spine ? spacesPage : directoryPage, launcher: appsPage,
                 controls: systemPage, notifications: inboxPage, clock: calendarPage,
                 audio: audioPage, media: mediaPage, bluetooth: bluetoothPage, wifi: wifiPage,
                 resources: resourcesPage, updates: updatesPage, ethernet: ethernetPage, tray: trayPage
@@ -108,15 +111,17 @@ Flickable {
     }
 
     component LabelText: ShellText {
+        font.family: view.rail.folio ? "IBM Plex Serif" : view.rail.consoleBar
+            ? "JetBrainsMono Nerd Font Mono" : AppearanceStyle.familyFor(fontRole)
         width: parent.width
         textFormat: Text.PlainText
-        color: Colours.onSurface
+        color: view.rail.ink
         font.pixelSize: 15
         elide: Text.ElideRight
         verticalAlignment: Text.AlignVCenter
     }
     component Caption: LabelText {
-        color: Colours.onSurfaceVariant
+        color: view.mutedInk
         font.pixelSize: 13
     }
     component Tool: AbstractButton {
@@ -130,13 +135,13 @@ Flickable {
         opacity: enabled ? 1 : 0.45
         background: Rectangle {
             radius: height/2
-            color: tool.picked ? Colours.primary : Qt.alpha(Colours.onSurface,tool.hovered ? 0.12 : 0)
+            color: tool.picked ? view.accent : Qt.alpha(view.rail.ink,tool.hovered ? 0.12 : 0)
         }
         contentItem: ShellText {
             symbol: tool.glyph
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
-            color: tool.picked ? Colours.onPrimary : Colours.onSurface
+            color: tool.picked ? view.onAccent : view.rail.ink
             font.pixelSize: 20
         }
         ThemedToolTip { visible: tool.hovered; text: tool.label }
@@ -153,9 +158,14 @@ Flickable {
         hoverEnabled: true
         Accessible.name: text + (detail ? ", " + detail : "") + " " + trailing
         background: Rectangle {
-            radius: 11
-            color: entry.selected ? Qt.alpha(Colours.primary,0.14)
-                : Qt.alpha(Colours.onSurface,entry.hovered ? 0.12 : entry.filled ? 0.065 : 0)
+            radius: view.rail.folio ? 0 : view.rail.consoleBar ? 4 : view.rail.cove ? 22 : 11
+            Rectangle {
+                visible: view.rail.folio
+                width: parent.width; height: 1; y: parent.height - 1
+                color: Qt.alpha(view.rail.ink,0.22)
+            }
+            color: entry.selected ? Qt.alpha(view.accent,0.14)
+                : Qt.alpha(view.rail.ink,entry.hovered ? 0.12 : entry.filled && !view.rail.folio ? 0.065 : 0)
         }
         contentItem: Item {
             Rectangle {
@@ -163,8 +173,8 @@ Flickable {
                 anchors.left: parent.left; anchors.leftMargin: 7
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !!entry.glyph
-                width: 32; height: 32; radius: 10
-                color: Qt.alpha(Colours.onSurface,0.07)
+                width: 32; height: 32; radius: view.rail.spine ? 10 : view.rail.folio || view.rail.consoleBar ? 3 : 16
+                color: Qt.alpha(view.rail.ink,0.07)
                 Image {
                     id: icon
                     anchors.centerIn: parent
@@ -176,7 +186,7 @@ Flickable {
                 ShellText {
                     visible: icon.status !== Image.Ready
                     anchors.centerIn: parent
-                    symbol: entry.glyph; font.pixelSize: 19; color: Colours.primary
+                    symbol: entry.glyph; font.pixelSize: 19; color: view.accent
                 }
             }
             Column {
@@ -192,7 +202,7 @@ Flickable {
                 anchors.right: parent.right; anchors.rightMargin: 9
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth,parent.width*0.36)
-                text: entry.trailing; color: Colours.primary
+                text: entry.trailing; color: view.accent
             }
         }
     }
@@ -203,9 +213,9 @@ Flickable {
     component Meter: Rectangle {
         id: meter
         property real value: 0
-        property color tint: Colours.primary
+        property color tint: view.accent
         radius: 4; width: parent.width; height: 6
-        color: Qt.alpha(Colours.onSurface,0.15)
+        color: Qt.alpha(view.rail.ink,0.15)
         Rectangle {
             width: parent.width * Math.min(1,Math.max(0,meter.value))
             height: parent.height; radius: 4; color: meter.tint
@@ -232,13 +242,13 @@ Flickable {
             onMoved: level.input ? view.audio.setInputVolume(value) : view.audio.setMasterVolume(value)
             background: Meter {
                 width: slider.availableWidth; x: slider.leftPadding; y: (slider.height-height)/2
-                value: slider.position; tint: level.muted ? Colours.outline : Colours.primary
+                value: slider.position; tint: level.muted ? Colours.outline : view.accent
             }
             handle: Rectangle {
                 x: slider.leftPadding+slider.visualPosition*(slider.availableWidth-width)
                 y: (slider.height-height)/2
-                width: 9; height: 20; radius: 5; color: Colours.onSurface
-                border.width: 2; border.color: Colours.surface
+                width: 9; height: 20; radius: 5; color: view.rail.ink
+                border.width: 2; border.color: view.rail.paper
             }
         }
         LabelText {
@@ -246,7 +256,10 @@ Flickable {
             text: Math.round(slider.value*100) + "%"; horizontalAlignment: Text.AlignRight
         }
     }
-    Component { id: batteryPage; BatteryDetails {} }
+    Component {
+        id: batteryPage
+        BatteryDetails { ink: view.rail.ink; caption: view.mutedInk; paper: view.rail.paper }
+    }
     Component {
         id: appsPage
         Column {
@@ -257,12 +270,12 @@ Flickable {
                 id: search
                 width: parent.width; height: 42; leftPadding: 13
                 placeholderText: "Find an application"
-                placeholderTextColor: Colours.onSurfaceVariant
-                color: Colours.onSurface
-                selectionColor: Colours.primary
-                selectedTextColor: Colours.onPrimary
+                placeholderTextColor: view.mutedInk
+                color: view.rail.ink
+                selectionColor: view.accent
+                selectedTextColor: view.onAccent
                 font.pixelSize: 15
-                background: Rectangle { radius: 12; color: Colours.surfaceContainerHigh }
+                background: Rectangle { radius: 12; color: view.rail.folio ? Qt.alpha(view.rail.ink, 0.10) : Colours.surfaceContainerHigh }
                 onAccepted: if (apps.count) apps.itemAt(0).click()
             }
             Caption { visible: !apps.count; text: "No matching applications"; height: 46 }
@@ -282,6 +295,28 @@ Flickable {
                 }
             }
             Link { text: "All applications"; onClicked: view.rail.action("launcher") }
+        }
+    }
+    Component {
+        id: directoryPage
+        Column {
+            spacing: 3
+            Repeater {
+                model: view.rail.numbers.concat([Compositor.aiWorkspaceNumber])
+                delegate: Entry {
+                    required property int modelData
+                    readonly property var ws: view.rail.space(modelData)
+                    readonly property int count: view.rail.windows(ws).length
+                    readonly property bool ai: modelData === Compositor.aiWorkspaceNumber
+                    selected: modelData === view.rail.active
+                    glyph: ai ? Compositor.aiWorkspaceGlyph : view.rail.app(ws).icon
+                    text: ai ? "AI" : modelData + "    " + view.rail.app(ws).name
+                    trailing: view.rail.remote(ws) || (selected ? "Here" : count ? count + (count===1 ? " window" : " windows") : "")
+                    opacity: ai || selected || count || trailing ? 1 : 0.62
+                    onClicked: view.rail.activate(modelData)
+                }
+            }
+            Link { text: "Open overview"; onClicked: view.rail.action("overview") }
         }
     }
     Component {
@@ -457,7 +492,7 @@ Flickable {
                         width: (parent.width-41*3)/42; radius: 2
                         height: 4 + (view.media?.playing && CavaService.streaming
                             ? Math.min(32,32*(CavaService.bars[Math.floor(index*CavaService.barCount/42)] ?? 0)) : 0)
-                        color: Colours.primary
+                        color: view.accent
                         opacity: index/42 <= (view.media?.positionSeconds ?? 0)/Math.max(1,view.media?.lengthSeconds ?? 0) ? 1 : 0.32
                     }
                 }
@@ -589,7 +624,7 @@ Flickable {
                     ShellText {
                         required property string modelData
                         symbol: modelData; font.pixelSize: 26
-                        color: view.rail.wired ? Colours.primary : Colours.outline
+                        color: view.rail.wired ? view.accent : Colours.outline
                     }
                 }
             }
@@ -653,7 +688,7 @@ Flickable {
         id: graph
         required property string metric
         required property string title
-        property color tint: Colours.primary
+        property color tint: view.accent
         readonly property real fraction: view.stats?.[metric+"Fraction"] ?? 0
         readonly property var history: view.stats?.[metric+"History"] ?? []
         width: parent.width; height: 66
@@ -704,18 +739,54 @@ Flickable {
     Component {
         id: systemPage
         Column {
-            spacing: 6
-            Entry {
-                visible: view.rail.supports("wifi")
-                text: "Wi-Fi"; glyph: "wifi"; detail: view.networkLabel; filled: true
-                onClicked: view.rail.action("wifi")
+            spacing: view.rail.spine ? 6 : 7
+            Loader {
+                width: parent.width; active: view.rail.consoleBar && view.rail.supports("resources")
+                sourceComponent: Column {
+                    spacing: 4
+                    Repeater {
+                        model: ["cpu","memory"]
+                        delegate: Item {
+                            id: metric
+                            required property string modelData
+                            readonly property real fraction: view.stats?.[modelData+"Fraction"] ?? 0
+                            width: parent.width; height: 27
+                            Caption { height: parent.height; text: metric.modelData === "cpu" ? "CPU" : "RAM" }
+                            Row {
+                                x: 42; y: 6; spacing: 3
+                                Repeater {
+                                    model: 26
+                                    Rectangle {
+                                        required property int index
+                                        width: Math.max(1,(metric.width-96)/26-3); height: 15; radius: 1
+                                        color: index < Math.ceil(26*metric.fraction) ? (metric.modelData==="cpu" ? Colours.tertiary : Colours.secondary) : Qt.alpha(view.rail.ink,0.15)
+                                    }
+                                }
+                            }
+                            LabelText { height: parent.height; text: Math.round(metric.fraction*100)+"%"; horizontalAlignment: Text.AlignRight }
+                            TapHandler { onTapped: view.rail.action("resources") }
+                        }
+                    }
+                }
             }
-            Entry {
-                visible: view.rail.supports("bluetooth")
-                text: "Bluetooth"; glyph: "bluetooth"; filled: true
-                detail: view.devices.find(d=>d.connected)?.deviceName || view.devices.find(d=>d.connected)?.name ||
-                    (view.windowsBt ? "Managed by Windows" : view.bt?.adapterEnabled ? "On" : "Off")
-                onClicked: view.rail.action("bluetooth")
+            Grid {
+                width: parent.width
+                columns: view.rail.mosaic && width > 267 && view.rail.supports("wifi") && view.rail.supports("bluetooth") ? 2 : 1
+                spacing: view.rail.spine ? 6 : 7
+                Entry {
+                    width: (parent.width - (parent.columns-1)*parent.spacing)/parent.columns
+                    visible: view.rail.supports("wifi")
+                    text: "Wi-Fi"; glyph: "wifi"; detail: view.networkLabel; filled: true
+                    onClicked: view.rail.action("wifi")
+                }
+                Entry {
+                    width: (parent.width - (parent.columns-1)*parent.spacing)/parent.columns
+                    visible: view.rail.supports("bluetooth")
+                    text: "Bluetooth"; glyph: "bluetooth"; filled: true
+                    detail: view.devices.find(d=>d.connected)?.deviceName || view.devices.find(d=>d.connected)?.name ||
+                        (view.windowsBt ? "Managed by Windows" : view.bt?.adapterEnabled ? "On" : "Off")
+                    onClicked: view.rail.action("bluetooth")
+                }
             }
             Row {
                 width: parent.width; spacing: 6
@@ -730,16 +801,20 @@ Flickable {
             }
             Level { visible: view.rail.supports("audio") }
             Entry {
-                visible: view.rail.supports("resources")
+                visible: !view.rail.consoleBar && view.rail.supports("resources")
                 glyph: "memory"; text: "CPU   "+Math.round((view.stats?.cpuFraction ?? 0)*100)+"%"
                 trailing: "RAM   "+Math.round((view.stats?.memoryFraction ?? 0)*100)+"%"
                 onClicked: view.rail.action("resources")
             }
             Flow {
                 width: parent.width; spacing: 4
+                visible: shortcuts.count > 0
+                Caption { visible: !view.rail.spine; width: implicitWidth+8; height: 34; text: "More" }
                 Repeater {
-                    model: ["launcher","workspaces","media","tray","notifications","clock","ethernet","battery"]
-                        .filter(k=>view.rail.supports(k) && (k==="workspaces" ? !view.rail.cell("focus") : !view.rail.cell(k)))
+                    id: shortcuts
+                    model: ["launcher","workspaces","media","tray","notifications","clock","ethernet","battery","audio"]
+                        .filter(k => view.rail.supports(k) && !(k === "audio" && view.rail.spine)
+                            && !view.rail.cell(k === "workspaces" ? view.rail.workspaceKey : k))
                     delegate: Tool {
                         required property string modelData
                         label: view.rail.titles[modelData]; glyph: view.rail.symbols[modelData]
@@ -754,7 +829,28 @@ Flickable {
         id: calendarPage
         Column {
             id: calendar
+            readonly property bool showDate: view.rail.mosaic || view.rail.folio
             spacing: 10
+            Row {
+                visible: calendar.showDate
+                spacing: 12
+                LabelText {
+                    width: implicitWidth
+                    text: Qt.formatDate(calendar.selected,"dd"); font.pixelSize: 48
+                    color: view.accent
+                }
+                Column {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: calendar.width-93
+                    LabelText { text: Qt.formatDate(calendar.selected,"dddd"); font.pixelSize: 21 }
+                    Caption { text: Qt.formatDate(calendar.selected,"yyyy") + "   /   " + Qt.formatDate(calendar.selected,"MMM") }
+                }
+            }
+            Rectangle {
+                visible: calendar.showDate
+                width: parent.width; height: 1
+                color: Qt.alpha(view.rail.ink, 0.25)
+            }
             property date today: new Date()
             property date selected: today
             readonly property date first: new Date(selected.getFullYear(),selected.getMonth(),1)
@@ -764,7 +860,8 @@ Flickable {
                 width: parent.width; height: 36
                 LabelText {
                     width: parent.width-70; height: parent.height
-                    text: Qt.formatDate(calendar.first,"MMMM yyyy"); font.pixelSize: 18; font.weight: Font.DemiBold
+                    text: calendar.showDate ? "Calendar" : Qt.formatDate(calendar.first,"MMMM yyyy")
+                    font.pixelSize: 18; font.weight: Font.DemiBold
                 }
                 Row {
                     anchors.right: parent.right
@@ -795,12 +892,12 @@ Flickable {
                         background: Item {
                             Rectangle {
                                 anchors.centerIn: parent; height: 34; width: height; radius: 17
-                                color: day.chosen ? Colours.primary : Qt.alpha(Colours.onSurface,day.hovered ? 0.12 : 0)
+                                color: day.chosen ? view.accent : Qt.alpha(view.rail.ink,day.hovered ? 0.12 : 0)
                             }
                         }
                         contentItem: LabelText {
                             text: day.number; horizontalAlignment: Text.AlignHCenter
-                            color: day.chosen ? Colours.onPrimary : Colours.onSurface
+                            color: day.chosen ? view.onAccent : view.rail.ink
                         }
                         onClicked: calendar.selected = new Date(calendar.first.getFullYear(),calendar.first.getMonth(),number)
                     }

@@ -15,6 +15,7 @@ Keep cross-surface state, theming, and session behavior shared across the six de
 
 ## Local Contracts
 
+- For Folio, Mosaic and Console, align Super tap and Super+Space with the start of the invoking bar. Align Super+D and Super+N with its end. Rotate the same rule for vertical bars. Cove centers all four menus on its notch. Keep Super+Tab independent of the bar.
 - For Spine, attach dashboard, launcher, inbox and panel surfaces to the frame on their own display. Derive the join from the animated surface bounds and keep content inside the usable area.
 - Use `MacTitleBar.qml` for each macOS floating window, including Settings, Appearance, Packages and the fallback file picker. Red invokes the owning close or cancel path. Yellow preserves the loaded window in `MacWindows.qml` for restoration. Green toggles full screen and double-clicking the title toggles maximization. Leave transient menus and panels undecorated.
 - Keep the macOS title bar colors and sidebar icon colors in `Colours.qml`. Other desktop styles keep their own palettes and navigation.

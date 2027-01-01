@@ -116,3 +116,18 @@ function layout(shape, vertical, length, ids, active, available, current, midpoi
     }
     return {items, start, end, right, last:pos-gap};
 }
+
+// Align the home menus to the beginning and system panels to the end.
+// Cove has a single center. Rotate these rules for either side rail.
+function menuPosition(shape, vertical, onLeft, launcher, start, end, inset, unreserved, w, h, areaWidth, areaHeight) {
+    const size = vertical ? h : w;
+    const run = vertical ? areaHeight : areaWidth;
+    const room = Math.max(0, vertical ? areaWidth - w : areaHeight - h);
+    const origin = shape === "cove" ? (start + end - size) / 2 : launcher ? start : end - size;
+    const along = Math.max(0, Math.min(run - size, Math.round(origin)));
+    // Folio is flush. The floating bands already contribute part of the gap.
+    const gap = shape === "folio" ? 0 : Math.max(0, 8 - inset);
+    const offset = Math.min(room, unreserved + gap);
+    const cross = (vertical ? onLeft : shape !== "mosaic") ? offset : room - offset;
+    return vertical ? {x:cross, y:along} : {x:along, y:cross};
+}

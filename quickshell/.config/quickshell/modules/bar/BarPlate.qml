@@ -6,7 +6,12 @@ import "barshape.js" as BarShape
 Shape {
     id: root
     property string part: "start"
-    property var corners: BarShape.corners(BarStyle.shape, part)
+    property bool railMenu: false
+    property var corners: {
+        if (!railMenu) return BarShape.corners(BarStyle.shape, part);
+        const r = BarStyle.shape === "mosaic" ? 18 : BarStyle.shape === "cove" ? 26 : BarStyle.shape === "console" ? 9 : 0;
+        return [r, r, r, r];
+    }
     property bool vertical: false
     property bool openEdge: false
     property color fill: BarRoles.shapeSurface

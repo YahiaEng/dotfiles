@@ -22,6 +22,7 @@ Item {
     readonly property bool mosaic: BarStyle.shape === "mosaic"
     readonly property bool consoleBar: BarStyle.shape === "console"
     readonly property bool cove: BarStyle.shape === "cove"
+    readonly property color selectionInk: folio ? Colours.onPrimary : consoleBar ? Colours.tertiary : Colours.primary
     readonly property color ink: folio ? Colours.surface : Colours.onSurface
     readonly property color paper: folio ? Colours.onSurface : Colours.surface
     readonly property var spaces: Compositor.externalWorkspaces ? Compositor.barWorkspaces(host.screen?.name) : Hyprland.workspaces.values
@@ -100,11 +101,7 @@ Item {
         ? (vertical ? host.screen.height : host.screen.width) / 2 - host.alongOrigin : length / 2
     readonly property var plan: Rail.layout(BarStyle.shape, vertical, length, numbers, active, available, !!current, midpoint)
     function cell(id) { return plan.items.find(item => item.id === id); }
-    // A compact rail can lose its workspace readout during a resize. Keep
-    // exactly one loader alive and anchor it to System when that happens.
     readonly property string workspaceKey: cove ? "handle" : consoleBar ? "readout" : "focus"
-    readonly property bool compactWorkspaces: numbers.length > 0 && !cell(workspaceKey)
-        && plan.items.filter(item => item.id === "ws").length < numbers.length
     function supports(section) {
         return section === "workspaces" ? numbers.length > 0 || cove : available.includes(section);
     }
@@ -183,9 +180,9 @@ Item {
         }
     }
 
-    readonly property bool ownsDrawer: spine && host === PopoutController.activeBar && PopoutController.anyOpen
+    readonly property bool ownsDrawer: host === PopoutController.activeBar && PopoutController.anyOpen
     readonly property string aim: ownsDrawer && !PopoutController.pinnedSection && !PopoutController.popoutHovered
-        ? PopoutController.spineTarget || PopoutController.openSection : PopoutController.openSection
+        ? PopoutController.drawerTarget || PopoutController.openSection : PopoutController.openSection
     readonly property var hoverSlot: cell(aim === "workspaces" ? workspaceKey : aim) ?? cell("controls")
     readonly property real hoverCenter: (hoverSlot?.at ?? 0) + (hoverSlot?.size ?? 0)/2
     property bool keepAwake: false
@@ -206,7 +203,7 @@ Item {
     // Reuse only the empty surface on a quick return to this display.
     Timer { id: releaseLayer; interval: 2000 }
     LazyLoader {
-        active: rail.spine && rail.host === PopoutController.activeBar && rail.host.barRendered
+        active: rail.host === PopoutController.activeBar && rail.host.barRendered
             && (rail.canShowDrawer || releaseLayer.running)
         id: drawerLoader
         readonly property var owner: rail
@@ -216,7 +213,7 @@ Item {
     // anchor. Neither is evidence that the pointer is over a button.
     HoverHandler {
         id: pointer
-        enabled: rail.spine && rail.host.barRendered && !rail.host.barTransitionRunning
+        enabled: rail.host.barRendered && !rail.host.barTransitionRunning
     }
     Rectangle {
         id: hoverMark
@@ -279,8 +276,8 @@ Item {
         y: rail.vertical ? center-size/2 : 6
         width: rail.vertical ? rail.depth-12 : size
         height: rail.vertical ? size : rail.depth-12
-        radius: 16
-        color: Qt.alpha(Colours.primary,0.12)
+        radius: rail.folio ? 2 : rail.mosaic || rail.consoleBar ? 8 : 16
+        color: Qt.alpha(rail.folio ? rail.ink : Colours.primary,0.12)
     }
     // Travel the two ends of the underline separately. Workspace hit areas
     // and the title remain invariant while the active selection changes.
@@ -289,15 +286,16 @@ Item {
         z: 2
         readonly property var slot: rail.plan.items.find(i=>i.id === "ai" ? rail.active === Compositor.aiWorkspaceNumber : i.number === rail.active)
         readonly property real center: (slot?.at ?? 0)+(slot?.size ?? 0)/2
-        readonly property real half: Math.min(12,((slot?.size ?? 34)-10)/2)
+        readonly property real half: Math.min(rail.folio ? 20 : rail.consoleBar ? 7 : 12,((slot?.size ?? 34)-10)/2)
         property real begin: center-half
         property real end: center+half
-        visible: rail.spine && !!slot
-        x: rail.vertical ? rail.leftSide ? rail.depth-5 : 3 : begin
-        y: rail.vertical ? begin : rail.depth-6
+        visible: !!slot
+        readonly property int inset: rail.mosaic || rail.consoleBar ? 9 : 5
+        x: rail.vertical ? rail.leftSide ? rail.depth-inset : inset-2 : begin
+        y: rail.vertical ? begin : rail.mosaic ? 7 : rail.consoleBar ? 8 : rail.depth-6
         width: rail.vertical ? 2 : Math.max(2,end-begin)
         height: rail.vertical ? Math.max(2,end-begin) : 2
-        color: Colours.primary
+        color: rail.selectionInk
         radius: 1
         Behavior on begin {
             id: beginTravel
@@ -328,7 +326,6 @@ Item {
             id: trigger
             required property string modelData
             readonly property string key: modelData
-            function _overflowMenuAnchor() { return mapToItem(null, 0, height); }
             readonly property var slot: rail.cell(key)
             readonly property var origin: slot || rail.cell("controls")
             readonly property bool workspace: ["handle","focus","readout"].includes(key)
@@ -343,40 +340,22 @@ Item {
             Accessible.role: Accessible.Button
             Accessible.name: key === "battery" ? "Battery " + BarBattery.label + ", " + BarBattery.status
                 : workspace ? "Workspaces" : rail.titles[key]
-            popoutComponent: ({
-                battery: batteryView, audio: audioView, wifi: wifiView, bluetooth: btView, clock: calendarView,
-                resources: statsView, media: mediaView, tray: trayView, ethernet: wiredView, updates: updatesView
-            })[key] ?? menuView
-            Component {
-                id: batteryView
-                SectionPopout {
-                    sectionId: "battery"
-                    popoutTitle: "Battery"
-                    popoutGlyph: "battery_full"
-                    onWayfindingActivated: PopoutController.requestDashboard(2)
-                    BatteryDetails { width: parent.width }
-                }
-            }
-            Component { id: audioView; AudioPopout { audioBackend: rail.host.audioBackend } }
-            Component { id: wifiView; WifiPopout { wifiBackend: rail.host.wifiBackend } }
-            Component { id: btView; BluetoothPopout { bluetoothBackend: rail.host.bluetoothBackend } }
-            Component { id: calendarView; ClockPopout { currentDate: clock.date } }
-            Component { id: statsView; ResourcesPopout { systemResources: rail.host.systemResources } }
-            Component { id: mediaView; MediaPopout { mediaBackend: rail.host.mediaBackend } }
-            Component { id: updatesView; UpdatesPopout {} }
-            Component { id: wiredView; EthernetPopout { ethernetDevice: rail.wired } }
-            Component { id: trayView; TrayPopout { barWindow: rail.host; overflowItems: rail.trayItems; menuAnchorSource: trigger } }
-            Component { id: menuView; RailMenu { owner: rail; sectionId: trigger.sectionId } }
-
             Rectangle {
+                readonly property string sourceKey: rail.host.openRailMenu
+                visible: !rail.spine && sourceKey !== "" && (rail.cell(sourceKey) ? sourceKey : "controls") === trigger.key
                 anchors.centerIn: parent
-                visible: !rail.spine
-                width: Math.min(parent.width, rail.vertical ? 40 : parent.width)
-                height: Math.min(parent.height, !rail.vertical ? 34 : parent.height)
-                radius: 18
-                color: trigger.ownsPopout && PopoutController.openSection === trigger.sectionId
-                    ? Qt.alpha(Colours.primary, 0.20) : mouse.hovered ? Qt.alpha(rail.ink, 0.12) : "transparent"
-                HoverHandler { id: mouse }
+                width: Math.max(0, parent.width - (rail.vertical ? 14 : 2))
+                height: Math.max(0, parent.height - (rail.vertical ? 2 : 14))
+                radius: rail.folio ? 2 : rail.cove ? 18 : 7
+                color: Qt.alpha(rail.ink,0.14)
+                Rectangle {
+                    width: rail.vertical ? 2 : Math.max(0, Math.min(22, parent.width - 6))
+                    height: rail.vertical ? Math.max(0, Math.min(22, parent.height - 6)) : 2
+                    x: rail.vertical ? (rail.leftSide ? parent.width : -2) : (parent.width-width)/2
+                    y: rail.vertical ? (parent.height-height)/2 : rail.mosaic ? -2 : parent.height
+                    radius: 1
+                    color: rail.selectionInk
+                }
             }
             ShellText {
                 anchors.centerIn: parent

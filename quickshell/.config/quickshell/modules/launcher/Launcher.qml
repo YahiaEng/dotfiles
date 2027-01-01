@@ -90,6 +90,7 @@ PanelWindow {
         _beginDismiss();
     }
     property Bar hostBar: null
+    readonly property bool railMenu: !!hostBar?.railMenus && !themeBrowser && !wallpaperGallery
     property var questRail: null
     readonly property bool questAttached: AppearanceStyle.pixel
         && (LauncherState.mode === LauncherState.modeApps || LauncherState.mode === LauncherState.modeMenu)
@@ -180,13 +181,13 @@ PanelWindow {
     readonly property int paperInset: Math.round(Math.max(12, Math.min(82, width * 0.052)))
     readonly property int drawerTopMargin: 10
     readonly property bool shortQuest: AppearanceStyle.pixel && (screen?.height ?? 720) < 460
-    readonly property bool fromBottom: bottomSpine || questAttached || !AppearanceStyle.pixel && (BarStyle.bottomBar || edgeBarRailPresent)
-    margins.top: wallpaperGallery || themeBrowser || spineJoined ? 0 : AppearanceStyle.paper && !wallpaperGallery ? (paperButton ? 0 : 25)
+    readonly property bool fromBottom: railMenu && hostBar.bottom || bottomSpine || questAttached || !AppearanceStyle.pixel && (BarStyle.bottomBar || edgeBarRailPresent)
+    margins.top: railMenu || wallpaperGallery || themeBrowser || spineJoined ? 0 : AppearanceStyle.paper && !wallpaperGallery ? (paperButton ? 0 : 25)
         : shortQuest && questAttached && hostBar?.barRendered ? hostBar.reservedZoneExtent + hostBar.margins.top + 8
         : AppearanceStyle.pixel && !wallpaperGallery ? 12 : fromBottom ? 0
         : (BarStyle.styled ? BarStyle.topMenuMargin(hostBar, spineJoined) : drawerTopMargin)
     margins.bottom: {
-        if (themeBrowser || wallpaperGallery) return 0;
+        if (railMenu || themeBrowser || wallpaperGallery) return 0;
         if (AppearanceStyle.pixel) return questAttached ? AppearanceStyle.questRailPopupMargin(Prefs.getValue("bar.rpgBottomBar"),
                 exclusionMode === ExclusionMode.Ignore ? 0 : (questRail?.exclusiveZone ?? 0)) : 7;
         if (BarStyle.bottomBar) return AppearanceStyle.homeComputer ? HomeComputer.popoutGap : BarStyle.bottomGap;
@@ -542,10 +543,13 @@ PanelWindow {
                 ? 640 : 500, launcherWindow.width - 24)
             : Math.min(launcherWindow.width - 24, BarStyle.bottomBar && LauncherState.mode === LauncherState.modeApps
             ? (BarStyle.mac ? 690 : 620) : Design.launcherPanelWidth)
-        height: (launcherWindow.questAttached || launcherWindow.spineJoined) && launcherWindow.height > 0
+        height: (launcherWindow.questAttached || launcherWindow.spineJoined || launcherWindow.railMenu) && launcherWindow.height > 0
             ? Math.min(launcherWindow.height, contentColumn.implicitHeight + 32) : contentColumn.implicitHeight + 32
-        anchors.horizontalCenter: launcherWindow.sideSpine ? undefined : parent.horizontalCenter
-        x: launcherWindow.sideSpine ? (launcherWindow.hostBar.onLeft ? -width * (1 - displayedProgress)
+        readonly property var placement: launcherWindow.railMenu
+            ? launcherWindow.hostBar.menuPosition(true, width, height, parent.width, parent.height) : null
+        readonly property bool sideRail: !!placement && launcherWindow.hostBar.vertical
+        anchors.horizontalCenter: placement || launcherWindow.sideSpine ? undefined : parent.horizontalCenter
+        x: placement ? placement.x : launcherWindow.sideSpine ? (launcherWindow.hostBar.onLeft ? -width * (1 - displayedProgress)
             : parent.width - width * displayedProgress) : 0
         anchors.horizontalCenterOffset: AppearanceStyle.paper
             ? (width - parent.width) / 2 + (launcherWindow.paperButton
@@ -555,7 +559,7 @@ PanelWindow {
             ? Math.max(width / 2 + 8, Math.min(parent.width - width / 2 - 8, launcherWindow.startCenter)) - parent.width / 2 : 0
         readonly property bool spotlight: BarStyle.mac && LauncherState.mode === LauncherState.modeApps
         // The layout sets the resting position. Translate animates independently.
-        y: launcherWindow.bottomSpine ? parent.height - height * displayedProgress
+        y: placement ? placement.y : launcherWindow.bottomSpine ? parent.height - height * displayedProgress
             : launcherWindow.spineJoined ? (launcherWindow.sideSpine ? 0 : -height * (1 - displayedProgress)) : launcherWindow.questAttached ? Math.max(0, parent.height - height)
             : AppearanceStyle.pixel || spotlight ? Math.max(0, (parent.height - height) / 2)
             : launcherWindow.fromBottom ? parent.height - height : 0
@@ -686,7 +690,8 @@ PanelWindow {
 
         transform: [
             Translate {
-                y: launcherWindow.spineJoined || panel.scrollEnabled || launcherWindow.wallpaperGallery ? 0
+                x: panel.sideRail ? Motion.panelOffset(panel.displayedProgress, launcherWindow.hostBar.onLeft ? -1 : 1) : 0
+                y: panel.sideRail || launcherWindow.spineJoined || panel.scrollEnabled || launcherWindow.wallpaperGallery ? 0
                     : Motion.panelOffset(panel.displayedProgress, launcherWindow.fromBottom || AppearanceStyle.pixel ? 1 : -1)
             },
             Scale {
@@ -716,6 +721,7 @@ PanelWindow {
             anchors.fill: parent
             active: BarStyle.styled && !launcherWindow.spineJoined && !AppearanceStyle.pixel && !launcherWindow.wallpaperGallery && !launcherWindow.themeBrowser
             sourceComponent: BarPlate {
+                railMenu: launcherWindow.railMenu
                 openEdge: launcherWindow.spineJoined
                 transform: Scale {
                     origin.y: styledFrame.height / 2
