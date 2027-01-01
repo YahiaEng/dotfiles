@@ -6,10 +6,8 @@
 // (/usr/lib/qt6/qml/Quickshell/qmldir:7); do not import Quickshell._Window
 // explicitly.
 //
-// Composition: a left NavRail beside a lazily-incubated Pages host
-// (RESEARCH.md pattern, Caelestia's Nexus.qml shape), both driven by one
-// SettingsState instance owned here — NOT a singleton, so a
-// closed-and-reopened window starts fresh (SettingsState.qml's own header).
+// SettingsSurface owns layout selection, navigation and one shared Pages
+// host. This window keeps the state and focus grab across layout changes.
 //
 // ── Focus-retention MEASUREMENTS (third tracer-checkpoint round,
 //    2026-08-20). Reproduction throughout: open Settings with the cursor
@@ -59,7 +57,6 @@ import Quickshell.Hyprland
 import Quickshell.Wayland
 import "../"
 import "../dashboard"
-import "../appearance" as AtelierComponents
 
 Scope {
     id: win
@@ -81,7 +78,7 @@ Scope {
     // Seeds SettingsState's currentPageIdx on construction only — the
     // shell-root `openSettingsPage()` deep-link's first-open path (see
     // shell.qml). Read once at Component.onCompleted below.
-    property int initialPageIdx: PageRegistry.overviewIndex
+    property int initialPageIdx: PageRegistry.indexOfSlug("appearance")
 
     // Task 13 (D-01 bundle 4) — relayed onto `sState` at construction, the
     // same shape `initialPageIdx` already uses. `AudioPage.qml` reads
@@ -171,21 +168,6 @@ Scope {
             implicitHeight: win.preferredHeight
             implicitWidth: win.preferredWidth
         }
-    }
-
-    readonly property bool compactNavigation: width < 720
-    property bool browsingPages: false
-    readonly property int defaultNavRailWidth: AppearanceStyle.pixel
-        ? Math.min(252, Math.max(206, Math.round(width / 4)))
-        : AppearanceStyle.mac ? 248 : Math.min(304, Math.max(224, Math.round(width * 0.265)))
-    property int draggedNavRailWidth: 0
-    readonly property int navRailWidth: clampRailWidth(win.draggedNavRailWidth
-        || Prefs.getValue("settings.sidebarWidth") || win.defaultNavRailWidth)
-
-    function clampRailWidth(proposed) {
-        const minimum = 192;
-        const maximum = Math.max(minimum, Math.min(440, panes.width - sidebarGrip.width - 500));
-        return Math.max(minimum, Math.min(maximum, Math.round(proposed)));
     }
 
     readonly property int headerBottom: desktopHeader.visible ? desktopHeader.y + desktopHeader.height
@@ -306,159 +288,12 @@ Scope {
             }
         }
 
-        AtlasButton {
-            id: destinations
-            visible: win.compactNavigation
-            anchors { top: parent.top; topMargin: win.headerBottom + 6; left: parent.left; right: parent.right; leftMargin: 6; rightMargin: 6 }
-            text: win.browsingPages ? "Back to " + PageRegistry.pages[win.sState.currentPageIdx].label
-                : "Settings  ›  " + PageRegistry.pages[win.sState.currentPageIdx].label
-            Accessible.name: win.browsingPages ? text : "Choose a settings page"
-            onClicked: win.browsingPages = !win.browsingPages
-        }
-
-        Row {
-            id: panes
-            anchors.fill: parent
-            anchors.leftMargin: AppearanceStyle.pixel ? 4 : 0
-            anchors.rightMargin: AppearanceStyle.pixel ? 4 : 0
-            anchors.bottomMargin: AppearanceStyle.pixel ? 4 : 0
-            anchors.topMargin: win.headerBottom + (win.compactNavigation ? destinations.height + 12 : 0)
-            NavRail {
-                id: navRail
-                width: win.compactNavigation ? parent.width : win.navRailWidth
-                height: parent.height
-                visible: !win.compactNavigation || win.browsingPages
-                sState: win.sState
-                onDestinationChosen: {
-                    win.browsingPages = false;
-                    escCatcher.forceActiveFocus();
-                }
-            }
-            AtelierComponents.AtRailGrip {
-                id: sidebarGrip
-                width: 12
-                height: parent.height
-                visible: !win.compactNavigation
-                startWidth: navRail.width
-                activeFocusOnTab: visible
-                Accessible.role: Accessible.Splitter
-                Accessible.name: "Resize settings sidebar"
-                onDragged: proposed => win.draggedNavRailWidth = win.clampRailWidth(proposed)
-                onDragFinished: {
-                    if (!win.draggedNavRailWidth) return;
-                    Prefs.setValue("settings.sidebarWidth", win.draggedNavRailWidth);
-                    win.draggedNavRailWidth = 0;
-                }
-                Keys.onLeftPressed: Prefs.setValue("settings.sidebarWidth", win.clampRailWidth(startWidth - 16))
-                Keys.onRightPressed: Prefs.setValue("settings.sidebarWidth", win.clampRailWidth(startWidth + 16))
-                Keys.onEscapePressed: escCatcher.forceActiveFocus()
-            }
-            Pages {
-                id: pagesHost
-                visible: !win.compactNavigation || !win.browsingPages
-                width: win.compactNavigation ? parent.width : parent.width - navRail.width - sidebarGrip.width
-                height: parent.height
-                sState: win.sState
-            }
-        }
-        Shortcut {
-            sequence: "Alt+Left"
-            enabled: navRail.searchOrigin !== null
-            onActivated: {
-                if (win.compactNavigation) win.browsingPages = true;
-                navRail.returnToResults();
-            }
-        }
-        Shortcut {
-            sequence: "Ctrl+F"
-            onActivated: {
-                if (win.compactNavigation) win.browsingPages = true;
-                Qt.callLater(navRail.focusSearch);
-            }
-        }
-
-        // Esc dismiss — same `content` Item + Keys.onEscapePressed shape
-        // PanelDialog.qml:222-227 already uses for its own frame. Declared
-        // AFTER the Row above so it never intercepts clicks meant for the nav
-        // rail or page content (z-order follows declaration order).
-        Item {
-            id: escCatcher
-            anchors.fill: parent
-            focus: true
-            // Sub-page mechanism (quick task 260825-wj2 Task 1) — Escape pops
-            // one sub-page level when one is open, matching the back-arrow
-            // affordance's own action; only closes the whole window once the
-            // sub-page stack is empty.
-            Keys.onEscapePressed: {
-                if (win.compactNavigation && win.browsingPages) { win.browsingPages = false; return; }
-                if (win.sState.subPageIdxStack.length > 0)
-                    win.sState.closeSubPage();
-                else
-                    win._beginDismiss();
-            }
-
-            // Arrow-key nav rail selection (Dashboard.qml:725-726's own
-            // clamped-arrow idiom, translated from its horizontal Left/Right
-            // tab strip to this vertical rail's Up/Down): each press moves
-            // and IMMEDIATELY activates the adjacent page — no separate
-            // highlight-then-commit step, matching both Dashboard's own
-            // direct-activate model and this rail's existing click behaviour
-            // (a NavRail click also activates immediately). Clamped at both
-            // ends: at index 0 an Up press and at index 3 a Down press change
-            // nothing.
-            //
-            // SPEC CORRECTION (operator, second live-pass): the first Left/
-            // Right attempt mirrored Up/Down as a second page-switch axis —
-            // wrong model. The operator's own words: "I want left/right
-            // arrows to move between the left side and right side of the
-            // options menu." This is TWO-PANE FOCUS, not paging: Right moves
-            // keyboard focus from the rail INTO the content pane (Pages.qml's
-            // own row-focus tracking, since these rows use this shell's
-            // existing virtual-selection idiom — the rail itself is not a
-            // real QML focus chain either, see NavRail.qml); Left returns
-            // focus to the rail. Up/Down navigate WITHIN whichever pane
-            // currently holds focus: rail entries (unchanged, above) when the
-            // rail holds it, content-pane rows (`pagesHost.moveContentRow`)
-            // when the content pane does.
-            Keys.onUpPressed: {
-                if (pagesHost.contentFocused)
-                    pagesHost.moveContentRow(-1);
-                else
-                    navRail.movePage(-1);
-            }
-            Keys.onDownPressed: {
-                if (pagesHost.contentFocused)
-                    pagesHost.moveContentRow(1);
-                else
-                    navRail.movePage(1);
-            }
-            Keys.onLeftPressed: pagesHost.exitContent()
-            Keys.onRightPressed: pagesHost.enterContent()
-
-            // Fix WR-02 (code review, quick-260821-6z1 fix wave) — the
-            // two-pane focus ring above had no way to ACT on the row it
-            // highlighted. Dispatches to whichever row currently holds
-            // `contentRowIdx`, via `Pages.qml`'s own duck-typed
-            // `activateContentRow()` — see that function's header for which
-            // row types respond and why SliderRow is a named, sized
-            // follow-up rather than handled here.
-            Keys.onReturnPressed: pagesHost.activateContentRow()
-            Keys.onEnterPressed: pagesHost.activateContentRow()
-            Keys.onSpacePressed: pagesHost.activateContentRow()
-
-            // Re-claims QML-level focus every time this window (re)gains real
-            // OS activation — fixes the original construction-time race
-            // (Component.onCompleted alone can fire before
-            // `Window.window` even exists, ~150ms window, measured in the
-            // second tracer-checkpoint round). Alone, this does not survive a
-            // genuine external focus steal — the `HyprlandFocusGrab` below is
-            // what makes Esc survive that case (see the file header's
-            // measurements for both).
-            Window.onActiveChanged: {
-                if (escCatcher.Window.active)
-                    escCatcher.forceActiveFocus();
-            }
-            Component.onCompleted: forceActiveFocus()
+        SettingsSurface {
+            id: surface
+            anchors { fill: parent; topMargin: win.headerBottom; margins: AppearanceStyle.pixel ? 5 : 0 }
+            sState: win.sState
+            onCloseRequested: win._beginDismiss()
+            Window.onActiveChanged: if (surface.Window.active) surface.focusKeys()
         }
     }
 

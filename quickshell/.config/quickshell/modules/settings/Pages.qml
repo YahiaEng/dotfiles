@@ -111,6 +111,7 @@ Item {
     // into view — never re-centers, so a row already visible does not
     // cause an unnecessary jump.
     function _scrollRowIntoView() {
+        if (root.sState.track && !root.sState.fullPage) return;
         if (!root.contentFocused || root.contentRowIdx < 0 || root.contentRowIdx >= root._focusableRows.length)
             return;
         if (!root.currentItem || !root.currentItem.flickable)
@@ -128,6 +129,16 @@ Item {
     // Right: enters the content pane at its first row. No-op (stays on
     // the rail) if the current page has no focusable rows at all, rather
     // than focusing nothing visibly.
+    readonly property Item selectedTrack: contentFocused && _focusableRows[contentRowIdx]?.label
+        ? _focusableRows[contentRowIdx] : tracks[0] ?? null
+    readonly property var tracks: _focusableRows.filter(row => row && row.visible && row.label)
+    function focusTrack(row) {
+        const idx = _focusableRows.indexOf(row);
+        if (idx < 0) return;
+        contentRowIdx = idx;
+        enterContent();
+    }
+
     function enterContent() {
         if (root._focusableRows.length === 0)
             return;

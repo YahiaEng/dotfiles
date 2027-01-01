@@ -29,6 +29,9 @@ Item {
     id: root
 
     signal destinationChosen()
+    signal dismissed()
+    function clearSearch() { searchField.clear(); }
+    Keys.onEscapePressed: root.dismissed()
     readonly property var folded: Prefs.getValue("settings.foldedGroups")
     property string temporarilyOpenGroup: ""
     function isFolded(category) {
@@ -142,6 +145,7 @@ Item {
                 event.accepted = !!text && root.sState.searchResults.length > 0;
                 if (event.accepted) root.selectedResult = Math.max(0, root.selectedResult - 1);
             }
+            Keys.onEscapePressed: root.dismissed()
             onAccepted: root.chooseResult(root.selectedResult)
             font.pixelSize: Design.settingsFontRow
             color: Colours.onSurface

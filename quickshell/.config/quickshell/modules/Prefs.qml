@@ -329,6 +329,7 @@ Singleton {
         "appearance.iconsRailWidth",
         "appearance.fontsRailWidth",
         "appearance.catalogueLeftWidth",
+        "settings.layout",
         "settings.sidebarWidth",
         "settings.foldedGroups"
     ]
@@ -502,6 +503,7 @@ Singleton {
         "appearance.iconsRailWidth": 220,
         "appearance.fontsRailWidth": 220,
         "appearance.catalogueLeftWidth": 420,
+        "settings.layout": "b-side",
         "settings.sidebarWidth": 0,
         "settings.foldedGroups": []
     })
@@ -613,6 +615,7 @@ Singleton {
         if (path === "sound.profile") return (AppearanceStyle.manifest.sounds || ["atlas", "felt", "prism", "oxygen", "yaru"]).includes(value);
         if (path === "sound.volume") return Number.isFinite(value) && value >= 0 && value <= 1;
         if (path === "bar.layout") return ["rails", "taskbar", "dock"].includes(value);
+        if (path === "settings.layout") return ["b-side", "workbench", "orrery"].includes(value);
         if (path === "settings.foldedGroups")
             return Array.isArray(value) && value.every(key => typeof key === "string");
         if (path === "wallpaper.favorites" || path === "bar.hiddenDockApps") return Array.isArray(value) && value.every(entry => typeof entry === "string");

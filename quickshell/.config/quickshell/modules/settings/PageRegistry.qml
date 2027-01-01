@@ -221,7 +221,28 @@ Singleton {
         }
     ]
 
-    // Keep IPC and search indices stable while presenting pages by task.
+    readonly property var layouts: [
+        { value: "b-side", display: "B-Side" },
+        { value: "workbench", display: "Workbench" },
+        { value: "orrery", display: "Orrery" }
+    ]
+
+    // The six visual destinations share the same page slugs as IPC and search.
+    // The index retains its detailed categories and independently folded groups.
+    readonly property var collections: [
+        { title: "Appearance", hint: "Themes, colors, Kando", icon: "palette", pages: ["appearance", "wallpaper"] },
+        { title: "Bars & windows", hint: "Placement, gaps", icon: "web", pages: ["bar", "window-manager"] },
+        { title: "Display & input", hint: "Scale, cursor", icon: "desktop_windows", pages: ["display", "input"] },
+        { title: "Sound & devices", hint: "Audio, Bluetooth, network", icon: "headphones", pages: ["audio", "bluetooth", "network"] },
+        { title: "Notifications", hint: "Popups, history", icon: "notifications", pages: ["notifications"] },
+        { title: "System & apps", hint: "Apps, power, updates", icon: "terminal", pages: ["apps", "session", "language-region", "services", "security", "packages", "virtualization", "checkpoints", "about", "overview"] }
+    ]
+
+    function collectionFor(pageIdx) {
+        const slug = pages[pageIdx]?.slug;
+        return Math.max(0, collections.findIndex(group => group.pages.includes(slug)));
+    }
+
     readonly property var navigationGroups: [
         { key: "", entries: ["overview"] },
         { key: "appearance", entries: ["appearance", "wallpaper", "bar"] },

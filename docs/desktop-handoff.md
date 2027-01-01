@@ -2,6 +2,13 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 1, 2027 Settings layouts
+
+- **Super+,** opens Appearance. The header picker and **Appearance → Settings layout** save B-Side (default), Workbench or Orrery in `settings.layout`. [SettingsSurface](../quickshell/.config/quickshell/modules/settings/SettingsSurface.qml) keeps the page mounted. [PageRegistry](../quickshell/.config/quickshell/modules/settings/PageRegistry.qml) maps six destinations to all 20 pages.
+- B-Side moves between sleeves with Left and Right and between controls with Up and Down. Full page restores the surrounding controls. Complex tools retain their full page. Workbench has clickable components, an index and shortcuts 1–6. Orrery rotates its marker between fixed destinations. Narrow panes keep the complete controls and simplify navigation.
+- Live on Arch WSL2 with Weaselway and Hyprland 0.57.2, Virtual-1 (1920×1200) below Virtual-2 (1920×1080), both scale 1. Opened the 1200×800 window via Super+, on both outputs. Verified the three layouts, retained page on switching, B-Side after reopening, search jumps for layout, Kando and monitor 2, and return to results. Checked the latest Quickshell load. No audio or monitor settings were applied.
+- Isolated Wayland captures at 390×630, 760×580, 940×730 and 1200×800 covered responsive navigation. Reviewed sleeve and dial motion sequences, Full page and the layout control. Qt 6 parsing, all 256 settings checks, color, motion, button and keybinding checks and 62 shell doctor self-tests passed. A duplicate and missing slug failed the new [collection check](../hypr/.config/hypr/scripts/settings-index-check) as expected. Native sessions and live hardware changes remain unverified.
+
 ## January 1, 2027 Atlas rail drawers and shortcut placement
 
 - Folio, Mosaic, Console and Cove use the [animated drawer](../quickshell/.config/quickshell/modules/bar/SpineDrawer.qml) with [section layouts](../quickshell/.config/quickshell/modules/bar/SpinePage.qml) and a traveling workspace mark. Folio uses paper and ink, Console has segmented meters, Mosaic pairs compact controls and Cove lists workspaces. The remote screen indicator fits inside Mosaic’s miniature window.

@@ -2205,7 +2205,7 @@ ShellRoot {
     // pushed imperatively into an item that may not exist yet the instant
     // the loader activates.
     property var pendingSettingsRow: null
-    property int settingsInitialPageIdx: PageRegistry.overviewIndex
+    property int settingsInitialPageIdx: PageRegistry.indexOfSlug("appearance")
 
     // ── The package workbench (quick task 260828-75k, D4) ─────────────
     //    Its own toplevel behind a LazyLoader, the FilePicker pattern: the
@@ -2356,7 +2356,7 @@ ShellRoot {
             // Appearance.
             onCloseRequested: {
                 settingsLoader.active = false;
-                root.settingsInitialPageIdx = PageRegistry.overviewIndex;
+                root.settingsInitialPageIdx = PageRegistry.indexOfSlug("appearance");
             }
             // Task 2 (ConnectivityPage) — routes through the SAME guarded
             // summon function every other panel entry point uses

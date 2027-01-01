@@ -72,12 +72,27 @@ Item {
     // sits beside the title without a second anchored block (which would
     // need its own contentInset math to stay aligned with the rows below).
     readonly property var page: PageRegistry.pages[sState.currentPageIdx]
-    readonly property bool showWallpaper: !AppearanceStyle.mac && !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper && wallpaper.status === Image.Ready
+    // B-Side frames the actual row in the existing flickable. Keeping the
+    // object in place preserves provider bindings, menus and activation.
+    readonly property Item track: sState.track
+    readonly property bool solo: !!track && !sState.fullPage && height >= 284 && track.height <= height - 152
+    readonly property real trackY: {
+        let node = track;
+        let offset = 0;
+        while (node && node !== bodyColumn) {
+            offset += node.y;
+            node = node.parent;
+        }
+        return node ? offset : 0;
+    }
+    readonly property bool plainHeader: AppearanceStyle.desktop === "atlas"
+    readonly property bool showWallpaper: AppearanceStyle.windows && wallpaper.status === Image.Ready
+
     Rectangle {
         id: banner
         anchors { top: parent.top; left: parent.left; right: parent.right }
-        height: AppearanceStyle.paper ? 77 : AppearanceStyle.homeComputer ? 70 : AppearanceStyle.pixel ? 63 : 76
-        color: AppearanceStyle.paper ? "transparent" : Colours.surfaceContainerHigh
+        height: root.plainHeader ? 46 : AppearanceStyle.paper ? 77 : AppearanceStyle.homeComputer ? 70 : AppearanceStyle.pixel ? 63 : 76
+        color: AppearanceStyle.paper || root.plainHeader ? "transparent" : Colours.surfaceContainerHigh
         clip: true
         PaperFrame {
             anchors.fill: parent
@@ -97,7 +112,7 @@ Item {
             anchors.fill: parent
             id: wallpaper
             visible: root.showWallpaper
-            source: "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg"
+            source: AppearanceStyle.windows ? "file://" + Quickshell.env("HOME") + "/.local/state/theme/current.jpg" : ""
             asynchronous: true; fillMode: Image.PreserveAspectCrop; sourceSize.width: 1080
         }
         Rectangle {
@@ -112,7 +127,7 @@ Item {
         }
         ShellText {
             x: Design.panelPadding + root.contentInset + (AppearanceStyle.homeComputer ? 44 : 0)
-            visible: !AppearanceStyle.homeComputer || !root.isSubPage
+            visible: !root.plainHeader && (!AppearanceStyle.homeComputer || !root.isSubPage)
             anchors.bottom: parent.bottom
             anchors.bottomMargin: AppearanceStyle.paper ? 55 : AppearanceStyle.homeComputer ? 44 : 50
             text: PageRegistry.categoryLabels[PageRegistry.groupFor(root.sState.currentPageIdx)] || ""
@@ -125,7 +140,7 @@ Item {
         id: headerColumn
         anchors.bottom: banner.bottom
         anchors.left: parent.left
-        anchors.bottomMargin: 12
+        anchors.bottomMargin: root.plainHeader ? 4 : 12
         anchors.leftMargin: Design.panelPadding + root.contentInset
         width: root.cappedWidth
         spacing: Design.spacingMd
@@ -174,18 +189,26 @@ Item {
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(0, headerColumn.width - (backLoader.active ? backLoader.width + headerColumn.spacing : 0)
                 - (pageIcon.visible ? pageIcon.width + headerColumn.spacing : 0)
+                - (viewButton.visible ? viewButton.width + headerColumn.spacing : 0)
                 - (sectionButton.visible ? sectionButton.width + headerColumn.spacing : 0))
             elide: Text.ElideRight
             text: root.title
             fontRole: "heading"
-            font.pixelSize: AppearanceStyle.paper ? 37 : AppearanceStyle.homeComputer ? 25 : 28
+            font.pixelSize: root.plainHeader ? 23 : AppearanceStyle.paper ? 37 : AppearanceStyle.homeComputer ? 25 : 28
             font.weight: Design.weightEmphasis
             color: root.showWallpaper ? "#ffffff" : Colours.onSurface
         }
         AtlasButton {
+            id: viewButton
+            visible: !!root.track && root.height >= 284
+            anchors.verticalCenter: parent.verticalCenter
+            text: root.solo ? "Full page" : "Single setting"
+            onClicked: root.sState.fullPage = !root.sState.fullPage
+        }
+        AtlasButton {
             id: sectionButton
             anchors.verticalCenter: parent.verticalCenter
-            visible: root.sections.length >= 2 && bodyFlick.contentHeight > bodyFlick.height
+            visible: !root.solo && root.sections.length >= 2 && bodyFlick.contentHeight > bodyFlick.height
             text: root.width >= 480 ? "Sections" : ""
             Accessible.name: "Jump to section"
             implicitWidth: Math.max(36, implicitContentWidth + leftPadding + rightPadding)
@@ -257,11 +280,42 @@ Item {
     // declared inside would scroll out of the viewport it reports on.
     ThemedScrollBar {
         flickable: bodyFlick
+        visible: !root.solo && scrollable
     }
 
-    // The wheel handler is scoped to the page body rather than the whole
-    // page, so it cannot fight the NavRail's own handler.
+    Loader {
+        id: illustration
+        active: root.solo
+        anchors { top: banner.bottom; horizontalCenter: parent.horizontalCenter }
+        width: root.cappedWidth
+        height: active ? Math.max(78, Math.min(182, root.height - banner.height - root.track.height - 84)) : 0
+        sourceComponent: TrackArtwork {
+            slug: root.page.slug
+            label: root.track?.label ?? ""
+        }
+    }
+
+    Binding {
+        target: bodyFlick
+        property: "contentY"
+        when: root.solo
+        value: root.trackY
+    }
+
+    ShellText {
+        visible: root.solo && height + 12 <= root.height - y
+        anchors { top: bodyFlick.bottom; topMargin: 12; horizontalCenter: parent.horizontalCenter }
+        width: root.cappedWidth - 24
+        text: root.track?.helpText || ""
+        color: Colours.onSurfaceVariant
+        wrapMode: Text.WordWrap
+        font.pixelSize: 14
+        maximumLineCount: 3
+        elide: Text.ElideRight
+    }
+
     WheelHandler {
+        enabled: !root.solo
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: event => {
             const delta = event.angleDelta.y;
@@ -272,11 +326,12 @@ Item {
 
     Flickable {
         id: bodyFlick
-        anchors.top: banner.bottom
-        anchors.topMargin: Design.spacingLg
+        interactive: !root.solo
+        anchors.top: illustration.bottom
+        anchors.topMargin: root.plainHeader ? Design.spacingSm : Design.spacingLg
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
+        height: root.solo ? root.track.height : Math.max(0, root.height - y - Design.panelPadding)
         anchors.margins: Design.panelPadding
         clip: true
         contentHeight: bodyColumn.implicitHeight
@@ -288,7 +343,7 @@ Item {
         maximumFlickVelocity: 3500
 
         Behavior on contentY {
-            enabled: Motion.motionEnabled && !bodyFlick.dragging && !bodyFlick.flicking
+            enabled: !root.solo && Motion.motionEnabled && !bodyFlick.dragging && !bodyFlick.flicking
             NumberAnimation {
                 duration: Motion.standardDuration
                 easing.type: Easing.BezierSpline

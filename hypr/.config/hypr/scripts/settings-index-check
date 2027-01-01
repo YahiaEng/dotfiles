@@ -77,6 +77,7 @@
 #           manifest becomes unresolvable forever with no load error, so
 #           this is the sub-page equivalent of CHECK A's "mapped file does
 #           not exist" arm.
+# CHECK G — each registered page belongs to exactly one visual collection.
 #
 # Usage:
 #   settings-index-check
@@ -328,6 +329,17 @@ for key in "${!SUB_PAGE_FILES[@]}"; do
     fi
 done
 check "CHECK F: every sub-page component resolves to a file under pages/ and is declared in pages/qmldir ($F_COUNT sub-page(s))" "$F_FAIL"
+
+# Compare sorted lists, including duplicates. All three layouts use this mapping.
+COLLECTION_PAGES=$(strip_comments "$PAGEREG" |
+    sed -n '/readonly property var collections: \[/,/^ *\]/p' |
+    sed -n 's/.*pages: \[\([^]]*\)\].*/\1/p' |
+    tr ',' '\n' | tr -d ' "' | sort)
+if diff -u <(printf '%s\n' "${REG_SLUGS[@]}" | sort) <(printf '%s\n' "$COLLECTION_PAGES"); then
+    check "CHECK G: visual collections include every registered page exactly once" 0
+else
+    check "CHECK G: visual collections have missing, duplicate or unknown pages" 1
+fi
 
 echo ""
 if [[ "$FAIL" -eq 1 ]]; then

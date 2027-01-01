@@ -88,6 +88,13 @@ PageBase {
             icon: "collections"
             onActivated: AppearanceBackend.openAtelier("desktop")
         }
+        SelectRow {
+            label: "Settings layout"
+            subtext: "Choose how to browse Settings"
+            model: PageRegistry.layouts
+            currentValue: Prefs.getValue("settings.layout")
+            onSelected: value => Prefs.setValue("settings.layout", value)
+        }
         InfoRow {
             compact: true
             label: "Interface font"

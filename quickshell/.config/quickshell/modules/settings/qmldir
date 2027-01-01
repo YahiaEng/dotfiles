@@ -26,3 +26,10 @@ Pages 1.0 Pages.qml
 Settings 1.0 Settings.qml
 singleton CheckpointBackend 1.0 CheckpointBackend.qml
 singleton LoginThemeBackend 1.0 LoginThemeBackend.qml
+SettingsSurface 1.0 SettingsSurface.qml
+RecordShelf 1.0 RecordShelf.qml
+WorkbenchDesk 1.0 WorkbenchDesk.qml
+SettingsTracks 1.0 SettingsTracks.qml
+SettingsDial 1.0 SettingsDial.qml
+TrackArtwork 1.0 TrackArtwork.qml
+SettingsPicker 1.0 SettingsPicker.qml

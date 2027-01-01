@@ -47,11 +47,12 @@ Singleton {
     readonly property list<var> rows: [
         // ── pageIdx 0 — Appearance ───────────────────────────────────────
         { pageIdx: 0, section: "Theme", label: "Desktop theme", keywords: "pixel quest restore appearance preview" },
+        { pageIdx: 0, section: "Theme", label: "Settings layout", keywords: "menu design switch style b-side b side bside record sleeves workbench desk orrery dial" },
         { pageIdx: 0, section: "Theme", label: "Static artwork", keywords: "ambient motion weather video animation" },
         { pageIdx: 0, section: "Theme", label: "Window material", keywords: "blur liquid glass wallpaper frost refraction transparency" },
         { pageIdx: 0, section: "Theme", label: "Paper stock", keywords: "paper ink light dark", desktop: "paper" },
         { pageIdx: 0, section: "Theme", label: "Display font", keywords: "home computer cozette bitmap typeface", desktop: "home-computer" },
-        { pageIdx: 0, section: "Theme", label: "Color palettes", keywords: "theme palette colour color scheme dracula matugen" },
+        { pageIdx: 0, section: "Theme", label: "Color palettes", keywords: "theme palette colours colors colour color scheme dracula matugen" },
         { pageIdx: 0, section: "Theme", label: "Kando theme", keywords: "pie menu radial left alt parallax fleur switchboard", hyprland: true },
         { pageIdx: 0, section: "Theme", label: "Where palette colors appear", keywords: "theme scope border terminal gtk" },
         { pageIdx: 0, section: "Login screen", label: "Login theme", keywords: "sddm login greeter switch wallpaper", native: true },
@@ -76,7 +77,7 @@ Singleton {
         { pageIdx: 1, section: "Motion", label: "Wallpaper motion", keywords: "wallpaper motion video playing stopped animation" },
 
         // ── pageIdx 2 — Bar ───────────────────────────────────────────────
-        { pageIdx: 2, section: "Layout", label: "Bar orientation", keywords: "bar orientation horizontal vertical left right output monitor dock topbar" },
+        { pageIdx: 2, section: "Layout", label: "Bar orientation", keywords: "move position side bar orientation horizontal vertical left right output monitor dock topbar" },
         { pageIdx: 2, section: "Layout", label: "Auto-hide bottom bar", keywords: "reserve space hover reveal dock taskbar" },
         { pageIdx: 2, section: "Layout", label: "Desktop theme", keywords: "dock bottom mac windows taskbar rails running apps" },
         { pageIdx: 2, section: "Layout", label: "Spine frame", keywords: "Caelestia adaptive slim" },
@@ -140,7 +141,7 @@ Singleton {
         { pageIdx: 3, section: "Interface sounds", label: "Preview sound", keywords: "audio feedback click chime sound" },
         { pageIdx: 3, section: "Output", label: "Master volume", keywords: "audio volume sound output speaker" },
         { pageIdx: 3, section: "Output", label: "Mute", keywords: "audio mute output speaker sound" },
-        { pageIdx: 3, section: "Output", label: "Output device", keywords: "line out audio output device speaker headphone" },
+        { pageIdx: 3, section: "Output", label: "Output device", keywords: "line out audio output device speaker headphones bluetooth earbuds headset" },
         { pageIdx: 3, section: "Output", label: "Output device switch failed", keywords: "audio output device error failed" },
         { pageIdx: 3, section: "Input", label: "Input device", keywords: "audio input mic microphone device" },
         { pageIdx: 3, section: "Input", label: "Input level", keywords: "audio input mic microphone volume level" },
@@ -417,7 +418,8 @@ Singleton {
     function search(query, includePages = false) {
         const q = query.trim().toLowerCase();
         if (!q) return [];
-        const tokens = q.split(/\s+/);
+        const tokens = q.split(/\s+/).filter(word => !["the", "on", "to", "my"].includes(word));
+        if (!tokens.length) return [];
         const out = searchIndex.filter(hit => tokens.every(t => hit.text.includes(t))).map(hit => hit.row);
         if (Compositor.externalWorkspaces) {
             const label = "Edit " + Compositor.sessionName + " settings";
@@ -427,6 +429,16 @@ Singleton {
                 if (!(keywords + " " + label.toLowerCase() + " config").includes(q)) continue;
                 const pageIdx = PageRegistry.pages.findIndex(page => page.slug === slug);
                 out.unshift({pageIdx, section: Compositor.sessionName + " configuration", label});
+            }
+        }
+        // Match output names without mounting BarPage or saving a monitor number.
+        if (AppearanceStyle.desktop === "atlas") {
+            for (const screen of Quickshell.screens) {
+                const name = screen.name;
+                if (!name || name === "FALLBACK") continue;
+                const terms = (name + " monitor screen display move bar orientation position edge").toLowerCase();
+                if (tokens.every(t => terms.includes(t)))
+                    out.push({pageIdx: PageRegistry.indexOfSlug("bar"), label: name, section: "Bar orientation"});
             }
         }
         if (includePages) {
@@ -439,6 +451,7 @@ Singleton {
             }
         }
         function rank(row) {
+            if (q === "layout" && row.label === "Settings layout") return 5;
             const label = row.label.toLowerCase();
             return label === q ? (row.destination ? 4 : 3) : label.startsWith(q) ? 2 : label.includes(q) ? 1 : 0;
         }

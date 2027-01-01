@@ -34,9 +34,11 @@ QtObject {
     // registers it the same way. ALWAYS REASSIGN, never push/splice: this is
     // a `property var` holding a plain JS array, and an in-place mutation
     // emits no change signal, so the grab's binding would never re-evaluate.
+    property Item track: null
+    property bool fullPage: false
     property var extraGrabWindows: []
 
-    property int currentPageIdx: PageRegistry.overviewIndex
+    property int currentPageIdx: PageRegistry.indexOfSlug("appearance")
 
     // Task 13 (D-01 bundle 4) — relayed from Settings.qml at construction
     // (the `SettingsState { audioBackend: win.audioBackend }` binding
@@ -137,7 +139,16 @@ QtObject {
     property string searchText: ""
     property string pendingRowLabel: ""
 
-    readonly property var searchResults: RowIndex.search(searchText, true)
+    readonly property var searchResults: {
+        const results = RowIndex.search(searchText, true);
+        const query = searchText.trim().toLowerCase();
+        if (!query || !audioBackend || results.some(row => row.label === "Output device"))
+            return results;
+        const sink = audioBackend.sinks.find(device => audioBackend.deviceLabel(device).toLowerCase().includes(query));
+        if (sink) results.unshift({pageIdx: PageRegistry.indexOfSlug("audio"), label: "Output device",
+            section: audioBackend.deviceLabel(sink)});
+        return results;
+    }
 
     // Task 2 (ConnectivityPage) — the shared relay every page uses to
     // reach the guarded `openPanel()` summon path, since a dynamically
