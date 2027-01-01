@@ -13,6 +13,7 @@ Own the dashboard, shared panel frames, and media, network, and system providers
 
 - Preserve the existing audio input selection unless the user requests a change. The physical desktop’s chosen playback route is motherboard Line Out.
 - Use private PipeWire and Pulse sockets and disable WirePlumber hardware monitors for isolated audio tests. D-Bus isolation alone still permits ALSA discovery.
+- `ShellText.qml` honors a window’s optional `shellTextRenderType` override and otherwise uses `Design.shellTextRenderType`. Keep the Settings rendering override local to its windows.
 - Dashboard layouts and their child tiles inherit `scheme` with `Colours` as the default. Keep empty states usable in the Press preview without starting device providers or enabling system actions.
 - Offer Brass clock, Brass weather and Brass focus as independent opt-in widgets. Preserve their aspect ratio on resize. Use the existing weather provider for hourly browsing and the shared focus session for all timer controls.
 

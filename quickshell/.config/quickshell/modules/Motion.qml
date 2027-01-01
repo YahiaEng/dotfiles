@@ -103,6 +103,7 @@ Singleton {
 
     // Shared Spine travel and content timing. The spring uses logical time.
     readonly property int leafLong2Duration: motion.semantic?.["leaf-long2"]?.duration_ms ?? 500
+    readonly property int leafLong4Duration: motion.semantic?.["leaf-long4"]?.duration_ms ?? 600
     readonly property int leafShort2Duration: motion.semantic?.["leaf-short2"]?.duration_ms ?? 100
 
     readonly property bool motionEnabled: motion.motion_enabled ?? true

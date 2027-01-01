@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import Quickshell
 import "../"
 import "../bar"
@@ -28,7 +27,9 @@ Item {
                 width: height
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 source: "../../assets/settings/vinyl.svg"
-                sourceSize.width: 300
+                sourceSize.width: 384
+                mipmap: true
+                antialiasing: true
                 Rectangle {
                     anchors.centerIn: parent
                     height: parent.height * 0.32
@@ -37,14 +38,13 @@ Item {
                     color: Colours.primary
                 }
             }
-            Image {
+            RecordCover {
                 height: parent.height
                 width: height
-                source: "../../assets/settings/sleeve-" + PageRegistry.collectionFor(parent.page) + ".webp"
-                layer.enabled: true
-                layer.effect: MultiEffect { colorization: 0.22; colorizationColor: Colours.primary }
+                number: PageRegistry.collectionFor(parent.page)
+                ink: Colours.primary
+                tint: 0.22
                 rotation: -5
-                mipmap: true
             }
         }
     }
@@ -116,12 +116,15 @@ Item {
             width: parent.height
             height: width
             radius: 4
+            antialiasing: true
             rotation: -7
             color: Colours.onSurface
             Image {
                 anchors { fill: parent; margins: 6 }
                 source: art.wallpaper
-                sourceSize.width: 340
+                antialiasing: true
+                mipmap: true
+                sourceSize.width: 420
                 asynchronous: false
                 fillMode: Image.PreserveAspectCrop
             }
@@ -130,6 +133,7 @@ Item {
             x: parent.height * 0.77
             width: parent.height * 0.84
             height: parent.height * 0.94
+            antialiasing: true
             rotation: 6
             radius: 6
             color: Colours.surfaceContainerHighest
@@ -140,6 +144,7 @@ Item {
                     Rectangle {
                         required property color modelData
                         width: parent.width
+                        antialiasing: true
                         height: parent.height / 3
                         color: modelData
                     }

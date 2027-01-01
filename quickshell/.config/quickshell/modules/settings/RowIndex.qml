@@ -47,7 +47,7 @@ Singleton {
     readonly property list<var> rows: [
         // ── pageIdx 0 — Appearance ───────────────────────────────────────
         { pageIdx: 0, section: "Theme", label: "Desktop theme", keywords: "pixel quest restore appearance preview" },
-        { pageIdx: 0, section: "Theme", label: "Settings layout", keywords: "menu design switch style b-side b side bside record sleeves workbench desk orrery dial" },
+        { pageIdx: 0, section: "Theme", label: "Settings layout", keywords: "menu design switch style b-side b side bside record records sleeves workbench desk orrery dial" },
         { pageIdx: 0, section: "Theme", label: "Static artwork", keywords: "ambient motion weather video animation" },
         { pageIdx: 0, section: "Theme", label: "Window material", keywords: "blur liquid glass wallpaper frost refraction transparency" },
         { pageIdx: 0, section: "Theme", label: "Paper stock", keywords: "paper ink light dark", desktop: "paper" },

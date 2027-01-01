@@ -1,18 +1,30 @@
 import QtQuick
 import QtQuick.Effects
+import QtQuick.Shapes
 import "../"
 import "../dashboard"
 
 Item {
     id: dial
+    clip: true
     required property int collection
     signal chosen(int index)
 
-    readonly property var degrees: [-47, -90, -133, 47, 90, 133]
+    readonly property var degrees: [-45, -90, -135, 45, 90, 135]
     readonly property real diameter: Math.floor(Math.min(width - 210, height, 950))
     readonly property color gold: SettingsInk.metal
     readonly property int nodeSize: width < 970 ? 42 : 54
     readonly property bool compact: width < 970 || width - diameter < 320
+    // Both horizontal stations need clearance for the wider of their two captions.
+    FontMetrics {
+        id: stationFont
+        font.family: AppearanceStyle.bodyFamily
+        font.pixelSize: dial.compact ? 14 : 16
+        font.weight: Font.DemiBold
+    }
+    readonly property real horizontalInset: Math.max(nodeSize / 2 + 18, 16 + Math.max(
+        stationFont.advanceWidth(compact ? PageRegistry.shortNames[1] : PageRegistry.collections[1].title),
+        stationFont.advanceWidth(compact ? PageRegistry.shortNames[4] : PageRegistry.collections[4].title)) / 2)
     property real selectedAngle: degrees[collection]
     Behavior on selectedAngle {
         enabled: Motion.motionEnabled
@@ -27,38 +39,77 @@ Item {
     Image {
         anchors.fill: parent
         source: "../../assets/settings/sky.svg"
-        sourceSize.width: 1440
+        sourceSize: Qt.size(1800, 1110)
         opacity: 0.55
+        mipmap: true
         layer.enabled: true
+        layer.smooth: true
+        layer.mipmap: true
+        layer.textureSize: Qt.size(sourceSize.width, sourceSize.height)
         layer.effect: MultiEffect { colorization: 1; colorizationColor: dial.gold }
     }
+    // Let the sky recede before it reaches the brasswork.
+    Shape {
+        anchors.centerIn: parent
+        width: 800
+        height: width
+        scale: dial.diameter / 680
+        ShapePath {
+            strokeWidth: -1
+            fillGradient: RadialGradient {
+                centerX: 400
+                centerY: 400
+                centerRadius: 400
+                focalX: centerX
+                focalY: centerY
+                GradientStop { position: 0; color: Colours.surface }
+                GradientStop { position: 0.82; color: Colours.surface }
+                GradientStop { position: 1; color: Qt.alpha(Colours.surface, 0) }
+            }
+            PathSvg { path: "M0 0H800V800H0Z" }
+        }
+    }
     Image {
-        id: frame
         anchors.centerIn: parent
         width: dial.diameter
         height: width
         source: "../../assets/settings/orrery.svg"
-        sourceSize.width: 1280
+        sourceSize: Qt.size(1600, 1600)
+        mipmap: true
         layer.enabled: true
+        layer.smooth: true
+        layer.mipmap: true
+        layer.textureSize: Qt.size(sourceSize.width, sourceSize.height)
         layer.effect: MultiEffect { colorization: 1; colorizationColor: dial.gold }
     }
-    Rectangle {
+    // Rotate the diamond and its tapered sweep together. The sweep travels
+    // in the inner channel, clear of the tick marks and the six gold bezels.
+    Item {
         anchors.centerIn: parent
-        width: frame.width * 0.79
+        width: 680
         height: width
-        radius: width / 2
-        color: Colours.surface
-    }
-    Rectangle {
-        readonly property real radians: dial.selectedAngle * Math.PI / 180
-        width: Math.round(dial.diameter * 0.03)
-        height: width
-        x: (dial.width - width) / 2 + Math.sin(radians) * dial.diameter * 0.438
-        y: (dial.height - height) / 2 - Math.cos(radians) * dial.diameter * 0.438
-        rotation: 45
-        color: SettingsInk.desk
-        border.width: 2
-        border.color: Colours.surface
+        scale: dial.diameter / width
+        rotation: dial.selectedAngle
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                strokeWidth: -1
+                fillColor: SettingsInk.desk
+                PathSvg { path: "M247 80.7 Q340 45.3 433 80.7 Q340 53.3 247 80.7Z" }
+            }
+            ShapePath {
+                strokeColor: Colours.surface
+                strokeWidth: 2.5
+                fillColor: SettingsInk.desk
+                PathSvg { path: "M340 33 L349 46 340 59 331 46Z" }
+            }
+            ShapePath {
+                strokeWidth: -1
+                fillColor: Qt.tint(SettingsInk.desk, Qt.alpha(Colours.surface, 0.28))
+                PathSvg { path: "M340 35 L347.6 46 340 57Z" }
+            }
+        }
     }
 
     Repeater {
@@ -69,14 +120,12 @@ Item {
             required property var modelData
             readonly property real angle: dial.degrees[index] * Math.PI / 180
             readonly property bool selected: dial.collection === index
-            readonly property bool stacked: index % 3 === 1 || dial.compact
+            readonly property bool stacked: index % 3 === 1
             readonly property bool onLeft: index < 3
             readonly property bool lit: hovered || visualFocus
-            readonly property real distance: index % 3 === 1
-                ? dial.diameter * 0.47 + width / 2 + 10
-                : dial.diameter * (stacked ? 0.535 : 0.515)
-            readonly property real labelOffset: dial.compact && index % 3 !== 1 ? (onLeft ? -39 : 39) : 0
-            readonly property real cx: dial.width / 2 + Math.sin(angle) * distance + labelOffset
+            // The icon centres share the same bearings as the six dial marks.
+            readonly property real distance: dial.diameter * 324 / 680 + (stacked ? dial.horizontalInset : dial.nodeSize / 2 + 18)
+            readonly property real cx: dial.width / 2 + Math.sin(angle) * distance
             readonly property real cy: dial.height / 2 - Math.cos(angle) * distance
             text: modelData.title
             Accessible.description: modelData.hint

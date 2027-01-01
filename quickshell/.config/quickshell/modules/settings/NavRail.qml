@@ -94,23 +94,30 @@ Item {
     required property SettingsState sState
 
     readonly property bool glass: Prefs.getValue("appearance.windowMaterial") === "liquid-glass"
-    Rectangle {
-        anchors.fill: parent
-        visible: !AppearanceStyle.pixel && !AppearanceStyle.homeComputer && !AppearanceStyle.paper
-        anchors.margins: root.glass && AppearanceStyle.desktop !== "macos" ? 5 : 0
-        radius: root.glass && AppearanceStyle.desktop !== "macos" ? 18 : 0
-        color: AppearanceStyle.windows ? Colours.surfaceContainerLow : AppearanceStyle.mac
-            ? Qt.alpha(Colours.surfaceContainerHigh, root.glass ? 0.8 : 1)
-            : Qt.alpha(Colours.surface, root.glass ? 0.45 : 1)
-        GlassRim { anchors.fill: parent; visible: root.glass; cornerRadius: parent.radius }
-    }
-    Rectangle {
-        anchors { top: parent.top; right: parent.right; bottom: parent.bottom }
-        width: 1
-        visible: AppearanceStyle.mac || AppearanceStyle.paper
-        color: Colours.outlineVariant
+    readonly property int inset: width < 430 ? 11 : 16
+    readonly property bool querying: sState.searchText.length > 0
+    readonly property int matchCount: sState.searchResults.length
+    readonly property int chromeHeight: 2 * inset + searchField.height + summary.height + 2 * railColumn.spacing
+    required property int availableHeight
+    readonly property int rowHeight: Math.max(56, Math.ceil(titleMetrics.height + detailMetrics.height) + 16)
+    FontMetrics { id: titleMetrics; font.family: AppearanceStyle.bodyFamily; font.pixelSize: Design.settingsFontRow; font.weight: Font.DemiBold }
+    FontMetrics { id: detailMetrics; font.family: AppearanceStyle.bodyFamily; font.pixelSize: Design.settingsFontSub }
+    // Keep the field stationary and show whole rows, including on narrow outputs.
+    implicitHeight: {
+        const space = availableHeight - chromeHeight;
+        if (!querying || !matchCount || space < rowHeight)
+            return Math.min(availableHeight, chromeHeight + flick.contentHeight);
+        const stride = rowHeight + searchColumn.spacing;
+        return chromeHeight + Math.min(matchCount, Math.floor((space + searchColumn.spacing) / stride)) * stride - searchColumn.spacing;
     }
 
+    MouseArea { anchors.fill: parent; onWheel: event => event.accepted = true }
+    Rectangle {
+        anchors.fill: parent
+        radius: AppearanceStyle.controlRadius(20)
+        color: Colours.surface
+        border.color: Colours.outlineVariant
+    }
     HomeBevel {
         anchors.fill: parent
         visible: AppearanceStyle.homeComputer
@@ -128,38 +135,40 @@ Item {
     Column {
         id: railColumn
         anchors.fill: parent
-        anchors.margins: Design.spacingSm
-        spacing: Design.spacingSm
-
+        anchors.margins: root.inset
+        spacing: 10
         AtlasTextField {
-            renderType: Design.shellTextRenderType
             id: searchField
+            renderType: Text.NativeRendering
+            font.hintingPreference: Font.PreferVerticalHinting
             width: parent.width
+            height: Math.max(46, contentHeight + 16)
             placeholderText: "Search settings"
-            onTextChanged: { root.selectedResult = 0; root.sState.searchText = text; }
-            Keys.onDownPressed: event => {
-                event.accepted = !!text && root.sState.searchResults.length > 0;
-                if (event.accepted) root.selectedResult = Math.min(root.sState.searchResults.length - 1, root.selectedResult + 1);
+            onTextChanged: {
+                root.selectedResult = 0;
+                root.sState.searchText = text;
+                flick.contentY = 0;
+                if (!text) Qt.callLater(root.revealCurrentPage);
             }
-            Keys.onUpPressed: event => {
-                event.accepted = !!text && root.sState.searchResults.length > 0;
-                if (event.accepted) root.selectedResult = Math.max(0, root.selectedResult - 1);
+            Keys.onDownPressed: {
+                if (!text) root.movePage(1);
+                else if (root.matchCount) root.selectedResult = Math.min(root.sState.searchResults.length - 1, root.selectedResult + 1);
+            }
+            Keys.onUpPressed: {
+                if (!text) root.movePage(-1);
+                else if (root.matchCount) root.selectedResult = Math.max(0, root.selectedResult - 1);
             }
             Keys.onEscapePressed: root.dismissed()
-            onAccepted: root.chooseResult(root.selectedResult)
+            onAccepted: root.querying ? root.chooseResult(root.selectedResult) : root.destinationChosen()
             font.pixelSize: Design.settingsFontRow
             color: Colours.onSurface
-            leftPadding: Design.spacingMd
-            rightPadding: Design.spacingMd
-            topPadding: Design.spacingSm
-            bottomPadding: Design.spacingSm
-
-            // Q-1 — explicit background, never inherited from the Qt
-            // style. Q-5 — the background is sized from the Control's
-            // own `implicitWidth`/`implicitHeight` via padding, never
-            // anchored against `searchField`'s own geometry.
+            leftPadding: 42
+            rightPadding: 62
+            verticalAlignment: TextInput.AlignVCenter
             background: Rectangle {
-                implicitHeight: 34
+                radius: AppearanceStyle.controlRadius(11)
+                color: AppearanceStyle.pixel ? AppearanceStyle.questWell : Colours.surfaceContainerHigh
+                border.color: searchField.activeFocus ? SettingsInk.accent : Colours.outlineVariant
                 HomeBevel {
                     anchors.fill: parent
                     visible: AppearanceStyle.homeComputer
@@ -167,47 +176,48 @@ Item {
                     inset: true
                     focused: searchField.activeFocus
                 }
-                radius: AppearanceStyle.controlRadius(7)
-                color: AppearanceStyle.pixel ? AppearanceStyle.questWell : Colours.surfaceVariant
-                border.width: 1
-                border.color: AppearanceStyle.pixel
-                    ? (searchField.activeFocus ? Colours.primary : AppearanceStyle.questSeam) : Colours.outline
-
-                Behavior on color {
-                    enabled: Motion.motionEnabled
-                    ColorAnimation {
-                        duration: Motion.colourDuration
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: Motion.colourEasing
-                    }
+            }
+            ShellText {
+                anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                symbol: "search"
+                color: SettingsInk.accent
+                font.pixelSize: 21
+            }
+            AtlasButton {
+                id: escapeButton
+                anchors { right: parent.right; rightMargin: 9; verticalCenter: parent.verticalCenter }
+                text: "Esc"
+                Accessible.name: "Close search"
+                font.pixelSize: 13
+                onClicked: root.dismissed()
+                background: Rectangle {
+                    radius: AppearanceStyle.controlRadius(6)
+                    border.color: escapeButton.visualFocus ? Colours.primary : Colours.outlineVariant
+                    color: escapeButton.hovered ? Colours.surfaceContainerHighest : Colours.surface
                 }
             }
         }
-
-        // ── Fix WR-01 (quick-260821-6z1 code review) — the field used to
-        //    be `text: root.sState.searchText` PLUS the write-back above,
-        //    a one-way binding + manual write-back combo. Per QML binding
-        //    semantics, `TextInput`'s own internal `setText()` on the
-        //    user's FIRST keystroke is itself a property WRITE, and any
-        //    write to a property currently holding a declarative binding
-        //    destroys that binding — from that point on `searchField.text`
-        //    was a plain unbound property that never tracked
-        //    `sState.searchText` again. `SettingsState.selectSearchResult()`
-        //    clears `searchText` to close the result list after a click,
-        //    and every OTHER consumer (`pageColumn.visible`,
-        //    `flick.contentHeight`, `searchColumn`) is a genuine live
-        //    binding and correctly reverted — only this field's own
-        //    displayed text stayed stale. Fixed by driving the field
-        //    IMPERATIVELY from `sState.searchText` changes instead of a
-        //    declarative `text:` binding: `onTextChanged` above still
-        //    propagates the user's own typing up to `sState` exactly as
-        //    before, and this `Connections` block propagates DOWN
-        //    whenever `sState.searchText` changes for a reason other than
-        //    this field's own typing (a search-result click, or any
-        //    future non-typing writer). The `!==` guard makes the two
-        //    directions idempotent — no infinite ping-pong, since setting
-        //    a QML property to its own current value never re-fires the
-        //    change signal.
+        Item {
+            id: summary
+            width: parent.width
+            height: Math.max(20, countLabel.implicitHeight)
+            ShellText {
+                id: countLabel
+                anchors { left: parent.left; leftMargin: 6; verticalCenter: parent.verticalCenter }
+                text: !root.querying ? "All pages" : root.matchCount === 1 ? "1 result" : root.matchCount + " results"
+                font.pixelSize: 13
+                font.weight: Font.DemiBold
+                color: SettingsInk.accent
+            }
+            ShellText {
+                anchors { right: parent.right; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                visible: root.querying && root.matchCount && width + countLabel.width + 20 < parent.width
+                text: root.matchCount === 1 ? "Enter  Open" : "↑ ↓  Select      Enter  Open"
+                font.pixelSize: 13
+                color: Colours.onSurfaceVariant
+            }
+        }
+        // Synchronize programmatic clears and Alt+Left after user edits.
         Connections {
             target: root.sState
             function onCurrentPageIdxChanged() {
@@ -231,8 +241,8 @@ Item {
         // to the scrolled contentItem.
         Item {
             id: flickHost
-            width: parent.width
-            height: Math.max(0, parent.height - searchField.height - railColumn.spacing)
+            width: parent.width + (scroll.scrollable ? 0 : scroll.gutter)
+            height: Math.max(0, root.height - root.chromeHeight)
 
         Flickable {
             id: flick
@@ -249,7 +259,7 @@ Item {
             maximumFlickVelocity: 3500
 
             Behavior on contentY {
-                enabled: Motion.motionEnabled && !flick.dragging && !flick.flicking
+                enabled: !root.querying && Motion.motionEnabled && !flick.dragging && !flick.flicking
                 NumberAnimation {
                     duration: Motion.standardDuration
                     easing.type: Easing.BezierSpline
@@ -492,57 +502,59 @@ Item {
 
             Column {
                 id: searchColumn
-                visible: root.sState.searchText.length > 0
+                visible: root.querying
                 width: flick.width
-                spacing: 1
-
+                spacing: 3
                 Repeater {
                     id: resultRows
                     model: root.sState.searchResults
-
                     delegate: Rectangle {
                         id: resultItem
                         required property int index
-
                         required property var modelData
-
+                        readonly property bool selected: index === root.selectedResult
+                        readonly property var page: PageRegistry.pages[modelData.pageIdx]
                         width: searchColumn.width
-                        height: 56
-                        radius: AppearanceStyle.controlRadius(12)
-                        color: "transparent"
-                        border.width: 2
-                        border.color: resultHover.containsMouse || (searchField.activeFocus && index === root.selectedResult) ? Colours.primary : Qt.alpha(Colours.primary, 0)
-
-                        Behavior on border.color {
-                            enabled: Motion.motionEnabled
-                            ColorAnimation {
-                                duration: Motion.colourDuration
-                                easing.type: Easing.BezierSpline
-                                easing.bezierCurve: Motion.colourEasing
-                            }
+                        height: root.rowHeight
+                        radius: AppearanceStyle.controlRadius(10)
+                        color: selected ? SettingsInk.selection : resultHover.containsMouse
+                            ? Colours.surfaceContainerHigh : "transparent"
+                        ShellText {
+                            anchors { left: parent.left; leftMargin: 12; verticalCenter: parent.verticalCenter }
+                            symbol: resultItem.page.icon
+                            font.pixelSize: 21
+                            color: resultItem.selected ? SettingsInk.selectedText : Colours.onSurfaceVariant
                         }
-
+                        ShellText {
+                            visible: resultItem.selected
+                            anchors { right: parent.right; rightMargin: 12; verticalCenter: parent.verticalCenter }
+                            symbol: "keyboard_return"
+                            font.pixelSize: 19
+                            color: SettingsInk.selectedText
+                        }
                         Column {
+                            id: labels
                             anchors.left: parent.left
                             anchors.right: parent.right
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 5
+                            anchors.leftMargin: 45
+                            anchors.rightMargin: 40
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 2
 
                             ShellText {
                                 text: resultItem.modelData.label
                                 font.pixelSize: Design.settingsFontRow
-                                color: Colours.onSurface
+                                font.weight: Font.DemiBold
+                                color: resultItem.selected ? SettingsInk.selectedText : Colours.onSurface
                                 elide: Text.ElideRight
                                 width: parent.width
                             }
                             ShellText {
                                 text: resultItem.modelData.destination
                                     ? PageRegistry.categoryLabels[PageRegistry.groupFor(resultItem.modelData.pageIdx)] || "Settings"
-                                    : PageRegistry.pages[resultItem.modelData.pageIdx].label + " · " + resultItem.modelData.section
+                                    : resultItem.page.label + (resultItem.modelData.section && resultItem.modelData.section !== resultItem.page.label ? " · " + resultItem.modelData.section : "")
                                 font.pixelSize: Design.settingsFontSub
-                                color: Colours.onSurfaceVariant
+                                color: resultItem.selected ? SettingsInk.readable(Colours.onSurface, SettingsInk.selection) : Colours.onSurfaceVariant
                                 elide: Text.ElideRight
                                 width: parent.width
                             }
@@ -558,18 +570,20 @@ Item {
                 }
 
                 ShellText {
-                    visible: root.sState.searchResults.length === 0
-                    text: "No matches"
-                    font.pixelSize: 16
+                    visible: !root.matchCount
+                    text: "Try a shorter name or a different keyword."
+                    font.pixelSize: Design.settingsFontRow
                     color: Colours.onSurfaceVariant
                     width: searchColumn.width
+                    height: implicitHeight + 26
+                    wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
                 }
             }
         }
-
-        // Siblings of `flick` inside flickHost — see flickHost's comment.
         ThemedScrollBar {
+            id: scroll
             flickable: flick
         }
 

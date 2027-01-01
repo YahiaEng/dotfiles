@@ -222,7 +222,7 @@ Singleton {
     ]
 
     readonly property var layouts: [
-        { value: "b-side", display: "B-Side" },
+        { value: "b-side", display: "Records" },
         { value: "workbench", display: "Workbench" },
         { value: "orrery", display: "Orrery" }
     ]

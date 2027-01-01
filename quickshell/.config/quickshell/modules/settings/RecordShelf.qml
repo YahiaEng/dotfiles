@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import "../"
 import "../dashboard"
 
@@ -8,7 +7,15 @@ Item {
     required property int collection
     signal chosen(int index)
 
-    readonly property int size: Math.floor(Math.min((width - 54) / 6, (height - (captions ? 59 : 34)) / 1.25, 152))
+    readonly property int bottomInset: height < 100 ? 12 : captions ? 24 : 19
+    readonly property int titleGap: captions ? 12 : 8
+    readonly property int titleSize: width / 6 > 165 ? 17 : width / 6 > 131 ? 15 : width / 6 < 78 ? 11 : 13
+    readonly property int captionSize: width / 6 > 160 ? 13 : 11
+    FontMetrics { id: titleMetrics; font.family: AppearanceStyle.bodyFamily; font.pixelSize: shelf.titleSize; font.weight: Font.DemiBold }
+    FontMetrics { id: captionMetrics; font.family: AppearanceStyle.bodyFamily; font.pixelSize: shelf.captionSize }
+    readonly property int footer: bottomInset + titleGap + Math.ceil(titleMetrics.height)
+        + (captions ? 3 + Math.ceil(captionMetrics.height) : 0)
+    readonly property int size: Math.floor(Math.min((width - 54) / 6, (height - footer) / 1.25, 152))
     readonly property bool captions: height >= 166 && width >= 988 && !AppearanceStyle.pixel
     readonly property bool tiny: width < 896
     readonly property var colors: [Colours.primary, Colours.brassGold, Colours.secondary,
@@ -47,13 +54,15 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         width: shelf.size
                         height: width
-                        y: Math.max(0, slot.height - height - (shelf.captions ? 59 : 34))
+                        y: Math.max(0, slot.height - height - shelf.footer)
 
                         Image {
                             width: parent.width
                             height: width
                             source: "../../assets/settings/vinyl.svg"
-                            sourceSize.width: 320
+                            sourceSize.width: 384
+                            mipmap: true
+                            antialiasing: true
                             x: slot.selected ? width * 0.05 : 0
                             y: slot.selected ? -width * 0.25 : 0
                             rotation: slot.selected ? 125 : 0
@@ -67,16 +76,11 @@ Item {
                             Behavior on y { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.spatialInDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialInEasing } }
                             Behavior on rotation { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.leafLong2Duration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialInEasing } }
                         }
-                        Image {
+                        RecordCover {
                             anchors.fill: parent
-                            source: "../../assets/settings/sleeve-" + slot.index + ".webp"
-                            mipmap: true
-                            layer.enabled: true
-                            layer.textureSize: Qt.size(320, 320)
-                            layer.effect: MultiEffect {
-                                colorization: slot.selected || slot.hovered ? 0.1 : 0.32
-                                colorizationColor: slot.accent
-                            }
+                            number: slot.index
+                            ink: slot.accent
+                            tint: slot.selected || slot.hovered ? 0.1 : 0.32
                             rotation: slot.selected ? 4 : slot.hovered ? -1 : -4
                             scale: slot.hovered ? 1.035 : 1
                             Behavior on rotation { enabled: Motion.motionEnabled; NumberAnimation { duration: Motion.spatialInDuration; easing.type: Easing.BezierSpline; easing.bezierCurve: Motion.spatialInEasing } }
@@ -85,13 +89,13 @@ Item {
                     }
                     ShellText {
                         id: name
-                        anchors { top: sleeve.bottom; topMargin: shelf.captions ? 12 : 8; horizontalCenter: parent.horizontalCenter }
+                        anchors { top: sleeve.bottom; topMargin: shelf.titleGap; horizontalCenter: parent.horizontalCenter }
                         width: parent.width - 4
                         horizontalAlignment: Text.AlignHCenter
                         text: slot.width < 64 && slot.index === 2 ? "Input" : shelf.tiny ? PageRegistry.shortNames[slot.index] : slot.text
                         color: slot.selected ? SettingsInk.accent : Colours.onSurface
                         font.underline: slot.hovered || slot.visualFocus
-                        font.pixelSize: slot.width > 165 ? 17 : slot.width > 131 ? 15 : slot.width < 78 ? 11 : 13
+                        font.pixelSize: shelf.titleSize
                         font.weight: Font.DemiBold
                         elide: Text.ElideRight
                     }
@@ -101,7 +105,7 @@ Item {
                         width: parent.width - 4
                         horizontalAlignment: Text.AlignHCenter
                         text: slot.modelData.hint
-                        font.pixelSize: slot.width > 160 ? 13 : 11
+                        font.pixelSize: shelf.captionSize
                         color: Colours.onSurfaceVariant
                         elide: Text.ElideRight
                     }

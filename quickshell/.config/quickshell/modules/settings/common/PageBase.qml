@@ -72,7 +72,7 @@ Item {
     // sits beside the title without a second anchored block (which would
     // need its own contentInset math to stay aligned with the rows below).
     readonly property var page: PageRegistry.pages[sState.displayedPageIdx]
-    // B-Side frames the actual row in the existing flickable. Keeping the
+    // Records frames the actual row in the existing flickable. Keeping the
     // object in place preserves provider bindings, menus and activation.
     readonly property Item track: sState.track
     readonly property real trackHeight: track?.height ?? 0
@@ -156,10 +156,10 @@ Item {
     Row {
         id: headerColumn
         anchors.bottom: banner.bottom
-        anchors.left: parent.left
+        anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottomMargin: root.plainHeader ? 4 : 12
-        anchors.leftMargin: Design.panelPadding + root.contentInset
-        width: root.cappedWidth
+        // Leave the top corners inside the engraved ring, including the Sections button.
+        width: root.sState.dialDiameter ? Math.min(root.cappedWidth, Math.floor(root.sState.dialDiameter * 0.52)) : root.cappedWidth
         spacing: Design.spacingMd
 
         // Back affordance (D-2) — shown only when this instance is a
@@ -211,7 +211,16 @@ Item {
             elide: root.pageMenu ? Text.ElideMiddle : Text.ElideRight
             text: (root.album ? root.featureTitle : root.title) + (root.pageMenu ? "  ▾" : "")
             horizontalAlignment: root.centered ? Text.AlignHCenter : Text.AlignLeft
-            leftPadding: root.centered && sectionButton.visible && root.width >= 440 ? sectionButton.width + headerColumn.spacing : 0
+            id: pageTitle
+            readonly property int balance: sectionButton.width + headerColumn.spacing
+            TextMetrics {
+                id: naturalTitle
+                font: pageTitle.font
+                text: pageTitle.text
+            }
+            leftPadding: root.centered && sectionButton.visible
+                && (root.sState.dialDiameter ? naturalTitle.advanceWidth + balance <= width : root.width >= 440)
+                ? balance : 0
             AtlasButton {
                 id: titleButton
                 visible: root.pageMenu

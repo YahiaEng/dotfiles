@@ -60,6 +60,9 @@ Rectangle {
             source: "../../assets/settings/desk.webp"
             mipmap: true
             layer.enabled: true
+            layer.smooth: true
+            layer.mipmap: true
+            layer.textureSize: Qt.size(1060, 950)
             layer.effect: MultiEffect { colorization: 0.25; colorizationColor: Colours.secondary }
         }
 

@@ -140,6 +140,7 @@ Scope {
     Component {
         id: attachedWindow
         PanelWindow {
+            readonly property int shellTextRenderType: Text.NativeRendering
             screen: win.screen
             visible: !LoginThemeBackend.authorizing
             anchors { top: true; left: true }
@@ -159,6 +160,7 @@ Scope {
     Component {
         id: floatingWindow
         FloatingWindow {
+            readonly property int shellTextRenderType: Text.NativeRendering
             screen: win.screen
             visible: !LoginThemeBackend.authorizing && !macHeader.minimized
             title: win.title

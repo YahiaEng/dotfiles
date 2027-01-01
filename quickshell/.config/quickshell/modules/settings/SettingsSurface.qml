@@ -34,6 +34,12 @@ Item {
 
     Binding {
         target: root.sState
+        property: "dialDiameter"
+        value: root.radial ? (orbit.item?.diameter ?? 0) : 0
+    }
+
+    Binding {
+        target: root.sState
         property: "headerPages"
         value: AppearanceStyle.desktop === "atlas" && (!root.records || !root.split)
             && !root.sState.subPageIdxStack.length ? root.destinations : []
@@ -176,7 +182,7 @@ Item {
                 id: switcher
                 height: 35
                 width: Math.min(155, root.width - 160)
-                text: (PageRegistry.layouts.find(item => item.value === root.layout)?.display || "B-Side") + "   ▾"
+                text: (PageRegistry.layouts.find(item => item.value === root.layout)?.display || "Records") + "   ▾"
                 Accessible.name: "Settings layout, " + text
                 onClicked: layouts.open()
                 SettingsPicker {
@@ -238,6 +244,7 @@ Item {
                 id: tracks
                 SettingsTracks {
                     host: pages
+                    playing: !root.indexOpen && root.Window.active
                     collection: root.collection
                     onChosen: row => {
                         pages.focusTrack(row);
@@ -360,29 +367,27 @@ Item {
         }
     }
     Item {
-        anchors { top: top.bottom; bottom: parent.bottom; left: parent.left; right: parent.right }
+        anchors.fill: parent
         visible: root.indexOpen
+        z: 5
         Rectangle {
             anchors.fill: parent
-            color: Qt.alpha(Colours.surface, 0.8)
+            color: Qt.alpha(Colours.surface, 0.86)
             MouseArea { anchors.fill: parent; onClicked: root.closeIndex(); onWheel: event => event.accepted = true }
         }
-        Rectangle {
+        NavRail {
+            id: navRail
             anchors.horizontalCenter: parent.horizontalCenter
-            height: parent.height
-            width: Math.min(540, parent.width)
-            color: Colours.surface
-            NavRail {
-                id: navRail
-                anchors.fill: parent
-                sState: root.sState
-                onDestinationChosen: root.closeIndex()
-                onDismissed: root.closeIndex()
-            }
+            y: Math.round(Math.min(100, parent.height * (parent.height < 500 ? 0.05 : 0.12)))
+            width: Math.min(580, parent.width - (parent.width < 540 ? 16 : 48))
+            availableHeight: parent.height - 2 * y
+            sState: root.sState
+            onDestinationChosen: root.closeIndex()
+            onDismissed: root.closeIndex()
         }
     }
     ShellText {
-        visible: root.legend
+        visible: root.legend && !root.indexOpen
         anchors { bottom: parent.bottom; horizontalCenter: parent.horizontalCenter; bottomMargin: 11 }
         text: root.split ? "←  →    Browse sleeves            ↑  ↓    Choose a setting            Enter    Open"
                          : "←  →    Browse sleeves            Ctrl+F    Find a setting"

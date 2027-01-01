@@ -34,3 +34,4 @@ SettingsDial 1.0 SettingsDial.qml
 TrackArtwork 1.0 TrackArtwork.qml
 SettingsPicker 1.0 SettingsPicker.qml
 singleton SettingsInk 1.0 SettingsInk.qml
+RecordCover 1.0 RecordCover.qml

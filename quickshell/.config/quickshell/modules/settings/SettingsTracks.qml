@@ -7,6 +7,19 @@ Item {
     required property Pages host
     required property int collection
     signal chosen(var row)
+    required property bool playing
+    readonly property bool animate: playing && visible && Motion.motionEnabled
+        && !Prefs.getValue("appearance.staticArtwork") && tracks.currentIndex >= 0
+    // One clock for the selected track. The study offsets the other two
+    // bars by 320 and 180 ms within a 1.2 s cycle.
+    property real phase: 0
+    NumberAnimation on phase {
+        running: list.animate
+        from: 0
+        to: 1
+        duration: Motion.leafLong4Duration * 2
+        loops: Animation.Infinite
+    }
 
     ShellText {
         id: heading
@@ -47,13 +60,39 @@ Item {
             }
             contentItem: Row {
                 spacing: 8
-                ShellText {
+                Item {
                     anchors.verticalCenter: parent.verticalCenter
                     width: 22
-                    text: track.selected ? (pixelGlyph || symbol) : String(track.index + 1).padStart(2, "0")
-                    symbol: track.selected ? "equalizer" : ""
-                    font.pixelSize: track.selected ? 20 : 13
-                    color: track.selected ? SettingsInk.selectedText : Colours.onSurfaceVariant
+                    height: 18
+                    ShellText {
+                        visible: !track.selected
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: String(track.index + 1).padStart(2, "0")
+                        font.pixelSize: 13
+                        color: Colours.onSurfaceVariant
+                    }
+                    Loader {
+                        active: track.selected
+                        anchors.verticalCenter: parent.verticalCenter
+                        sourceComponent: Row {
+                            height: 16
+                            spacing: 2
+                            Repeater {
+                                model: [0, 4 / 15, 3 / 20]
+                                Rectangle {
+                                    required property real modelData
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.alignWhenCentered: false
+                                    width: 3
+                                    height: 13 * (0.625 + 0.375 * Math.cos(
+                                        2 * Math.PI * ((list.animate ? list.phase : 0.12) + modelData)))
+                                    radius: 1
+                                    antialiasing: true
+                                    color: SettingsInk.selectedText
+                                }
+                            }
+                        }
+                    }
                 }
                 ShellText {
                     anchors.verticalCenter: parent.verticalCenter

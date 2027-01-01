@@ -36,6 +36,7 @@ QtObject {
     // emits no change signal, so the grab's binding would never re-evaluate.
     // Keep navigation and illustrations on the mounted page until a queued swap runs.
     property int displayedPageIdx: currentPageIdx
+    property real dialDiameter: 0
     property var headerPages: []
     property Item track: null
     property bool fullPage: false
