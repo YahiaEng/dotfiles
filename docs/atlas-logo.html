@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Atlas Shell · Logo review</title>
+<style>
+*{box-sizing:border-box}
+body{--paper:#f7f6f2;--ink:#191b21;--soft:#5f626a;--line:#d7d6d1;--tile:#eae9e5;background:var(--paper);color:var(--ink);margin:0;font:16px/1.5 Inter,system-ui,sans-serif}
+body.dark{--paper:#17181c;--ink:#f7f6f2;--soft:#bcbec6;--line:#3a3b42;--tile:#27292e;color-scheme:dark}
+main{max-width:1512px;margin:auto;padding:0 5vw 3rem}
+header,.tools,nav,.scale,.word,.sample{display:flex;align-items:center}
+header,.tools{justify-content:space-between;gap:1rem;flex-wrap:wrap}
+header{padding:1.3rem 0;border-bottom:1px solid var(--line)}
+.word{gap:.65rem;letter-spacing:-.04em;font-weight:700;font-size:1.25rem}
+.word img{width:40px}
+button{cursor:pointer;color:inherit;font:inherit;font-weight:550;font-size:.9rem;background:none;border:none;border-radius:50px;min-height:44px;padding:.6rem 1rem}
+button:hover{background:var(--tile)}
+button:focus-visible{outline:3px solid #e67846;outline-offset:2px}
+#night{border:1px solid var(--line)}
+h1{font:normal clamp(3rem,6vw,6rem)/1.04 Georgia,serif;letter-spacing:-.06em;margin:0}
+.tools{padding:3.5rem 0 2.2rem;align-items:end}
+nav{border-radius:50px;background:var(--tile);padding:4px}
+nav button:hover{box-shadow:inset 0 0 0 1px var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+section{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem}
+article{min-width:0}
+.stage{display:grid;place-items:center;aspect-ratio:1.12;border-radius:1.3rem;position:relative;overflow:hidden;background:var(--tint)}
+.dark .stage{background:color-mix(in srgb,var(--tint) 15%,#16171c)}
+.stage svg{width:68%;display:block}
+.stage button{position:absolute;inset:0;border-radius:0;width:100%;display:flex;align-items:end;justify-content:end;padding:1rem}
+.stage button:hover{background:#ffffff12}
+.stage button:focus-visible{outline-offset:-5px}
+.stage span{font-size:1.5rem;line-height:1.5;width:36px;background:var(--paper);border-radius:50%}
+header small,.tag,footer{font:500 .8rem/1.5 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--soft)}
+.tag{margin:1.6rem 0 .5rem}
+h2{font-size:clamp(1.7rem,2.4vw,2.4rem);margin:0;line-height:1.18;letter-spacing:-.055em}
+p{color:var(--soft);margin:.65rem 0 1.3rem}
+article{display:flex;flex-direction:column}
+.scale{margin-top:auto;gap:1.1rem;padding:1.2rem 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.sample{gap:.45rem;font-size:.83rem;color:var(--soft)}
+.sample svg{color:var(--ink)}
+footer{border-top:1px solid var(--line);padding:1.2rem 0;text-transform:none;letter-spacing:0}
+dialog{border:none;border-radius:1.6rem;padding:2rem;background:var(--paper);color:inherit;width:min(92vw,620px);text-align:center}
+dialog::backdrop{background:#0c0c15ab}
+dialog svg{width:min(49vh,70vw);max-width:100%;margin:1rem auto 2rem;display:block}
+dialog button{background:var(--tile);padding-inline:2rem}
+@media(max-width:850px){section{grid-template-columns:1fr;gap:2rem}main{max-width:610px}.tools{padding:2rem 0 1.5rem}.stage{aspect-ratio:1.32}.stage svg{width:58%}.tag{margin-top:1rem}nav button{font-size:.84rem;padding:.45rem .7rem}h1{font-size:clamp(2.5rem,10.5vw,4rem)}}
+</style>
+<main>
+<header><div class="word"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPkF0bGFzIHBvbGFyIHN0YXI8L3RpdGxlPgogIDxkZWZzPgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJuaWdodCIgY3g9IjM1JSIgY3k9IjI0JSIgcj0iODUlIj48c3RvcCBzdG9wLWNvbG9yPSIjMjg0OTU0Ii8+PHN0b3Agb2Zmc2V0PSIuNjMiIHN0b3AtY29sb3I9IiMxMzJkMzgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwOTE4MjEiLz48L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJtZXRhbCIgeDI9Ii44IiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjFiZCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RjYTg2MiIvPjwvbGluZWFyR3JhZGllbnQ+CiAgICA8Y2xpcFBhdGggaWQ9ImRpc2MiPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjUyIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2Rpc2MpIj4KICAgIDxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjU2IiBmaWxsPSJ1cmwoI25pZ2h0KSIvPgogICAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTBjNWJhIiBzdHJva2Utb3BhY2l0eT0iLjIzIiBzdHJva2Utd2lkdGg9IjMiIHRyYW5zZm9ybT0icm90YXRlKC0yMyAyNTYgMjU2KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSI3NyIvPjxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSIxMzgiLz4KICAgICAgPGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjcyIiByeT0iMjAwIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjE0MiIgcnk9IjIwMCIvPgogICAgICA8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjIwMCIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIyMjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2I5YmQ5YyIgc3Ryb2tlLW9wYWNpdHk9Ii41IiBzdHJva2Utd2lkdGg9IjMiLz4KICAgIDxnIHRyYW5zZm9ybT0icm90YXRlKDE4IDI1NiAyNTYpIiBzdHJva2U9IiMxNzMzM2IiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGZpbGw9IiM4MGE5YTciIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDIyMXpNMjU2IDI1NiAzOTMgMjU2IDI4MyAyOTF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNkZmRjYzIiIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDI4N3pNMjU2IDI1NiAzOTMgMjU2IDI4MiAyMjR6Ii8+CiAgICAgIDxwYXRoIGZpbGw9InVybCgjbWV0YWwpIiBkPSJtMjU2IDY4IDQzIDE4My00MyA1eiIvPjxwYXRoIGZpbGw9IiNmOWViYzYiIGQ9Im0yNTYgNjgtNDkgMTg3IDQ5IDF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNjNDdjNTIiIGQ9Im0yNTYgNDQ0LTQ5LTE4OSA0OSAxeiIvPjxwYXRoIGZpbGw9IiNlOWFjNzMiIGQ9Im0yNTYgNDQ0IDQzLTE5My00MyA1eiIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNCIgZmlsbD0iIzIwMzg0MyIgc3Ryb2tlPSIjZjZlNWI3IiBzdHJva2Utd2lkdGg9IjUiLz4KICA8L2c+Cjwvc3ZnPgo=">Atlas Shell</div><button id="night">Dark background</button></header>
+<div class="tools"><h1>A new face for Atlas</h1>
+<nav aria-label="Preview style"><button aria-pressed="true">Avatar</button><button aria-pressed="false">Symbol</button><button aria-pressed="false">One color</button></nav></div>
+<section aria-label="Logo concepts"></section>
+<footer>Concept study · The compass in the header is the current logo. Select a design to enlarge it.</footer>
+</main>
+<dialog aria-labelledby="title"><div id="large"></div><h2 id="title"></h2><p id="note"></p><form method="dialog"><button>Close</button></form></dialog>
+<script>
+const marks=[
+['Atlas Moth','Wildlife · Recommended','#f3dfd5','Four windows in the wings echo the translucent patches of an Atlas moth.','The curved tips keep the silhouette recognizable at small sizes.',`<circle cx="128" cy="128" r="128" fill="#341927"/><path fill="#ff8050" fill-rule="evenodd" d="M115 109Q68 57 35 63Q18 66 24 89Q31 77 40 86C52 97 32 125 60 139Q77 147 112 137ZM98 117L69 100Q62 120 76 128Z"/>
+<path fill="#ffcf83" d="M35 63Q68 57 115 109L114 121Q63 67 36 76Q28 78 24 89Q18 66 35 63Z"/>
+<path fill="#ffcf83" fill-rule="evenodd" d="M112 147Q81 157 57 147Q53 185 83 193Q110 199 112 147ZM98 159L74 166Q86 190 98 159Z"/>
+<path fill="#fff1ce" d="M52 82Q66 89 58 106Q54 116 63 130Q49 124 51 109Q55 90 52 82Z"/>
+<circle cx="39" cy="72" r="4" fill="#fff1ce"/>
+<path fill="#ffcf83" d="M123 98Q116 75 95 68Q101 89 123 98Z"/><g transform="translate(256 0) scale(-1 1)"><path fill="#ff8050" fill-rule="evenodd" d="M115 109Q68 57 35 63Q18 66 24 89Q31 77 40 86C52 97 32 125 60 139Q77 147 112 137ZM98 117L69 100Q62 120 76 128Z"/>
+<path fill="#ffcf83" d="M35 63Q68 57 115 109L114 121Q63 67 36 76Q28 78 24 89Q18 66 35 63Z"/>
+<path fill="#ffcf83" fill-rule="evenodd" d="M112 147Q81 157 57 147Q53 185 83 193Q110 199 112 147ZM98 159L74 166Q86 190 98 159Z"/>
+<path fill="#fff1ce" d="M52 82Q66 89 58 106Q54 116 63 130Q49 124 51 109Q55 90 52 82Z"/>
+<circle cx="39" cy="72" r="4" fill="#fff1ce"/>
+<path fill="#ffcf83" d="M123 98Q116 75 95 68Q101 89 123 98Z"/></g><path fill="#fff1ce" d="M128 102C145 110 138 167 128 186C118 167 111 110 128 102Z"/>`],
+['Skybearer','Mythology','#dfdfef','Atlas carries a starlit sky. The star keeps a link to the original compass.','The face reads best on a large profile or lock screen.',`<circle cx="128" cy="128" r="128" fill="#1f2450"/><path fill="#ffc969" fill-rule="evenodd" d="M128 25A70 70 0 0 1 198 95Q163 78 128 78Q93 78 58 95A70 70 0 0 1 128 25ZM128 34Q125 51 108 54Q125 57 128 73Q131 57 148 54Q131 51 128 34Z"/>
+<path fill="#fff1d4" d="M34 119Q62 97 104 91L80 119L60 128L96 164L82 187L34 139Z"/>
+<path fill="#fff1d4" d="M222 119Q194 97 152 91L176 119L196 128L160 164L174 187L222 139Z"/>
+<path fill="#ff9266" d="M92 130Q94 88 135 90Q154 91 165 111L130 111L104 154L92 142L111 119Z"/>
+<path fill="#fff1d4" d="M136 119H155L152 128L162 142H153L151 154L135 151L129 143L121 151L118 139L126 129H144L148 125H132Z"/>
+<path fill="#fff1d4" d="M91 195L122 154L132 162L151 162L151 183L136 195L121 183L138 210L125 223Z"/>`],
+['Folded Atlas','Letterform','#d2e9e2','The letter A unfolds into the ridges and valleys of a paper map.','The letter stays clear at small sizes. Color makes the paper folds easier to see.',`<circle cx="128" cy="128" r="128" fill="#0c3739"/><g transform="translate(2 18) scale(.92)"><path fill="#94f8c9" d="M38 180L118 41.44H156L76 180L38 198Z"/>
+<path fill="#56aaa2" d="M76 180L111 198L133 159.9L114 114.18Z"/>
+<path fill="#dcffe8" d="M162 51.83L236 180L200 198L139 91.67Z"/>
+<path fill="#65e7bb" d="M111 198L133 159.9L159 148L177 179.18Z"/></g>`]
+];
+const grid=document.querySelector('section'),dialog=document.querySelector('dialog');
+const styles=[...document.querySelectorAll('nav button')];
+function art(i,mode,size){
+ let shape=marks[i][5];
+ if(mode)shape=shape.replace(/<circle cx="128"[^>]*\/>/,'');
+ if(mode===2)shape=shape.replace(/#[0-9a-f]{6}/gi,'currentColor');
+ return '<svg aria-hidden="true" viewBox="0 0 256 256" '+(size?'width="'+size+'" height="'+size+'"':'')+'>'+shape+'</svg>';
+}
+function render(mode){
+ styles.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));
+ grid.innerHTML=marks.map(([name,tag,tint,idea],i)=>`<article>
+ <div class="stage" style="--tint:${tint}">${art(i,mode)}<button aria-label="Enlarge ${name}"><span aria-hidden="true">+</span></button></div>
+ <div class="tag">${tag}</div><h2>${name}</h2><p>${idea}</p>
+ <div class="scale">${[64,32,16].map(size=>`<div class="sample">${art(i,mode,size)} ${size} px</div>`).join('')}</div>
+ </article>`).join('');
+ grid.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+  document.querySelector('#large').innerHTML=art(i,mode);
+  document.querySelector('#title').textContent=marks[i][0];
+  document.querySelector('#note').textContent=marks[i][4];
+  dialog.showModal();
+ });
+}
+styles.forEach((b,i)=>b.onclick=()=>render(i));
+document.querySelector('#night').onclick=e=>e.target.textContent=document.body.classList.toggle('dark')?'Light background':'Dark background';
+render(0);
+</script>
+</html>

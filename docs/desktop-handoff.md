@@ -2,6 +2,10 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 2, 2027 Atlas logo review
+
+- [Web preview](atlas-logo.html) compares three proposed marks. Chromium checks at 1440 and 390 CSS pixels exercised avatar, symbol and single-color modes, both backgrounds and all three dialogs with Escape. The live shell still uses the compass pending selection.
+
 ## January 1, 2027 native Arch sync through f384fd81
 
 - On Hyprland 0.57.2, DP-1 at 2560×1440, 165 Hz and scale 1, the initial hot reload rejected PosterWorker. Restarting the Quickshell user service loaded the configuration. Hyprland reported no configuration errors.

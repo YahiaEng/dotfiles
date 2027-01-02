@@ -92,6 +92,8 @@ Default section order:
 
 ## User Preferences
 
+- Always include a working web preview when presenting designs, visual options, or UI changes.
+
 - Use the project copies of UI/UX Pro Max and the applicable QA skills for UI work. Follow the [Quickshell live review rules](quickshell/AGENTS.md) for desktop surfaces.
 - Use regular shortcuts and UI entry points for acceptance. Include the tested compositor and display configuration when they affect the outcome.
 - Preserve the established hardware input selection. Apply platform-specific and application-specific preferences in the owning child contract.
