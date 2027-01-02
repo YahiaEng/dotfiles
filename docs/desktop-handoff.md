@@ -2,6 +2,11 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 2, 2027 Atlas bar color study
+
+- Inspected the 60 px Tokyo Night Spine bar on Hyprland, DP-1 at 2560×1440, 165 Hz and scale 1. Most foregrounds share `rail.ink` on `rail.paper` in AtlasRail.qml.
+- The [interactive mockups](atlas-bar-colors.html) compare three treatments with a flat baseline. Checked the controls in Chromium at 320, 390, 680, 910 and 1440 CSS pixels. Sampling each gradient at 100 intervals per segment gave a minimum text contrast of 4.61 to 1 across the proposed bars. Live implementation and checks on other layouts await selection.
+
 ## January 2, 2027 Atlas logo review
 
 - Selected Skybearer in Prism Wing. The [web preview](atlas-logo.html) shows the SVG and control mockups. Checked all three palette links in Chromium at 320, 390, 980 and 1440 CSS pixels. Verified the rendered PNG and the local `~/.face` target. The lock screen and installed greeter were not exercised.

@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas · Bar colors</title>
+<style>
+*{box-sizing:border-box}
+body{background:#100f18;color:#faf6ff;font:16px/1.5 system-ui;margin:0 auto;width:min(92%,1480px);padding:25px 0 55px}
+header,nav,aside,.label{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+header,aside{justify-content:space-between}
+header{border-bottom:1px solid #ffffff21;padding-bottom:18px;font-weight:650}
+small,p,footer{color:#bebaca}
+h1{font:normal clamp(40px,5vw,78px)/1 Georgia,serif;letter-spacing:-.055em;margin:36px 0 12px}
+p{margin:0 0 24px}
+button{font:inherit;font-weight:530;font-size:15px;color:#ddd6eb;background:#201e2e;border:1px solid #ffffff19;border-radius:14px;padding:11px 17px;cursor:pointer}
+button:hover{border-color:#b9a4d6}
+button[aria-pressed=true]{color:#211b33;background:#ebdbff}
+aside{margin:24px 0 16px}
+#baseline{background:none;color:#c9c1df;text-decoration:underline;text-underline-offset:5px;border:none}
+#baseline[aria-pressed=true]{color:white;background:#39314e}
+#rows{display:grid;gap:18px}
+.label{font-weight:600;margin-bottom:8px}
+i{width:85px;height:9px;border-radius:10px}
+.rail{display:flex;align-items:center;justify-content:space-between;position:relative;height:60px;padding:0 1.5%;color:var(--ink);font-weight:550;font-size:16px;isolation:isolate}
+.rail:before{content:"";position:absolute;inset:0;z-index:-1;background:var(--wash);opacity:var(--level)}
+.rail:after{content:"";position:absolute;inset:auto 0 0;height:var(--edge);background:var(--wash)}
+strong{position:absolute;left:50%;transform:translateX(-50%);font-weight:550;color:var(--title)}
+.group{display:flex;align-items:center;gap:clamp(10px,1.25vw,26px)}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.group span,.group b{display:flex;align-items:center;gap:4px}
+.group b{height:50px;border-bottom:2px solid currentColor;padding-top:2px}
+b,.star,.home{color:var(--active)}
+.rail[data-flat] .home{color:var(--ink)}
+.group span svg{width:15px}
+.group span+span:before{content:"";height:2px;width:4px;background:currentColor;opacity:.3;margin-right:1vw}
+.group.end{color:var(--status)}
+time{color:var(--clock);font-size:19px}
+footer{font-size:14px;margin-top:28px;border-top:1px solid #ffffff21;padding-top:16px}
+@media(max-width:900px){.extra,.group span+span:before{display:none}.group{gap:11px}.rail{padding:0 12px}}
+@media(max-width:660px){.group span,.optional,strong{display:none}.rail{height:50px}.group b{height:42px}time{font-size:16px}button{padding:10px;font-size:14px}aside{gap:12px}#baseline{padding:2px 0}h1{margin-top:23px}}
+</style>
+<header>✦　Atlas Shell <small>Spine · Color study</small></header>
+<h1>Bar colors</h1>
+<p>Compare four palettes on the same bar. Switch treatments to see where the color lands.</p>
+<nav aria-label="Color treatment">
+<button>A · Soft glow</button><button>B · Full spectrum</button><button>C · Fine line</button>
+</nav>
+<aside><span id="description" aria-live="polite"></span><button id="baseline">Show current style</button></aside>
+<div id="rows"></div>
+<footer>Interactive mockups based on the 60 px Spine bar. Narrow screens show fewer controls. Your desktop stays unchanged.</footer>
+<script>
+const palettes=[["Tokyo Night", "#1a1b26", "#c0caf5", "#7aa2f7", "#7dcfff", "#9ece6a", ["#7aa2f7", "#7dcfff", "#9ece6a"]], ["Moonwell", "#171d48", "#e6eeff", "#80e5ea", "#979bfc", "#cb8bfd", ["#7060be", "#979bfc", "#80e5ea", "#96b4ff", "#725acc"]], ["Dreamveil", "#261d48", "#f5efff", "#e2b7ff", "#82caff", "#ffd4ee", ["#7666ce", "#a486eb", "#e2b7ff", "#a895f4", "#8a63cb"]], ["Prism Wing", "#272041", "#fff2ed", "#ffbaad", "#97ddd8", "#ad83eb", ["#e57eb3", "#ffbaad", "#f9e4b6", "#97ddd8", "#7d88ec"]]];
+const paths={
+ home:'M1 20 12 4 23 20Z',web:'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2Q3 12 12 22Q21 12 12 2',
+ terminal:'M2 5H22V19H2ZM6 10l3 2-3 2M12 15h4',star:'M9 5Q10 13 17 14Q10 15 9 22Q8 15 1 14Q8 13 9 5ZM19 1v7M16 4h6',
+ music:'M10 18V4h7v3h-7M10 18a4 3 0 1 0-8 0 4 3 0 1 0 8 0',down:'M7 10l5 5 5-5',bt:'M5 6l13 12-6 5V1l6 5L5 18',
+ bell:'M4 18H20L18 15V9a6 6 0 0 0-12 0v6ZM10 21h4',wifi:'M1 8Q12 0 23 8M5 12Q12 7 19 12M9 16Q12 14 15 16M12 20h.1',
+ volume:'M2 10H6L11 5V19L6 14H2ZM15 9Q18 12 15 15M18 5Q25 12 18 19',settings:'M3 6h7m4 0h7M10 4v4M3 12h12m4 0h2M15 10v4M3 18h4m4 0h10M7 16v4'
+};
+const icon=(name,cls='')=>`<svg aria-hidden="true" class="${cls}" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
+const bar=`<div class="group">${icon('home','home')}<b>1 ${icon('web')}</b><span>2 ${icon('terminal')}</span><span>3</span><span>4</span><span>5</span><span>6</span>${icon('star','star')}</div><strong>Web</strong>
+<div class="group end">${icon('music','optional')}${icon('down','extra')}${icon('bt','optional')}${icon('bell')}${icon('wifi')}${icon('volume')}${icon('settings','optional')}<time>02:45</time></div>`;
+let mode=0,original=false;
+const tabs=[...document.querySelectorAll('nav button')];
+// Lift the darkest sweep stops for dark lettering, or the foreground for tinted rails.
+function light(color,amount){
+ const channels=color.slice(1).match(/../g);
+ return '#'+channels.map(h=>Math.round(parseInt(h,16)*(1-amount)+255*amount).toString(16).padStart(2,'0')).join('');
+}
+function draw(){
+ tabs.forEach((button,i)=>button.setAttribute('aria-pressed',i===mode&&!original));
+ baseline.setAttribute('aria-pressed',original);
+ baseline.textContent=original?'Return to '+tabs[mode].textContent:'Show current style';
+ description.textContent=original?'Flat surface with a primary workspace indicator.':[
+ 'A soft wash across the rail with brighter controls at each end.',
+ 'The gradient fills the bar, with dark lettering across it.',
+ 'A narrow gradient edge and colored controls on a solid surface.'][mode];
+ rows.innerHTML=palettes.map(([name,base,ink,a,b,c,stops])=>{
+ const wash='linear-gradient(105deg,'+stops.join(',')+')';
+ const full=!original&&mode===1;
+ const accent=color=>mode===0&&!original?light(color,.42):color;
+ const fill=full?'linear-gradient(105deg,'+stops.map(x=>light(x,.2)).join(',')+')':wash;
+ const style=`background:${base};--wash:${fill};--ink:${full?'#141222':ink};--level:${original?0:[.22,1,0][mode]};--edge:${!original&&mode===2?4:0}px;--active:${full?'#141222':accent(a)};--status:${original||full?'var(--ink)':accent(b)};--title:var(--ink);--clock:${original||full?'var(--ink)':accent(c)}`;
+ return `<div><div class="label">${name}<i style="background:${wash}"></i></div><div class="rail" ${original?"data-flat":""} style="${style}">${bar}</div></div>`;
+ }).join('');
+}
+tabs.forEach((button,i)=>button.onclick=()=>{mode=i;original=false;draw()});
+baseline.onclick=()=>{original=!original;draw()};
+draw();
+</script>
+</html>

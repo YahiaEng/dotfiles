@@ -34,6 +34,7 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Work Guidance
 
+- Make the selected palette recognizable across Atlas bars at rest, including when only the active workspace is occupied. Compare multiple palettes with the same layout and content.
 - Implement bar widgets as themed QML capsules. Inspect actual layer bounds for clipping and exclusive-zone regressions.
 
 ## Verification
