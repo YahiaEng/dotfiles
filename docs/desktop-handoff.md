@@ -4,8 +4,8 @@ This record preserves the previous handoff, including accepted work and pending 
 
 ## January 2, 2027 Atlas logo review
 
-- [Web preview](atlas-logo.html) compares five new palettes and the original for each of Atlas Moth and Skybearer. The Original designs view retains the three initial marks. The live shell still uses the compass pending selection.
-- Chromium checks at 320, 390, 980 and 1440 CSS pixels exercised every palette, pairing persistence on reload, avatar, symbol and single-color views, background switching and the enlarged view with Escape.
+- [Web preview](atlas-logo.html) compares six pastel gradients, five flat alternatives and the original for each of Atlas Moth and Skybearer. The Original designs view retains the three initial marks. The live shell still uses the compass pending selection.
+- Chromium checks at 320, 390, 980 and 1440 CSS pixels exercised every palette, pairing persistence on reload, avatar, symbol and single-color views, background switching and the enlarged view with Escape. Verified gradient references, color stops, optional color drift and the Frost and Aurora deep link.
 
 ## January 1, 2027 native Arch sync through f384fd81
 

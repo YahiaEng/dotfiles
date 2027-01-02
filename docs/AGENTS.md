@@ -7,7 +7,7 @@ Maintain user-facing documentation, verification records, and desktop studies.
 ## Ownership
 
 - `reliability-audit.md` owns the ongoing reliability register. `desktop-handoff.md` preserves accepted work, measurements, and open hardware checks from the original handoff.
-- [Atlas logo review](atlas-logo.html) compares palettes for the shortlisted Atlas Moth and Skybearer marks. Keep the original designs accessible for comparison. Keep it independent of live avatar settings.
+- [Atlas logo review](atlas-logo.html) compares pastel gradients and flat colors for Atlas Moth and Skybearer. Keep color drift opt-in and preserve existing palette links. Keep the original designs accessible for comparison. Keep it independent of live avatar settings.
 - The study directories own the portable prototype or review deliverables for their respective surfaces.
 
 ## Local Contracts
