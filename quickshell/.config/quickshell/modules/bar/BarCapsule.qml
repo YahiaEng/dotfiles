@@ -79,6 +79,12 @@ Rectangle {
     property int contentGap: Design.barCellGap
 
     color: !surfaced ? Qt.alpha(BarRoles.capsule, 0) : (hovered ? BarRoles.capsuleHover : BarRoles.capsule)
+    // Keep Pacman's original surfaced set and hover opacity.
+    readonly property GlowGradient glow: GlowGradient {
+        vertical: capsuleRoot.vertical
+        strength: capsuleRoot.color.a
+    }
+    gradient: surfaced && AppearanceStyle.desktop === "atlas" && !BarStyle.styled ? glow : null
     Behavior on color {
         enabled: Motion.motionEnabled
         ColorAnimation {

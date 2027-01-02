@@ -27,7 +27,7 @@ Item {
     readonly property bool icon: !ai && !consoleKey && !picture && (count || away || selected)
         && (vertical ? slot.size >= 43 : slot.size >= 47)
     readonly property color ink: !selected ? (urgent ? BarRoles.danger : owner.ink)
-        : owner.folio ? BarRoles.onAccent : consoleKey ? BarRoles.alternateAccent : Qt.tint(owner.ink, Qt.alpha(BarRoles.accent, 0.80))
+        : owner.selectionInk
     readonly property string description: (ai ? Compositor.aiWorkspaceLabel : "Workspace " + number + " · " + app.name)
         + (away ? " · " + away : "") + (count ? " · " + count + (count === 1 ? " window" : " windows") : "")
     x: vertical ? 0 : slot.at
@@ -57,9 +57,9 @@ Item {
         radius: tile.tab ? 0 : tile.picture ? 8 : tile.consoleKey ? 5 : Math.min(width, height) / 2
         Behavior on color { enabled: !tile.spine && Motion.motionEnabled; ColorAnimation { duration: Motion.leafShort2Duration } }
         color: {
-            if (tile.selected) return tile.spine ? tile.owner.paper : Qt.tint(tile.owner.paper, Qt.alpha(tile.ink,tile.tab ? 0.10 : 0.08));
-            if (area.containsMouse) return Qt.tint(tile.owner.paper, Qt.alpha(tile.owner.ink, 0.17));
-            return tile.consoleKey || tile.picture ? BarRoles.raised : tile.owner.paper;
+            if (tile.selected) return Qt.alpha(tile.ink, tile.spine ? 0 : 0.08);
+            if (area.containsMouse) return Qt.alpha(tile.owner.ink, 0.14);
+            return Qt.alpha(BarRoles.raised, tile.consoleKey || tile.picture ? 0.36 : 0);
         }
         border.width: tile.consoleKey || (tile.urgent && !tile.selected) ? 1 : 0
         border.color: tile.urgent ? BarRoles.danger : Qt.alpha(tile.ink, 0.25)
@@ -109,8 +109,7 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: tile.ai || !tile.spine && tile.away && !tile.remoteMiniature && (tile.vertical ? face.width >= 32 : tile.slot.size >= 35)
                     symbol: tile.ai ? Compositor.aiWorkspaceGlyph : "monitor"
-                    color: tile.spine ? BarRoles.accent : tile.selected || tile.owner.folio ? tile.ink
-                        : tile.away ? BarRoles.alternateAccent : BarRoles.accent
+                    color: tile.away ? BarRoles.alternateAccent : tile.owner.selectionInk
                     font.pixelSize: tile.spine ? 20 : tile.ai ? 21 : 14
                 }
             }
@@ -119,9 +118,9 @@ Item {
                 symbol: tile.away ? "monitor" : tile.app.icon
                 font.pixelSize: 16
                 color: {
-                    if (!tile.spine) return tile.selected || tile.tab ? tile.ink : BarRoles.accent;
+                    if (!tile.spine) return tile.selected || tile.tab ? tile.ink : tile.owner.selectionInk;
                     if (tile.away) return BarRoles.alternateAccent;
-                    return tile.selected ? BarRoles.accent : Qt.alpha(tile.ink, 0.78);
+                    return tile.selected ? tile.owner.selectionInk : Qt.alpha(tile.ink, 0.78);
                 }
             }
             ShellText {

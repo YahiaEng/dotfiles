@@ -29,6 +29,7 @@
 module qs.modules.bar
 singleton BarEntryModel 1.0 BarEntryModel.qml
 singleton BarStyle 1.0 BarStyle.qml
+GlowGradient 1.0 GlowGradient.qml
 BarPlate 1.0 BarPlate.qml
 BarPlateRegion 1.0 BarPlateRegion.qml
 QuestEdgeRail 1.0 QuestEdgeRail.qml

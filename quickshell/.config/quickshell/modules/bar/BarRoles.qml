@@ -25,6 +25,7 @@
 pragma Singleton
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "../"
 
 Singleton {
@@ -73,6 +74,56 @@ Singleton {
     readonly property color surfaceColour: Colours.surface
     readonly property color surfaceVariantColour: Colours.surfaceVariant
     readonly property color outlineColour: Colours.outline
+
+    // Soft Glow follows the committed palette, including wallpaper-derived roles.
+    FileView {
+        id: gradients
+        property var palettes: ({})
+        path: Quickshell.env("HOME") + "/.config/theme-engine/fantasy-gradients.json"
+        printErrors: false
+        watchChanges: true
+        onFileChanged: reload()
+        onLoaded: {
+            try { palettes = JSON.parse(text()).palettes ?? {}; }
+            catch (error) { palettes = {}; console.warn("Invalid bar gradients:", error); }
+        }
+        onLoadFailed: palettes = ({})
+    }
+    readonly property var sweep: gradients.palettes[ThemeSnapshot.data.paletteName]?.sweep
+    readonly property color pigment0: sweep?.[0] ?? accent
+    readonly property color pigment1: sweep?.[1] ?? Qt.tint(accent, Qt.alpha(secondaryAccent, 0.5))
+    readonly property color pigment2: sweep?.[2] ?? secondaryAccent
+    readonly property color pigment3: sweep?.[3] ?? Qt.tint(secondaryAccent, Qt.alpha(alternateAccent, 0.5))
+    readonly property color pigment4: sweep?.[4] ?? alternateAccent
+    readonly property bool inverted: BarStyle.shape === "folio"
+    readonly property color glowBase: inverted ? ink : surfaceColour
+    readonly property color glowText: inverted ? surfaceColour : ink
+    readonly property var wash: [pigment0, pigment1, pigment2, pigment3, pigment4].map(
+        pigment => Qt.tint(glowBase, Qt.alpha(pigment, 0.22)))
+
+    function luminance(c) {
+        function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+        return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
+    }
+    // Bound contrast across the sweep, including light palettes and inverted Folio.
+    readonly property bool darkPaper: luminance(glowBase) < luminance(glowText)
+    readonly property color pole: darkPaper ? highlight : shadow
+    readonly property real worstPaper: {
+        const values = wash.map(c => luminance(c));
+        return (darkPaper ? Math.max(...values) : Math.min(...values)) + 0.05;
+    }
+    function readable(source, amount) {
+        for (let i = 0; i < 6; ++i) {
+            const candidate = Qt.tint(source, Qt.alpha(pole, amount + (1 - amount) * i / 6));
+            const ratio = (luminance(candidate) + 0.05) / worstPaper;
+            if ((darkPaper ? ratio : 1 / ratio) >= 4.5) return candidate;
+        }
+        return pole;
+    }
+    readonly property color railText: readable(glowText, 0)
+    readonly property color railActive: readable(accent, 0.42)
+    readonly property color railStatus: readable(secondaryAccent, 0.42)
+    readonly property color railClock: readable(alternateAccent, 0.42)
 
     // ── Surfaces — theme.scss:56/58 ──────────────────────────────────────
     // The translucent island surface and its hover state. Built on

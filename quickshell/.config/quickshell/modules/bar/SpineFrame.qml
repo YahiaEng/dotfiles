@@ -38,7 +38,16 @@ Scope {
             exclusiveZone: frame.rim
             WlrLayershell.namespace: "atlas-spine-" + modelData
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            color: frame.host.barRendered ? BarRoles.surfaceColour : "transparent"
+            color: "transparent"
+            Rectangle {
+                anchors.fill: parent
+                visible: frame.host.barRendered
+                gradient: GlowGradient {
+                    vertical: frame.host.vertical
+                    endpoint: strip.side === frame.host.vertical ? -1
+                        : strip.modelData === "top" || strip.modelData === "left" ? 0 : 4
+                }
+            }
             Item {
                 anchors.centerIn: parent
                 height: parent.height
@@ -94,7 +103,7 @@ Scope {
                     preferredRendererType: Shape.CurveRenderer
                     ShapePath {
                         strokeWidth: -1
-                        fillColor: BarRoles.surfaceColour
+                        fillColor: BarRoles.wash[frame.host.vertical ? (pair.above ? 0 : 4) : index * 4]
                         PathSvg {
                             readonly property int r: frame.radius
                             path: "M0 0 H" + r + " A" + r + " " + r + " 0 0 0 0 " + r + " Z"

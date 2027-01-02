@@ -6,6 +6,7 @@ import "../"
 // Mirror the path only. Text and the input region stay in screen coordinates.
 Shape {
     id: join
+    property bool glow: false
     property bool vertical: false
     property bool onLeft: false
     property real radius: 25
@@ -16,7 +17,17 @@ Shape {
     property bool flushStart: false
     property bool flushEnd: false
     preferredRendererType: Shape.CurveRenderer
+    readonly property LinearGradient sweep: LinearGradient {
+        x2: join.vertical ? 0 : join.width
+        y2: join.vertical ? join.height : 0
+        GradientStop { position: 0; color: BarRoles.wash[0] }
+        GradientStop { position: 0.25; color: BarRoles.wash[1] }
+        GradientStop { position: 0.5; color: BarRoles.wash[2] }
+        GradientStop { position: 0.75; color: BarRoles.wash[3] }
+        GradientStop { position: 1; color: BarRoles.wash[4] }
+    }
     ShapePath {
+        fillGradient: join.glow ? join.sweep : null
         strokeWidth: -1
         fillColor: BarRoles.surfaceColour
         PathSvg {

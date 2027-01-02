@@ -34,7 +34,8 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 
 ## Work Guidance
 
-- Make the selected palette recognizable across Atlas bars at rest, including when only the active workspace is occupied. Compare multiple palettes with the same layout and content.
+- Use Soft Glow across the adaptive Atlas bars and existing surfaced Pacman capsules. Keep Spine’s frame continuous with the rail in both orientations. Compare multiple palettes with the same layout and content.
+- `BarRoles.qml` blends the selected sweep from `fantasy-gradients.json` or falls back to primary, secondary and tertiary. Keep the 22% wash, readable workspace, status and clock accents, and inverted Folio paper. Match Cove’s shaped fill to `GlowGradient.qml`.
 - Implement bar widgets as themed QML capsules. Inspect actual layer bounds for clipping and exclusive-zone regressions.
 
 ## Verification

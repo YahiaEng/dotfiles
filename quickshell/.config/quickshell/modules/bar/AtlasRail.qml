@@ -22,9 +22,9 @@ Item {
     readonly property bool mosaic: BarStyle.shape === "mosaic"
     readonly property bool consoleBar: BarStyle.shape === "console"
     readonly property bool cove: BarStyle.shape === "cove"
-    readonly property color selectionInk: folio ? BarRoles.onAccent : consoleBar ? BarRoles.alternateAccent : BarRoles.accent
-    readonly property color ink: folio ? BarRoles.surfaceColour : BarRoles.ink
-    readonly property color paper: folio ? BarRoles.ink : BarRoles.surfaceColour
+    readonly property color selectionInk: BarRoles.railActive
+    readonly property color ink: BarRoles.railText
+    readonly property color paper: BarRoles.glowBase
     readonly property var spaces: Compositor.externalWorkspaces ? Compositor.barWorkspaces(host.screen?.name) : Hyprland.workspaces.values
     readonly property var current: Compositor.externalWorkspaces
         ? spaces.find(ws => ws.is_active && ws.output === host.screen?.name)
@@ -137,7 +137,7 @@ Item {
         y: rail.vertical ? start : inset
         width: Math.max(0, rail.vertical ? rail.depth - inset * 2 : end - start)
         height: Math.max(0, rail.vertical ? end - start : rail.depth - inset * 2)
-        color: rail.paper
+        gradient: GlowGradient { vertical: rail.vertical }
     }
     readonly property Item firstBand: cove ? handleBand : spine || folio ? solidBand : keyBand
     readonly property Item lastBand: consoleBar ? systemBand : null
@@ -162,6 +162,7 @@ Item {
     }
     SpineJoin {
         id: handleBand
+        glow: true
         visible: rail.cove
         vertical: rail.vertical
         onLeft: rail.leftSide
@@ -361,7 +362,7 @@ Item {
                 anchors.centerIn: parent
                 visible: !trigger.workspace && trigger.key !== "clock" && trigger.key !== "battery" && !meters.visible
                 symbol: rail.symbols[trigger.key] ?? ""
-                color: rail.ink
+                color: trigger.key === "launcher" ? rail.selectionInk : BarRoles.railStatus
                 font.pixelSize: trigger.key === "launcher" ? 23 : 19
                 anchors.horizontalCenterOffset: rail.folio && trigger.width > 84 && trigger.key === "launcher" ? -28 : 0
             }
@@ -373,7 +374,7 @@ Item {
                     spacing: rail.vertical ? 1 : 5
                     horizontalItemAlignment: Grid.AlignHCenter
                     verticalItemAlignment: Grid.AlignVCenter
-                    BatteryGauge { paper: rail.paper }
+                    BatteryGauge { paper: BarRoles.wash[4] }
                     ShellText {
                         visible: trigger.slot && trigger.slot.size > 32
                         text: BarBattery.label
@@ -388,7 +389,7 @@ Item {
                 anchors.horizontalCenterOffset: 11
                 text: "ATLAS"
                 font { pixelSize: 13; bold: true }
-                color: rail.ink
+                color: rail.selectionInk
             }
             Loader {
                 active: trigger.key === "clock" && rail.consoleBar
@@ -405,7 +406,7 @@ Item {
                 font.pixelSize: rail.length < 520 ? 15 : 18
                 font.weight: Font.DemiBold
                 horizontalAlignment: Text.AlignHCenter
-                color: rail.ink
+                color: BarRoles.railClock
             }
             ShellText {
                 visible: trigger.workspace && trigger.key !== "handle"
@@ -430,7 +431,7 @@ Item {
                 ShellText {
                     text: String(rail.active)
                     font { pixelSize: 27; weight: Font.Bold }
-                    color: BarRoles.accent
+                    color: rail.selectionInk
                 }
                 Column {
                     ShellText {
@@ -446,7 +447,7 @@ Item {
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: rail.windows(rail.current).length + " open"
                         font.pixelSize: 11
-                        color: BarRoles.capsuleFg
+                        color: rail.ink
                     }
                 }
                 ShellText {

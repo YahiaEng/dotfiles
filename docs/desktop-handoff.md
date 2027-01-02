@@ -2,10 +2,16 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 2, 2027 Soft Glow
+
+- Applied option A to the five adaptive Atlas rails and surfaced Pacman capsules. [BarRoles](../quickshell/.config/quickshell/modules/bar/BarRoles.qml) uses the saved sweeps or a three-accent fallback. The [review](atlas-bar-colors.html) includes a live capture and simulations checked at five widths from 320 to 1440 CSS pixels.
+- On Hyprland 0.57.2, DP-1 at 2560×1440, 165 Hz and scale 1, inspected Tokyo Night Spine after restart. Matched both ends to the frame. Verified 60 px top and 10 px rims, Super tap, Super+Space, Super+D, Super+N and dismissal. The appearance checksum stayed unchanged.
+- Isolated Quickshell checks used the actual color roles with 29 catalog palettes and both paper polarities. Minimum sampled contrast for the four principal inks against the bare sweep was 4.517 to 1. Color and motion lint, 28 live doctor checks, 68 self-tests, rail layouts, bar shape and edge paths passed. Other bar shapes, vertical placements, physical multi-monitor and pointer checks remain unverified live.
+
 ## January 2, 2027 Atlas bar color study
 
 - Inspected the 60 px Tokyo Night Spine bar on Hyprland, DP-1 at 2560×1440, 165 Hz and scale 1. Most foregrounds share `rail.ink` on `rail.paper` in AtlasRail.qml.
-- The [interactive mockups](atlas-bar-colors.html) compare three treatments with a flat baseline. Checked the controls in Chromium at 320, 390, 680, 910 and 1440 CSS pixels. Sampling each gradient at 100 intervals per segment gave a minimum text contrast of 4.61 to 1 across the proposed bars. Live implementation and checks on other layouts await selection.
+- The [interactive mockups](atlas-bar-colors.html) compare three treatments with a flat baseline. Checked the controls in Chromium at 320, 390, 680, 910 and 1440 CSS pixels. Sampling each gradient at 100 intervals per segment gave a minimum text contrast of 4.61 to 1 across the proposed bars.
 
 ## January 2, 2027 Atlas logo review
 
