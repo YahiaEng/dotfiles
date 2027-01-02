@@ -7,7 +7,7 @@ Maintain user-facing documentation, verification records, and desktop studies.
 ## Ownership
 
 - `reliability-audit.md` owns the ongoing reliability register. `desktop-handoff.md` preserves accepted work, measurements, and open hardware checks from the original handoff.
-- [Atlas logo review](atlas-logo.html) compares Atlas Moth and Skybearer under a shared sunset gradient sampled from Tokyo Night’s `1-sunset-lake.png`. Blend the light continuously across the mark, with warm peach at the horizon, rose midtones and indigo shadows. Preserve earlier studies and their palette links as an archive. Keep the preview independent of live avatar settings.
+- [Atlas logo review](atlas-logo.html) compares Atlas Moth and Skybearer in soft, colorful fantasy gradients. Blend light continuously across the whole mark. Sunset Lake is one reference among many. Keep earlier studies accessible by their original links and leave live avatar settings independent of the preview.
 - The study directories own the portable prototype or review deliverables for their respective surfaces.
 
 ## Local Contracts

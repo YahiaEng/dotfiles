@@ -135,9 +135,50 @@ body.sunset.light{--ink:#2a2263;--soft:#674667;--line:#54295633;--tile:#eadbe8;-
  #lake input{flex:1;max-width:220px}
 }
 @media(max-width:430px){#lake .sample:first-child{display:none}#lake .word img{display:none}#lake .treatments button{padding:.3rem .5rem}}
+body.enchanted{--ink:#fff6fa;--soft:#c1bfd6;--line:#ffffff24;--tile:#39334e;--paper:#151225;min-height:100vh;background:radial-gradient(ellipse 70% 50% at 8% 0%,#30234e80,transparent),radial-gradient(ellipse 55% 55% at 98% 60%,#15375160,transparent),#100f1e}
+#fantasy{max-width:1660px;padding-inline:4vw}
+#fantasy .word span{color:#dbc1ff;font-size:1.7rem}
+#fantasy header{padding:.9rem 0}
+#fantasy header button,.invert,#inspect .invert{border:1px solid var(--line)}
+.intro{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:2.4rem 0 1.7rem}
+.intro h1{font-size:clamp(3rem,5vw,5.5rem);color:#eee4ff}
+.intro p{margin:.75rem 0 0}
+#shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem}
+.realm{border-radius:1.25rem;padding:clamp(1rem,1.5vw,1.6rem) 1.1vw;text-align:left;overflow:hidden;border:1px solid #ffffff14;background:radial-gradient(ellipse at 12% 0,color-mix(in srgb,var(--a) 28%,transparent),transparent 72%),radial-gradient(ellipse at 92% 10%,color-mix(in srgb,var(--b) 28%,transparent),transparent 65%),#1a182c}
+.realm:hover,.realm:focus-visible{border-color:var(--a)}
+.duo,#proof{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5%}
+.duo{padding:4% 0 10%}
+.duo svg,#proof div>svg:first-child:not([width]){display:block;width:100%;filter:drop-shadow(0 7px 10px #0e0d2033)}
+.name{font-size:clamp(1.18rem,1.65vw,1.7rem);letter-spacing:-.04em}
+.ribbon{display:block;height:7px;margin-top:1rem;border-radius:8px}
+#inspect{width:min(96vw,880px);padding:1.5rem clamp(.75rem,3vw,2.6rem);border:1px solid var(--line)}
+#inspect::backdrop{background:#070615df}
+#inspect button[aria-pressed=true],#fantasy button[aria-pressed=true]{background:#e5d6ff;color:#201735}
+.topline,.slider,.tiny{display:flex;align-items:center;justify-content:center;gap:.8rem}
+#inspect h2{font:normal clamp(2rem,4vw,3.6rem)/1 Georgia,serif;margin:1.2rem 0 .5rem}
+#proof>div>svg{max-width:36vh;margin:0 auto 1rem}
+.tiny{height:68px;margin-top:.6rem}
+#inspect .tiny svg{margin:0;width:auto}
+.slider{padding:1.1rem 0;flex-wrap:wrap}
+.slider input{width:min(40%,300px);accent-color:#c6a2fe}
+@media(max-width:1100px){#shelf{grid-template-columns:repeat(2,minmax(0,1fr))}.realm{padding:2vw}}
+@media(max-width:620px){.intro{flex-wrap:wrap;margin:1.4rem 0 1rem;gap:.7rem}.intro h1{font-size:2.6rem}.intro p{font-size:1rem}.name{font-size:1rem}.realm{padding:.8rem .55rem;border-radius:.8rem}#shelf{gap:.65rem}.ribbon{margin-top:.6rem;height:5px}.topline,.slider,.tiny{gap:.4rem}#inspect button{font-size:.82rem;padding:.4rem .6rem}.slider{font-size:.9rem}.slider input{width:34%}.tiny svg:first-child{display:none}.tiny{height:38px}#inspect p{font-size:1rem}}
 </style>
-<main id="lake">
-<header><div class="word">Atlas Shell</div><button id="archive">Earlier studies</button><button id="light">Light mode</button></header>
+<main id="fantasy">
+<header><div class="word"><span aria-hidden="true">✦</span> Atlas Shell</div><button id="visitLake">Sunset Lake</button></header>
+<div class="intro"><div><h1>Fantasy light</h1><p>Eight gradients on Atlas Moth and Skybearer. Select a pair to move the light.</p></div>
+<button class="invert" aria-pressed="false">Silhouettes</button></div>
+<div id="shelf"></div>
+</main>
+<dialog id="inspect" aria-labelledby="realmName">
+<div class="topline"><button data-step="-1">Previous</button><button class="invert" aria-pressed="false">Silhouettes</button><button data-step="1">Next</button></div>
+<h2 id="realmName"></h2><p id="realmText"></p>
+<div id="proof"></div>
+<div class="slider"><label for="focusLight">Light position</label><input id="focusLight" type="range" min="-80" max="80" value="0"><button id="center">Reset</button></div>
+<form method="dialog"><button>All gradients</button></form>
+</dialog>
+<main id="lake" hidden>
+<header><div class="word">Atlas Shell</div><button id="returnGallery">Fantasy</button><button id="archive">Earlier studies</button><button id="light">Light mode</button></header>
 <div class="sky">
 <svg aria-hidden="true" viewBox="0 0 1200 200" preserveAspectRatio="none">
 <path fill="#a63d80" d="M430 200L670 102 728 125 759 113 821 147 860 135 914 161 972 134 991 138 1040 93 1062 99 1120 67 1200 94V200Z"/>
@@ -187,7 +228,7 @@ const marks=[
 <path fill="#dcffe8" d="M162 51.83L236 180L200 198L139 91.67Z"/>
 <path fill="#65e7bb" d="M111 198L133 159.9L159 148L177 179.18Z"/></g>`]
 ];
-const grid=document.querySelector('section'),dialog=document.querySelector('dialog');
+const grid=document.querySelector('section'),dialog=document.querySelector('dialog[aria-labelledby=title]');
 const styles=[...document.querySelectorAll('nav button')];
 
 // Color order follows the distinct parts of each drawing. The original
@@ -396,7 +437,7 @@ function displayLake(show){
 }
 document.querySelector('#archive').onclick=()=>{selected=[6,6];displayLake(false)};
 document.querySelector('#back').onclick=()=>displayLake(true);
-function route(){
+function oldRoute(){
  const params=new URLSearchParams(location.hash.slice(1));
  const previous=params.has('moth')||params.has('originals');
  if(previous)restore();
@@ -404,6 +445,107 @@ function route(){
  horizon.value=params.get('h')||50;
  displayLake(!previous);
 }
+// Each field has an ink color, a sweep across the full drawing, then soft
+// pools of light in the same coordinate space. The source artwork is a mask.
+const realms=[
+ ['Moonwell','#171d48','7060be 979bfc 80e5ea 96b4ff 725acc',[50,20,190,230],
+  [[97,108,92,'f4fff3'],[204,102,98,'70f6cc'],[65,184,72,'cb8bfd']],
+  'A pool of moonlight dissolves into turquoise water and violet shadows.'],
+ ['Faerie Wood','#102f37','447f9b 62d3b3 d6ed93 67c6a1 448b99',[0,80,245,193],
+  [[154,84,100,'fff0b2'],[158,204,111,'41b7a2'],[61,84,91,'a0f6de']],
+  'Pale citron filters through layers of jade and cool blue spruce.'],
+ ['Starbloom','#311844','9556bf cb7ae6 ffb7d3 ff92ae b957ab',[74,19,184,208],
+  [[175,125,75,'fff3bd'],[48,154,106,'a584ff'],[136,56,90,'ff87be']],
+  'Warm pollen glows through rose petals, with orchid and lilac at the edges.'],
+ ['Dragonfly','#142448','606ecb 43bdbd 8beac5 91abff 9560e8',[10,184,229,62],
+  [[149,141,75,'ffecb1'],[77,61,121,'a785ff'],[193,177,85,'5ad7fa']],
+  'A narrow gleam of gold crosses two shifting bands of blue and green.'],
+ ['Honeyspell','#371b36','bd6276 ffad76 fde68c f9b970 c56e81',[128,30,128,216],
+  [[82,113,81,'fff8c9'],[189,103,80,'ffda73'],[137,194,91,'f68c95']],
+  'Cream and honey gather around the center and soften into amber and wild rose.'],
+ ['Dreamveil','#261d48','7666ce a486eb e2b7ff a895f4 8a63cb',[18,20,223,216],
+  [[79,80,112,'ffd4ee'],[166,128,81,'fbefff'],[195,186,96,'82caff']],
+  'Pearl light drifts through wisteria, pink mist and powder blue.'],
+ ['Deepwater','#0e203e','4c65b5 567de3 4cb6f2 62dade 4974ca',[55,0,189,228],
+  [[116,166,90,'acfff1'],[196,85,91,'8483ff'],[50,100,85,'5acfeb']],
+  'A submerged glow rises through sapphire and breaks into pale sea foam.'],
+ ['Prism Wing','#272041','e57eb3 ffbaad f9e4b6 97ddd8 7d88ec',[35,81,225,160],
+  [[90,195,99,'ad83eb'],[164,49,102,'9d9aff'],[133,138,61,'ffffde']],
+  'Apricot, mint and periwinkle blend around a warm opal center.']
+];
+const gallery=document.querySelector('#fantasy'),shelf=document.querySelector('#shelf');
+const pane=document.querySelector('#inspect'),focusLight=document.querySelector('#focusLight');
+let reverse=false,current=0;
+const slug=n=>realms[n][0].toLowerCase().replaceAll(' ','-');
+function mist(n,i,shift=0,size=0){
+ const [,ink,band,axis,pools]=realms[n];
+ const key='mist'+ ++serial,colors=band.split(' '),[x1,y1,x2,y2]=axis;
+ const source=marks[i][5].replace(/<circle cx="128"[^>]*\/>/,'');
+ // Preserve the fine wing markings as a subtle highlight over the wash.
+ const figure=source.replace(/fill="#[0-9a-f]+"/gi,'fill="white"');
+ const glints=i===0?source.replace(/fill="#([0-9a-f]+)"/gi,(_,c)=>c==='fff1ce'?'fill="#fff8dc"':'fill="none"'):'';
+ const stops=colors.map((color,k)=>`<stop offset="${k/4}" stop-color="#${color}"/>`).join('');
+ const blooms=pools.map(([x,y,r,c],k)=>`<radialGradient id="${key}p${k}" gradientUnits="userSpaceOnUse" cx="${x+shift}" cy="${y-shift*.36}" r="${r}"><stop stop-color="#${c}"/><stop offset=".38" stop-color="#${c}" stop-opacity=".68"/><stop offset=".74" stop-color="#${c}" stop-opacity=".17"/><stop offset="1" stop-color="#${c}" stop-opacity="0"/></radialGradient>`).join('');
+ const disc=fill=>`<circle cx="128" cy="128" r="128" fill="${fill}"/>`;
+ const wash=disc('url(#'+key+'band)')+pools.map((_,k)=>disc('url(#'+key+'p'+k+')')).join('');
+ return `<svg aria-hidden="true" viewBox="0 0 256 256" ${size?'width="'+size+'" height="'+size+'"':''}><defs>
+ <linearGradient id="${key}band" gradientUnits="userSpaceOnUse" x1="${x1+shift*.35}" y1="${y1}" x2="${x2+shift*.35}" y2="${y2}">${stops}</linearGradient>
+ ${blooms}<mask id="${key}cut" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">${figure}</mask></defs>
+ ${reverse?wash:disc(ink)}<g mask="url(#${key}cut)">${reverse?disc(ink):wash}</g>
+ <g opacity="${reverse ? 0.15 : 0.52}">${glints}</g></svg>`;
+}
+function showShelf(){
+ shelf.innerHTML=realms.map(([name,,band],n)=>`<button class="realm" aria-label="Inspect ${name}" style="--a:#${band.slice(0,6)};--b:#${band.slice(-6)}">
+ <span class="duo">${mist(n,0)}${mist(n,1)}</span><span class="name">${name}</span>
+ <span class="ribbon" style="background:linear-gradient(100deg,#${band.replaceAll(' ',',#')})"></span></button>`).join('');
+ shelf.querySelectorAll('button').forEach((btn,n)=>btn.onclick=()=>inspect(n,0));
+}
+function saveScene(){
+ const params=new URLSearchParams({fantasy:pane.open?slug(current):'all'});
+ if(reverse)params.set('reverse','1');
+ if(pane.open&&Number(focusLight.value))params.set('shift',focusLight.value);
+ history.replaceState(null,'','#'+params);
+ document.querySelectorAll('.invert').forEach(b=>b.setAttribute('aria-pressed',reverse));
+}
+function inspect(n,shift){
+ current=n;
+ focusLight.value=shift;
+ document.querySelector('#realmName').textContent=realms[n][0];
+ document.querySelector('#realmText').textContent=realms[n][5];
+ document.querySelector('#proof').innerHTML=marks.slice(0,2).map(([label],i)=>`<div>${mist(n,i,+focusLight.value)}<strong>${label}</strong><div class="tiny">${[64,32,16].map(size=>mist(n,i,+focusLight.value,size)).join('')}</div></div>`).join('');
+ if(!pane.open)pane.showModal();
+ saveScene();
+}
+focusLight.oninput=()=>inspect(current,+focusLight.value);
+document.querySelector('#center').onclick=()=>inspect(current,0);
+document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>inspect((current+Number(b.dataset.step)+realms.length)%realms.length,0));
+document.querySelectorAll('.invert').forEach(b=>b.onclick=()=>{
+ reverse=!reverse;
+ showShelf();
+ if(pane.open)inspect(current,+focusLight.value);else saveScene();
+});
+pane.onclose=()=>{if(!gallery.hidden){saveScene();shelf.children[current].focus({preventScroll:true})}};
+document.querySelector('#visitLake').onclick=()=>{location.hash='lake=0&h=50'};
+document.querySelector('#returnGallery').onclick=()=>{location.hash='fantasy=all'};
+function route(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ const classic=params.has('lake')||params.has('moth')||params.has('originals');
+ gallery.hidden=classic;
+ document.body.classList.toggle('enchanted',!classic);
+ if(classic){
+  if(pane.open)pane.close();
+  oldRoute();
+  return;
+ }
+ main.hidden=lake.hidden=true;
+ document.body.classList.remove('sunset','flow');
+ reverse=params.has('reverse');
+ showShelf();
+ const n=realms.findIndex((_,k)=>slug(k)===params.get('fantasy'));
+ if(n>=0)inspect(n,Number(params.get('shift'))||0);
+ else{if(pane.open)pane.close();saveScene()}
+}
+
 window.onhashchange=route;
 route();
 

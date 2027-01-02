@@ -4,7 +4,8 @@ This record preserves the previous handoff, including accepted work and pending 
 
 ## January 2, 2027 Atlas logo review
 
-- [Sunset Lake preview](atlas-logo.html) compares Afterglow, Silhouette and Reflection on Atlas Moth and Skybearer. Confirmed the active DP-1 wallpaper with `awww query` and sampled its sunset vertically. The banner uses original vector ridges. Earlier palettes are archived. The live compass remains unchanged pending selection.
+- [Fantasy light gallery](atlas-logo.html#fantasy=all) shows eight gradients on both marks. Chromium checks at 320, 390, 980 and 1440 CSS pixels covered selection, light position, reset, silhouettes, all eight pairs, link restoration and return to the gallery. Verified the previous Sunset Lake and pastel links. The live avatar remains unchanged.
+- [Sunset Lake preview](atlas-logo.html#lake=0) compares Afterglow, Silhouette and Reflection on Atlas Moth and Skybearer. Confirmed the active DP-1 wallpaper with `awww query` and sampled its sunset vertically. The banner uses original vector ridges. Earlier palettes are archived. The live compass remains unchanged pending selection.
 - Tested all three treatments, horizon adjustment and reset, both enlarged views, Escape, background switching and archive navigation in Chromium at 320, 390, 980 and 1440 CSS pixels.
 - Chromium checks at 320, 390, 980 and 1440 CSS pixels exercised every palette, pairing persistence on reload, avatar, symbol and single-color views, background switching and the enlarged view with Escape. Verified gradient references, color stops, optional color drift and the Frost and Aurora deep link.
 
