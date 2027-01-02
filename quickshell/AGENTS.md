@@ -12,6 +12,8 @@ Own the Atlas Shell surfaces and shared session-facing UI.
 
 ## Local Contracts
 
+- `.config/quickshell/assets/logo.svg` is the Skybearer master with centered Prism Wing light on a dark disc. In that directory run `resvg logo.svg logo.png` to refresh the 512 px avatar shared by the default `~/.face` link and bundled Atlas greeter.
+
 - `qs ipc call bar surfacePlan` reports per-output geometry, panel names and edges for the watchdog. Its `reservations` array gives expected logical pixels in left, top, right, bottom order, including anchored margins. Return null for that field while a planned surface is unavailable.
 
 - Route menu and panel requests to the invoking output, including on Weaselway. Use keyboard focus for shortcuts and retain the chosen output while the surface is open.

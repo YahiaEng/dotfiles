@@ -141,7 +141,7 @@ body.enchanted{--ink:#fff6fa;--soft:#c1bfd6;--line:#ffffff24;--tile:#39334e;--pa
 #fantasy header{padding:.9rem 0}
 #fantasy header button,.invert,#inspect .invert{border:1px solid var(--line)}
 .intro{display:flex;align-items:center;justify-content:space-between;gap:1rem;margin:2.4rem 0 1.7rem}
-.intro h1{font-size:clamp(3rem,5vw,5.5rem);color:#eee4ff}
+.intro h2{font-size:clamp(3rem,5vw,5.5rem);color:#eee4ff}
 .intro p{margin:.75rem 0 0}
 #shelf{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.25rem}
 .realm{border-radius:1.25rem;padding:clamp(1rem,1.5vw,1.6rem) 1.1vw;text-align:left;overflow:hidden;border:1px solid #ffffff14;background:radial-gradient(ellipse at 12% 0,color-mix(in srgb,var(--a) 28%,transparent),transparent 72%),radial-gradient(ellipse at 92% 10%,color-mix(in srgb,var(--b) 28%,transparent),transparent 65%),#1a182c}
@@ -162,11 +162,48 @@ body.enchanted{--ink:#fff6fa;--soft:#c1bfd6;--line:#ffffff24;--tile:#39334e;--pa
 .slider{padding:1.1rem 0;flex-wrap:wrap}
 .slider input{width:min(40%,300px);accent-color:#c6a2fe}
 @media(max-width:1100px){#shelf{grid-template-columns:repeat(2,minmax(0,1fr))}.realm{padding:2vw}}
-@media(max-width:620px){.intro{flex-wrap:wrap;margin:1.4rem 0 1rem;gap:.7rem}.intro h1{font-size:2.6rem}.intro p{font-size:1rem}.name{font-size:1rem}.realm{padding:.8rem .55rem;border-radius:.8rem}#shelf{gap:.65rem}.ribbon{margin-top:.6rem;height:5px}.topline,.slider,.tiny{gap:.4rem}#inspect button{font-size:.82rem;padding:.4rem .6rem}.slider{font-size:.9rem}.slider input{width:34%}.tiny svg:first-child{display:none}.tiny{height:38px}#inspect p{font-size:1rem}}
+@media(max-width:620px){.intro{flex-wrap:wrap;margin:1.4rem 0 1rem;gap:.7rem}.intro h2{font-size:2.6rem}.intro p{font-size:1rem}.name{font-size:1rem}.realm{padding:.8rem .55rem;border-radius:.8rem}#shelf{gap:.65rem}.ribbon{margin-top:.6rem;height:5px}.topline,.slider,.tiny{gap:.4rem}#inspect button{font-size:.82rem;padding:.4rem .6rem}.slider{font-size:.9rem}.slider input{width:34%}.tiny svg:first-child{display:none}.tiny{height:38px}#inspect p{font-size:1rem}}
+
+.brand{display:flex;align-items:center;justify-content:center;gap:6vw;padding:3vw 0}
+.brand img{width:clamp(180px,22vw,340px);filter:drop-shadow(0 0 50px #b698ff36)}
+.brand strong{display:block;letter-spacing:.16em;font-size:.8rem;color:#ffbaad;margin-bottom:.55rem}
+.brand p{margin:1rem 0 0}
+#samples{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+#samples button{background:var(--base);color:var(--fg);border:1px solid #ffffff24;border-radius:22px;padding:1.35rem;text-align:left}
+#samples button:hover{border-color:var(--accent)}
+#samples b{display:flex;align-items:center;gap:1rem;font-size:1.4rem;letter-spacing:-.04em}
+#samples svg{width:74px}
+#samples small{display:block;font-size:.85rem;font-weight:400;color:var(--accent)}
+#samples em{display:flex;justify-content:space-between;font-style:normal;margin:1.3rem 0 .5rem}
+#samples i{display:block;height:9px;border-radius:9px;background:linear-gradient(to right,var(--accent) 68%,var(--track) 68%)}
+#samples code{display:block;margin-top:1.3rem;font:500 clamp(.78rem,1.1vw,1rem) monospace;word-spacing:.4em}
+#fantasy .intro h2{font:normal clamp(2.2rem,4vw,4rem)/1 Georgia,serif;letter-spacing:-.05em;margin:0}
+@media(max-width:900px){#samples{grid-template-columns:1fr}.brand{padding:2rem 0}}
+@media(max-width:620px){.brand{flex-direction:column;text-align:center}.brand p{font-size:1rem}}
 </style>
 <main id="fantasy">
 <header><div class="word"><span aria-hidden="true">✦</span> Atlas Shell</div><button id="visitLake">Sunset Lake</button></header>
-<div class="intro"><div><h1>Fantasy light</h1><p>Eight gradients on Atlas Moth and Skybearer. Select a pair to move the light.</p></div>
+<div class="brand">
+<img src="data:image/svg+xml;base64,PHN2ZyB4bWxuczp4bGluaz0iaHR0cDovL3d3dy53My5vcmcvMTk5OS94bGluayIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIiB2aWV3Qm94PSIwIDAgMjU2IDI1NiIgd2lkdGg9IjUxMiIgaGVpZ2h0PSI1MTIiPgogIDx0aXRsZT5BdGxhcyBTaGVsbCDigJQgU2t5YmVhcmVyIGluIFByaXNtIFdpbmc8L3RpdGxlPgogIDxkZWZzPgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJwcmlzbSIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIHgxPSIzNSIgeTE9IjgxIiB4Mj0iMjI1IiB5Mj0iMTYwIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZTU3ZWIzIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC4yNSIgc3RvcC1jb2xvcj0iI2ZmYmFhZCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNSIgc3RvcC1jb2xvcj0iI2Y5ZTRiNiIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNzUiIHN0b3AtY29sb3I9IiM5N2RkZDgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjN2Q4OGVjIi8+CiAgICA8L2xpbmVhckdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJnbG93MCIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGN4PSI5MCIgY3k9IjE5NSIgcj0iOTkiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiNhZDgzZWIiIHN0b3Atb3BhY2l0eT0iMSIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuMzgiIHN0b3AtY29sb3I9IiNhZDgzZWIiIHN0b3Atb3BhY2l0eT0iMC42OCIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjAuNzQiIHN0b3AtY29sb3I9IiNhZDgzZWIiIHN0b3Atb3BhY2l0eT0iMC4xNyIvPgogICAgICA8c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiNhZDgzZWIiIHN0b3Atb3BhY2l0eT0iMCIvPgogICAgPC9yYWRpYWxHcmFkaWVudD4KICAgIDxyYWRpYWxHcmFkaWVudCBpZD0iZ2xvdzEiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIiBjeD0iMTY0IiBjeT0iNDkiIHI9IjEwMiI+CiAgICAgIDxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzlkOWFmZiIgc3RvcC1vcGFjaXR5PSIxIi8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC4zOCIgc3RvcC1jb2xvcj0iIzlkOWFmZiIgc3RvcC1vcGFjaXR5PSIwLjY4Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMC43NCIgc3RvcC1jb2xvcj0iIzlkOWFmZiIgc3RvcC1vcGFjaXR5PSIwLjE3Ii8+CiAgICAgIDxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzlkOWFmZiIgc3RvcC1vcGFjaXR5PSIwIi8+CiAgICA8L3JhZGlhbEdyYWRpZW50PgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJnbG93MiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGN4PSIxMzMiIGN5PSIxMzgiIHI9IjYxIj4KICAgICAgPHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjZmZmZmRlIiBzdG9wLW9wYWNpdHk9IjEiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjM4IiBzdG9wLWNvbG9yPSIjZmZmZmRlIiBzdG9wLW9wYWNpdHk9IjAuNjgiLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIwLjc0IiBzdG9wLWNvbG9yPSIjZmZmZmRlIiBzdG9wLW9wYWNpdHk9IjAuMTciLz4KICAgICAgPHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmZmZmRlIiBzdG9wLW9wYWNpdHk9IjAiLz4KICAgIDwvcmFkaWFsR3JhZGllbnQ+CiAgICA8cGF0aCBpZD0iYXRsYXMiIGZpbGwtcnVsZT0iZXZlbm9kZCIgZD0iTTEyOCAyNUE3MCA3MCAwIDAgMSAxOTggOTVRMTYzIDc4IDEyOCA3OFE5MyA3OCA1OCA5NUE3MCA3MCAwIDAgMSAxMjggMjVaTTEyOCAzNFExMjUgNTEgMTA4IDU0UTEyNSA1NyAxMjggNzNRMTMxIDU3IDE0OCA1NFExMzEgNTEgMTI4IDM0WiBNMzQgMTE5UTYyIDk3IDEwNCA5MUw4MCAxMTlMNjAgMTI4TDk2IDE2NEw4MiAxODdMMzQgMTM5WiBNMjIyIDExOVExOTQgOTcgMTUyIDkxTDE3NiAxMTlMMTk2IDEyOEwxNjAgMTY0TDE3NCAxODdMMjIyIDEzOVogTTkyIDEzMFE5NCA4OCAxMzUgOTBRMTU0IDkxIDE2NSAxMTFMMTMwIDExMUwxMDQgMTU0TDkyIDE0MkwxMTEgMTE5WiBNMTM2IDExOUgxNTVMMTUyIDEyOEwxNjIgMTQySDE1M0wxNTEgMTU0TDEzNSAxNTFMMTI5IDE0M0wxMjEgMTUxTDExOCAxMzlMMTI2IDEyOUgxNDRMMTQ4IDEyNUgxMzJaIE05MSAxOTVMMTIyIDE1NEwxMzIgMTYyTDE1MSAxNjJMMTUxIDE4M0wxMzYgMTk1TDEyMSAxODNMMTM4IDIxMEwxMjUgMjIzWiIvPgogIDwvZGVmcz4KICA8Y2lyY2xlIGN4PSIxMjgiIGN5PSIxMjgiIHI9IjEyOCIgZmlsbD0iIzI3MjA0MSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI2F0bGFzIiBmaWxsPSJ1cmwoI3ByaXNtKSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI2F0bGFzIiBmaWxsPSJ1cmwoI2dsb3cwKSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI2F0bGFzIiBmaWxsPSJ1cmwoI2dsb3cxKSIvPgogIDx1c2UgeGxpbms6aHJlZj0iI2F0bGFzIiBmaWxsPSJ1cmwoI2dsb3cyKSIvPgo8L3N2Zz4K" alt="Atlas carrying a star-filled sky in Prism Wing colors">
+<div><strong>PRISM WING</strong><h1>Skybearer</h1>
+<p>Three shell palettes · Brightness control mockups<br>Choose a palette in Atlas with <b>Super+T → Colors</b>.</p></div></div>
+<div id="samples">
+<button data-theme="7" style="--accent:#ffbaad;--base:#272041;--fg:#fff2ed;--track:#4a425d">
+<b><span>Prism Wing<small>Inspect gradient ↗</small></span></b>
+<em>Brightness <span>68%</span></em><i></i>
+<code><span style="color:#ffbaad">#ffbaad</span> <span style="color:#97ddd8">#97ddd8</span> <span style="color:#ad83eb">#ad83eb</span></code></button>
+
+<button data-theme="0" style="--accent:#80e5ea;--base:#171d48;--fg:#e6eeff;--track:#383f65">
+<b><span>Moonwell<small>Inspect gradient ↗</small></span></b>
+<em>Brightness <span>68%</span></em><i></i>
+<code><span style="color:#80e5ea">#80e5ea</span> <span style="color:#979bfc">#979bfc</span> <span style="color:#cb8bfd">#cb8bfd</span></code></button>
+
+<button data-theme="5" style="--accent:#e2b7ff;--base:#261d48;--fg:#f5efff;--track:#473f65">
+<b><span>Dreamveil<small>Inspect gradient ↗</small></span></b>
+<em>Brightness <span>68%</span></em><i></i>
+<code><span style="color:#e2b7ff">#e2b7ff</span> <span style="color:#82caff">#82caff</span> <span style="color:#ffd4ee">#ffd4ee</span></code></button>
+</div>
+<div class="intro"><div><h2>Fantasy light</h2><p>Eight gradients on Atlas Moth and Skybearer. Select a pair to move the light.</p></div>
 <button class="invert" aria-pressed="false">Silhouettes</button></div>
 <div id="shelf"></div>
 </main>
@@ -201,7 +238,7 @@ body.enchanted{--ink:#fff6fa;--soft:#c1bfd6;--line:#ffffff24;--tile:#39334e;--pa
 <div class="tools"><h1>A new face for Atlas</h1>
 <button id="flow" aria-pressed="false">Color drift</button><nav aria-label="Preview style"><button aria-pressed="true">Avatar</button><button aria-pressed="false">Symbol</button><button aria-pressed="false">One color</button></nav></div>
 <section aria-label="Logo concepts"></section>
-<footer>Concept study · The compass in the header is the current logo. Select a design to enlarge it.</footer>
+<footer>Concept study · The header shows the original compass. Select a design to enlarge it.</footer>
 </main>
 <dialog aria-labelledby="title"><div id="large"></div><h2 id="title"></h2><p id="note"></p><form method="dialog"><button>Close</button></form></dialog>
 <script>
@@ -546,6 +583,11 @@ function route(){
  else{if(pane.open)pane.close();saveScene()}
 }
 
+for(const button of document.querySelectorAll('#samples button')){
+ const n=Number(button.dataset.theme);
+ button.querySelector('b').insertAdjacentHTML('afterbegin',mist(n,1));
+ button.onclick=()=>{reverse=false;showShelf();inspect(n,0)};
+}
 window.onhashchange=route;
 route();
 

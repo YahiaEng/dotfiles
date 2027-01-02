@@ -1,0 +1,28 @@
+{
+  "colors": {
+    "image": "",
+    "primary": { "default": { "color": "#80e5ea" } },
+    "on_primary": { "default": { "color": "#171d48" } },
+    "primary_container": { "default": { "color": "#204353" } },
+    "on_primary_container": { "default": { "color": "#e6eeff" } },
+    "secondary": { "default": { "color": "#979bfc" } },
+    "on_secondary": { "default": { "color": "#171d48" } },
+    "secondary_container": { "default": { "color": "#363765" } },
+    "on_secondary_container": { "default": { "color": "#e6eeff" } },
+    "tertiary": { "default": { "color": "#cb8bfd" } },
+    "on_tertiary": { "default": { "color": "#171d48" } },
+    "tertiary_container": { "default": { "color": "#49325e" } },
+    "on_tertiary_container": { "default": { "color": "#e6eeff" } },
+    "surface": { "default": { "color": "#171d48" } },
+    "on_surface": { "default": { "color": "#e6eeff" } },
+    "surface_variant": { "default": { "color": "#292f58" } },
+    "on_surface_variant": { "default": { "color": "#c2c9e9" } },
+    "background": { "default": { "color": "#171d48" } },
+    "on_background": { "default": { "color": "#e6eeff" } },
+    "outline": { "default": { "color": "#909bc7" } },
+    "error": { "default": { "color": "#ff99a6" } },
+    "on_error": { "default": { "color": "#370e21" } },
+    "error_container": { "default": { "color": "#64213e" } },
+    "on_error_container": { "default": { "color": "#ffe1e6" } }
+  }
+}

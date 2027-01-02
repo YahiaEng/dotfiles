@@ -1,0 +1,146 @@
+{
+  "viewBox": [
+    0,
+    0,
+    256,
+    256
+  ],
+  "sweepOffsets": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1
+  ],
+  "glowStops": [
+    [
+      0,
+      1
+    ],
+    [
+      0.38,
+      0.68
+    ],
+    [
+      0.74,
+      0.17
+    ],
+    [
+      1,
+      0
+    ]
+  ],
+  "palettes": {
+    "moonwell": {
+      "name": "Moonwell",
+      "background": "#171d48",
+      "sweep": [
+        "#7060be",
+        "#979bfc",
+        "#80e5ea",
+        "#96b4ff",
+        "#725acc"
+      ],
+      "axis": [
+        50,
+        20,
+        190,
+        230
+      ],
+      "glows": [
+        {
+          "cx": 97,
+          "cy": 108,
+          "radius": 92,
+          "color": "#f4fff3"
+        },
+        {
+          "cx": 204,
+          "cy": 102,
+          "radius": 98,
+          "color": "#70f6cc"
+        },
+        {
+          "cx": 65,
+          "cy": 184,
+          "radius": 72,
+          "color": "#cb8bfd"
+        }
+      ]
+    },
+    "dreamveil": {
+      "name": "Dreamveil",
+      "background": "#261d48",
+      "sweep": [
+        "#7666ce",
+        "#a486eb",
+        "#e2b7ff",
+        "#a895f4",
+        "#8a63cb"
+      ],
+      "axis": [
+        18,
+        20,
+        223,
+        216
+      ],
+      "glows": [
+        {
+          "cx": 79,
+          "cy": 80,
+          "radius": 112,
+          "color": "#ffd4ee"
+        },
+        {
+          "cx": 166,
+          "cy": 128,
+          "radius": 81,
+          "color": "#fbefff"
+        },
+        {
+          "cx": 195,
+          "cy": 186,
+          "radius": 96,
+          "color": "#82caff"
+        }
+      ]
+    },
+    "prism-wing": {
+      "name": "Prism Wing",
+      "background": "#272041",
+      "sweep": [
+        "#e57eb3",
+        "#ffbaad",
+        "#f9e4b6",
+        "#97ddd8",
+        "#7d88ec"
+      ],
+      "axis": [
+        35,
+        81,
+        225,
+        160
+      ],
+      "glows": [
+        {
+          "cx": 90,
+          "cy": 195,
+          "radius": 99,
+          "color": "#ad83eb"
+        },
+        {
+          "cx": 164,
+          "cy": 49,
+          "radius": 102,
+          "color": "#9d9aff"
+        },
+        {
+          "cx": 133,
+          "cy": 138,
+          "radius": 61,
+          "color": "#ffffde"
+        }
+      ]
+    }
+  }
+}
