@@ -91,8 +91,71 @@ details .codes{padding-top:.5rem}
  .palette .choices button{transition:border-color .18s ease}
 }
 @media(max-width:550px){.ramp{gap:.45rem}.tools{gap:.5rem}.tools h1{width:100%}#flow{padding:.4rem .6rem;font-size:.8rem}.palette nav button{padding:.4rem .5rem}}
+[hidden]{display:none!important}
+body.sunset{--paper:#131125;--ink:#fff3ee;--soft:#c9bcd4;--line:#ffffff21;--tile:#302840;background:radial-gradient(ellipse at 50% 30%,#302047,transparent 68%),#131125;min-height:100vh}
+body.sunset.light{--ink:#2a2263;--soft:#674667;--line:#54295633;--tile:#eadbe8;--paper:#fff2eb;background:#fff5f0}
+#lake{max-width:1350px}
+#lake header{padding:1rem 0}
+#lake header div:first-child{margin-right:auto}
+#lake header button{border:1px solid var(--line)}
+#lake .sky{margin:1.5rem 0 1.2rem;position:relative;overflow:hidden;border-radius:18px;isolation:isolate;color:#fff3ed;background:radial-gradient(ellipse 44% 120% at 76% 85%,#ffd9ad 0%,#faab99 15%,#f4619b 35%,#b94189 53%,transparent 82%),linear-gradient(105deg,#29215b,#652c71 62%,#462664)}
+.sky svg{position:absolute;bottom:0;left:0;width:100%;height:100%;z-index:-1}
+.sky div{padding:2.1rem 3.2%;background:linear-gradient(90deg,#241d54ce,transparent 68%)}
+.sky h1{font-size:clamp(3rem,5vw,5rem);margin:.4rem 0}
+.sky small{font:500 .8rem 'IBM Plex Mono',monospace;letter-spacing:.14em;text-transform:uppercase;color:#ffcfca}
+#lake .toolbar,#lake .treatments,#lake .tuning,#lake .mini{display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+#lake .toolbar{justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:1rem}
+#lake .treatments{gap:.25rem;background:var(--tile);padding:.2rem;border-radius:40px}
+.tuning{font-size:.9rem}
+.tuning input{width:clamp(108px,15vw,245px);accent-color:#f580a5;cursor:pointer}
+#lake button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#lake .pair{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+#lake article{text-align:center;align-items:center;padding:1.4rem 0; background:var(--paper)}
+#lake .large{border-radius:50%;padding:0;display:block;width:min(69%,42vh,380px);margin:.3rem auto 1.3rem;box-shadow:0 16px 64px #100c2838}
+#lake .large:hover{outline:2px solid #faaf9f;outline-offset:6px}
+#lake .large svg{width:100%;display:block}
+#lake h2{font-size:clamp(1.35rem,2vw,1.9rem);font-weight:560}
+#lake .mini{margin-top:1rem;gap:1.2rem;justify-content:center}
+#lake .sample{font-size:.78rem}
+#lake .strip{height:14px;flex:1;min-width:100px;border-radius:1rem;background:linear-gradient(90deg,#2a2263,#753276,#b54288,#ee5899,#f7909d,#fcbb9f,#fed4c5)}
+#lake .caption{display:flex;gap:1.5rem;align-items:center;margin:1rem 0;color:var(--soft);font-size:.94rem}
+#lake footer{font:400 .9rem/1.6 Inter,system-ui,sans-serif}
+#lake a{color:inherit;text-underline-offset:.22em}
+@media(max-width:780px){
+ #lake{padding:0 4vw 2rem;max-width:none}
+ #lake header{gap:.3rem}#lake header button{padding:.35rem .65rem;font-size:.8rem}
+ #lake .sky{margin:1rem 0}.sky div{padding:1.6rem 4%}.sky h1{font-size:clamp(2rem,7vw,3rem)}.sky small{font-size:.65rem}
+ #lake .toolbar{justify-content:center}
+ #lake .treatments button{font-size:.8rem;padding:.4rem .65rem}
+ #lake .large{width:89%}#lake .mini{gap:.5rem}#lake .sample{flex-direction:column;justify-content:end;font-size:.68rem}
+ #lake h2{font-size:clamp(1rem,4.3vw,1.35rem)}
+ #lake .caption{display:block}#lake .strip{margin-bottom:1rem}
+ #lake .mini{align-items:end;gap:.8rem}
+ #lake .tuning{width:100%;justify-content:center}
+ #lake input{flex:1;max-width:220px}
+}
+@media(max-width:430px){#lake .sample:first-child{display:none}#lake .word img{display:none}#lake .treatments button{padding:.3rem .5rem}}
 </style>
-<main class="palette">
+<main id="lake">
+<header><div class="word">Atlas Shell</div><button id="archive">Earlier studies</button><button id="light">Light mode</button></header>
+<div class="sky">
+<svg aria-hidden="true" viewBox="0 0 1200 200" preserveAspectRatio="none">
+<path fill="#a63d80" d="M430 200L670 102 728 125 759 113 821 147 860 135 914 161 972 134 991 138 1040 93 1062 99 1120 67 1200 94V200Z"/>
+<path fill="#69316e" d="M0 116L140 75 340 154 530 109 650 152 751 133 843 167 927 181 1010 146 1041 142 1100 104 1137 118 1200 67V200H0Z"/>
+<path fill="#422562" d="M0 100L180 151 353 133 500 166 630 139 850 196 987 175 1122 134 1200 142V200H0Z"/>
+<path fill="#2a2263" d="M0 134L290 176 371 166 670 200H0ZM935 200L1060 166 1110 175 1200 126V200Z"/>
+</svg>
+<div><small>Atlas Shell · Color study</small><h1>Sunset Lake</h1></div></div>
+<div class="toolbar">
+<div class="treatments" role="group" aria-label="Light treatment"><button>Afterglow</button><button>Silhouette</button><button>Reflection</button></div>
+<div class="tuning"><label for="horizon">Horizon</label><input type="range" id="horizon" min="25" max="75" value="50"><button id="reset">Reset</button></div>
+</div>
+<div class="pair"></div>
+<div class="caption"><div class="strip"></div><span id="description"></span></div>
+<footer>Colors sampled from your Tokyo Night wallpaper, <b>1-sunset-lake.png</b>. Select a mark to enlarge it.
+<br>Rice references · <a href="https://www.reddit.com/r/unixporn/comments/11mwmzo/">Sunset colour scheme</a> · <a href="https://www.reddit.com/r/unixporn/comments/1fmvnpb/">Forest at sunset with Wallust</a> · <a href="https://www.reddit.com/r/unixporn/comments/xkvmhy/">Dreamy Hyprland</a></footer>
+</main>
+<main class="palette" id="earlier" hidden><button id="back">Back to Sunset Lake</button>
 <header><div class="word"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPkF0bGFzIHBvbGFyIHN0YXI8L3RpdGxlPgogIDxkZWZzPgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJuaWdodCIgY3g9IjM1JSIgY3k9IjI0JSIgcj0iODUlIj48c3RvcCBzdG9wLWNvbG9yPSIjMjg0OTU0Ii8+PHN0b3Agb2Zmc2V0PSIuNjMiIHN0b3AtY29sb3I9IiMxMzJkMzgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwOTE4MjEiLz48L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJtZXRhbCIgeDI9Ii44IiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjFiZCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RjYTg2MiIvPjwvbGluZWFyR3JhZGllbnQ+CiAgICA8Y2xpcFBhdGggaWQ9ImRpc2MiPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjUyIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2Rpc2MpIj4KICAgIDxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjU2IiBmaWxsPSJ1cmwoI25pZ2h0KSIvPgogICAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTBjNWJhIiBzdHJva2Utb3BhY2l0eT0iLjIzIiBzdHJva2Utd2lkdGg9IjMiIHRyYW5zZm9ybT0icm90YXRlKC0yMyAyNTYgMjU2KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSI3NyIvPjxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSIxMzgiLz4KICAgICAgPGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjcyIiByeT0iMjAwIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjE0MiIgcnk9IjIwMCIvPgogICAgICA8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjIwMCIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIyMjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2I5YmQ5YyIgc3Ryb2tlLW9wYWNpdHk9Ii41IiBzdHJva2Utd2lkdGg9IjMiLz4KICAgIDxnIHRyYW5zZm9ybT0icm90YXRlKDE4IDI1NiAyNTYpIiBzdHJva2U9IiMxNzMzM2IiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGZpbGw9IiM4MGE5YTciIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDIyMXpNMjU2IDI1NiAzOTMgMjU2IDI4MyAyOTF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNkZmRjYzIiIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDI4N3pNMjU2IDI1NiAzOTMgMjU2IDI4MiAyMjR6Ii8+CiAgICAgIDxwYXRoIGZpbGw9InVybCgjbWV0YWwpIiBkPSJtMjU2IDY4IDQzIDE4My00MyA1eiIvPjxwYXRoIGZpbGw9IiNmOWViYzYiIGQ9Im0yNTYgNjgtNDkgMTg3IDQ5IDF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNjNDdjNTIiIGQ9Im0yNTYgNDQ0LTQ5LTE4OSA0OSAxeiIvPjxwYXRoIGZpbGw9IiNlOWFjNzMiIGQ9Im0yNTYgNDQ0IDQzLTE5My00MyA1eiIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNCIgZmlsbD0iIzIwMzg0MyIgc3Ryb2tlPSIjZjZlNWI3IiBzdHJva2Utd2lkdGg9IjUiLz4KICA8L2c+Cjwvc3ZnPgo=">Atlas Shell</div><button id="review">Original designs</button><button id="night">Dark mode</button></header>
 <div class="tools"><h1>A new face for Atlas</h1>
 <button id="flow" aria-pressed="false">Color drift</button><nav aria-label="Preview style"><button aria-pressed="true">Avatar</button><button aria-pressed="false">Symbol</button><button aria-pressed="false">One color</button></nav></div>
@@ -188,7 +251,7 @@ function swatches(i,j){
  return `<div class="ramp">${roles[i].map((label,k)=>`<small><span style="background:linear-gradient(110deg,${colors(i,j).slice(k*3,k*3+3)})"></span>${label}</small>`).join('')}</div>
  <details><summary>Gradient colors</summary>${roles[i].map((name,k)=>`<div class="codes">${name} ${chips.slice(3*k,3*k+3).join('')}</div>`).join('')}</details>`;
 }
-const main=document.querySelector('main'),review=document.querySelector('#review');
+const main=document.querySelector('#earlier'),review=document.querySelector('#review');
 let selected=[0,0],mode=0,originals=false;
 const colors=(i,j)=>palettes[i][j][1].split(' ').map(c=>'#'+c);
 function art(i,style,size,j=selected[i]){
@@ -215,8 +278,8 @@ function render(){
  main.classList.toggle('palette',!originals);
  flow.hidden=originals||mode===2||selected.every(j=>j<6);
  review.textContent=originals?'Color study':'Original designs';
- document.querySelector('h1').textContent=originals?'A new face for Atlas':selected.some(j=>j>=6)?'Atlas in pastels':'Atlas in color';
- document.querySelector('footer').textContent=originals?'Original concepts · Select a design to enlarge it.':'Color drift slowly reverses the gradients. Select the large logo to inspect it. The page URL remembers your pairing.';
+ main.querySelector('h1').textContent=originals?'A new face for Atlas':selected.some(j=>j>=6)?'Atlas in pastels':'Atlas in color';
+ main.querySelector('footer').textContent=originals?'Original concepts · Select a design to enlarge it.':'Color drift slowly reverses the gradients. Select the large logo to inspect it. The page URL remembers your pairing.';
  styles.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));
  grid.innerHTML=marks.slice(0,originals?3:2).map(([name,tag,tint,idea],i)=>{
  const j=selected[i], palette=palettes[i]?.[j];
@@ -267,7 +330,82 @@ styles.forEach((b,i)=>b.onclick=()=>{mode=i;render()});
 review.onclick=()=>{originals=!originals;mode=0;render()};
 document.querySelector('#night').onclick=e=>e.target.textContent=document.body.classList.toggle('dark')?'Light mode':'Dark mode';
 flow.onclick=()=>flow.setAttribute('aria-pressed',document.body.classList.toggle('flow'));
-window.onhashchange=restore;
-restore();
+const lake=document.querySelector('#lake'),horizon=document.querySelector('#horizon');
+const treatments=[...lake.querySelectorAll('.treatments button')];
+const descriptions=[
+ 'Peach light spreads through the center of each mark and fades into violet at the edges.',
+ 'A deep indigo silhouette cuts across a luminous pink sky.',
+ 'The bright horizon reflects down through both marks into plum shadows.'
+];
+let treatment=0;
+// The same coordinates span the entire drawing, including the mirrored wing.
+function sunset(i,size){
+ const id='lake'+ ++serial, y=256*horizon.value/100;
+ const shadow=treatment===1;
+ const radial=treatment===0;
+ const colors=radial?['fff0d5','ffc499','ff999f','f56399','c94891','91408b','854589']:
+ ['532d74','95387c','d74c92','f97b9b','ffc8a3','fc949c','c24b89','893e80','784083'];
+ const offsets=radial?[0,14,29,49,67,83,100]:[0,17,32,43,50,57,68,84,100];
+ const stops=colors.map((c,n)=>`<stop offset="${offsets[n]}%" stop-color="#${c}"/>`).join('');
+ const spread=shadow?144:130;
+ const defs=`<defs>
+ <linearGradient id="${id}gleam" x1="0" y1="0" x2="0" y2="1">
+ <stop stop-color="#ff96ac"/><stop offset=".42" stop-color="#ffe1bc"/><stop offset="1" stop-color="#d45794"/></linearGradient>
+ <radialGradient id="${id}halo" gradientUnits="userSpaceOnUse" cx="128" cy="${y}" r="139" gradientTransform="translate(0 ${y*.27}) scale(1 .73)">${stops}</radialGradient>
+ <linearGradient id="${id}sky" gradientUnits="userSpaceOnUse" x1="0" y1="${y-spread}" x2="0" y2="${y+spread}">${stops}</linearGradient>
+ <radialGradient id="${id}night" cx="50%" cy="49%" r="60%"><stop stop-color="#442468"/><stop offset=".62" stop-color="#29205c"/><stop offset="1" stop-color="#171439"/></radialGradient>
+ <radialGradient id="${id}sun" gradientUnits="userSpaceOnUse" cx="128" cy="${y}" r="97" gradientTransform="translate(0 ${y*.45}) scale(1 .55)">
+ <stop stop-color="#fff0cf" stop-opacity=".95"/><stop offset=".46" stop-color="#ffc79e" stop-opacity=".62"/><stop offset="1" stop-color="#f05494" stop-opacity="0"/></radialGradient></defs>`;
+ const paint=radial?'halo':'sky';
+ const field=`<circle cx="128" cy="128" r="128" fill="url(#${id}${shadow?'sky':'night'})"/>`;
+ const glow=`<circle cx="128" cy="128" r="128" fill="url(#${id}sun)"/>`;
+ const figure=marks[i][5].replace(/<circle cx="128"[^>]*\/>/,'')
+  .replace(/fill="#([a-f0-9]{6})"/g,(_,color)=>{
+   const detail=i===0&&color==='fff1ce';
+   if(detail)return shadow?'fill="#402564"':'fill="url(#'+id+'gleam)"';
+   return shadow?'fill="#241b53"':`fill="url(#${id}${paint})"`;
+  });
+ return `<svg viewBox="0 0 256 256" aria-hidden="true" ${size?'width="'+size+'" height="'+size+'"':''}>${defs}${field}${shadow?glow:''}${figure}</svg>`;
+}
+function updateLake(){
+ history.replaceState(null,'','#lake='+treatment+'&h='+horizon.value);
+ treatments.forEach((btn,k)=>btn.setAttribute('aria-pressed',k===treatment));
+ document.querySelector('#description').textContent=descriptions[treatment];
+ lake.querySelectorAll('[data-size]').forEach(slot=>slot.innerHTML=sunset(+slot.dataset.i,+slot.dataset.size));
+}
+lake.querySelector('.pair').innerHTML=marks.slice(0,2).map(([name],i)=>`<article>
+ <button class="large" aria-label="Enlarge ${name}" data-i="${i}" data-size="0"></button><h2>${name}</h2>
+ <div class="mini">${[64,32,16].map(size=>`<div class="sample"><span data-i="${i}" data-size="${size}"></span>${size} px</div>`).join('')}</div></article>`).join('');
+lake.querySelectorAll('.large').forEach((button,i)=>button.onclick=()=>{
+ document.querySelector('#large').innerHTML=sunset(i);
+ document.querySelector('#title').textContent=marks[i][0]+' · '+treatments[treatment].textContent;
+ document.querySelector('#note').textContent=descriptions[treatment];
+ dialog.showModal();
+});
+treatments.forEach((b,i)=>b.onclick=()=>{treatment=i;updateLake()});
+horizon.oninput=updateLake;
+document.querySelector('#reset').onclick=()=>{horizon.value=50;updateLake()};
+document.querySelector('#light').onclick=e=>e.target.textContent=document.body.classList.toggle('light')?'Dark mode':'Light mode';
+function displayLake(show){
+ main.hidden=show;
+ lake.hidden=!show;
+ document.body.classList.toggle('sunset',show);
+ document.body.classList.remove('flow');
+ flow.setAttribute('aria-pressed',false);
+ if(show)updateLake();else render();
+}
+document.querySelector('#archive').onclick=()=>{selected=[6,6];displayLake(false)};
+document.querySelector('#back').onclick=()=>displayLake(true);
+function route(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ const previous=params.has('moth')||params.has('originals');
+ if(previous)restore();
+ treatment=['0','1','2'].includes(params.get('lake'))?Number(params.get('lake')):0;
+ horizon.value=params.get('h')||50;
+ displayLake(!previous);
+}
+window.onhashchange=route;
+route();
+
 </script>
 </html>
