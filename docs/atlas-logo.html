@@ -45,9 +45,36 @@ dialog::backdrop{background:#0c0c15ab}
 dialog svg{width:min(49vh,70vw);max-width:100%;margin:1rem auto 2rem;display:block}
 dialog button{background:var(--tile);padding-inline:2rem}
 @media(max-width:850px){section{grid-template-columns:1fr;gap:2rem}main{max-width:610px}.tools{padding:2rem 0 1.5rem}.stage{aspect-ratio:1.32}.stage svg{width:58%}.tag{margin-top:1rem}nav button{font-size:.84rem;padding:.45rem .7rem}h1{font-size:clamp(2.5rem,10.5vw,4rem)}}
+
+#review{border-bottom:1px solid var(--line);margin-left:auto}
+.palette .tools{padding:2rem 0 1.7rem}
+.palette h1{font-size:clamp(2.5rem,5vw,4.7rem)}
+.palette section{grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1rem,3vw,3rem)}
+.palette .stage{aspect-ratio:auto;padding:1.5rem 0;background:var(--tile)}
+.palette .stage svg{width:min(55%,33vh,325px)}
+.palette .stage span{font-size:1.3rem}
+.palette h2{font-size:clamp(1.45rem,2.4vw,2.2rem)}
+.row,.choices,.codes,.chip{display:flex;align-items:center}
+.row{justify-content:space-between;gap:1rem;margin-bottom:1rem;flex-wrap:wrap}
+.row strong{font-weight:550;font-size:1rem}
+.choices{display:grid;grid-template-columns:repeat(6,1fr);gap:.35rem;margin-top:1rem}
+.choices button{display:grid;place-items:center;gap:.45rem;min-width:0;padding:.6rem .12rem;border-radius:.85rem;font-size:.82rem;color:var(--soft);background:transparent;border:2px solid transparent}
+.choices button:hover{background:var(--tile)}
+.choices button[aria-pressed=true]{border-color:var(--ink);color:var(--ink)}
+.choices svg{width:75%;max-width:62px}
+.palette p{margin:1rem 0 .7rem}
+.codes{gap:.85rem;flex-wrap:wrap;margin-bottom:1rem}
+.chip{gap:.35rem;font:500 .81rem 'IBM Plex Mono',monospace;color:var(--soft)}
+.chip i{width:18px;height:18px;border:1px solid #8886;border-radius:50%}
+.palette nav button{min-height:40px}
+.palette .scale{padding:.9rem 0}
+@media(max-width:960px){.palette section{grid-template-columns:1fr;gap:2rem}.palette{max-width:680px}.palette .stage svg{width:52%}}
+@media(max-width:550px){header{gap:.3rem;padding:.8rem 0}.word{font-size:1rem}.word img{width:28px}header button{font-size:.82rem;padding:.4rem .5rem}
+.palette .tools{padding:1.3rem 0}.choices{gap:0}.choices button{font-size:.75rem}.choices svg{width:90%}.codes{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}.palette .stage{padding:1rem 0}.row{gap:.4rem}.palette nav button{font-size:.78rem;padding:.4rem .65rem}}
+@media(max-width:370px){.choices{grid-template-columns:repeat(3,1fr)}}
 </style>
-<main>
-<header><div class="word"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPkF0bGFzIHBvbGFyIHN0YXI8L3RpdGxlPgogIDxkZWZzPgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJuaWdodCIgY3g9IjM1JSIgY3k9IjI0JSIgcj0iODUlIj48c3RvcCBzdG9wLWNvbG9yPSIjMjg0OTU0Ii8+PHN0b3Agb2Zmc2V0PSIuNjMiIHN0b3AtY29sb3I9IiMxMzJkMzgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwOTE4MjEiLz48L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJtZXRhbCIgeDI9Ii44IiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjFiZCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RjYTg2MiIvPjwvbGluZWFyR3JhZGllbnQ+CiAgICA8Y2xpcFBhdGggaWQ9ImRpc2MiPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjUyIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2Rpc2MpIj4KICAgIDxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjU2IiBmaWxsPSJ1cmwoI25pZ2h0KSIvPgogICAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTBjNWJhIiBzdHJva2Utb3BhY2l0eT0iLjIzIiBzdHJva2Utd2lkdGg9IjMiIHRyYW5zZm9ybT0icm90YXRlKC0yMyAyNTYgMjU2KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSI3NyIvPjxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSIxMzgiLz4KICAgICAgPGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjcyIiByeT0iMjAwIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjE0MiIgcnk9IjIwMCIvPgogICAgICA8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjIwMCIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIyMjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2I5YmQ5YyIgc3Ryb2tlLW9wYWNpdHk9Ii41IiBzdHJva2Utd2lkdGg9IjMiLz4KICAgIDxnIHRyYW5zZm9ybT0icm90YXRlKDE4IDI1NiAyNTYpIiBzdHJva2U9IiMxNzMzM2IiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGZpbGw9IiM4MGE5YTciIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDIyMXpNMjU2IDI1NiAzOTMgMjU2IDI4MyAyOTF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNkZmRjYzIiIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDI4N3pNMjU2IDI1NiAzOTMgMjU2IDI4MiAyMjR6Ii8+CiAgICAgIDxwYXRoIGZpbGw9InVybCgjbWV0YWwpIiBkPSJtMjU2IDY4IDQzIDE4My00MyA1eiIvPjxwYXRoIGZpbGw9IiNmOWViYzYiIGQ9Im0yNTYgNjgtNDkgMTg3IDQ5IDF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNjNDdjNTIiIGQ9Im0yNTYgNDQ0LTQ5LTE4OSA0OSAxeiIvPjxwYXRoIGZpbGw9IiNlOWFjNzMiIGQ9Im0yNTYgNDQ0IDQzLTE5My00MyA1eiIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNCIgZmlsbD0iIzIwMzg0MyIgc3Ryb2tlPSIjZjZlNWI3IiBzdHJva2Utd2lkdGg9IjUiLz4KICA8L2c+Cjwvc3ZnPgo=">Atlas Shell</div><button id="night">Dark background</button></header>
+<main class="palette">
+<header><div class="word"><img alt="" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPHRpdGxlPkF0bGFzIHBvbGFyIHN0YXI8L3RpdGxlPgogIDxkZWZzPgogICAgPHJhZGlhbEdyYWRpZW50IGlkPSJuaWdodCIgY3g9IjM1JSIgY3k9IjI0JSIgcj0iODUlIj48c3RvcCBzdG9wLWNvbG9yPSIjMjg0OTU0Ii8+PHN0b3Agb2Zmc2V0PSIuNjMiIHN0b3AtY29sb3I9IiMxMzJkMzgiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMwOTE4MjEiLz48L3JhZGlhbEdyYWRpZW50PgogICAgPGxpbmVhckdyYWRpZW50IGlkPSJtZXRhbCIgeDI9Ii44IiB5Mj0iMSI+PHN0b3Agc3RvcC1jb2xvcj0iI2ZmZjFiZCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iI2RjYTg2MiIvPjwvbGluZWFyR3JhZGllbnQ+CiAgICA8Y2xpcFBhdGggaWQ9ImRpc2MiPjxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjUyIi8+PC9jbGlwUGF0aD4KICA8L2RlZnM+CiAgPGcgY2xpcC1wYXRoPSJ1cmwoI2Rpc2MpIj4KICAgIDxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjU2IiBmaWxsPSJ1cmwoI25pZ2h0KSIvPgogICAgPGcgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjOTBjNWJhIiBzdHJva2Utb3BhY2l0eT0iLjIzIiBzdHJva2Utd2lkdGg9IjMiIHRyYW5zZm9ybT0icm90YXRlKC0yMyAyNTYgMjU2KSI+CiAgICAgIDxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSI3NyIvPjxlbGxpcHNlIGN4PSIyNTYiIGN5PSIyNTYiIHJ4PSIyMDAiIHJ5PSIxMzgiLz4KICAgICAgPGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjcyIiByeT0iMjAwIi8+PGVsbGlwc2UgY3g9IjI1NiIgY3k9IjI1NiIgcng9IjE0MiIgcnk9IjIwMCIvPgogICAgICA8Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjIwMCIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIyMjYiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2I5YmQ5YyIgc3Ryb2tlLW9wYWNpdHk9Ii41IiBzdHJva2Utd2lkdGg9IjMiLz4KICAgIDxnIHRyYW5zZm9ybT0icm90YXRlKDE4IDI1NiAyNTYpIiBzdHJva2U9IiMxNzMzM2IiIHN0cm9rZS13aWR0aD0iMiIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CiAgICAgIDxwYXRoIGZpbGw9IiM4MGE5YTciIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDIyMXpNMjU2IDI1NiAzOTMgMjU2IDI4MyAyOTF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNkZmRjYzIiIGQ9Ik0yNTYgMjU2IDExOSAyNTYgMjI5IDI4N3pNMjU2IDI1NiAzOTMgMjU2IDI4MiAyMjR6Ii8+CiAgICAgIDxwYXRoIGZpbGw9InVybCgjbWV0YWwpIiBkPSJtMjU2IDY4IDQzIDE4My00MyA1eiIvPjxwYXRoIGZpbGw9IiNmOWViYzYiIGQ9Im0yNTYgNjgtNDkgMTg3IDQ5IDF6Ii8+CiAgICAgIDxwYXRoIGZpbGw9IiNjNDdjNTIiIGQ9Im0yNTYgNDQ0LTQ5LTE4OSA0OSAxeiIvPjxwYXRoIGZpbGw9IiNlOWFjNzMiIGQ9Im0yNTYgNDQ0IDQzLTE5My00MyA1eiIvPgogICAgPC9nPgogICAgPGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNCIgZmlsbD0iIzIwMzg0MyIgc3Ryb2tlPSIjZjZlNWI3IiBzdHJva2Utd2lkdGg9IjUiLz4KICA8L2c+Cjwvc3ZnPgo=">Atlas Shell</div><button id="review">Original designs</button><button id="night">Dark mode</button></header>
 <div class="tools"><h1>A new face for Atlas</h1>
 <nav aria-label="Preview style"><button aria-pressed="true">Avatar</button><button aria-pressed="false">Symbol</button><button aria-pressed="false">One color</button></nav></div>
 <section aria-label="Logo concepts"></section>
@@ -80,28 +107,85 @@ const marks=[
 ];
 const grid=document.querySelector('section'),dialog=document.querySelector('dialog');
 const styles=[...document.querySelectorAll('nav button')];
-function art(i,mode,size){
+
+// Color order follows the distinct parts of each drawing. The original
+// entries double as a lookup for the fills in the embedded artwork.
+const palettes=[
+ [
+  ['Luna','0D2730 42D9B7 D6F789 FFF8DA','Mint wings and lime tips make the four dark windows easy to spot.'],
+  ['Orchid','28163E FB78AB B69AFF FFEAD3','Pink and lilac separate the upper and lower wings.'],
+  ['Ember','211D20 F35A39 FFAC37 FFF0B7','Vermilion and amber give the original warmer tones a sharper edge.'],
+  ['Glacier','101D44 60A1FF 87ECE9 F3F6FF','Icy blue and pale aqua pull the eye toward the white body.'],
+  ['Silk','FFF0D8 8F2655 B95424 291F38','Mulberry wings and a dark body reverse the silhouette on warm ivory.'],
+  ['Original','341927 FF8050 FFCF83 FFF1CE',marks[0][3]]
+ ],
+ [
+  ['Lapis','101D43 FBC557 FFF3DB 64C7D7','A gold sky frames the ivory figure. Turquoise separates the hair from the star.'],
+  ['Bronze','102F2E FCA85F EDE3BC 83C4A7','Copper and sea green recall the patina of an outdoor statue.'],
+  ['Mars','271C23 FF6343 FFE4B4 FFAD64','A red sun and amber hair give the Titan a fiery silhouette.'],
+  ['Eclipse','201B36 C6AEFF FFF5FF FF839F','A lavender sky and rose hair soften the angular profile.'],
+  ['Marble','FFF1D8 BF481F 152F51 316DA1','Deep blue on limestone brings out the profile and raised arms.'],
+  ['Original','1F2450 FFC969 FFF1D4 FF9266',marks[1][3]]
+ ]
+];
+const main=document.querySelector('main'),review=document.querySelector('#review');
+let selected=[0,0],mode=0,originals=false;
+const colors=(i,j)=>palettes[i][j][1].split(' ').map(c=>'#'+c);
+function art(i,style,size,j=selected[i]){
  let shape=marks[i][5];
- if(mode)shape=shape.replace(/<circle cx="128"[^>]*\/>/,'');
- if(mode===2)shape=shape.replace(/#[0-9a-f]{6}/gi,'currentColor');
+ if(!originals){
+  const base=colors(i,5), inks=colors(i,j);
+  shape=shape.replace(/#[0-9a-f]{6}/gi,c=>inks[base.indexOf(c.toUpperCase())]);
+ }
+ if(style)shape=shape.replace(/<circle cx="128"[^>]*\/>/,'');
+ if(style===2)shape=shape.replace(/#[0-9a-f]{6}/gi,'currentColor');
  return '<svg aria-hidden="true" viewBox="0 0 256 256" '+(size?'width="'+size+'" height="'+size+'"':'')+'>'+shape+'</svg>';
 }
-function render(mode){
+function render(){
+ const params=new URLSearchParams({moth:selected[0],sky:selected[1],view:mode});
+ if(originals)params.set('originals','yes');
+ history.replaceState(null,"","#"+params.toString());
+ main.classList.toggle('palette',!originals);
+ review.textContent=originals?'Color study':'Original designs';
+ document.querySelector('h1').textContent=originals?'A new face for Atlas':'Atlas in color';
+ document.querySelector('footer').textContent=originals?'Original concepts · Select a design to enlarge it.':'Choose a palette under each mark. Select the large logo to inspect it. The page URL remembers your pairing.';
  styles.forEach((b,i)=>b.setAttribute('aria-pressed',i===mode));
- grid.innerHTML=marks.map(([name,tag,tint,idea],i)=>`<article>
- <div class="stage" style="--tint:${tint}">${art(i,mode)}<button aria-label="Enlarge ${name}"><span aria-hidden="true">+</span></button></div>
- <div class="tag">${tag}</div><h2>${name}</h2><p>${idea}</p>
- <div class="scale">${[64,32,16].map(size=>`<div class="sample">${art(i,mode,size)} ${size} px</div>`).join('')}</div>
- </article>`).join('');
- grid.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+ grid.innerHTML=marks.slice(0,originals?3:2).map(([name,tag,tint,idea],i)=>{
+ const j=selected[i], palette=palettes[i]?.[j];
+ const heading=originals?'':`<div class="row"><h2>${name}</h2><strong>${palette[0]}${j===0?' · Top pick':''}</strong></div>`;
+ const detail=originals?`<div class="tag">${tag}</div><h2>${name}</h2><p>${idea}</p>`:
+ `<div class="choices" role="group" aria-label="${name} palettes">${palettes[i].map(([label],k)=>
+ `<button data-mark="${i}" data-choice="${k}" aria-pressed="${k===j}" aria-label="${name} · ${label}">${art(i,0,0,k)}${label}</button>`).join('')}</div>
+ <p>${palette[2]}</p><div class="codes">${colors(i,j).map(c=>`<span class="chip"><i style="background:${c}"></i>${c}</span>`).join('')}</div>`;
+ return `<article>${heading}<div class="stage" style="--tint:${tint}">${art(i,mode)}<button aria-label="Enlarge ${name}"><span aria-hidden="true">+</span></button></div>${detail}
+ <div class="scale">${[64,32,16].map(size=>`<div class="sample">${art(i,mode,size)} ${size} px</div>`).join('')}</div></article>`;
+ }).join('');
+ grid.querySelectorAll('.choices button').forEach(b=>b.onclick=()=>{
+  const {mark,choice}=b.dataset;
+  selected[mark]=Number(choice);
+  if(mode===2)mode=0;
+  render();
+  grid.querySelector(`[data-mark="${mark}"][data-choice="${choice}"]`).focus({preventScroll:true});
+ });
+ grid.querySelectorAll('.stage button').forEach((b,i)=>b.onclick=()=>{
   document.querySelector('#large').innerHTML=art(i,mode);
-  document.querySelector('#title').textContent=marks[i][0];
-  document.querySelector('#note').textContent=marks[i][4];
+  document.querySelector('#title').textContent=marks[i][0]+(originals?'':' · '+palettes[i][selected[i]][0]);
+  document.querySelector('#note').textContent=originals?marks[i][4]:palettes[i][selected[i]][2];
   dialog.showModal();
  });
 }
-styles.forEach((b,i)=>b.onclick=()=>render(i));
-document.querySelector('#night').onclick=e=>e.target.textContent=document.body.classList.toggle('dark')?'Light background':'Dark background';
-render(0);
+function restore(){
+ const params=new URLSearchParams(location.hash.slice(1));
+ const value=(key,max)=>{const n=Number(params.get(key));return Number.isInteger(n)&&n>=0&&n<=max?n:0};
+ selected=[value('moth',5),value('sky',5)];
+ mode=value('view',2);
+ originals=params.has('originals');
+ render();
+}
+styles.forEach((b,i)=>b.onclick=()=>{mode=i;render()});
+review.onclick=()=>{originals=!originals;mode=0;render()};
+document.querySelector('#night').onclick=e=>e.target.textContent=document.body.classList.toggle('dark')?'Light mode':'Dark mode';
+window.onhashchange=restore;
+restore();
 </script>
 </html>

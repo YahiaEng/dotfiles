@@ -4,7 +4,8 @@ This record preserves the previous handoff, including accepted work and pending 
 
 ## January 2, 2027 Atlas logo review
 
-- [Web preview](atlas-logo.html) compares three proposed marks. Chromium checks at 1440 and 390 CSS pixels exercised avatar, symbol and single-color modes, both backgrounds and all three dialogs with Escape. The live shell still uses the compass pending selection.
+- [Web preview](atlas-logo.html) compares five new palettes and the original for each of Atlas Moth and Skybearer. The Original designs view retains the three initial marks. The live shell still uses the compass pending selection.
+- Chromium checks at 320, 390, 980 and 1440 CSS pixels exercised every palette, pairing persistence on reload, avatar, symbol and single-color views, background switching and the enlarged view with Escape.
 
 ## January 1, 2027 native Arch sync through f384fd81
 
