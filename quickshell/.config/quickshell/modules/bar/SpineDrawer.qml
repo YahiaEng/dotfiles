@@ -190,7 +190,7 @@ PanelWindow {
         x: viewport.x; y: viewport.y
         width: viewport.width; height: viewport.height
         radius: Math.min(width/2,height/2,drawer.rail.cove ? 30 : drawer.rail.mosaic ? 20 : drawer.rail.folio ? 5 : 11)
-        color: drawer.rail.paper
+        gradient: GlowGradient { vertical: drawer.vertical }
         border.color: Qt.alpha(drawer.rail.ink,0.24)
         Rectangle {
             visible: drawer.rail.folio && parent.height > 12 && parent.width > 12
@@ -209,6 +209,8 @@ PanelWindow {
     }
     SpineJoin {
         visible: drawer.rail.spine
+        railSpan: Math.max(1, drawer.length - 2 * drawer.rim)
+        railOffset: drawer.pos - drawer.rim
         x: viewport.x; y: viewport.y
         width: viewport.width; height: viewport.height
         vertical: drawer.vertical

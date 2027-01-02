@@ -2,6 +2,12 @@
 
 This record preserves the previous handoff, including accepted work and pending checks. Its dated observations reflect the sessions that produced them. The [root DOX contract](../AGENTS.md) and its child documents carry current working instructions.
 
+## January 2, 2027 Soft Glow and popouts
+
+- Strengthened the palette wash and shared it with attached popouts. The [comparison](atlas-bar-colors.html) uses resolved QML colors, live Tokyo Night bar and calendar captures, and a toggle for the first wash. Checked controls, capture loading and overflow in Chromium at 320, 390, 680, 910, 1240 and 1440 CSS pixels.
+- On Hyprland 0.57.2, DP-1 at 2560×1440, 165 Hz and scale 1, hovered the clock, moved into the calendar, switched to audio and dismissed. All five sampled bar stops matched the preview. The maximum RGB channel step across rows 59 and 60 inside both joins was 1 out of 255. The appearance checksum stayed unchanged.
+- Sampled the four main inks over 29 palettes with both paper polarities in isolated Quickshell. Minimum contrast against the bare sweep was 4.68 to 1. Color and motion lint, 28 live doctor checks, 68 self-tests, rail layout, bar shape and edge path checks passed. Other layouts, vertical and multi-monitor use remain unchecked live.
+
 ## January 2, 2027 Soft Glow
 
 - Applied option A to the five adaptive Atlas rails and surfaced Pacman capsules. [BarRoles](../quickshell/.config/quickshell/modules/bar/BarRoles.qml) uses the saved sweeps or a three-accent fallback. The [review](atlas-bar-colors.html) includes a live capture and simulations checked at five widths from 320 to 1440 CSS pixels.

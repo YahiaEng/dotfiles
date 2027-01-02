@@ -162,7 +162,6 @@ Item {
     }
     SpineJoin {
         id: handleBand
-        glow: true
         visible: rail.cove
         vertical: rail.vertical
         onLeft: rail.leftSide

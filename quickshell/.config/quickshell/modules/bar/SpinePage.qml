@@ -9,8 +9,8 @@ import "../packages"
 // Only the current page and the outgoing page exist during a transition.
 Flickable {
     id: view
-    readonly property color mutedInk: rail.folio ? Qt.alpha(rail.ink, 0.78) : BarRoles.capsuleFg
-    readonly property color onAccent: rail.folio ? rail.paper : rail.consoleBar ? BarRoles.onAlternateAccent : BarRoles.onAccent
+    readonly property color mutedInk: BarRoles.railStatus
+    readonly property color onAccent: BarRoles.onRailActive
     readonly property color accent: rail.selectionInk
     required property var rail
     required property string section
@@ -186,7 +186,7 @@ Flickable {
                 ShellText {
                     visible: icon.status !== Image.Ready
                     anchors.centerIn: parent
-                    symbol: entry.glyph; font.pixelSize: 19; color: view.accent
+                    symbol: entry.glyph; font.pixelSize: 19; color: BarRoles.railStatus
                 }
             }
             Column {
@@ -202,7 +202,7 @@ Flickable {
                 anchors.right: parent.right; anchors.rightMargin: 9
                 anchors.verticalCenter: parent.verticalCenter
                 width: Math.min(implicitWidth,parent.width*0.36)
-                text: entry.trailing; color: view.accent
+                text: entry.trailing; color: BarRoles.railClock
             }
         }
     }

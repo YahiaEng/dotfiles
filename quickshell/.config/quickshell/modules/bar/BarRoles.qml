@@ -98,8 +98,22 @@ Singleton {
     readonly property bool inverted: BarStyle.shape === "folio"
     readonly property color glowBase: inverted ? ink : surfaceColour
     readonly property color glowText: inverted ? surfaceColour : ink
-    readonly property var wash: [pigment0, pigment1, pigment2, pigment3, pigment4].map(
-        pigment => Qt.tint(glowBase, Qt.alpha(pigment, 0.22)))
+    // Remove some of the common gray component before mixing pastels into
+    // the background. Limit the resulting luminance so text stays legible.
+    function washColor(pigment) {
+        const shade = darkPaper ? shadow : highlight;
+        const limit = darkPaper ? 0.115 : 0.42;
+        const saturation = pigment.hslSaturation;
+        const lightness = (pigment.hslLightness + (darkPaper ? 0.43 : 0.57)) / 2;
+        const hue = Qt.hsla(Math.max(0, pigment.hslHue), saturation, lightness, 1);
+        const color = Qt.tint(glowBase, Qt.alpha(hue, 0.43));
+        for (let i = 0; i <= 10; ++i) {
+            const sample = Qt.tint(color, Qt.alpha(shade, i / 10));
+            if (darkPaper ? luminance(sample) <= limit : luminance(sample) >= limit) return sample;
+        }
+        return shade;
+    }
+    readonly property var wash: [pigment0, pigment1, pigment2, pigment3, pigment4].map(c => washColor(c))
 
     function luminance(c) {
         function linear(v) { return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
@@ -116,10 +130,11 @@ Singleton {
         for (let i = 0; i < 6; ++i) {
             const candidate = Qt.tint(source, Qt.alpha(pole, amount + (1 - amount) * i / 6));
             const ratio = (luminance(candidate) + 0.05) / worstPaper;
-            if ((darkPaper ? ratio : 1 / ratio) >= 4.5) return candidate;
+            if ((darkPaper ? ratio : 1 / ratio) >= 4.7) return candidate;
         }
         return pole;
     }
+    readonly property color onRailActive: darkPaper ? shadow : highlight
     readonly property color railText: readable(glowText, 0)
     readonly property color railActive: readable(accent, 0.42)
     readonly property color railStatus: readable(secondaryAccent, 0.42)

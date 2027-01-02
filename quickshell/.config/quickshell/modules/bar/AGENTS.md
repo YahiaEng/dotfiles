@@ -35,7 +35,7 @@ Own the rail, dock, taskbar, and bar-attached popouts.
 ## Work Guidance
 
 - Use Soft Glow across the adaptive Atlas bars and existing surfaced Pacman capsules. Keep Spine’s frame continuous with the rail in both orientations. Compare multiple palettes with the same layout and content.
-- `BarRoles.qml` blends the selected sweep from `fantasy-gradients.json` or falls back to primary, secondary and tertiary. Keep the 22% wash, readable workspace, status and clock accents, and inverted Folio paper. Match Cove’s shaped fill to `GlowGradient.qml`.
+- `BarRoles.qml` blends the selected sweep from `fantasy-gradients.json` or falls back to primary, secondary and tertiary. Keep the gradient distinct across a full output with readable accents and inverted Folio paper. Reuse the resolved stops in attached popouts. Map Spine drawers to the rail position at the seam and reflect the sweep inward. Check the live bar and drawer against the web preview.
 - Implement bar widgets as themed QML capsules. Inspect actual layer bounds for clipping and exclusive-zone regressions.
 
 ## Verification

@@ -373,6 +373,8 @@ PanelWindow {
         topRightRadius: popoutWindow.attached ? 0 : Design.popoutCornerRadius
         bottomRightRadius: popoutWindow.attached && popoutWindow.vertical ? 0 : Design.popoutCornerRadius
         color: BarRoles.popoutFill
+        readonly property GlowGradient atlasGlow: GlowGradient { vertical: popoutWindow.vertical }
+        gradient: AppearanceStyle.desktop === "atlas" ? atlasGlow : null
 
         // 0.78 sits above the ^quickshell-.* family layer rule's
         // ignore_alpha floor of 0.5 — going under it kills the blur

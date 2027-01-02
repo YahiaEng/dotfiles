@@ -6,7 +6,12 @@ import "../"
 // Mirror the path only. Text and the input region stay in screen coordinates.
 Shape {
     id: join
-    property bool glow: false
+    // Attached pages continue the bar across the seam, then drift toward
+    // the opposite accent as the surface extends into the desktop.
+    property real railSpan: 0
+    property real railOffset: 0
+    readonly property real span: vertical ? height : width
+    readonly property real depth: vertical ? width : height
     property bool vertical: false
     property bool onLeft: false
     property real radius: 25
@@ -18,8 +23,17 @@ Shape {
     property bool flushEnd: false
     preferredRendererType: Shape.CurveRenderer
     readonly property LinearGradient sweep: LinearGradient {
-        x2: join.vertical ? 0 : join.width
-        y2: join.vertical ? join.height : 0
+        // The gradient coordinate is offset/span + along/span + slope*inward.
+        // Project it onto the vector expected by Qt Quick Shapes.
+        readonly property real along: 1 / Math.max(1, join.railSpan || join.span)
+        spread: ShapeGradient.ReflectSpread
+        readonly property real inward: join.railSpan > 0
+            ? -0.80 / Math.max(1, join.depth) : 0
+        readonly property real norm: along * along + inward * inward
+        x1: join.vertical ? (join.onLeft ? 0 : join.width) : -join.railOffset
+        y1: join.vertical ? -join.railOffset : 0
+        x2: x1 + (join.vertical ? (join.onLeft ? inward : -inward) : along) / norm
+        y2: y1 + (join.vertical ? along : inward) / norm
         GradientStop { position: 0; color: BarRoles.wash[0] }
         GradientStop { position: 0.25; color: BarRoles.wash[1] }
         GradientStop { position: 0.5; color: BarRoles.wash[2] }
@@ -27,7 +41,7 @@ Shape {
         GradientStop { position: 1; color: BarRoles.wash[4] }
     }
     ShapePath {
-        fillGradient: join.glow ? join.sweep : null
+        fillGradient: join.sweep
         strokeWidth: -1
         fillColor: BarRoles.surfaceColour
         PathSvg {

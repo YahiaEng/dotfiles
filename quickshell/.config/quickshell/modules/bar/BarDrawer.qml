@@ -22,6 +22,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
+import "../"
 import "../dashboard"
 import "barshape.js" as BarShape
 
@@ -167,6 +168,8 @@ PanelWindow {
         visible: !BarStyle.styled
         radius: Design.barCapsuleRadius
         color: BarRoles.capsule
+        readonly property GlowGradient atlasGlow: GlowGradient { vertical: true }
+        gradient: AppearanceStyle.desktop === "atlas" ? atlasGlow : null
     }
 
     Loader {
